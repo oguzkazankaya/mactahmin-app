@@ -50,7 +50,6 @@ import androidx.compose.runtime.produceState
 import com.mactahmin.app.core.Simulator
 import com.mactahmin.app.core.RateModel
 import com.mactahmin.app.core.FormItem
-import com.mactahmin.app.core.Match
 import com.mactahmin.app.core.Names
 import kotlin.math.roundToInt
 
