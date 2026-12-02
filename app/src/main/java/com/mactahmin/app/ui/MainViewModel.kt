@@ -270,7 +270,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val data = repo.load(force)
-                val engine = withContext(Dispatchers.Default) { Engine(data, LocalDate.now(ISTANBUL)) }
+                // açılış gününün maçları da hazırlanır: açılış animasyonu kalktığında liste dolu gelir
+                val engine = withContext(Dispatchers.Default) {
+                    Engine(data, LocalDate.now(ISTANBUL)).also { e -> runCatching { e.dayAnalyses(e.defaultDay()) } }
+                }
                 state = UiState.Ready(engine)
                 if (logos.isEmpty() || force) {
                     launch { runCatching { logoService.load(engine.knownTeams) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it } }

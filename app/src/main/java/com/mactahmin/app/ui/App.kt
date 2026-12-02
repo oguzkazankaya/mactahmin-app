@@ -265,7 +265,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             }
         }
     }
-    if (intro) IntroOverlay { intro = false }
+    if (intro) IntroOverlay(ready = vm.state !is UiState.Loading) { intro = false }
     }
     }
 }

@@ -154,23 +154,29 @@ fun LoadingLogo() {
 }
 
 /**
- * Açılış animasyonu: uygulama arkada yüklenmeye devam ederken en fazla ~1 saniye oynar,
- * dokununca hemen kapanır; uygulamayı bekletmez.
+ * Açılış animasyonu: logo belirir, ardından maçlar yüklenene kadar yörünge döner;
+ * [ready] olunca (maçlar hazır ya da hata) yumuşakça kaybolur. Veri yüklemeyi bekletmez,
+ * yükleme arkada sürer; yalnızca boş ekran yerine gösterilir.
  */
 @Composable
-fun IntroOverlay(onDone: () -> Unit) {
+fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
     val ring = remember { Animatable(0f) }
     val ball = remember { Animatable(0.4f) }
     val text = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
+    val spin = remember { Animatable(0f) }
+    val readyState = androidx.compose.runtime.rememberUpdatedState(ready)
     LaunchedEffect(Unit) {
         kotlinx.coroutines.coroutineScope {
             launch { ball.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
             launch { ring.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
             launch { kotlinx.coroutines.delay(250); text.animateTo(1f, tween(400)) }
         }
-        kotlinx.coroutines.delay(150)
-        fade.animateTo(0f, tween(250))
+        // maçlar hazır olana kadar yörünge döner
+        while (!readyState.value) {
+            spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing))
+        }
+        fade.animateTo(0f, tween(300))
         onDone()
     }
     Box(
@@ -178,11 +184,11 @@ fun IntroOverlay(onDone: () -> Unit) {
             .fillMaxSize()
             .alpha(fade.value)
             .background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK)))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() },
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            LogoMark(150.dp, ring = ring.value, spin = 0f, ballScale = ball.value)
+            LogoMark(150.dp, ring = ring.value, spin = spin.value, ballScale = ball.value)
             Spacer(Modifier.height(20.dp))
             Column(Modifier.alpha(text.value), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Maç Tahmin", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
@@ -191,6 +197,12 @@ fun IntroOverlay(onDone: () -> Unit) {
                     "Reyting · İstatistik · 10.000 simülasyon",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.85f),
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    if (readyState.value) " " else "Maçlar hazırlanıyor…",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.7f),
                 )
             }
         }
