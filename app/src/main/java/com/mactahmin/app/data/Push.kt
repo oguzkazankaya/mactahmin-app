@@ -40,7 +40,7 @@ object Push {
     const val CHANNEL = "favoriler"
     /** gol (tribün sevinci) ve maç sonu (bitiş düdüğü) kendi sesleriyle; Android'de ses kanala bağlıdır */
     private const val CHANNEL_GOAL = "gol_sevinci_v1"
-    private const val CHANNEL_FT = "mac_sonu_v1"
+    private const val CHANNEL_FT = "mac_sonu_v2"
     const val EXTRA_MATCH = "match_key"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -74,6 +74,8 @@ object Push {
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        // sesi değişen eski kanallar (Android'de kanal sesi sonradan değiştirilemez)
+        listOf("mac_sonu_v1").forEach { runCatching { nm.deleteNotificationChannel(it) } }
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Favori maçlar", NotificationManager.IMPORTANCE_HIGH).apply {

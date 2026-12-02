@@ -50,3 +50,10 @@ Tek sayfa:
 - `app/src/main/java/com/mactahmin/app/core/` Android'den bağımsız model ve veri ayrıştırma
 - `app/src/main/java/com/mactahmin/app/data/` veri indirme ve önbellek
 - `app/src/main/java/com/mactahmin/app/ui/` Jetpack Compose ekranları
+
+## Bildirim sesleri
+
+- `app/src/main/res/raw/bitis_dudugu.ogg`: maç sonu düdüğü. Kaynak: Wikimedia Commons,
+  "218318 splicesound referee-whistle-blow-gymnasium.wav" (CC0, splicesound / Freesound),
+  tek üfleme kısa-kısa-uzun düdük olarak düzenlendi.
+- `app/src/main/res/raw/gol_sevinci.ogg`: gol sevinci.
