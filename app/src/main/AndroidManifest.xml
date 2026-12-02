@@ -20,11 +20,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- e-posta onay bağlantısı uygulamayı açar: mactahmin://onay#access_token=... -->
+            <!-- e-posta onay bağlantısı uygulamayı açar: santralive://onay#access_token=... (eski adres mactahmin:// da çalışır) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="santralive" android:host="onay" />
                 <data android:scheme="mactahmin" android:host="onay" />
             </intent-filter>
         </activity>

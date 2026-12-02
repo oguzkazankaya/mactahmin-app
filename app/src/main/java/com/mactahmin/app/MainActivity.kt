@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
     /** E-posta onay bağlantısından gelindiyse oturumu açar. */
     private fun handleLink(intent: Intent?) {
         val uri = intent?.data ?: return
-        if (uri.scheme != "mactahmin") return
+        if (uri.scheme != "santralive" && uri.scheme != "mactahmin") return
         lifecycleScope.launch { com.mactahmin.app.data.Forum.handleLink(uri) }
     }
 }

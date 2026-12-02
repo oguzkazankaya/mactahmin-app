@@ -59,7 +59,7 @@ class Updater(private val context: Context) {
     suspend fun download(info: UpdateInfo, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, "MacTahmin-${info.versionCode}.apk")
+        val file = File(dir, "SantraLive-${info.versionCode}.apk")
         val c = URL(info.apkUrl).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000

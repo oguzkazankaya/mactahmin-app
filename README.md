@@ -2,14 +2,14 @@
 
 Tam adı: **Santra Canlı Sonuçlar ve Öngörü**. Uygulamada şimdilik kısa ad (Santra) kullanılıyor.
 
-Süper Lig, Premier League, La Liga, Bundesliga, Serie A, Ligue 1 ve Avrupa kupaları için maç tahmin uygulaması.
+Süper Lig, Premier League, La Liga, Bundesliga, Serie A, Ligue 1 ve Avrupa kupaları için canlı sonuç ve maç tahmin uygulaması (Santra Live).
 Veriler [mactahmin-data](https://github.com/oguzkazankaya/mactahmin-data) deposundan okunur.
 
 ## Telefona kurulum
 
 Her `push` sonrasında GitHub Actions APK'yı derler ve **Releases** bölümüne ekler.
 Telefondan en son sürümü indirmek için: <https://github.com/oguzkazankaya/mactahmin-app/releases/latest>
-(`MacTahmin.apk` dosyasına dokun, indir ve kur). Yeni sürüm eskisinin üzerine kurulur, veriler silinmez.
+(`SantraLive.apk` dosyasına dokun, indir ve kur). Yeni sürüm eskisinin üzerine kurulur, veriler silinmez.
 
 İlk kurulumdan sonra APK'yı tekrar indirmene gerek yok: uygulama açılışta (ve yenile düğmesine basınca)
 yeni sürüm olup olmadığına bakar, varsa **Güncelle** penceresi çıkar. Pencerede o sürümün yenilikleri

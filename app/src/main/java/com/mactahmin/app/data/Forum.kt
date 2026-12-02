@@ -177,7 +177,7 @@ object Forum {
     var notice by mutableStateOf<String?>(null)
 
     /**
-     * Onay bağlantısının yönlendirdiği adres: mactahmin://onay#access_token=...&refresh_token=...
+     * Onay bağlantısının yönlendirdiği adres: santralive://onay#access_token=...&refresh_token=...
      * (hata varsa #error_description=...). Oturum açılır ve kullanıcı adı alınır.
      */
     suspend fun handleLink(uri: android.net.Uri) {

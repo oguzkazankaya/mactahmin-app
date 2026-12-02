@@ -66,8 +66,8 @@ jobs:
           PREV=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
           if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then RANGE="$PREV..HEAD"; else RANGE="-1"; fi
           NOTES=$(git log $RANGE --no-merges --pretty='%B' | grep -v -E '^(Co-Authored-By|Claude-Session):' | sed '/^[[:space:]]*$/N;/^\n$/D')
-          cp app/build/outputs/apk/release/app-release.apk MacTahmin.apk
-          gh release create "v$VERSION" MacTahmin.apk \
+          cp app/build/outputs/apk/release/app-release.apk SantraLive.apk
+          gh release create "v$VERSION" SantraLive.apk \
             --target "${{ github.sha }}" \
             --title "Santra Live $VERSION" \
             --notes "$NOTES"
