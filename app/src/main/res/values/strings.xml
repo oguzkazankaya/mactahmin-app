@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Santra</string>
+    <string name="app_name">Santra Live</string>
     <!-- tam ad; şimdilik her yerde kısa ad (app_name) kullanılıyor -->
     <string name="app_full_name">Santra Canlı Sonuçlar ve Öngörü</string>
 </resources>

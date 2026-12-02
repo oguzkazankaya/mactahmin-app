@@ -1,4 +1,4 @@
-# Santra (Android)
+# Santra Live (Android)
 
 Tam adı: **Santra Canlı Sonuçlar ve Öngörü**. Uygulamada şimdilik kısa ad (Santra) kullanılıyor.
 

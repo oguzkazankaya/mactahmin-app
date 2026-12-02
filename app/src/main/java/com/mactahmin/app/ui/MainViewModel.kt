@@ -315,7 +315,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (downloadProgress != null) return
         val app = getApplication<Application>()
         if (!updater.canInstall()) {
-            message = "Santra'ya \"bilinmeyen uygulamaları yükle\" izni ver, sonra tekrar Güncelle'ye bas"
+            message = "Santra Live'a \"bilinmeyen uygulamaları yükle\" izni ver, sonra tekrar Güncelle'ye bas"
             runCatching { app.startActivity(updater.permissionIntent()) }
             return
         }

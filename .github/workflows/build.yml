@@ -64,5 +64,5 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk MacTahmin.apk
           gh release create "v$VERSION" MacTahmin.apk \
             --target "${{ github.sha }}" \
-            --title "Santra $VERSION" \
+            --title "Santra Live $VERSION" \
             --notes "$NOTES"

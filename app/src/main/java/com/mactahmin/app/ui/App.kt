@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -105,7 +107,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
+                    if (page == null) {
+                        // ana sayfa: logo + ad
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppBarLogo()
+                            Spacer(Modifier.width(10.dp))
+                            Text(APP_NAME, fontWeight = FontWeight.Bold)
+                        }
+                    } else Text(
                         when (page) {
                             is Page.Detail -> "Maç Analizi"
                             is Page.Table -> page.comp.title
@@ -113,7 +122,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.Changelog -> "Sürüm Geçmişi"
                             is Page.Auth -> "Üyelik"
                             is Page.Info -> "Maç Bilgisi"
-                            null -> "Santra"
+                            null -> APP_NAME
                         }
                     )
                 },

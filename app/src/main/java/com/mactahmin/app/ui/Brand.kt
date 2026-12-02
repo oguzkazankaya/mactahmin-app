@@ -53,6 +53,9 @@ import coil.compose.AsyncImage
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** Uygulamanın görünen adı */
+const val APP_NAME = "Santra Live"
+
 private val BRAND_GREEN = Color(0xFF13804A)
 private val BRAND_DARK = Color(0xFF0B4D2C)
 private val RING = Color(0xFFB7F0CB)
@@ -143,6 +146,20 @@ fun LogoMark(size: Dp, ring: Float = 1f, spin: Float = 0f, ballScale: Float = 1f
     }
 }
 
+/** Üst çubuktaki küçük logo: yeşil daire içinde top, yörünge ve orta saha çizgisi */
+@Composable
+fun AppBarLogo(size: Dp = 34.dp) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK))),
+        contentAlignment = Alignment.Center,
+    ) {
+        LogoMark(size * 0.92f)
+    }
+}
+
 /** Yükleme ekranı: dönen yörüngeli logo (veriler gelene kadar) */
 @Composable
 fun LoadingLogo() {
@@ -156,7 +173,7 @@ fun LoadingLogo() {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             LogoMark(132.dp, ring = 1f, spin = spin, ballScale = pulse)
             Spacer(Modifier.height(18.dp))
-            Text("Santra", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
             Spacer(Modifier.height(6.dp))
             Text("Veriler hazırlanıyor…", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         }
@@ -201,7 +218,7 @@ fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
             LogoMark(150.dp, ring = ring.value, spin = spin.value, ballScale = ball.value)
             Spacer(Modifier.height(20.dp))
             Column(Modifier.alpha(text.value), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Santra", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Spacer(Modifier.height(18.dp))
                 Text(
                     if (readyState.value) " " else "Maçlar hazırlanıyor…",
