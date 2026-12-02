@@ -96,7 +96,7 @@ SANTRA_NAV();
   // ESPN canlı skor (uygulamayla aynı kaynak): maçlar bültendeki ESPN kimliğiyle eşleşir
   var lastLive = 0;
   // canlı skor: önce Santra Live sunucusundaki tablo (Supabase, ESPN'i sunucu tarafında yoklar);
-  // tablo güncel değilse (2 dakikadan eski) doğrudan ESPN denenir
+  // canlı maç satırı güncel değilse (2 dakikadan eski) doğrudan ESPN de denenir
   var SB_URL = 'https://pvthsrzrurautohnwhnn.supabase.co', SB_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
   function setLive(id, stt, name, completed, clock, shortD, hs, as, hl, al, hst, ast, evs) {
     var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
@@ -119,9 +119,11 @@ SANTRA_NAV();
         { headers: { apikey: SB_KEY }, cache: 'no-store' });
       if (!r.ok) return got;
       (await r.json()).forEach(function (x) {
-        if (x.age_s == null || x.age_s > 120) return;
+        // biten maçın skoru değişmez: yaşı önemsiz. Canlı maç 2 dk'dan, başlamamış maç 15 dk'dan eskiyse ESPN de denenir
+        // (ESPN tarayıcıda engellenirse sunucudaki son bilgi yine gösterilir)
         setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo, x.home_stats, x.away_stats, x.events);
-        got[x.espn_id] = 1;
+        var age = x.age_s == null ? 1e9 : x.age_s;
+        if (x.state === 'post' || (x.state === 'in' && age <= 120) || (x.state !== 'in' && x.state !== 'post' && age <= 900)) got[x.espn_id] = 1;
       });
     } catch (e) {}
     return got;
