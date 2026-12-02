@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.CountPrediction
 import com.mactahmin.app.core.Engine
@@ -329,11 +330,10 @@ private fun TeamHead(team: String, rank: Int?, modifier: Modifier, penalty: Bool
         Spacer(Modifier.height(4.dp))
         Text(Names.display(team), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         if (penalty) PenaltyBadge()
-        val info = listOfNotNull(rank?.let { "$it. sırada" }, rating?.let { "Reyting ${it.roundToInt()}" })
-        if (info.isNotEmpty()) {
-            Text(info.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        }
-        Text("maç geçmişi ›", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        // sıra ve reyting alt alta, biraz küçük
+        val small = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp)
+        rank?.let { Text("$it. sırada", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
+        rating?.let { Text("Reyting ${it.roundToInt()}", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
     }
 }
 
