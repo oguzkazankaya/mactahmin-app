@@ -11,7 +11,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar, tahminler ve öneriler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=7f69bc36">
+<link rel="stylesheet" href="/assets/style.css?v=a6b75103">
 </head>
 <body>
 <header class="top">
@@ -213,7 +213,8 @@ SANTRA_NAV();
     var out = '';
     if (L.evs && L.evs.length) {
       out += '<div class="note" style="margin:10px 0 4px">Maç olayları</div>' + L.evs.map(function (e) {
-        var txt = '<b>' + esc(e.m || '') + '</b> ' + (EV_ICON[e.k] || '') + ' ' + esc(e.p || '');
+        // oyuncu adı yoksa (ör. teknik ekibe kart) takım adı yazılır
+        var txt = '<b>' + esc(e.m || '') + '</b> ' + (EV_ICON[e.k] || '') + ' ' + esc(e.p || (e.h ? m.home : m.away));
         return '<div style="display:flex;justify-content:' + (e.h ? 'flex-start' : 'flex-end') + ';padding:3px 0;font-size:14px">' + txt + '</div>';
       }).join('');
     }
@@ -239,14 +240,19 @@ SANTRA_NAV();
     out += '<p class="note" style="margin:6px 0">' + esc(m.home) + ': ' + esc(rk(m.homeRank, m.homeElo)) + ' &nbsp;|&nbsp; ' + esc(m.away) + ': ' + esc(rk(m.awayRank, m.awayElo)) + '</p>';
     if (!m.predictable || !p) return out + '</div>';
     if (liveBlock(m)) out += '<div class="note" style="margin:14px 0 0">Maç öncesi tahmin</div>';
-    out += '<div class="grid" style="grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0">' +
-      [['1', p.h], ['X', p.d], ['2', p.a], ['2,5 Üst', p.over25], ['KG Var', p.btts]].map(function (x) {
+    // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
+    var tot = (p.h + p.d + p.a) || 1;
+    out += '<div class="pbar"><i style="width:' + (100 * p.h / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.d / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.a / tot).toFixed(1) + '%"></i></div>' +
+      '<div class="plabels"><b>1 &nbsp;' + esc(pct(p.h)) + '</b><b>X &nbsp;' + esc(pct(p.d)) + '</b><b>2 &nbsp;' + esc(pct(p.a)) + '</b></div>';
+    out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' +
+      [['1,5 Üst', p.over15], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
         // kart, olasılık kadar alttan dolar
         var v = Math.max(0, Math.min(100, x[1]));
         return '<div class="card pcard" style="--fill:' + v.toFixed(1) + '%"><div class="note">' + x[0] + '</div><b>' + esc(pct(x[1])) + '</b></div>';
       }).join('') + '</div>';
     if (m.recs.length) {
-      out += '<div class="note" style="margin:8px 0 4px">' + (m.played ? 'Maç öncesi öneriler' : 'Öneriler (10.000 simülasyon)') + '</div>';
+      var Lr = m.espnId && live[m.espnId], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
+      out += '<div class="note" style="margin:8px 0 4px">' + (ended || running ? 'Maç öncesi öneriler' : 'Öneriler (10.000 simülasyon)') + '</div>';
       out += m.recs.map(function (r, i) {
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? ' <span style="color:var(--accent)">✓</span>' : r.hit === false ? ' <span style="color:var(--red)">✗</span>' : '';

@@ -90,7 +90,7 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?): Map<String,
             "h" to pct(p.home), "d" to pct(p.draw), "a" to pct(p.away),
             "score" to "${ls.home}-${ls.away}",
             "xgH" to r2(p.lambdaHome), "xgA" to r2(p.lambdaAway),
-            "over25" to pct(p.over(2.5)), "btts" to pct(p.btts),
+            "over15" to pct(p.over(1.5)), "over25" to pct(p.over(2.5)), "over35" to pct(p.over(3.5)), "btts" to pct(p.btts),
         ),
         "recs" to a.sim.recs.map { r ->
             linkedMapOf(

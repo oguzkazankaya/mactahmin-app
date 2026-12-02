@@ -268,3 +268,10 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 @media (max-width: 480px) { .card.pcard { padding: 8px 2px; } .card.pcard b { font-size: 14px; } }
 /* ince sayfa başlığı (bülten) */
 
+
+/* maç öncesi tahmin: 1-X-2 çubuğu (uygulamadaki gibi) */
+.pbar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; margin: 10px 0 4px; }
+.pbar i { display: block; height: 100%; }
+.pbar i:nth-child(1) { background: var(--g1); } .pbar i:nth-child(2) { background: var(--line); } .pbar i:nth-child(3) { background: #2F6378; }
+.plabels { display: flex; justify-content: space-between; font-size: 14px; }
+.plabels b:nth-child(2) { text-align: center; }
