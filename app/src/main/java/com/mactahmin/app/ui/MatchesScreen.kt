@@ -455,6 +455,8 @@ fun MatchRow(
                 }
                 if (isLive && penalty == false) PenaltyBadge()
             }
+            // soldaki saat sütununun karşılığı: skor satırın tam ortasında kalır
+            Spacer(Modifier.width(timeW))
         }
         a.stageLabel?.takeIf { showStage }?.let {
             Text(
