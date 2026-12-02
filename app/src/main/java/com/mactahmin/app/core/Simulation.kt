@@ -152,14 +152,20 @@ object Simulator {
         ev += Event("MS & KG", "MS X & KG Yok", gk, 0.10, { x, y -> x == 0 && y == 0 })
         ev += Event("MS & KG", "MS 2 & KG Var", gk, 0.10, { x, y -> x < y && x > 0 })
         ev += Event("MS & KG", "MS 2 & KG Yok", gk, 0.10, { x, y -> x < y && x == 0 })
-        ev += Event("Kombine", "MS 1 & 1,5 Üst", gk, 0.10, { x, y -> x > y && x + y > 1.5 })
-        ev += Event("Kombine", "MS 2 & 1,5 Üst", gk, 0.10, { x, y -> x < y && x + y > 1.5 })
-        ev += Event("Kombine", "1X & 3,5 Alt", gk, 0.10, { x, y -> x >= y && x + y < 3.5 })
-        ev += Event("Kombine", "X2 & 3,5 Alt", gk, 0.10, { x, y -> x <= y && x + y < 3.5 })
-        ev += Event("Kombine", "1X & 1,5 Üst", gk, 0.10, { x, y -> x >= y && x + y > 1.5 })
-        ev += Event("Kombine", "X2 & 1,5 Üst", gk, 0.10, { x, y -> x <= y && x + y > 1.5 })
+        // Kombine: bahis sitelerinde bulunan "Maç sonucu & Alt/Üst" ve "KG & 2,5 Alt/Üst" seçenekleri
+        for (l in listOf(1.5, 2.5)) {
+            val lt = formatLine(l)
+            ev += Event("Kombine", "MS 1 & $lt Üst", gk, 0.10, { x, y -> x > y && x + y > l })
+            ev += Event("Kombine", "MS 1 & $lt Alt", gk, 0.10, { x, y -> x > y && x + y < l })
+            ev += Event("Kombine", "MS X & $lt Üst", gk, 0.10, { x, y -> x == y && x + y > l })
+            ev += Event("Kombine", "MS X & $lt Alt", gk, 0.10, { x, y -> x == y && x + y < l })
+            ev += Event("Kombine", "MS 2 & $lt Üst", gk, 0.10, { x, y -> x < y && x + y > l })
+            ev += Event("Kombine", "MS 2 & $lt Alt", gk, 0.10, { x, y -> x < y && x + y < l })
+        }
         ev += Event("Kombine", "KG Var & 2,5 Üst", gk, 0.10, { x, y -> x > 0 && y > 0 && x + y > 2.5 })
-        ev += Event("Kombine", "KG Yok & 3,5 Alt", gk, 0.10, { x, y -> (x == 0 || y == 0) && x + y < 3.5 })
+        ev += Event("Kombine", "KG Var & 2,5 Alt", gk, 0.10, { x, y -> x > 0 && y > 0 && x + y < 2.5 })
+        ev += Event("Kombine", "KG Yok & 2,5 Üst", gk, 0.10, { x, y -> (x == 0 || y == 0) && x + y > 2.5 })
+        ev += Event("Kombine", "KG Yok & 2,5 Alt", gk, 0.10, { x, y -> (x == 0 || y == 0) && x + y < 2.5 })
         if (corners != null) {
             for (i in 0..8) {
                 val l = 5.5 + i
