@@ -97,6 +97,22 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
     show('err');
     return;
   }
+  // silme e-postasındaki "Silmekten vazgeç" bağlantısı (giriş gerekmez)
+  if (p.type === 'cancel_delete' && p.token) {
+    show('del');
+    var t0 = document.getElementById('del-title'), x0 = document.getElementById('del-text');
+    t0.textContent = 'İptal ediliyor…';
+    fetch(SUPABASE_URL + '/rest/v1/rpc/cancel_account_deletion_by_token', {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tok: p.token })
+    }).then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (res.ok && res.j === true) { t0.textContent = '✓ Hesap silme iptal edildi'; x0.textContent = 'Hesabın silinmeyecek. Santra Live\'ı kullanmaya devam edebilirsin.'; }
+        else { t0.textContent = 'Bağlantı geçerli değil'; x0.textContent = 'Silme işlemi zaten iptal edilmiş ya da hesap silinmiş olabilir. Hesabım sayfasından durumunu görebilirsin.'; }
+      }).catch(function () { t0.textContent = 'Bağlantı kurulamadı'; x0.textContent = 'İnternetini kontrol edip bağlantıya tekrar dokun.'; });
+    return;
+  }
   if (!p.access_token || !p.refresh_token) { show('none'); return; }
 
   // hesap silme onayı (e-postadaki tek kullanımlık giriş bağlantısı): hesap 7 gün sonra silinmek üzere planlanır
