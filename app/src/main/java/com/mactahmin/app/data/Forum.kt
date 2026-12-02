@@ -230,13 +230,46 @@ object Forum {
     }
 
     /** Hata bildirimi (üye olmadan da gönderilebilir) */
-    suspend fun reportBug(body: String, contact: String?, appVersion: String, device: String) {
+    suspend fun reportBug(body: String, contact: String?, appVersion: String, device: String, photos: List<ByteArray> = emptyList()) {
         val t = body.trim()
         if (t.length < 5) throw ForumException("Lütfen sorunu biraz daha ayrıntılı yaz")
+        val bearer = tokenOrNull()
+        // fotoğraflar (en fazla 3, JPEG) gizli depoya yüklenir; yalnızca yönetici görür
+        val day = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+        val paths = photos.take(3).map { bytes ->
+            val path = "$day/${java.util.UUID.randomUUID()}.jpg"
+            upload("/storage/v1/object/hata-ekleri/$path", bytes, "image/jpeg", bearer)
+            path
+        }
         val js = JSONObject().put("body", t.take(3000)).put("source", "app")
             .put("app_version", appVersion.take(40)).put("device", device.take(120))
+            .put("attachments", JSONArray(paths))
         contact?.trim()?.takeIf { it.isNotEmpty() }?.let { js.put("contact", it.take(200)) }
-        call("POST", "/rest/v1/bug_reports", js.toString(), tokenOrNull(), prefer = "return=minimal")
+        call("POST", "/rest/v1/bug_reports", js.toString(), bearer, prefer = "return=minimal")
+    }
+
+    private suspend fun upload(path: String, bytes: ByteArray, type: String, bearer: String?) = withContext(Dispatchers.IO) {
+        val c = URL(SUPABASE_URL + path).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 15_000
+            c.readTimeout = 60_000
+            c.doOutput = true
+            c.setRequestProperty("apikey", SUPABASE_ANON_KEY)
+            if (bearer != null) c.setRequestProperty("Authorization", "Bearer $bearer")
+            c.setRequestProperty("Content-Type", type)
+            c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
+            val code = c.responseCode
+            if (code !in 200..299) {
+                val text = c.errorStream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+                throw ForumException(if (code == 413 || "size" in text.lowercase()) "Fotoğraf çok büyük" else "Fotoğraf yüklenemedi ($code)", code)
+            }
+        } catch (e: IOException) {
+            throw ForumException("Fotoğraf yüklenemedi, internetini kontrol et")
+        } finally {
+            c.disconnect()
+        }
     }
 
     /** Giriş yapan üye yönetici mi (yönetim paneli bağlantısı için) */

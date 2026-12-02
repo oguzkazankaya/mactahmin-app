@@ -51,6 +51,8 @@ SANTRA_NAV();
   <form id="f-bug" class="form" style="max-width:none">
     <label>Sorun<textarea id="b-body" maxlength="3000" required minlength="5"></textarea></label>
     <label>E-posta (isteğe bağlı, dönüş için)<input id="b-contact" type="email" maxlength="200"></label>
+    <label>Fotoğraf (isteğe bağlı, en fazla 3 — ekran görüntüsü gibi)<input id="b-files" type="file" accept="image/*" multiple></label>
+    <div id="b-thumbs" class="row"></div>
     <div class="row"><button class="btn green" type="submit">Gönder</button></div>
   </form>
 </div>
@@ -72,16 +74,58 @@ SANTRA_NAV();
 (function () {
   var S = SANTRA, el = S.el;
   S.client.auth.getSession().then(function (r) { var s = r.data.session; if (s && !el('b-contact').value) el('b-contact').value = s.user.email; });
+  // fotoğraflar tarayıcıda küçültülür (en uzun kenar 1600 px, JPEG)
+  var photos = [];
+  function shrink(file) {
+    return new Promise(function (ok, bad) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? ok(b) : bad(new Error('blob')); }, 'image/jpeg', 0.82);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
+      img.src = url;
+    });
+  }
+  function thumbs() {
+    var box = el('b-thumbs'); box.innerHTML = '';
+    photos.forEach(function (b, i) {
+      var w = document.createElement('div'); w.style.cssText = 'position:relative;width:72px;height:72px';
+      var im = document.createElement('img'); im.src = URL.createObjectURL(b); im.style.cssText = 'width:72px;height:72px;object-fit:cover;border-radius:10px';
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕';
+      x.style.cssText = 'position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:#000a;color:#fff;cursor:pointer';
+      x.onclick = function () { photos.splice(i, 1); thumbs(); };
+      w.appendChild(im); w.appendChild(x); box.appendChild(w);
+    });
+  }
+  el('b-files').onchange = async function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    for (var i = 0; i < files.length && photos.length < 3; i++) {
+      try { photos.push(await shrink(files[i])); } catch (e) {}
+    }
+    this.value = ''; thumbs();
+  };
   el('f-bug').onsubmit = async function (e) {
     e.preventDefault();
-    var m = el('msg'), body = el('b-body').value.trim();
+    var m = el('msg'), body = el('b-body').value.trim(), btn = this.querySelector('button[type=submit]');
     if (body.length < 5) { m.textContent = 'Lütfen sorunu biraz daha ayrıntılı yaz.'; m.className = 'msg err'; return; }
-    this.querySelector('button').disabled = true;
-    var r = await S.client.from('bug_reports').insert({ body: body, contact: el('b-contact').value.trim() || null, source: 'web', device: navigator.userAgent.slice(0, 120) });
-    this.querySelector('button').disabled = false;
+    btn.disabled = true; btn.textContent = 'Gönderiliyor…';
+    var day = new Date().toISOString().slice(0, 10).replace(/-/g, ''), paths = [];
+    for (var i = 0; i < photos.length; i++) {
+      var path = day + '/' + crypto.randomUUID() + '.jpg';
+      var up = await S.client.storage.from('hata-ekleri').upload(path, photos[i], { contentType: 'image/jpeg' });
+      if (up.error) { btn.disabled = false; btn.textContent = 'Gönder'; m.textContent = 'Fotoğraf yüklenemedi: ' + S.tr(up.error); m.className = 'msg err'; return; }
+      paths.push(path);
+    }
+    var r = await S.client.from('bug_reports').insert({ body: body, contact: el('b-contact').value.trim() || null, source: 'web', device: navigator.userAgent.slice(0, 120), attachments: paths });
+    btn.disabled = false; btn.textContent = 'Gönder';
     if (r.error) { m.textContent = S.tr(r.error); m.className = 'msg err'; return; }
-    this.reset(); m.textContent = 'Bildirimin alındı, teşekkürler!'; m.className = 'msg ok';
+    this.reset(); photos = []; thumbs(); m.textContent = 'Bildirimin alındı, teşekkürler!'; m.className = 'msg ok';
   };
+
 })();
 </script>
 </body>

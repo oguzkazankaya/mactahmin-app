@@ -55,6 +55,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -791,6 +793,21 @@ fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // seçilen fotoğraflar: küçültülmüş JPEG ve önizleme
+    var photos by remember { mutableStateOf(listOf<Pair<ByteArray, androidx.compose.ui.graphics.ImageBitmap>>()) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(3),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                uris.mapNotNull { u -> runCatching { shrinkPhoto(ctx, u) }.getOrNull() }
+            }
+            if (added.size < uris.size) error = "Bazı fotoğraflar açılamadı"
+            photos = (photos + added).take(3)
+        }
+    }
     AlertDialog(
         onDismissRequest = { if (!sending) onDismiss() },
         title = { Text("Hata bildir") },
@@ -817,6 +834,41 @@ fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // fotoğraflar (ekran görüntüsü vb.)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    photos.forEachIndexed { i, (_, bmp) ->
+                        Box {
+                            androidx.compose.foundation.Image(
+                                bmp,
+                                contentDescription = "Eklenen fotoğraf ${i + 1}",
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
+                            )
+                            Surface(
+                                onClick = { photos = photos.filterIndexed { j, _ -> j != i } },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.inverseSurface,
+                                modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(20.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("✕", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.inverseOnSurface)
+                                }
+                            }
+                        }
+                    }
+                    if (photos.size < 3) {
+                        androidx.compose.material3.OutlinedButton(
+                            enabled = !sending,
+                            onClick = {
+                                picker.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(
+                                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                    ),
+                                )
+                            },
+                        ) { Text(if (photos.isEmpty()) "Fotoğraf ekle (en fazla 3)" else "+ Fotoğraf") }
+                    }
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
@@ -829,7 +881,7 @@ fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
                     scope.launch {
                         try {
                             val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}"
-                            Forum.reportBug(body, contact, com.mactahmin.app.BuildConfig.VERSION_NAME, device)
+                            Forum.reportBug(body, contact, com.mactahmin.app.BuildConfig.VERSION_NAME, device, photos.map { it.first })
                             onSent()
                         } catch (e: ForumException) {
                             error = e.message
@@ -866,4 +918,32 @@ private fun DeleteCountdown(end: java.time.OffsetDateTime) {
         color = MaterialTheme.colorScheme.onErrorContainer,
         modifier = Modifier.padding(top = 6.dp),
     )
+}
+
+/** Fotoğrafı en uzun kenarı 1600 px olacak şekilde küçültüp JPEG'e çevirir (yön bilgisi korunur) */
+private fun shrinkPhoto(ctx: android.content.Context, uri: android.net.Uri): Pair<ByteArray, androidx.compose.ui.graphics.ImageBitmap> {
+    val max = 1600
+    val bmp: android.graphics.Bitmap = if (android.os.Build.VERSION.SDK_INT >= 28) {
+        val src = android.graphics.ImageDecoder.createSource(ctx.contentResolver, uri)
+        android.graphics.ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+            val w = info.size.width
+            val h = info.size.height
+            val scale = minOf(1f, max.toFloat() / maxOf(w, h))
+            dec.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
+            dec.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    } else {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= max) sample *= 2
+        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        val raw = ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+            ?: throw java.io.IOException("açılamadı")
+        val scale = minOf(1f, max.toFloat() / maxOf(raw.width, raw.height))
+        if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(raw, (raw.width * scale).toInt(), (raw.height * scale).toInt(), true) else raw
+    }
+    val out = java.io.ByteArrayOutputStream()
+    bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
+    return out.toByteArray() to bmp.asImageBitmap()
 }

@@ -112,7 +112,12 @@ SANTRA_NAV();
     },
     status: function (id, v) { return run(sb.from('bug_reports').update({ status: v }).eq('id', id), 'Durum güncellendi.'); },
     note: function (id, v) { return run(sb.from('bug_reports').update({ admin_note: v || null }).eq('id', id), 'Not kaydedildi.'); },
-    delb: function (id) { if (!confirm('Bildirim silinsin mi?')) return; return run(sb.from('bug_reports').delete().eq('id', id), 'Bildirim silindi.'); }
+    delb: async function (id) {
+      if (!confirm('Bildirim (ve fotoğrafları) silinsin mi?')) return;
+      var r = await sb.from('bug_reports').select('attachments').eq('id', id).single();
+      if (r.data && r.data.attachments && r.data.attachments.length) await sb.storage.from('hata-ekleri').remove(r.data.attachments);
+      return run(sb.from('bug_reports').delete().eq('id', id), 'Bildirim silindi.');
+    }
   };
   window.ADM = acts;
   function b(label, call, cls) { return '<button class="btn small ' + (cls || 'ghost') + '" type="button" onclick="' + call + '">' + label + '</button>'; }
@@ -134,13 +139,34 @@ SANTRA_NAV();
     } else if (tab === 'bugs') {
       var r2 = await sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(300);
       if (r2.error) return msg(S.tr(r2.error));
+      // kapatılalı 7 günü geçen bildirimlerin fotoğrafları silinir (yer kaplamasın)
+      var old = r2.data.filter(function (x) { return x.closed_at && (x.attachments || []).length && Date.now() - new Date(x.closed_at).getTime() > 7 * 864e5; });
+      for (var oi = 0; oi < old.length; oi++) {
+        var rm = await sb.storage.from('hata-ekleri').remove(old[oi].attachments);
+        if (!rm.error) { await sb.from('bug_reports').update({ attachments: [] }).eq('id', old[oi].id); old[oi].attachments = []; }
+      }
       el('c-bugs').textContent = r2.data.filter(function (x) { return x.status === 'yeni'; }).length || '';
+      // eklerin geçici (1 saatlik) bağlantıları
+      var allPaths = [];
+      r2.data.forEach(function (x) { (x.attachments || []).forEach(function (pth) { allPaths.push(pth); }); });
+      var signed = {};
+      if (allPaths.length) {
+        var sg = await sb.storage.from('hata-ekleri').createSignedUrls(allPaths, 3600);
+        (sg.data || []).forEach(function (o) { if (o.signedUrl) signed[o.path] = o.signedUrl; });
+      }
+      function pics(x) {
+        return (x.attachments || []).map(function (pth) {
+          var u = signed[pth];
+          return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="ek" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin:6px 6px 0 0"></a>' : '<span class="note">(görsel silindi)</span> ';
+        }).join('');
+      }
       if (!r2.data.length) html = '<p class="note">Hata bildirimi yok.</p>';
       else html = '<table class="adm"><tr><th>Bildirim</th><th>Gönderen</th><th>Durum / not</th><th></th></tr>' + r2.data.map(function (x) {
         var opts = ['yeni', 'inceleniyor', 'çözüldü', 'kapandı'].map(function (s) { return '<option' + (s === x.status ? ' selected' : '') + '>' + s + '</option>'; }).join('');
-        return '<tr><td style="min-width:240px">' + esc(when(x.created_at)) + '<br>' + esc(x.body).replace(/\n/g, '<br>') + '</td>' +
+        return '<tr><td style="min-width:240px">' + esc(when(x.created_at)) + '<br>' + esc(x.body).replace(/\n/g, '<br>') + (x.attachments && x.attachments.length ? '<div>' + pics(x) + '</div>' : '') + '</td>' +
           '<td>' + esc(x.contact || '—') + '<br><span class="note">' + esc(x.source) + (x.app_version ? ' · v' + esc(x.app_version) : '') + '<br>' + esc(x.device || '') + '</span></td>' +
           '<td class="form" style="min-width:180px"><select onchange="ADM.status(' + x.id + ',this.value)">' + opts + '</select>' +
+          (x.closed_at && (x.attachments || []).length ? '<span class="note">Fotoğraflar ' + esc(when(new Date(new Date(x.closed_at).getTime() + 7 * 864e5).toISOString())) + ' sonrasında silinir</span>' : '') +
           '<textarea placeholder="Not" onchange="ADM.note(' + x.id + ',this.value)" style="min-height:60px">' + esc(x.admin_note || '') + '</textarea></td>' +
           '<td>' + b('Sil', 'ADM.delb(' + x.id + ')', 'danger') + '</td></tr>';
       }).join('') + '</table>';
