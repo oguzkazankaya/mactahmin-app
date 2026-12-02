@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -71,7 +72,7 @@ sealed interface Page {
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MacTahminApp(vm: MainViewModel = viewModel()) {
     val stack = remember { mutableStateListOf<Page>() }
@@ -233,6 +234,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             Modifier
                 .fillMaxSize()
                 .padding(pad)
+                // üst/alt çubuk boşluğu klavye boşluğundan düşülsün (yazma kutusu klavyenin hemen üstünde kalsın)
+                .consumeWindowInsets(pad)
         ) {
             when (val st = vm.state) {
                 is UiState.Loading -> LoadingLogo()
