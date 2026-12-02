@@ -134,10 +134,41 @@ class LiveService {
                     clock = clock,
                     events = list,
                     stats = stats,
+                    espnId = ev.optString("id").takeIf { it.isNotBlank() },
+                    espnHome = home.optJSONObject("team")?.optString("displayName"),
+                    espnAway = away.optJSONObject("team")?.optString("displayName"),
                 ),
             )
         }
         return out
+    }
+
+    /**
+     * Maç anlatımını çekip bekleyen penaltıyı döner (true ev sahibi, false deplasman, null yok).
+     * Hata olursa null.
+     */
+    suspend fun pendingPenalty(comp: Competition, live: LiveScore): Boolean? = withContext(Dispatchers.IO) {
+        val slug = slugs[comp] ?: return@withContext null
+        val id = live.espnId ?: return@withContext null
+        val home = live.espnHome ?: return@withContext null
+        val away = live.espnAway ?: return@withContext null
+        runCatching {
+            val c = URL("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/summary?event=$id").openConnection() as HttpURLConnection
+            val text = try {
+                c.connectTimeout = 10_000
+                c.readTimeout = 20_000
+                c.useCaches = false
+                c.setRequestProperty("Cache-Control", "no-cache")
+                if (c.responseCode != 200) return@runCatching null
+                c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            } finally {
+                c.disconnect()
+            }
+            val arr = JSONObject(text).optJSONArray("commentary") ?: return@runCatching null
+            val items = (0 until arr.length()).map { arr.getJSONObject(it) }
+                .sortedBy { it.optInt("sequence", 0) }
+            com.mactahmin.app.core.PenaltyWatch.pending(items.map { it.optString("text") }, home, away)
+        }.getOrNull()
     }
 
     private fun parseInstant(s: String): Instant? =

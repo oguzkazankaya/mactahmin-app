@@ -93,6 +93,8 @@ fun MatchesScreen(
     goals: Map<String, GoalEvent>,
     onTable: (Competition) -> Unit,
     liveRecs: Map<String, SimResult> = emptyMap(),
+    cards: Map<String, CardFlash> = emptyMap(),
+    penalties: Map<String, Boolean> = emptyMap(),
 ) {
     val scope = rememberCoroutineScope()
     val changeDay: (LocalDate) -> Unit = { d ->
@@ -156,6 +158,8 @@ fun MatchesScreen(
                             live = live,
                             goals = goals,
                             liveRecs = liveRecs,
+                            cards = cards,
+                            penalties = penalties,
                             onToggle = { onToggle(comp.code) },
                             onTable = { onTable(comp) },
                             onOpen = onOpen,
@@ -266,6 +270,8 @@ private fun LeagueSection(
     live: Map<String, LiveScore>,
     goals: Map<String, GoalEvent>,
     liveRecs: Map<String, SimResult>,
+    cards: Map<String, CardFlash>,
+    penalties: Map<String, Boolean>,
     onToggle: () -> Unit,
     onTable: () -> Unit,
     onOpen: (Analysis) -> Unit,
@@ -305,7 +311,7 @@ private fun LeagueSection(
         if (!closed) {
             list.forEachIndexed { i, a ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key]) { onOpen(a) }
+                MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key]) { onOpen(a) }
             }
         }
     }
@@ -314,13 +320,23 @@ private fun LeagueSection(
 private val LIVE_RED = Color(0xFFE53935)
 
 private val GOAL_GLOW = Color(0xFF2E9D5B)
+private val CARD_YELLOW = Color(0xFFFFD000)
+private val CARD_RED = Color(0xFFE53935)
 
 /**
  * Kompakt maç satırı: "Ev - Deplasman" yatay; solda saat / MS / canlı dakika, ortada "-" ya da skor.
  * Altında en güçlü öneri. Canlı maçta gol olunca satır parlar ve golü atan tarafta "GOL!" görünür.
  */
 @Composable
-fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, liveSim: SimResult? = null, onClick: () -> Unit) {
+fun MatchRow(
+    a: Analysis,
+    live: LiveScore?,
+    goal: GoalEvent?,
+    liveSim: SimResult? = null,
+    cardFlash: CardFlash? = null,
+    penalty: Boolean? = null,
+    onClick: () -> Unit,
+) {
     val m = a.match
     val played = m?.played == true
     val isLive = !played && live?.state == "in"
@@ -343,6 +359,21 @@ fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, liveSim: SimResult
         }
     }
     val scoreBlink = rememberGoalBlink(goal)
+    // yeni kart: her kart için satır o kartın renginde yanıp söner
+    val cardAnim = remember { Animatable(0f) }
+    var cardColor by remember { mutableStateOf(CARD_YELLOW) }
+    LaunchedEffect(cardFlash?.at) {
+        val cf = cardFlash
+        if (cf != null && System.currentTimeMillis() - cf.at < 60_000) {
+            for (red in cf.reds) {
+                cardColor = if (red) CARD_RED else CARD_YELLOW
+                repeat(3) {
+                    cardAnim.animateTo(1f, tween(220))
+                    cardAnim.animateTo(0f, tween(380))
+                }
+            }
+        }
+    }
     val homeGoalBadge = badge && goal?.homeScored == true
     val awayGoalBadge = badge && goal?.homeScored == false
 
@@ -350,6 +381,7 @@ fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, liveSim: SimResult
         Modifier
             .fillMaxWidth()
             .background(GOAL_GLOW.copy(alpha = 0.35f * flash.value))
+            .background(cardColor.copy(alpha = 0.45f * cardAnim.value))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
@@ -361,16 +393,19 @@ fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, liveSim: SimResult
                     else -> Text(m?.kickoff?.format(HOUR_MIN).orEmpty(), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (homeGoalBadge) GoalBadge()
-                Text(
-                    Names.display(a.home),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (hs != null && aws != null && hs > aws) FontWeight.Bold else FontWeight.Normal,
-                    textAlign = TextAlign.End,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    if (homeGoalBadge) GoalBadge()
+                    Text(
+                        Names.display(a.home),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (hs != null && aws != null && hs > aws) FontWeight.Bold else FontWeight.Normal,
+                        textAlign = TextAlign.End,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (isLive && penalty == true) PenaltyBadge()
             }
             Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) {
                 if (hs != null && aws != null) {
@@ -385,16 +420,19 @@ fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, liveSim: SimResult
                     Text("-", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    Names.display(a.away),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (hs != null && aws != null && aws > hs) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (awayGoalBadge) GoalBadge()
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        Names.display(a.away),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (hs != null && aws != null && aws > hs) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (awayGoalBadge) GoalBadge()
+                }
+                if (isLive && penalty == false) PenaltyBadge()
             }
         }
         Row(Modifier.padding(start = 44.dp, top = 5.dp), verticalAlignment = Alignment.CenterVertically) {

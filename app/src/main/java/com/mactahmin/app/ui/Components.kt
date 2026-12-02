@@ -18,6 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -154,3 +157,50 @@ fun teamWithRating(name: String, rating: Double?): androidx.compose.ui.text.Anno
             ) { append(" (${rating.roundToInt()})") }
         }
     }
+
+private val WHISTLE_COLOR = Color(0xFFFFC107)
+
+/** Düdük simgesi (standart emoji setinde düdük olmadığı için çizilir) */
+@Composable
+fun WhistleIcon(size: Dp = 16.dp, color: Color = WHISTLE_COLOR) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        // ağızlık
+        drawRoundRect(
+            color = color,
+            topLeft = androidx.compose.ui.geometry.Offset(w * 0.42f, h * 0.30f),
+            size = androidx.compose.ui.geometry.Size(w * 0.56f, h * 0.22f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f),
+        )
+        // gövde
+        drawCircle(color = color, radius = w * 0.30f, center = androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.60f))
+        // delik
+        drawCircle(color = Color(0xFF3A3A3A), radius = w * 0.09f, center = androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.60f))
+        // ip halkası
+        drawCircle(
+            color = color,
+            radius = w * 0.08f,
+            center = androidx.compose.ui.geometry.Offset(w * 0.10f, h * 0.32f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.06f),
+        )
+    }
+}
+
+/** "Penaltı" işareti: düdük + yazı (penaltıyı kullanacak takımın altında) */
+@Composable
+fun PenaltyBadge() {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "pen")
+    val a by t.animateFloat(
+        0.35f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(600),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "pa",
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(a)) {
+        WhistleIcon(15.dp)
+        Text(" Penaltı", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = WHISTLE_COLOR)
+    }
+}

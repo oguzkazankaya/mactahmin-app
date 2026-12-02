@@ -30,7 +30,44 @@ data class LiveScore(
     val events: List<MatchEvent> = emptyList(),
     /** İstatistikler: ad -> (ev, deplasman) */
     val stats: List<Triple<String, String, String>> = emptyList(),
+    /** ESPN maç kimliği (anlatım / penaltı takibi için) */
+    val espnId: String? = null,
+    /** ESPN'deki takım adları (anlatımda takım tanımak için) */
+    val espnHome: String? = null,
+    val espnAway: String? = null,
 )
+
+/**
+ * Maç anlatımından (ESPN commentary) bekleyen penaltıyı bulur.
+ * "Penalty <Takım>. ... draws a foul in the penalty area." penaltının verildiğini gösterir;
+ * sonrasında penaltıyla ilgili başka bir satır (gol, kaçan, kurtarılan, VAR iptali) çıkarsa penaltı bitmiştir.
+ * Dönüş: true = ev sahibi kullanacak, false = deplasman, null = bekleyen penaltı yok.
+ */
+object PenaltyWatch {
+    fun pending(lines: List<String>, home: String, away: String): Boolean? {
+        var pending: Boolean? = null
+        val h = Names.normalize(home)
+        val a = Names.normalize(away)
+        for (raw in lines) {
+            val t = raw.trim().removePrefix("VAR Decision:").trim()
+            val low = Names.normalize(t)
+            if (!low.contains("penalt")) continue
+            if (low.startsWith("penalty conceded")) continue
+            if (low.startsWith("penalty ") && !low.startsWith("penalty -") &&
+                !low.startsWith("penalty saved") && !low.startsWith("penalty missed")
+            ) {
+                val team = low.removePrefix("penalty ").substringBefore(". ").trim().trimEnd('.')
+                when {
+                    team.isNotEmpty() && (h.startsWith(team) || team.startsWith(h)) -> { pending = true; continue }
+                    team.isNotEmpty() && (a.startsWith(team) || team.startsWith(a)) -> { pending = false; continue }
+                }
+            }
+            // penaltıyla ilgili başka bir gelişme: sonuçlandı ya da iptal edildi
+            pending = null
+        }
+        return pending
+    }
+}
 
 /** ESPN skor tablosundaki bir maç. */
 class EspnEvent(

@@ -16,12 +16,18 @@ import com.mactahmin.app.data.LiveService
 import com.mactahmin.app.data.UpdateInfo
 import com.mactahmin.app.data.Updater
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** Canlı maçta yakalanan gol: ne zaman ve hangi taraf attı. */
 data class GoalEvent(val at: Long, val homeScored: Boolean)
+
+/** Canlı maçta yakalanan yeni kartlar: ne zaman ve her kart için kırmızı mı (true) sarı mı (false). */
+data class CardFlash(val at: Long, val reds: List<Boolean>)
 
 sealed interface UiState {
     data object Loading : UiState
@@ -60,6 +66,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var liveRecs by mutableStateOf<Map<String, com.mactahmin.app.core.SimResult>>(emptyMap())
         private set
 
+    /** Canlı maçlarda yeni kartlar (anahtar: Match.key) */
+    var cards by mutableStateOf<Map<String, CardFlash>>(emptyMap())
+        private set
+
+    /** Bekleyen penaltılar: true ev sahibi kullanacak, false deplasman (anahtar: Match.key) */
+    var penalties by mutableStateOf<Map<String, Boolean>>(emptyMap())
+        private set
+    private val lastPenaltyCheck = HashMap<String, Long>()
+
     /** Canlı maçlarda yakalanan son goller (anahtar: Match.key) */
     var goals by mutableStateOf<Map<String, GoalEvent>>(emptyMap())
         private set
@@ -86,6 +101,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, active, engine.knownTeams) }
                 if (res.isNotEmpty()) applyLive(engine, day, res)
             }
+            refreshPenalties(active)
         }
         refreshPast(engine, day, now)
     }
@@ -111,6 +127,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (found.isNotEmpty()) live = live + found
     }
 
+    /** Devam eden maçlarda bekleyen penaltı (maç anlatımından, maç başına 30 saniyede bir; Süper Lig'de anlatım yok). */
+    private suspend fun refreshPenalties(active: List<com.mactahmin.app.core.Match>) {
+        val nowMs = System.currentTimeMillis()
+        val running = active.filter { m ->
+            m.comp != com.mactahmin.app.core.Competition.T1 && live[m.key]?.state == "in" &&
+                nowMs - (lastPenaltyCheck[m.key] ?: 0L) >= 30_000
+        }
+        if (running.isEmpty()) {
+            // biten maçların penaltı işaretini temizle
+            val done = penalties.keys.filter { live[it]?.state != "in" }
+            if (done.isNotEmpty()) penalties = penalties - done.toSet()
+            return
+        }
+        val found = coroutineScope {
+            running.map { m ->
+                async {
+                    lastPenaltyCheck[m.key] = nowMs
+                    m.key to liveService.pendingPenalty(m.comp, live[m.key]!!)
+                }
+            }.awaitAll()
+        }
+        var next = penalties
+        for ((k, side) in found) next = if (side == null) next - k else next + (k to side)
+        next = next.filterKeys { live[it]?.state == "in" }
+        penalties = next
+    }
+
     private suspend fun applyLive(engine: Engine, day: LocalDate, res: Map<String, LiveScore>) {
         // gol yakala: skor bir önceki yoklamaya göre arttıysa
         val nowMs = System.currentTimeMillis()
@@ -124,8 +167,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (nh > oh) newGoals[k] = GoalEvent(nowMs, true)
             else if (na > oa) newGoals[k] = GoalEvent(nowMs, false)
         }
+        // yeni kartlar
+        val newCards = HashMap<String, CardFlash>()
+        for ((k, v) in res) {
+            val old = live[k] ?: continue
+            fun cardsOf(x: LiveScore) = x.events.filter { it.kind == com.mactahmin.app.core.EventKind.YELLOW || it.kind == com.mactahmin.app.core.EventKind.RED }
+            val before = cardsOf(old)
+            val after = cardsOf(v)
+            if (after.size > before.size) {
+                val added = after.filter { e -> before.none { it.minute == e.minute && it.player == e.player && it.kind == e.kind } }
+                    .ifEmpty { after.takeLast(after.size - before.size) }
+                newCards[k] = CardFlash(nowMs, added.map { it.kind == com.mactahmin.app.core.EventKind.RED })
+            }
+        }
         live = live + res
         if (newGoals.isNotEmpty()) goals = goals + newGoals
+        if (newCards.isNotEmpty()) cards = cards + newCards
         // canlı öneriler: devam eden her maç için kalan süre yeniden simüle edilir
         val running = res.filterValues { it.state == "in" }
         if (running.isNotEmpty()) {

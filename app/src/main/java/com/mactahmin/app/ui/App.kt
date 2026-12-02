@@ -191,6 +191,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             loadEvents = { m -> vm.loadEvents(engine, m) },
                             liveSim = vm.liveRecs[page.analysis.key],
                             goal = vm.goals[page.analysis.key],
+                            penalty = vm.penalties[page.analysis.key],
                             onTeam = { team -> stack.add(Page.Team(team)) },
                         )
                         is Page.Table -> StandingsPage(engine, page.comp, vm.live)
@@ -209,6 +210,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             live = vm.live,
                             goals = vm.goals,
                             liveRecs = vm.liveRecs,
+                            cards = vm.cards,
+                            penalties = vm.penalties,
                             onTable = { stack.add(Page.Table(it)) },
                         )
                         }

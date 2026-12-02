@@ -69,6 +69,7 @@ fun DetailScreen(
     loadEvents: suspend (Match) -> LiveScore? = { null },
     liveSim: SimResult? = null,
     goal: GoalEvent? = null,
+    penalty: Boolean? = null,
     onTeam: (String) -> Unit = {},
 ) {
     val live = liveAll[a.key]
@@ -96,7 +97,7 @@ fun DetailScreen(
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, goal, onTeam) }
+        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, goal, penalty, onTeam) }
         ScrollableTabRow(
             selectedTabIndex = pager.currentPage,
             edgePadding = 12.dp,
@@ -308,7 +309,7 @@ private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String?
 }
 
 @Composable
-private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, onTeam: (String) -> Unit) {
+private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boolean?, onTeam: (String) -> Unit) {
     val blink = rememberGoalBlink(goal)
     val p = a.prediction
     val m = a.match
@@ -331,7 +332,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, onTeam: (Str
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamHead(Names.display(a.home), a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) })
+                TeamHead(Names.display(a.home), a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) }, penalty == true && live?.state == "in")
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
                     when {
                         played -> {
@@ -369,7 +370,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, onTeam: (Str
                         }
                     }
                 }
-                TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) })
+                TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) }, penalty == false && live?.state == "in")
             }
             if (played) {
                 a.sim.best?.let { r ->
@@ -405,9 +406,10 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, onTeam: (Str
 }
 
 @Composable
-private fun TeamHead(name: String, rank: Int?, modifier: Modifier) {
+private fun TeamHead(name: String, rank: Int?, modifier: Modifier, penalty: Boolean = false) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        if (penalty) PenaltyBadge()
         if (rank != null) {
             Text("$rank. sırada", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
