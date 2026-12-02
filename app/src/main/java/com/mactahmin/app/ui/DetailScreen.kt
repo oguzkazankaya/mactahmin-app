@@ -122,9 +122,13 @@ fun DetailScreen(a: Analysis) {
                     CompareRow("Savunma (100 = lig ort.)", (100 / hr.defence).roundToInt().toString(), (100 / ar.defence).roundToInt().toString())
                 }
                 if (a.homeRank != null || a.awayRank != null) {
-                    CompareRow("Lig sırası", a.homeRank?.let { "$it." } ?: "-", a.awayRank?.let { "$it." } ?: "-")
+                    CompareRow(
+                        if (a.comp.domestic) "Lig sırası" else "Lig aşaması sırası",
+                        a.homeRank?.let { "$it." } ?: "-",
+                        a.awayRank?.let { "$it." } ?: "-",
+                    )
                 }
-                CompareRow("Elo puanı", a.homeElo.roundToInt().toString(), a.awayElo.roundToInt().toString())
+                CompareRow(a.eloLabel, a.homeElo.roundToInt().toString(), a.awayElo.roundToInt().toString())
             }
         }
 
@@ -154,6 +158,10 @@ private fun Header(a: Analysis) {
                     )
                 }
             }
+            a.stageLabel?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+            }
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TeamHead(Names.display(a.home), a.homeRank, Modifier.weight(1f))
@@ -167,6 +175,15 @@ private fun Header(a: Analysis) {
                     Text("beklenen gol", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f))
+            }
+            a.cupNote?.let {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

@@ -109,6 +109,16 @@ fun MatchCard(a: Analysis, onClick: () -> Unit) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LeagueTag(a.comp)
+                a.stageLabel?.let {
+                    Text(
+                        "  $it",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 Text(a.match?.kickoff?.format(HOUR_MIN).orEmpty(), style = MaterialTheme.typography.labelLarge)
             }
@@ -155,6 +165,9 @@ fun MatchCard(a: Analysis, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            a.cupNote?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+            }
         }
     }
 }

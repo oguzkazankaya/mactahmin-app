@@ -67,12 +67,36 @@ object Parser {
             val hg = r.int("FTHG")
             val ag = r.int("FTAG")
             val played = done && hg != null && ag != null
+            val stage = r["Stage"].orEmpty().trim()
+            val cup = CupInfo(
+                stage = stage,
+                leg = r.int("Leg"),
+                aggHome = r.int("AggHome"),
+                aggAway = r.int("AggAway"),
+                advance = r["Advance"]?.trim()?.firstOrNull()?.takeIf { it == 'H' || it == 'A' },
+                note = r["Note"].orEmpty().trim(),
+            )
             Match(
                 comp = comp, season = season, date = date, time = r["Time"].orEmpty(),
                 home = Names.canonical(home, knownDomestic), away = Names.canonical(away, knownDomestic),
                 homeGoals = if (played) hg else null,
                 awayGoals = if (played) ag else null,
                 stats = if (played) stats(r) else null,
+                neutral = r["Neutral"]?.trim() == "1" || stage == "final",
+                cup = cup,
             )
         }
+
+    /** Lig aşaması resmi puan tablosu (ESPN). */
+    fun euroTable(text: String, knownDomestic: Set<String>): List<EuroTableRow> =
+        Csv.parse(text).mapNotNull { r ->
+            val team = r["Team"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            EuroTableRow(
+                rank = r.int("Rank") ?: return@mapNotNull null,
+                team = Names.canonical(team, knownDomestic),
+                played = r.int("P") ?: 0, won = r.int("W") ?: 0, drawn = r.int("D") ?: 0, lost = r.int("L") ?: 0,
+                goalsFor = r.int("GF") ?: 0, goalsAgainst = r.int("GA") ?: 0, points = r.int("Pts") ?: 0,
+                note = r["Note"].orEmpty(),
+            )
+        }.sortedBy { it.rank }
 }

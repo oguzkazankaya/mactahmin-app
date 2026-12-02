@@ -11,6 +11,8 @@ class DataSet(
     val updated: String?,
     /** Bazı dosyalar indirilemedi ve önbellekten okundu. */
     val offline: Boolean,
+    /** Bu sezonun Avrupa kupası lig aşaması resmi puan tabloları. */
+    val euroTables: Map<Competition, List<EuroTableRow>> = emptyMap(),
 )
 
 /** Bir bahis piyasası için model ve piyasa karşılaştırması. */
@@ -39,6 +41,12 @@ class Analysis(
     val awayRank: Int?,
     val homeElo: Double,
     val awayElo: Double,
+    /** "Lig Elo" ya da "Avrupa Elo" */
+    val eloLabel: String,
+    /** Avrupa maçlarında tur etiketi (ör. "Son 16 · Rövanş") */
+    val stageLabel: String?,
+    /** Avrupa maçlarında ek bilgi (ör. ilk maç skoru, toplam skor) */
+    val cupNote: String?,
     val homeRating: TeamRating?,
     val awayRating: TeamRating?,
     val markets: List<Market>,
@@ -56,7 +64,11 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     private val allDomestic = data.league.values.flatten()
 
-    val elo: EloRatings = EloRatings.build(allDomestic, data.euro)
+    /** Yalnızca lig maçlarından hesaplanan Elo. */
+    val leagueElo: EloRatings = EloRatings.league(allDomestic)
+
+    /** Yalnızca Avrupa kupası maçlarından hesaplanan Elo (lig Elo'sundan tamamen bağımsız). */
+    val euroElo: EloRatings = EloRatings.euro(data.euro)
 
     /** Bütün oynanmış maçlar, en yeniden eskiye. */
     val playedDesc: List<Match> = (allDomestic + data.euro).filter { it.played }.sortedByDescending { it.kickoff }
@@ -67,6 +79,17 @@ class Engine(val data: DataSet, val today: LocalDate) {
     }
 
     private val standingsCache = HashMap<Competition, List<StandingRow>>()
+
+    /** Bu sezonun Avrupa kupası görünümleri. */
+    val cups: Map<Competition, CupView> = Competition.EURO.associateWith { c ->
+        CupView(
+            comp = c,
+            matches = data.euro.filter { it.comp == c && it.season == currentSeason },
+            officialTable = data.euroTables[c].orEmpty(),
+            elo = euroElo,
+            baseGoals = euroBaseGoals,
+        )
+    }
 
     fun standings(comp: Competition): List<StandingRow> = standingsCache.getOrPut(comp) {
         Stats.standings(data.league[comp].orEmpty().filter { it.season == currentSeason })
@@ -103,6 +126,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
         var awayRating: TeamRating? = null
         var homeRank: Int? = null
         var awayRank: Int? = null
+        var stageLabel: String? = null
+        var cupNote: String? = null
         if (comp.domestic) {
             val model = models.getValue(comp)
             prediction = model.predict(home, away)
@@ -114,9 +139,17 @@ class Engine(val data: DataSet, val today: LocalDate) {
             method = "Poisson modeli (son 3 sezon, yakın maçlar daha ağırlıklı" +
                 (if (data.league[comp].orEmpty().any { it.homeXg != null }) ", xG destekli)" else ")")
         } else {
-            val (lh, la) = elo.lambdas(home, away, euroBaseGoals)
+            val (lh, la) = euroElo.lambdas(home, away, euroBaseGoals, match?.neutral ?: false)
             prediction = Prediction.of(lh, la)
-            method = "Elo güç puanı (lig + Avrupa maçları)"
+            method = "Avrupa Elo puanı (yalnızca Avrupa kupası maçları; lig maçları kullanılmaz)"
+            val cup = cups[comp]
+            if (match != null && cup != null) {
+                stageLabel = cup.stageLabel(match)
+                cupNote = cupNote(cup, match)
+                val table = cup.table
+                homeRank = table.firstOrNull { it.team == home }?.rank
+                awayRank = table.firstOrNull { it.team == away }?.rank
+            }
         }
         return Analysis(
             comp = comp, home = home, away = away, match = match,
@@ -124,10 +157,36 @@ class Engine(val data: DataSet, val today: LocalDate) {
             homeForm = Stats.form(home, playedDesc), awayForm = Stats.form(away, playedDesc),
             h2h = Stats.headToHead(home, away, playedDesc),
             homeRank = homeRank, awayRank = awayRank,
-            homeElo = elo[home], awayElo = elo[away],
+            homeElo = if (comp.domestic) leagueElo[home] else euroElo[home],
+            awayElo = if (comp.domestic) leagueElo[away] else euroElo[away],
+            eloLabel = if (comp.domestic) "Lig Elo" else "Avrupa Elo",
+            stageLabel = stageLabel,
+            cupNote = cupNote,
             homeRating = homeRating, awayRating = awayRating,
             markets = markets(prediction, match?.odds),
         )
+    }
+
+    private fun cupNote(cup: CupView, m: Match): String? {
+        val c = m.cup ?: return null
+        if (!Stages.isKnockout(c.stage)) return null
+        val tie = cup.ties.firstOrNull { t -> t.legs.any { it.key == m.key } } ?: return null
+        val sb = StringBuilder()
+        if (c.leg == 2) {
+            val first = tie.legs.firstOrNull { it.key != m.key && it.played }
+            if (first != null) {
+                sb.append("İlk maç: ${Names.display(first.home)} ${first.homeGoals}-${first.awayGoals} ${Names.display(first.away)}")
+            }
+        }
+        if (tie.winner != null) {
+            if (sb.isNotEmpty()) sb.append(" • ")
+            sb.append("Tur atlayan: ${Names.display(tie.winner)}")
+        } else if (tie.probA != null) {
+            if (sb.isNotEmpty()) sb.append(" • ")
+            val pa = Math.round(tie.probA * 100)
+            sb.append("Tur atlama: ${Names.display(tie.teamA)} %$pa – ${Names.display(tie.teamB)} %${100 - pa}")
+        }
+        return sb.toString().ifEmpty { null }
     }
 
     private fun markets(p: Prediction, odds: Odds?): List<Market> {

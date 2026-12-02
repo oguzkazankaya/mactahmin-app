@@ -59,6 +59,10 @@ data class Match(
     val awayXg: Double? = null,
     val stats: MatchStats? = null,
     val odds: Odds? = null,
+    /** Tarafsız saha (ör. final). */
+    val neutral: Boolean = false,
+    /** Avrupa kupası tur bilgisi (lig maçlarında null). */
+    val cup: CupInfo? = null,
 ) {
     val played: Boolean get() = homeGoals != null && awayGoals != null
 
@@ -79,4 +83,57 @@ object Seasons {
         (startYear % 100).toString().padStart(2, '0') + ((startYear + 1) % 100).toString().padStart(2, '0')
     fun current(d: LocalDate) = code(startYear(d))
     fun previous(d: LocalDate) = code(startYear(d) - 1)
+}
+
+/** Avrupa kupası maçının tur bilgisi (ESPN). */
+data class CupInfo(
+    /** league-phase, knockout-round-playoffs, round-of-16, quarterfinals, semifinals, final ... */
+    val stage: String,
+    /** Eleme turunda 1. ya da 2. maç */
+    val leg: Int?,
+    /** Bu maçtan sonraki toplam skor (rövanşlarda) */
+    val aggHome: Int?,
+    val aggAway: Int?,
+    /** Tur atlayan: 'H' ev sahibi, 'A' deplasman */
+    val advance: Char?,
+    val note: String,
+)
+
+object Stages {
+    const val LEAGUE_PHASE = "league-phase"
+
+    private val ORDER = listOf(
+        LEAGUE_PHASE, "knockout-round-playoffs", "round-of-16", "quarterfinals", "semifinals", "final",
+    )
+
+    fun label(stage: String): String = when (stage) {
+        LEAGUE_PHASE -> "Lig Aşaması"
+        "knockout-round-playoffs" -> "Play-off Turu"
+        "round-of-16" -> "Son 16"
+        "quarterfinals" -> "Çeyrek Final"
+        "semifinals" -> "Yarı Final"
+        "final" -> "Final"
+        "" -> "Diğer"
+        else -> stage.replace('-', ' ').replaceFirstChar { it.uppercase() }
+    }
+
+    fun order(stage: String): Int = ORDER.indexOf(stage).let { if (it < 0) 99 else it }
+
+    fun isKnockout(stage: String): Boolean = stage.isNotEmpty() && stage != LEAGUE_PHASE && order(stage) < 99
+}
+
+/** Avrupa kupası lig aşaması resmi puan tablosu satırı. */
+data class EuroTableRow(
+    val rank: Int,
+    val team: String,
+    val played: Int,
+    val won: Int,
+    val drawn: Int,
+    val lost: Int,
+    val goalsFor: Int,
+    val goalsAgainst: Int,
+    val points: Int,
+    val note: String,
+) {
+    val goalDiff get() = goalsFor - goalsAgainst
 }

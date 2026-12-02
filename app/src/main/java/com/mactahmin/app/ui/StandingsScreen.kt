@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.Competition
 import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.Names
@@ -38,7 +39,12 @@ fun StandingsScreen(
     onComp: (Competition) -> Unit,
     mode: Int,
     onMode: (Int) -> Unit,
+    onOpen: (Analysis) -> Unit,
 ) {
+    if (!comp.domestic) {
+        CupScreen(engine, comp, onComp, mode, onMode, onOpen)
+        return
+    }
     val table = remember(engine, comp) { engine.standings(comp) }
     val power = remember(engine, comp) { engine.power(comp) }
     val zebra = MaterialTheme.colorScheme.surfaceContainer
@@ -47,13 +53,7 @@ fun StandingsScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
     ) {
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(Competition.DOMESTIC) { c ->
-                    FilterChip(selected = c == comp, onClick = { onComp(c) }, label = { Text(c.title) })
-                }
-            }
-        }
+        item { CompetitionChips(comp, onComp) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                 FilterChip(selected = mode == 0, onClick = { onMode(0) }, label = { Text("Puan Durumu") })
@@ -127,7 +127,7 @@ fun StandingsScreen(
                     )
                     Cell("${(r.attack * 100).roundToInt()}", 50.dp)
                     Cell("${(100 / r.defence).roundToInt()}", 60.dp)
-                    Cell("${engine.elo[team].roundToInt()}", 44.dp, bold = true)
+                    Cell("${engine.leagueElo[team].roundToInt()}", 44.dp, bold = true)
                 }
             }
             item {
@@ -157,4 +157,13 @@ private fun Cell(text: String, width: Dp = 28.dp, align: TextAlign = TextAlign.E
         textAlign = align,
         fontWeight = if (bold) FontWeight.Bold else null,
     )
+}
+
+@Composable
+fun CompetitionChips(comp: Competition, onComp: (Competition) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(Competition.entries) { c ->
+            FilterChip(selected = c == comp, onClick = { onComp(c) }, label = { Text(c.title) })
+        }
+    }
 }

@@ -166,9 +166,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             1 -> StandingsScreen(
                                 engine = engine,
                                 comp = standingsComp,
-                                onComp = { standingsComp = it },
+                                onComp = {
+                                    if (it != standingsComp) standingsMode = 0
+                                    standingsComp = it
+                                },
                                 mode = standingsMode,
                                 onMode = { standingsMode = it },
+                                onOpen = { detail = it },
                             )
                             else -> PredictScreen(
                                 engine = engine,

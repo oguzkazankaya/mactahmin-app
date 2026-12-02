@@ -24,7 +24,8 @@ import java.time.LocalDate
 class DataRepository(context: Context) {
     private val dir = File(context.filesDir, "data")
 
-    private class Req(val path: String, val volatile: Boolean)
+    /** [maxAgeMs]: önbellekteki kopya bu süreden eskiyse yeniden indirilir (null = hiç eskimez). */
+    private class Req(val path: String, val maxAgeMs: Long?)
     private class Res(val text: String?, val failed: Boolean)
 
     suspend fun load(force: Boolean): DataSet = withContext(Dispatchers.IO) {
@@ -34,10 +35,11 @@ class DataRepository(context: Context) {
         val cur = seasons[0]
 
         val reqs = buildList {
-            for (s in seasons) for (c in Competition.DOMESTIC) add(Req("$s/${c.code}.csv", s == cur))
-            for (s in seasons.take(2)) for (c in Competition.EURO) add(Req("euro/$s/${c.code}.csv", s == cur))
-            add(Req("fixtures.csv", true))
-            add(Req("updated.txt", true))
+            for (s in seasons) for (c in Competition.DOMESTIC) add(Req("$s/${c.code}.csv", if (s == cur) FRESH_MS else null))
+            for (s in seasons) for (c in Competition.EURO) add(Req("euro/$s/${c.code}.csv", if (s == cur) FRESH_MS else DAY_MS))
+            for (c in Competition.EURO) add(Req("euro/$cur/${c.code}_table.csv", FRESH_MS))
+            add(Req("fixtures.csv", FRESH_MS))
+            add(Req("updated.txt", FRESH_MS))
         }
         val results: Map<String, Res> = coroutineScope {
             reqs.map { r -> async { r.path to fetch(r, force) } }.awaitAll().toMap()
@@ -52,8 +54,11 @@ class DataRepository(context: Context) {
         }
         val known = league.values.flatten().flatMap { listOf(it.home, it.away) }.toSet()
         val fixtures = text("fixtures.csv")?.let { Parser.league(it, cur) }.orEmpty()
-        val euro = seasons.take(2).flatMap { s ->
+        val euro = seasons.flatMap { s ->
             Competition.EURO.flatMap { c -> text("euro/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
+        }
+        val tables = Competition.EURO.associateWith { c ->
+            text("euro/$cur/${c.code}_table.csv")?.let { Parser.euroTable(it, known) }.orEmpty()
         }
         DataSet(
             league = league,
@@ -61,13 +66,14 @@ class DataRepository(context: Context) {
             euro = euro,
             updated = text("updated.txt")?.trim(),
             offline = results.values.any { it.failed },
+            euroTables = tables,
         )
     }
 
     private fun fetch(r: Req, force: Boolean): Res {
         val file = File(dir, r.path)
         val age = System.currentTimeMillis() - file.lastModified()
-        val fresh = file.exists() && (!r.volatile || (!force && age < MAX_AGE_MS))
+        val fresh = file.exists() && (r.maxAgeMs == null || (!force && age < r.maxAgeMs))
         if (fresh) return Res(file.readText(), false)
         return try {
             val text = download(BASE + r.path)
@@ -101,6 +107,7 @@ class DataRepository(context: Context) {
 
     companion object {
         const val BASE = "https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/"
-        private const val MAX_AGE_MS = 3L * 60 * 60 * 1000
+        private const val FRESH_MS = 3L * 60 * 60 * 1000
+        private const val DAY_MS = 24L * 60 * 60 * 1000
     }
 }
