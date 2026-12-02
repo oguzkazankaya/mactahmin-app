@@ -172,4 +172,17 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .pill.green { background: color-mix(in srgb, var(--g1) 30%, transparent); }
 .adm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .adm-wrap { overflow-x: auto; }
-.nav a.ghostcta { background: transparent; color: var(--text); border: 1.5px solid var(--g1); }
+
+/* üst çubuk: Giriş yap / Kayıt ol (ya da Hesabım) sayfanın en sağında, menüden ayrık */
+.top .wrap { max-width: none; padding: 0 28px; }
+.auth { display: flex; gap: 8px; align-items: center; margin-left: 40px; padding-left: 24px; border-left: 1px solid var(--line); }
+.auth a { color: var(--text); text-decoration: none; padding: 8px 14px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
+.auth a:hover, .auth a.on { background: var(--surface2); }
+.auth a.cta { background: transparent; border: 1.5px solid var(--g1); font-weight: 700; }
+@media (max-width: 760px) {
+  .top .wrap { padding: 0 14px; gap: 8px; }
+  .auth { margin-left: auto; padding-left: 0; border-left: 0; gap: 4px; }
+  .auth a { padding: 7px 9px; font-size: 14px; }
+  .menu-btn { margin-left: 0; }
+}
+@media (max-width: 400px) { .brand { font-size: 17px; } .brand img { width: 30px; height: 30px; } }
