@@ -279,7 +279,7 @@ SANTRA_NAV();
       }).join('') + '</div>';
     if (m.recs.length) {
       var Lr = m.espnId && live[m.espnId], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
-      out += '<div class="note" style="margin:8px 0 4px">' + (ended || running ? 'Maç öncesi tahminler' : 'Tahminler (10.000 simülasyon)') + '</div>';
+      out += '<div class="note" style="margin:8px 0 4px">' + (ended || running ? 'Maç öncesi tahminler' : 'Tahminler') + '</div>';
       out += m.recs.map(function (r, i) {
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? ' <span style="color:var(--accent)">✓</span>' : r.hit === false ? ' <span style="color:var(--red)">✗</span>' : '';
