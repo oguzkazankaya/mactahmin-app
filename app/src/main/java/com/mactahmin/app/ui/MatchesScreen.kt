@@ -157,6 +157,8 @@ fun MatchesScreen(
                 val upd = updatedLabel(engine.data.updated)
                 Text(
                     buildString {
+                        // bültendeki maç sayısı sayfanın en altında küçük yazıyla
+                        if (!analyses.isNullOrEmpty()) append("Bu günün bülteninde ${analyses.size} maç var\n")
                         if (upd != null) append("Veriler: $upd")
                         if (engine.data.offline) append(" • çevrimdışı (kayıtlı veri)")
                         engine.data.verifySummary?.split("|")?.map { it.trim() }?.let { parts ->
