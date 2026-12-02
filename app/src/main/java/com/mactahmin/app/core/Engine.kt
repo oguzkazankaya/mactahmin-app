@@ -137,6 +137,30 @@ class Engine(val data: DataSet, val today: LocalDate) {
         map
     }
 
+    /**
+     * Canlı puan durumu: güncel tablo + oynanmakta olan (ya da bitmiş ama veriye girmemiş) maçlar.
+     * Avrupa kupalarında yalnızca lig aşaması maçları işlenir.
+     */
+    fun liveTable(comp: Competition, live: Map<String, LiveScore>): List<TableLine> {
+        val base: List<TableLine> = if (comp.domestic) {
+            standings(comp).mapIndexed { i, r ->
+                TableLine(r.team, r.played, r.won, r.drawn, r.lost, r.goalsFor, r.goalsAgainst, i + 1)
+            }
+        } else {
+            cups[comp]?.table.orEmpty().map {
+                TableLine(it.team, it.played, it.won, it.drawn, it.lost, it.goalsFor, it.goalsAgainst, it.rank)
+            }
+        }
+        if (live.isEmpty()) return base
+        val todays = (calendar[today].orEmpty() + calendar[today.minusDays(1)].orEmpty())
+            .filter { m ->
+                m.comp == comp && !m.played &&
+                    (comp.domestic || m.cup?.stage == Stages.LEAGUE_PHASE)
+            }
+            .mapNotNull { m -> live[m.key]?.takeIf { it.state != "pre" && it.home != null && it.away != null }?.let { m to it } }
+        return if (todays.isEmpty()) base else LiveTable.apply(base, todays)
+    }
+
     /** Takımın oynanmış bütün maçları (lig + Avrupa, eldeki bütün sezonlar), en yeniden eskiye. */
     fun teamHistory(team: String): List<Match> = playedDesc.filter { it.involves(team) }
 

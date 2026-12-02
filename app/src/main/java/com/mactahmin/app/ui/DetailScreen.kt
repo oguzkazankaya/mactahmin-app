@@ -50,7 +50,13 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null, onTeam: (String) -> Unit = {}) {
+fun DetailScreen(
+    engine: Engine,
+    a: Analysis,
+    liveAll: Map<String, LiveScore> = emptyMap(),
+    onTeam: (String) -> Unit = {},
+) {
+    val live = liveAll[a.key]
     val p = a.prediction
     val tabs = remember(a) {
         buildList {
@@ -58,7 +64,7 @@ fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null, onTeam: (
             add("Sonuç & Gol")
             if (a.corners != null) add("Korner")
             if (a.cards != null) add("Kart")
-            add("Puan Durumu")
+            add("Canlı Puan Durumu")
             add("Form")
             if (a.markets.any { it.odds != null }) add("Oranlar")
             add("Güçler")
@@ -160,8 +166,8 @@ fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null, onTeam: (
                     "Kart" -> a.cards?.let { c ->
                         item { CountCard("Kart Tahmini (sarı + kırmızı)", "kart", c, a, a.match?.takeIf { it.played }?.let { RateModel.cards(it) }) }
                     }
-                    "Puan Durumu" -> {
-                        item { SectionCard(tableTitle(a.comp)) { LeagueTable(engine, a.comp, setOf(a.home, a.away)) } }
+                    "Canlı Puan Durumu" -> {
+                        item { SectionCard(tableTitle(a.comp, live = true)) { LeagueTable(engine, a.comp, setOf(a.home, a.away), liveAll) } }
                     }
                     "Form" -> {
                         item {

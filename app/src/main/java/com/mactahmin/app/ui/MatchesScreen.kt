@@ -89,21 +89,9 @@ fun MatchesScreen(
     onOpen: (Analysis) -> Unit,
     live: Map<String, LiveScore>,
     goals: Map<String, GoalEvent>,
-    onRefreshLive: suspend (LocalDate) -> Unit,
     onTable: (Competition) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    // Bugün seçiliyken ve uygulama ekrandayken canlı skorları 30 saniyede bir yenile
-    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(engine, day) {
-        if (day != engine.today) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                onRefreshLive(day)
-                delay(30_000)
-            }
-        }
-    }
     val changeDay: (LocalDate) -> Unit = { d ->
         onDay(d)
         scope.launch { listState.scrollToItem(0) }

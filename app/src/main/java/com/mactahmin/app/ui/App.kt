@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -170,11 +171,21 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 }
                 is UiState.Ready -> {
                     val engine = st.engine
+                    // Canlı skorlar: hangi sayfada olursa olsun, uygulama ekrandayken 30 saniyede bir
+                    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+                    LaunchedEffect(engine) {
+                        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                            while (true) {
+                                vm.refreshLive(engine, engine.today)
+                                kotlinx.coroutines.delay(30_000)
+                            }
+                        }
+                    }
                     // her sayfanın kendi durumu olsun (ör. sekme seçimi)
                     key(page) {
                     when (page) {
-                        is Page.Detail -> DetailScreen(engine, page.analysis, vm.live[page.analysis.key]) { team -> stack.add(Page.Team(team)) }
-                        is Page.Table -> StandingsPage(engine, page.comp)
+                        is Page.Detail -> DetailScreen(engine, page.analysis, vm.live) { team -> stack.add(Page.Team(team)) }
+                        is Page.Table -> StandingsPage(engine, page.comp, vm.live)
                         is Page.Team -> TeamPage(engine, page.name) { m -> stack.add(Page.Detail(engine.analyze(m))) }
                         is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }
                         null -> {
@@ -189,7 +200,6 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onOpen = { stack.add(Page.Detail(it)) },
                             live = vm.live,
                             goals = vm.goals,
-                            onRefreshLive = { d -> vm.refreshLive(engine, d) },
                             onTable = { stack.add(Page.Table(it)) },
                         )
                         }
