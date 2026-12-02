@@ -8,7 +8,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.ISTANBUL
+import com.mactahmin.app.core.LiveMatcher
+import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.data.DataRepository
+import com.mactahmin.app.data.LiveService
 import com.mactahmin.app.data.UpdateInfo
 import com.mactahmin.app.data.Updater
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +45,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** İndirme sürüyorsa 0..1 arası ilerleme. */
     var downloadProgress by mutableStateOf<Float?>(null)
         private set
+
+    private val liveService = LiveService()
+
+    /** Canlı skorlar (anahtar: Match.key) */
+    var live by mutableStateOf<Map<String, LiveScore>>(emptyMap())
+        private set
+
+    /**
+     * Seçili günün başlamış / başlamak üzere olan maçlarının canlı skorlarını ESPN'den çeker.
+     * Yalnızca bugün için ve maç saatlerinde çalışır.
+     */
+    suspend fun refreshLive(engine: Engine, day: LocalDate) {
+        val now = java.time.LocalDateTime.now(ISTANBUL)
+        val active = engine.calendar[day].orEmpty().filter { m ->
+            !m.played && !m.kickoff.isAfter(now.plusMinutes(10)) && m.kickoff.isAfter(now.minusHours(4))
+        }
+        if (active.isEmpty()) return
+        val events = runCatching { liveService.fetch(active.map { it.comp }.toSet(), day) }.getOrDefault(emptyList())
+        if (events.isEmpty()) return
+        val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, active, engine.knownTeams) }
+        if (res.isNotEmpty()) live = live + res
+    }
 
     private val prefs = app.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)
 

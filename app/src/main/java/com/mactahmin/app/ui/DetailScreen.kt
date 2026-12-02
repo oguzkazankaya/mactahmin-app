@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.CountPrediction
 import com.mactahmin.app.core.Engine
+import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.core.Simulator
 import com.mactahmin.app.core.RateModel
 import com.mactahmin.app.core.FormItem
@@ -39,18 +40,20 @@ import com.mactahmin.app.core.Names
 import kotlin.math.roundToInt
 
 @Composable
-fun DetailScreen(engine: Engine, a: Analysis) {
+fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null) {
     val p = a.prediction
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Header(a) }
+        item { Header(a, live) }
 
         item { RecsCard(a) }
 
-        item { LeagueTableCard(engine, a) }
+        item {
+            SectionCard(tableTitle(a.comp)) { LeagueTable(engine, a.comp, setOf(a.home, a.away)) }
+        }
 
         item {
             SectionCard("Maç Sonucu") {
@@ -161,7 +164,7 @@ fun DetailScreen(engine: Engine, a: Analysis) {
 }
 
 @Composable
-private fun Header(a: Analysis) {
+private fun Header(a: Analysis, live: LiveScore?) {
     val p = a.prediction
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -192,6 +195,15 @@ private fun Header(a: Analysis) {
                     Text("beklenen gol", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f))
+            }
+            if (live != null && a.match?.played != true && live.state != "pre" && live.home != null && live.away != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    if (live.state == "in") "CANLI ${live.clock}  ·  ${live.home} - ${live.away}" else "Maç bitti: ${live.home} - ${live.away}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (live.state == "in") androidx.compose.ui.graphics.Color(0xFFE53935) else androidx.compose.ui.graphics.Color.Unspecified,
+                )
             }
             a.match?.takeIf { it.played }?.let { m ->
                 Spacer(Modifier.height(10.dp))
@@ -429,68 +441,3 @@ private fun RecsCard(a: Analysis) {
     }
 }
 
-/** Maçın liginin güncel puan durumu; maçtaki iki takım vurgulanır. */
-@Composable
-private fun LeagueTableCard(engine: Engine, a: Analysis) {
-    data class Line(val rank: Int, val team: String, val played: Int, val gd: Int, val pts: Int)
-    val lines: List<Line>
-    val elo: (String) -> Double
-    if (a.comp.domestic) {
-        lines = engine.standings(a.comp).mapIndexed { i, r -> Line(i + 1, r.team, r.played, r.goalDiff, r.points) }
-        elo = { engine.leagueElo[it] }
-    } else {
-        val cup = engine.cups[a.comp] ?: return
-        lines = cup.table.map { Line(it.rank, it.team, it.played, it.goalDiff, it.points) }
-        elo = { engine.euroElo[it] }
-    }
-    if (lines.isEmpty()) return
-    val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-    SectionCard(if (a.comp.domestic) "${a.comp.title} Puan Durumu" else "${a.comp.title} · Lig Aşaması") {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
-            Text("#", Modifier.width(26.dp), style = MaterialTheme.typography.labelMedium)
-            Text("Takım (Elo)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            Text("O", Modifier.width(26.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-            Text("AV", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-            Text("P", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-        }
-        HorizontalDivider()
-        lines.forEach { l ->
-            val mine = l.team == a.home || l.team == a.away
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(if (mine) highlight else Color.Transparent, RoundedCornerShape(6.dp))
-                    .padding(vertical = 5.dp, horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val zone = if (a.comp.domestic) Color.Transparent else when {
-                    l.rank <= 8 -> ResultColors.win
-                    l.rank <= 24 -> Color(0xFF3F88C5)
-                    else -> Color.Transparent
-                }
-                Row(Modifier.width(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(3.dp).height(16.dp).background(zone))
-                    Text(" ${l.rank}", style = MaterialTheme.typography.bodySmall)
-                }
-                Text(
-                    teamWithRating(Names.display(l.team), elo(l.team)),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text("${l.played}", Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                Text(if (l.gd > 0) "+${l.gd}" else "${l.gd}", Modifier.width(36.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                Text("${l.pts}", Modifier.width(32.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (a.comp.domestic) "Güncel puan durumu. Parantez içindeki sayı lig Elo puanıdır."
-            else "UEFA resmi sıralaması. Yeşil: doğrudan Son 16, mavi: play-off. Parantez içi Avrupa Elo puanıdır.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}

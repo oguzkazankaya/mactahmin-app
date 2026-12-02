@@ -52,7 +52,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.core.Rec
+import androidx.compose.material3.Card
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.mactahmin.app.core.Analysis
@@ -77,8 +83,22 @@ fun MatchesScreen(
     onSetAll: (Boolean, Collection<String>) -> Unit,
     listState: LazyListState,
     onOpen: (Analysis) -> Unit,
+    live: Map<String, LiveScore>,
+    onRefreshLive: suspend (LocalDate) -> Unit,
+    onTable: (Competition) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    // Bugün seçiliyken ve uygulama ekrandayken canlı skorları 30 saniyede bir yenile
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(engine, day) {
+        if (day != engine.today) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                onRefreshLive(day)
+                delay(30_000)
+            }
+        }
+    }
     val changeDay: (LocalDate) -> Unit = { d ->
         onDay(d)
         scope.launch { listState.scrollToItem(0) }
@@ -132,11 +152,16 @@ fun MatchesScreen(
                 }
                 groups.forEach { (comp, list) ->
                     val closed = comp.code in collapsed
-                    item(key = "h${comp.code}") {
-                        LeagueHeader(comp, list.size, list.count { it.match?.played == true }, closed) { onToggle(comp.code) }
-                    }
-                    if (!closed) {
-                        items(list, key = { it.key }) { a -> MatchCard(a, showLeague = false) { onOpen(a) } }
+                    item(key = "g${comp.code}") {
+                        LeagueSection(
+                            comp = comp,
+                            list = list,
+                            closed = closed,
+                            live = live,
+                            onToggle = { onToggle(comp.code) },
+                            onTable = { onTable(comp) },
+                            onOpen = onOpen,
+                        )
                     }
                 }
             }
@@ -236,142 +261,146 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, count: In
 }
 
 @Composable
-private fun LeagueHeader(comp: Competition, count: Int, played: Int, closed: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+private fun LeagueSection(
+    comp: Competition,
+    list: List<Analysis>,
+    closed: Boolean,
+    live: Map<String, LiveScore>,
+    onToggle: () -> Unit,
+    onTable: () -> Unit,
+    onOpen: (Analysis) -> Unit,
+) {
+    val headerColor = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer
+    val headerText = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
+    Card(Modifier.fillMaxWidth()) {
+        Surface(color = headerColor, contentColor = headerText) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clickable(onClick = onTable)
+                        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(comp.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "  Puan durumu ›",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val liveCount = list.count { live[it.key]?.state == "in" }
+                    Text(
+                        if (liveCount > 0) "$liveCount canlı • ${list.size} maç" else "${list.size} maç",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                IconButton(onClick = onToggle) {
+                    Icon(
+                        if (closed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                        contentDescription = if (closed) "Maçları göster" else "Maçları gizle",
+                    )
+                }
+            }
+        }
+        if (!closed) {
+            list.forEachIndexed { i, a ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                MatchRow(a, live[a.key]) { onOpen(a) }
+            }
+        }
+    }
+}
+
+private val LIVE_RED = Color(0xFFE53935)
+
+/** Kompakt maç satırı: saat / canlı dakika, iki takım ve skor, en güçlü öneri. */
+@Composable
+fun MatchRow(a: Analysis, live: LiveScore?, onClick: () -> Unit) {
+    val m = a.match
+    val played = m?.played == true
+    val isLive = !played && live?.state == "in"
+    val liveDone = !played && live?.state == "post"
+    val hs: Int? = if (played) m!!.homeGoals else if (isLive || liveDone) live!!.home else null
+    val aws: Int? = if (played) m!!.awayGoals else if (isLive || liveDone) live!!.away else null
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(comp.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Column(Modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            when {
+                isLive -> {
+                    Text(live!!.clock, style = MaterialTheme.typography.labelMedium, color = LIVE_RED, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("CANLI", style = MaterialTheme.typography.labelSmall, color = LIVE_RED)
+                }
+                played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> Text(m?.kickoff?.format(HOUR_MIN).orEmpty(), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            TeamLine(Names.display(a.home), hs, hs != null && aws != null && hs > aws, isLive)
+            Spacer(Modifier.height(2.dp))
+            TeamLine(Names.display(a.away), aws, hs != null && aws != null && aws > hs, isLive)
+            a.stageLabel?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        a.sim.best?.let { RecMini(it) }
+    }
+}
+
+@Composable
+private fun TeamLine(name: String, score: Int?, winner: Boolean, live: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            name,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (winner) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (score != null) {
             Text(
-                if (played > 0) "$count maç • $played bitti" else "$count maç",
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                if (closed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                contentDescription = if (closed) "Göster" else "Gizle",
+                "$score",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (live) LIVE_RED else Color.Unspecified,
+                modifier = Modifier.padding(start = 6.dp),
             )
         }
     }
 }
 
+/** Satırın sağındaki küçük öneri kutusu */
 @Composable
-fun MatchCard(a: Analysis, showLeague: Boolean = true, onClick: () -> Unit) {
-    val p = a.prediction
-    val m = a.match
-    val played = m?.played == true
-    val top = p.likelyScore
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showLeague) {
-                    LeagueTag(a.comp)
-                    Spacer(Modifier.width(6.dp))
-                }
-                a.stageLabel?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                Spacer(Modifier.weight(1f))
+private fun RecMini(r: Rec) {
+    val bg = when (r.hit) {
+        true -> ResultColors.win.copy(alpha = 0.18f)
+        false -> ResultColors.loss.copy(alpha = 0.18f)
+        null -> MaterialTheme.colorScheme.primaryContainer
+    }
+    Surface(shape = RoundedCornerShape(8.dp), color = bg, modifier = Modifier.width(132.dp)) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    if (played) "Bitti" else m?.kickoff?.format(HOUR_MIN).orEmpty(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (played) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    Names.display(a.home),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (played && m!!.homeGoals!! > m.awayGoals!!) FontWeight.Bold else FontWeight.SemiBold,
+                    r.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    if (played) {
-                        Box(
-                            Modifier
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 10.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                "${m!!.homeGoals} - ${m.awayGoals}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        Text("maç sonucu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Text(
-                            "${top.home} - ${top.away}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text("olası skor", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
                 Text(
-                    Names.display(a.away),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (played && m!!.awayGoals!! > m.homeGoals!!) FontWeight.Bold else FontWeight.SemiBold,
-                    textAlign = TextAlign.End,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    "${pct(r.prob)} · ${if (r.realOdds) "" else "~"}${dec(r.odds)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            a.sim.best?.let { MainPickPill(it, played) }
-            Spacer(Modifier.height(8.dp))
-            ProbBar(p.home, p.draw, p.away, height = 6.dp)
-            Spacer(Modifier.height(3.dp))
-            Row {
-                Text("1  ${pct(p.home)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                Text("X  ${pct(p.draw)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                Text("2  ${pct(p.away)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-            }
-            Spacer(Modifier.height(8.dp))
-            EventChips(a.sim.recs.drop(1).take(4))
-            Spacer(Modifier.height(6.dp))
-            Text(
-                listOfNotNull(
-                    "Beklenen gol ${dec(p.lambdaHome)} - ${dec(p.lambdaAway)}",
-                    a.corners?.let { "korner ${dec1(it.home)} - ${dec1(it.away)}" },
-                    a.cards?.let { "kart ${dec1(it.home)} - ${dec1(it.away)}" },
-                ).joinToString("  •  "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (played) {
-                val s = m!!.stats
-                if (s != null && (s.homeShots != null || s.homeCorners != null)) {
-                    Text(
-                        "Maçta: " + listOfNotNull(
-                            if (s.homeShots != null && s.awayShots != null) "şut ${s.homeShots}-${s.awayShots}" else null,
-                            if (s.homeCorners != null && s.awayCorners != null) "korner ${s.homeCorners}-${s.awayCorners}" else null,
-                            com.mactahmin.app.core.RateModel.cards(m)?.let { "kart ${it.first}-${it.second}" },
-                        ).joinToString("  •  "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            a.cupNote?.let {
-                Spacer(Modifier.height(2.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+            r.hit?.let {
+                Spacer(Modifier.width(4.dp))
+                HitIcon(it, 18.dp)
             }
         }
     }

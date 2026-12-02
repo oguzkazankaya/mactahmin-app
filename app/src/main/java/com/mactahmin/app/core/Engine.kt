@@ -75,6 +75,9 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     private val allDomestic = data.league.values.flatten()
 
+    /** Lig verisindeki bütün takım adları (ad eşleştirmesi için) */
+    val knownTeams: Set<String> = allDomestic.flatMap { listOf(it.home, it.away) }.toSet()
+
     /** Yalnızca lig maçlarından hesaplanan Elo. */
     val leagueElo: EloRatings = EloRatings.league(allDomestic)
 

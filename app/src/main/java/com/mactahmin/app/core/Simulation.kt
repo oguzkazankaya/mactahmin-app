@@ -116,6 +116,12 @@ object Simulator {
         }
         ev += Event("Karşılıklı gol", "KG Var", gk, 0.06, { x, y -> x > 0 && y > 0 })
         ev += Event("Karşılıklı gol", "KG Yok", gk, 0.06, { x, y -> x == 0 || y == 0 })
+        ev += Event("MS & KG", "MS 1 & KG Var", gk, 0.10, { x, y -> x > y && y > 0 })
+        ev += Event("MS & KG", "MS 1 & KG Yok", gk, 0.10, { x, y -> x > y && y == 0 })
+        ev += Event("MS & KG", "MS X & KG Var", gk, 0.10, { x, y -> x == y && x > 0 })
+        ev += Event("MS & KG", "MS X & KG Yok", gk, 0.10, { x, y -> x == 0 && y == 0 })
+        ev += Event("MS & KG", "MS 2 & KG Var", gk, 0.10, { x, y -> x < y && x > 0 })
+        ev += Event("MS & KG", "MS 2 & KG Yok", gk, 0.10, { x, y -> x < y && x == 0 })
         ev += Event("Kombine", "MS 1 & 1,5 Üst", gk, 0.10, { x, y -> x > y && x + y > 1.5 })
         ev += Event("Kombine", "MS 2 & 1,5 Üst", gk, 0.10, { x, y -> x < y && x + y > 1.5 })
         ev += Event("Kombine", "1X & 3,5 Alt", gk, 0.10, { x, y -> x >= y && x + y < 3.5 })
@@ -177,7 +183,7 @@ object Simulator {
         }
         return SimResult(
             N,
-            best.values.sortedByDescending { it.prob },
+            best.values.sortedWith(compareByDescending<Rec> { it.prob }.thenByDescending { it.odds }),
             sumH.toDouble() / N,
             sumA.toDouble() / N,
         )
