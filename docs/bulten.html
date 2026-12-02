@@ -5,10 +5,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bülten — Santra Live</title>
-<meta name="description" content="Günün maçları, canlı skorlar, tahminler ve öneriler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
+<meta name="description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
 <meta name="theme-color" content="#13804A">
 <meta property="og:title" content="Bülten — Santra Live">
-<meta property="og:description" content="Günün maçları, canlı skorlar, tahminler ve öneriler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
+<meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css?v=a6b75103">
@@ -40,7 +40,7 @@ window.SANTRA_NAV = function () {
 SANTRA_NAV();
 </script>
 
-<div class="page-head slim"><div class="wrap"><h1>Bülten</h1><p>Maçlar, canlı skorlar, tahminler ve öneriler. Maça dokununca ayrıntılar açılır.</p></div></div>
+<div class="page-head slim"><div class="wrap"><h1>Bülten</h1><p>Maçlar, canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
 <div class="wrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
   <div id="dates" class="datebar"></div>
   <div id="list"><p class="note">Yükleniyor…</p></div>
@@ -232,6 +232,14 @@ SANTRA_NAV();
     return out;
   }
 
+  // eski bülten dosyalarında 1,5 / 3,5 Üst yoksa beklenen gollerden (Poisson) hesaplanır
+  function overXg(p, k) {
+    if (p.xgH == null || p.xgA == null) return null;
+    var l = p.xgH + p.xgA, t = Math.exp(-l), c = 0;
+    for (var i = 0; i <= k; i++) { c += t; t *= l / (i + 1); }
+    return 100 * (1 - c);
+  }
+
   function detail(m, hs, as) {
     var p = m.pred, out = '<div style="padding:4px 14px 14px;border-top:1px dashed var(--line)">';
     out += liveBlock(m);
@@ -239,20 +247,20 @@ SANTRA_NAV();
     var rk = function (r, e) { return (r ? r + '. · ' : '') + m.eloLabel.replace('reytingi', 'reyting') + ' ' + e; };
     out += '<p class="note" style="margin:6px 0">' + esc(m.home) + ': ' + esc(rk(m.homeRank, m.homeElo)) + ' &nbsp;|&nbsp; ' + esc(m.away) + ': ' + esc(rk(m.awayRank, m.awayElo)) + '</p>';
     if (!m.predictable || !p) return out + '</div>';
-    if (liveBlock(m)) out += '<div class="note" style="margin:14px 0 0">Maç öncesi tahmin</div>';
+    out += '<div class="note" style="margin:14px 0 0">' + (liveBlock(m) || m.played ? 'Maç öncesi tahmin' : 'Maç tahmini') + '</div>';
     // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
     var tot = (p.h + p.d + p.a) || 1;
     out += '<div class="pbar"><i style="width:' + (100 * p.h / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.d / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.a / tot).toFixed(1) + '%"></i></div>' +
       '<div class="plabels"><b>1 &nbsp;' + esc(pct(p.h)) + '</b><b>X &nbsp;' + esc(pct(p.d)) + '</b><b>2 &nbsp;' + esc(pct(p.a)) + '</b></div>';
     out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' +
-      [['1,5 Üst', p.over15], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
+      [['1,5 Üst', p.over15 != null ? p.over15 : overXg(p, 1)], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35 != null ? p.over35 : overXg(p, 3)], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
         // kart, olasılık kadar alttan dolar
         var v = Math.max(0, Math.min(100, x[1]));
         return '<div class="card pcard" style="--fill:' + v.toFixed(1) + '%"><div class="note">' + x[0] + '</div><b>' + esc(pct(x[1])) + '</b></div>';
       }).join('') + '</div>';
     if (m.recs.length) {
       var Lr = m.espnId && live[m.espnId], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
-      out += '<div class="note" style="margin:8px 0 4px">' + (ended || running ? 'Maç öncesi öneriler' : 'Öneriler (10.000 simülasyon)') + '</div>';
+      out += '<div class="note" style="margin:8px 0 4px">' + (ended || running ? 'Maç öncesi tahminler' : 'Tahminler (10.000 simülasyon)') + '</div>';
       out += m.recs.map(function (r, i) {
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? ' <span style="color:var(--accent)">✓</span>' : r.hit === false ? ' <span style="color:var(--red)">✗</span>' : '';
@@ -260,7 +268,7 @@ SANTRA_NAV();
           '</span><span class="note" style="white-space:nowrap">' + pct(r.p) + (ODDS ? ' · ' + odd(r.odds) : '') + '</span></div>';
       }).join('');
     }
-    return out + '<p class="note" style="margin-top:8px">Canlı öneriler, istatistikler, kadrolar ve maç forumu uygulamada.</p></div>';
+    return out + '<p class="note" style="margin-top:8px">Canlı tahminler, istatistikler, kadrolar ve maç forumu uygulamada.</p></div>';
   }
 
   function render() {
