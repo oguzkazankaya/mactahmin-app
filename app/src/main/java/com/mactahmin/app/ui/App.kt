@@ -84,6 +84,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             snackbar.showSnackbar(msg)
         }
     }
+    // e-posta onay bağlantısından dönüş gibi üyelik bildirimleri
+    val notice = com.mactahmin.app.data.Forum.notice
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            com.mactahmin.app.data.Forum.notice = null
+            snackbar.showSnackbar(notice)
+        }
+    }
     BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
 
     UpdateDialog(vm)

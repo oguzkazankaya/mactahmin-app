@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -245,14 +247,19 @@ private fun CommentBubble(c: Comment, mine: Boolean, onDelete: () -> Unit) {
     }
 }
 
-/** Giriş / kayıt sayfası. Kayıtta "Kayıt ol"a basınca 18 yaş sorusu sorulur. */
+/**
+ * Giriş / kayıt sayfası. Kayıt: kullanıcı adı, e-posta, şifre; "Kayıt ol"a basınca 18 yaş sorusu sorulur,
+ * ardından e-postaya onay bağlantısı gider. Giriş: e-posta ve şifre.
+ */
 @Composable
 fun AuthPage(onDone: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var username by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var password2 by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var info by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var askAge by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -264,7 +271,6 @@ fun AuthPage(onDone: () -> Unit) {
         scope.launch {
             try {
                 block()
-                onDone()
             } catch (e: ForumException) {
                 error = e.message
             } finally {
@@ -284,22 +290,38 @@ fun AuthPage(onDone: () -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0; error = null }, text = { Text("Giriş yap") })
-            Tab(selected = tab == 1, onClick = { tab = 1; error = null }, text = { Text("Kayıt ol") })
+            Tab(selected = tab == 1, onClick = { tab = 1; error = null; info = null }, text = { Text("Kayıt ol") })
         }
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!Forum.configured) {
                 Text("Üyelik sistemi yakında açılacak.", style = MaterialTheme.typography.bodyMedium)
             }
+            info?.takeIf { tab == 0 }?.let {
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
+                    Text(it, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+            if (tab == 1) {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it.trim().take(20) },
+                    label = { Text("Kullanıcı adı") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    supportingText = { Text("3-20 karakter: harf, rakam, nokta, alt çizgi. Yorumlarda görünür.") },
+                )
+            }
             OutlinedTextField(
-                value = username,
-                onValueChange = { username = it.trim().take(20) },
-                label = { Text("Kullanıcı adı") },
+                value = email,
+                onValueChange = { email = it.trim() },
+                label = { Text("E-posta") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
-                supportingText = { if (tab == 1) Text("3-20 karakter: harf, rakam, nokta, alt çizgi") },
+                supportingText = { if (tab == 1) Text("Onay bağlantısı bu adrese gönderilir. Başka üyelere gösterilmez.") },
             )
             OutlinedTextField(
                 value = password,
@@ -324,13 +346,17 @@ fun AuthPage(onDone: () -> Unit) {
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Button(
-                enabled = !busy && Forum.configured && username.isNotBlank() && password.isNotEmpty(),
+                enabled = !busy && Forum.configured && email.isNotBlank() && password.isNotEmpty() && (tab == 0 || username.isNotBlank()),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     if (tab == 0) {
-                        act { Forum.signIn(username, password) }
+                        act {
+                            Forum.signIn(email, password)
+                            onDone()
+                        }
                     } else {
                         val bad = Forum.usernameError(username)
+                            ?: Forum.emailError(email)
                             ?: if (password.length < 6) "Şifre en az 6 karakter olmalı" else null
                             ?: if (password != password2) "Şifreler aynı değil" else null
                         if (bad != null) error = bad else askAge = true
@@ -339,6 +365,18 @@ fun AuthPage(onDone: () -> Unit) {
             ) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(if (tab == 0) "Giriş yap" else "Kayıt ol")
+            }
+            // onaylanmamış hesapta onay e-postasını yeniden gönder
+            if (tab == 0 && error == Forum.NOT_CONFIRMED) {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        act {
+                            Forum.resendConfirmation(email)
+                            info = "Onay e-postası $email adresine yeniden gönderildi."
+                        }
+                    },
+                ) { Text("Onay e-postasını tekrar gönder") }
             }
         }
     }
@@ -351,7 +389,17 @@ fun AuthPage(onDone: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     askAge = false
-                    act { Forum.signUp(username, password) }
+                    act {
+                        val needsConfirm = Forum.signUp(username, email, password)
+                        if (needsConfirm) {
+                            info = "Onay bağlantısı $email adresine gönderildi. E-postadaki bağlantıya dokunduktan sonra buradan giriş yap. " +
+                                "E-posta gelmezse gereksiz/spam klasörüne bak."
+                            password2 = ""
+                            tab = 0
+                        } else {
+                            onDone()
+                        }
+                    }
                 }) { Text("Evet") }
             },
             dismissButton = {

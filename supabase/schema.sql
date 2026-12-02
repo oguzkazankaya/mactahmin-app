@@ -71,3 +71,11 @@ revoke all on public.comments, public.profiles from anon, authenticated;
 grant select on public.comments, public.profiles to anon, authenticated;
 grant insert (match_key, body) on public.comments to authenticated;
 grant delete on public.comments to authenticated;
+
+-- Kayıttan önce kullanıcı adı kontrolü (kullanıcı adları zaten herkese açık)
+create or replace function public.username_available(u text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.profiles p where lower(p.username) = lower(u));
+$$;
+revoke all on function public.username_available(text) from public;
+grant execute on function public.username_available(text) to anon, authenticated;

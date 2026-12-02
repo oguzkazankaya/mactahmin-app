@@ -37,11 +37,13 @@ data class Comment(
 class ForumException(message: String) : Exception(message)
 
 /**
- * Üyelik ve maç forumu (Supabase). Kullanıcı adı ve şifre ile kayıt; kullanıcı adı arka planda
- * yalnızca girişte kullanılan bir e-posta adresine çevrilir (e-posta gönderilmez).
+ * Üyelik ve maç forumu (Supabase). Kayıt: kullanıcı adı, e-posta ve şifre; e-posta onaylanınca
+ * e-posta ve şifreyle giriş yapılır.
  * Her maçın forumu kendi anahtarıyla ayrıdır.
  */
 object Forum {
+    const val NOT_CONFIRMED = "E-posta adresini henüz onaylamadın. Gelen kutunu (ve gereksiz/spam klasörünü) kontrol et."
+
     val configured: Boolean get() = SUPABASE_URL.isNotEmpty() && SUPABASE_ANON_KEY.isNotEmpty()
 
     var session by mutableStateOf<Session?>(null)
@@ -79,33 +81,82 @@ object Forum {
         else -> null
     }
 
-    private fun emailOf(u: String) = "${u.lowercase()}@uye.mactahmin.app"
+    private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$")
 
-    suspend fun signUp(username: String, password: String) {
+    fun emailError(e: String): String? = if (EMAIL.matches(e.trim())) null else "Geçerli bir e-posta adresi gir"
+
+    /**
+     * Kayıt. E-posta onayı açık olduğu için oturum hemen açılmaz: true dönerse onay e-postası gönderilmiştir,
+     * false dönerse (onay kapalıysa) doğrudan giriş yapılmıştır.
+     */
+    suspend fun signUp(username: String, email: String, password: String): Boolean {
         val u = username.trim()
+        val e = email.trim().lowercase()
         usernameError(u)?.let { throw ForumException(it) }
+        emailError(e)?.let { throw ForumException(it) }
         if (password.length < 6) throw ForumException("Şifre en az 6 karakter olmalı")
+        val free = call("POST", "/rest/v1/rpc/username_available", JSONObject().put("u", u).toString()).trim()
+        if (free == "false") throw ForumException("Bu kullanıcı adı alınmış")
         val body = JSONObject()
-            .put("email", emailOf(u))
+            .put("email", e)
             .put("password", password)
             .put("data", JSONObject().put("username", u).put("adult", true))
         val js = JSONObject(call("POST", "/auth/v1/signup", body.toString()))
-        if (!js.has("access_token")) {
-            // e-posta onayı açıksa oturum gelmez; doğrudan girişi dene
-            signIn(u, password)
-            return
+        if (js.has("access_token")) {
+            save(sessionOf(js, u))
+            return false
         }
-        save(sessionOf(js, u))
+        return true
     }
 
-    suspend fun signIn(username: String, password: String) {
-        val u = username.trim()
-        val body = JSONObject().put("email", emailOf(u)).put("password", password)
+    suspend fun signIn(email: String, password: String) {
+        val e = email.trim().lowercase()
+        emailError(e)?.let { throw ForumException(it) }
+        val body = JSONObject().put("email", e).put("password", password)
         val js = JSONObject(call("POST", "/auth/v1/token?grant_type=password", body.toString()))
-        save(sessionOf(js, u))
+        save(sessionOf(js, e.substringBefore('@')))
+    }
+
+    /** Onay e-postasını yeniden gönderir. */
+    suspend fun resendConfirmation(email: String) {
+        val e = email.trim().lowercase()
+        emailError(e)?.let { throw ForumException(it) }
+        call("POST", "/auth/v1/resend", JSONObject().put("type", "signup").put("email", e).toString())
     }
 
     fun signOut() = save(null)
+
+    /** Uygulama içinde gösterilecek tek seferlik bilgi (ör. "E-postan onaylandı") */
+    var notice by mutableStateOf<String?>(null)
+
+    /**
+     * Onay bağlantısının yönlendirdiği adres: mactahmin://onay#access_token=...&refresh_token=...
+     * (hata varsa #error_description=...). Oturum açılır ve kullanıcı adı alınır.
+     */
+    suspend fun handleLink(uri: android.net.Uri) {
+        val frag = uri.encodedFragment ?: uri.encodedQuery ?: return
+        val p = frag.split('&').mapNotNull {
+            val i = it.indexOf('=')
+            if (i <= 0) null else it.substring(0, i) to java.net.URLDecoder.decode(it.substring(i + 1), "UTF-8")
+        }.toMap()
+        p["error_description"]?.let {
+            notice = if ("expired" in it.lowercase()) "Onay bağlantısının süresi dolmuş. Giriş ekranından yeni bağlantı iste." else "Onay başarısız: $it"
+            return
+        }
+        val at = p["access_token"] ?: return
+        val rt = p["refresh_token"] ?: return
+        try {
+            val user = JSONObject(call("GET", "/auth/v1/user", null, at))
+            val name = user.optJSONObject("user_metadata")?.optString("username")?.takeIf { it.isNotEmpty() }
+                ?: user.optString("email").substringBefore('@')
+            val exp = p["expires_at"]?.toLongOrNull()
+                ?: (System.currentTimeMillis() / 1000 + (p["expires_in"]?.toLongOrNull() ?: 3600))
+            save(Session(at, rt, user.optString("id"), name, exp))
+            notice = "E-postan onaylandı, $name olarak giriş yapıldı."
+        } catch (e: ForumException) {
+            notice = "E-postan onaylandı. Şimdi e-posta ve şifrenle giriş yapabilirsin."
+        }
+    }
 
     private fun sessionOf(js: JSONObject, fallbackName: String): Session {
         val user = js.optJSONObject("user")
@@ -191,8 +242,13 @@ object Forum {
         val raw = listOfNotNull(js?.optString("msg"), js?.optString("message"), js?.optString("error_description"), js?.optString("error_code"))
             .joinToString(" ").lowercase()
         return when {
-            "already registered" in raw || "user_already_exists" in raw || "duplicate" in raw -> "Bu kullanıcı adı alınmış"
-            "invalid login" in raw || "invalid_credentials" in raw -> "Kullanıcı adı ya da şifre yanlış"
+            "not confirmed" in raw || "email_not_confirmed" in raw -> NOT_CONFIRMED
+            "already registered" in raw || "user_already_exists" in raw || "email_exists" in raw -> "Bu e-posta adresiyle zaten bir hesap var"
+            "duplicate" in raw || "database error saving" in raw || "unexpected_failure" in raw -> "Kayıt tamamlanamadı, kullanıcı adı alınmış olabilir"
+            "invalid login" in raw || "invalid_credentials" in raw -> "E-posta ya da şifre yanlış"
+            "email_address_invalid" in raw || "invalid format" in raw || "unable to validate email" in raw -> "Geçerli bir e-posta adresi gir"
+            "email_send_rate" in raw || "email rate" in raw -> "Çok fazla e-posta gönderildi, biraz sonra tekrar dene"
+            "sending confirmation" in raw || "error sending" in raw -> "Onay e-postası gönderilemedi, biraz sonra tekrar dene"
             "password" in raw && ("6" in raw || "weak" in raw) -> "Şifre en az 6 karakter olmalı"
             "adult_required" in raw -> "Üye olmak için 18 yaşından büyük olmalısın"
             "too_fast" in raw -> "Çok hızlı yazıyorsun, birkaç saniye bekle"
