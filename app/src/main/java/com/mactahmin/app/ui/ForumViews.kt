@@ -704,6 +704,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
+                    st?.deleteAt?.let { end -> DeleteCountdown(end) }
                     TextButton(onClick = {
                         scope.launch {
                             try {
@@ -840,5 +841,29 @@ fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
             ) { if (sending) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Gönder") }
         },
         dismissButton = { TextButton(enabled = !sending, onClick = onDismiss) { Text("Vazgeç") } },
+    )
+}
+
+/** Hesabın silinmesine kalan süre (saniye saniye) */
+@Composable
+private fun DeleteCountdown(end: java.time.OffsetDateTime) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(end) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    val ms = (end.toInstant().toEpochMilli() - now).coerceAtLeast(0)
+    val d = ms / 86_400_000
+    val h = ms / 3_600_000 % 24
+    val m = ms / 60_000 % 60
+    val sn = ms / 1_000 % 60
+    Text(
+        "Kalan süre: $d gün " + String.format(TR, "%02d:%02d:%02d", h, m, sn),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.ExtraBold,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.padding(top = 6.dp),
     )
 }

@@ -66,6 +66,7 @@ SANTRA_NAV();
       <p id="m-admin" class="hidden" style="margin-top:10px"><a class="btn green small" href="admin.html">Yönetim paneli</a></p></div>
     <div id="m-ban" class="msg err hidden" style="margin-bottom:14px"></div>
     <div id="m-del" class="msg err hidden" style="margin-bottom:14px"><span id="m-del-text"></span>
+      <div id="m-del-count" style="font-size:26px;font-weight:800;margin-top:8px;font-variant-numeric:tabular-nums"></div>
       <div style="margin-top:10px"><button id="cancel-del" class="btn small primary" type="button" style="background:#fff;color:#0B4D2C">Silmekten vazgeç</button></div></div>
     <h2>Şifremi değiştir</h2>
     <form id="f-pw" class="form">
@@ -136,6 +137,16 @@ SANTRA_NAV();
     show('m-ban', !!ban);
     if (del) el('m-del-text').textContent = x.delete_scheduled_for ? 'Hesabın ' + fmt(x.delete_scheduled_for) + ' tarihinde kalıcı olarak silinecek.' : 'Hesap silme isteğin e-posta onayı bekliyor. E-postadaki bağlantıya dokunmazsan hesabın silinmez.';
     show('m-del', !!del); show('del-box', !del);
+    // silinmeye kalan süre (saniye saniye)
+    clearInterval(window._cd); el('m-del-count').textContent = '';
+    if (x && x.delete_scheduled_for) {
+      var end = new Date(x.delete_scheduled_for).getTime();
+      var tick = function () {
+        var ms = Math.max(0, end - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sn = Math.floor(ms / 1e3) % 60;
+        el('m-del-count').textContent = 'Kalan süre: ' + d + ' gün ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sn).padStart(2, '0');
+      };
+      tick(); window._cd = setInterval(tick, 1000);
+    }
   }
   el('cancel-del').onclick = async function () {
     var r = await sb.rpc('cancel_account_deletion');

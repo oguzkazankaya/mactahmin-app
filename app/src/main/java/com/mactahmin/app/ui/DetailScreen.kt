@@ -264,7 +264,7 @@ private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String?
 
 @Composable
 private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boolean?, onTeam: (String) -> Unit) {
-    val blink = rememberGoalBlink(goal)
+    val blink = rememberGoalBlink(goal, a.key)
     val p = a.prediction
     val m = a.match
     val played = m?.played == true

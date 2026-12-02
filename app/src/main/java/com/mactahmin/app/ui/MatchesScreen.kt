@@ -323,21 +323,25 @@ fun MatchRow(
     val hs: Int? = if (played) m!!.homeGoals else if (isLive || liveDone) live!!.home else null
     val aws: Int? = if (played) m!!.awayGoals else if (isLive || liveDone) live!!.away else null
 
-    // gol efekti
+    // gol efekti: skorun üzerinde "GOL!" iki kez görünüp kaybolur; aynı gol bir daha gösterilmez
     val flash = remember { Animatable(0f) }
-    var badge by remember { mutableStateOf(false) }
+    val golAlpha = remember { Animatable(0f) }
     LaunchedEffect(goal?.at) {
-        if (goal != null && System.currentTimeMillis() - goal.at < 60_000) {
-            badge = true
-            repeat(4) {
-                flash.animateTo(1f, tween(300))
-                flash.animateTo(0f, tween(500))
+        val g = goal ?: return@LaunchedEffect
+        if (System.currentTimeMillis() - g.at < 60_000 && GoalSeen.first("${a.key}|${g.at}")) {
+            repeat(2) {
+                kotlinx.coroutines.coroutineScope {
+                    launch { flash.animateTo(1f, tween(350)); flash.animateTo(0f, tween(550)) }
+                    golAlpha.animateTo(1f, tween(250))
+                    delay(450)
+                    golAlpha.animateTo(0f, tween(250))
+                }
+                delay(150)
             }
-            delay((60_000 - (System.currentTimeMillis() - goal.at)).coerceAtLeast(0))
-            badge = false
         }
+        golAlpha.snapTo(0f)
+        flash.snapTo(0f)
     }
-    val scoreBlink = rememberGoalBlink(goal)
     // yeni kart: her kart için satır o kartın renginde yanıp söner
     val cardAnim = remember { Animatable(0f) }
     var cardColor by remember { mutableStateOf(CARD_YELLOW) }
@@ -353,8 +357,6 @@ fun MatchRow(
             }
         }
     }
-    val homeGoalBadge = badge && goal?.homeScored == true
-    val awayGoalBadge = badge && goal?.homeScored == false
 
     Column(
         Modifier
@@ -378,7 +380,6 @@ fun MatchRow(
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    if (homeGoalBadge) GoalBadge()
                     Text(
                         Names.display(a.home),
                         fontSize = TEAM_FONT,
@@ -402,11 +403,28 @@ fun MatchRow(
                         color = if (isLive) LIVE_RED else Color.Unspecified,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.alpha(scoreBlink),
+                        modifier = Modifier.alpha(1f - golAlpha.value),
                     )
                 } else {
                     // başlamamış maç: takımlar arasında "v"
                     Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (golAlpha.value > 0f) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = GOAL_GLOW,
+                        contentColor = Color.White,
+                        modifier = Modifier.alpha(golAlpha.value),
+                    ) {
+                        Text(
+                            "GOL!",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
             Column(Modifier.weight(1f)) {
@@ -421,7 +439,6 @@ fun MatchRow(
                         lineHeight = 15.sp,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (awayGoalBadge) GoalBadge()
                 }
                 if (isLive && penalty == false) PenaltyBadge()
             }
@@ -436,13 +453,6 @@ fun MatchRow(
                 modifier = Modifier.padding(start = timeW, top = 1.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun GoalBadge() {
-    Surface(shape = RoundedCornerShape(4.dp), color = GOAL_GLOW, contentColor = Color.White, modifier = Modifier.padding(horizontal = 4.dp)) {
-        Text("GOL!", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
     }
 }
 
@@ -576,15 +586,23 @@ fun EventChips(recs: List<Rec>) {
 
 /** Golden sonra skorun yanıp sönmesi için saydamlık değeri (1 = normal) */
 @Composable
-fun rememberGoalBlink(goal: GoalEvent?): Float {
+fun rememberGoalBlink(goal: GoalEvent?, key: String = ""): Float {
     val blink = remember { Animatable(1f) }
     LaunchedEffect(goal?.at) {
-        if (goal != null && System.currentTimeMillis() - goal.at < 60_000) {
-            repeat(8) {
+        // aynı gol için bir kez (sayfaya geri dönünce tekrar etmez)
+        if (goal != null && System.currentTimeMillis() - goal.at < 60_000 && GoalSeen.first("blink|$key|${goal.at}")) {
+            repeat(2) {
                 blink.animateTo(0.1f, tween(260))
                 blink.animateTo(1f, tween(260))
             }
         }
     }
     return blink.value
+}
+
+/** Gösterilen gol efektleri (uygulama açıkken aynı gol ikinci kez canlandırılmaz) */
+object GoalSeen {
+    private val seen = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** İlk kez görülüyorsa true döner ve işaretler */
+    fun first(key: String): Boolean = seen.add(key)
 }
