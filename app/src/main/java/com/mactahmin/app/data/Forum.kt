@@ -166,7 +166,8 @@ object Forum {
                 c.connectTimeout = 15_000
                 c.readTimeout = 20_000
                 c.setRequestProperty("apikey", SUPABASE_ANON_KEY)
-                c.setRequestProperty("Authorization", "Bearer ${bearer ?: SUPABASE_ANON_KEY}")
+                // üye anahtarı yoksa yalnızca apikey gönderilir (eski anon ve yeni publishable anahtarlarla çalışır)
+                if (bearer != null) c.setRequestProperty("Authorization", "Bearer $bearer")
                 c.setRequestProperty("Accept", "application/json")
                 if (prefer != null) c.setRequestProperty("Prefer", prefer)
                 if (body != null) {
