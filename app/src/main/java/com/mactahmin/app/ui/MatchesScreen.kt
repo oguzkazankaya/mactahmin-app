@@ -347,7 +347,8 @@ fun MatchRow(
     var cardColor by remember { mutableStateOf(CARD_YELLOW) }
     LaunchedEffect(cardFlash?.at) {
         val cf = cardFlash
-        if (cf != null && System.currentTimeMillis() - cf.at < 60_000) {
+        // aynı kart için bir kez (maça girip çıkınca tekrar etmez)
+        if (cf != null && System.currentTimeMillis() - cf.at < 60_000 && GoalSeen.first("card|${a.key}|${cf.at}")) {
             for (red in cf.reds) {
                 cardColor = if (red) CARD_RED else CARD_YELLOW
                 repeat(3) {
@@ -356,6 +357,7 @@ fun MatchRow(
                 }
             }
         }
+        cardAnim.snapTo(0f)
     }
 
     Column(
@@ -600,7 +602,7 @@ fun rememberGoalBlink(goal: GoalEvent?, key: String = ""): Float {
     return blink.value
 }
 
-/** Gösterilen gol efektleri (uygulama açıkken aynı gol ikinci kez canlandırılmaz) */
+/** Gösterilen gol ve kart efektleri (uygulama açıkken aynı olay ikinci kez canlandırılmaz) */
 object GoalSeen {
     private val seen = java.util.Collections.synchronizedSet(HashSet<String>())
     /** İlk kez görülüyorsa true döner ve işaretler */
