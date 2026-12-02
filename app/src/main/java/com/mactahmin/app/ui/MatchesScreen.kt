@@ -355,8 +355,12 @@ fun MatchRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
+        // sütun genişlikleri telefonun yazı boyutu ayarına göre ölçeklenir; takım adları sığmazsa küçülür
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(0.85f, 1.4f)
+        val timeW = (40f * fs).dp
+        val scoreW = (48f * fs).dp
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.width(timeW), contentAlignment = Alignment.CenterStart) {
                 when {
                     isLive -> Text(live!!.clock, style = MaterialTheme.typography.labelMedium, color = LIVE_RED, fontWeight = FontWeight.Bold, maxLines = 1)
                     played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -364,28 +368,28 @@ fun MatchRow(
                 }
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     if (homeGoalBadge) GoalBadge()
-                    Text(
+                    AutoSizeText(
                         Names.display(a.home),
-                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (hs != null && aws != null && hs > aws) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Spacer(Modifier.width(5.dp))
                     TeamLogo(a.home, 18.dp)
                 }
                 if (isLive && penalty == true) PenaltyBadge()
             }
-            Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(scoreW), contentAlignment = Alignment.Center) {
                 if (hs != null && aws != null) {
                     Text(
                         "$hs - $aws",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isLive) LIVE_RED else Color.Unspecified,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.alpha(scoreBlink),
                     )
                 } else {
@@ -396,12 +400,9 @@ fun MatchRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TeamLogo(a.away, 18.dp)
                     Spacer(Modifier.width(5.dp))
-                    Text(
+                    AutoSizeText(
                         Names.display(a.away),
-                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (hs != null && aws != null && aws > hs) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (awayGoalBadge) GoalBadge()
@@ -416,7 +417,7 @@ fun MatchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 44.dp, top = 1.dp),
+                modifier = Modifier.padding(start = timeW, top = 1.dp),
             )
         }
     }

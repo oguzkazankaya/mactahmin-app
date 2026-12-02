@@ -21,12 +21,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -207,3 +211,38 @@ fun PenaltyBadge() {
 
 /** Maç saati; kesinleşmemişse "Saat ?" */
 fun kickoffTime(m: com.mactahmin.app.core.Match): String = if (m.timeTbd) "Saat ?" else m.kickoff.format(HOUR_MIN)
+
+/**
+ * Tek satırlık, sığmazsa yazı boyutunu [minSize]'a kadar küçülten metin (takım adları için).
+ * En küçük boyutta da sığmazsa "…" ile kısaltılır.
+ */
+@Composable
+fun AutoSizeText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
+    minSize: androidx.compose.ui.unit.TextUnit = 10.sp,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+    color: Color = Color.Unspecified,
+) {
+    val maxSize = style.fontSize
+    var size by androidx.compose.runtime.remember(text, maxSize) { androidx.compose.runtime.mutableStateOf(maxSize) }
+    var ready by androidx.compose.runtime.remember(text, maxSize) { androidx.compose.runtime.mutableStateOf(false) }
+    val atMin = size.value <= minSize.value
+    Text(
+        text,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
+        style = style.copy(fontSize = size, lineHeight = size * 1.25f),
+        fontWeight = fontWeight,
+        textAlign = textAlign,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        overflow = if (atMin) TextOverflow.Ellipsis else TextOverflow.Clip,
+        onTextLayout = { r ->
+            if (r.hasVisualOverflow && !atMin) size = (size.value - 0.5f).coerceAtLeast(minSize.value).sp
+            else ready = true
+        },
+    )
+}
