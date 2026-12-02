@@ -181,7 +181,8 @@ object LiveTable {
         lost = r.lost + if (f < a) 1 else 0,
         goalsFor = r.goalsFor + f,
         goalsAgainst = r.goalsAgainst + a,
-        playing = playing,
+        // aynı takımın veriye henüz girmemiş eski bir maçı "sahada" işaretini silmesin
+        playing = r.playing || playing,
         liveApplied = true,
     )
 }

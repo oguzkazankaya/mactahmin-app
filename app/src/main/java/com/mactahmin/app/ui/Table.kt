@@ -94,6 +94,10 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
                     }
                 }
                 TeamLogo(l.team, 16.dp)
+                if (l.playing) {
+                    Spacer(Modifier.width(4.dp))
+                    PulsingDot(LIVE_TEXT)
+                }
                 Spacer(Modifier.width(6.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
