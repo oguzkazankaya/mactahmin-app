@@ -5,10 +5,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>İletişim — Santra Live</title>
-<meta name="description" content="Santra Live ile iletişim ve hata bildirimi.">
+<meta name="description" content="Santra Live ile iletişim: istek, öneri ve hata bildirimi.">
 <meta name="theme-color" content="#13804A">
 <meta property="og:title" content="İletişim — Santra Live">
-<meta property="og:description" content="Santra Live ile iletişim ve hata bildirimi.">
+<meta property="og:description" content="Santra Live ile iletişim: istek, öneri ve hata bildirimi.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css?v=7f69bc36">
@@ -40,17 +40,17 @@ window.SANTRA_NAV = function () {
 SANTRA_NAV();
 </script>
 
-<div class="page-head"><div class="wrap"><h1>İletişim</h1><p>Öneri, hata bildirimi ya da hesap işlemleri için bize yaz.</p></div></div>
+<div class="page-head"><div class="wrap"><h1>İletişim</h1><p>İstek, öneri, hata bildirimi ya da hesap işlemleri için bize yaz.</p></div></div>
 <div class="prose">
   <div class="grid">
     <div class="card"><div class="ic">✉️</div><h3>E-posta</h3><p><a href="mailto:info@santralive.com">info@santralive.com</a></p></div>
     <div class="card"><div class="ic">🗑️</div><h3>Hesap silme</h3><p><a href="/hesap">Hesabım</a> sayfasından ya da uygulamada Hesabım bölümünden hesabını kendin silebilirsin.</p></div>
   </div>
-  <h2 id="hata">Hata bildir</h2>
-  <p class="muted">Sorunu, hangi ekranda ve hangi maçta gördüğünü yaz. Uygulamada da ⋮ menüsünden <b>Hata bildir</b>'i kullanabilirsin.</p>
+  <h2 id="hata">İstek, Öneri ve Hata Bildir</h2>
+  <p class="muted">İsteğini, önerini ya da gördüğün hatayı yaz (hata ise hangi ekranda ve hangi maçta gördüğünü de ekle). Uygulamada da ⋮ menüsünden <b>İstek, Öneri ve Hata Bildir</b>'i kullanabilirsin.</p>
   <div id="msg" class="msg hidden"></div>
   <form id="f-bug" class="form" style="max-width:none">
-    <label>Sorun<textarea id="b-body" maxlength="3000" required minlength="5"></textarea></label>
+    <label>Mesajın<textarea id="b-body" maxlength="3000" required minlength="5"></textarea></label>
     <label>E-posta (isteğe bağlı, dönüş için)<input id="b-contact" type="email" maxlength="200"></label>
     <label>Fotoğraf (isteğe bağlı, en fazla 3 — ekran görüntüsü gibi)<input id="b-files" type="file" accept="image/*" multiple></label>
     <div id="b-thumbs" class="row"></div>
@@ -134,7 +134,7 @@ SANTRA_NAV();
       }
       var r = await S.client.from('bug_reports').insert({ body: body, contact: el('b-contact').value.trim() || null, source: 'web', device: navigator.userAgent.slice(0, 120), attachments: paths });
       if (r.error) { m.textContent = S.tr(r.error); m.className = 'msg err'; return; }
-      form.reset(); photos = []; thumbs(); m.textContent = 'Bildirimin alındı, teşekkürler!'; m.className = 'msg ok';
+      form.reset(); photos = []; thumbs(); m.textContent = 'Mesajın alındı, teşekkürler!'; m.className = 'msg ok';
     } catch (err) {
       m.textContent = 'Gönderilemedi, tekrar dene.'; m.className = 'msg err';
     } finally {

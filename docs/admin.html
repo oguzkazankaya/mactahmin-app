@@ -41,7 +41,7 @@ window.SANTRA_NAV = function () {
 SANTRA_NAV();
 </script>
 
-<div class="page-head"><div class="wrap"><h1>Yönetim paneli</h1><p>Şikâyetler, hata bildirimleri, üyeler ve yorumlar.</p></div></div>
+<div class="page-head"><div class="wrap"><h1>Yönetim paneli</h1><p>Şikâyetler, istek / öneri / hata bildirimleri, üyeler ve yorumlar.</p></div></div>
 <div class="wrap" style="padding-top:24px;padding-bottom:56px">
   <p id="loading" class="note">Yükleniyor…</p>
   <div id="msg" class="msg hidden"></div>
@@ -55,7 +55,7 @@ SANTRA_NAV();
   <div id="panel" class="hidden">
     <div class="tabs">
       <button data-t="reports" class="on" type="button">Şikâyetler <span id="c-reports" class="pill"></span></button>
-      <button data-t="bugs" type="button">Hata bildirimleri <span id="c-bugs" class="pill"></span></button>
+      <button data-t="bugs" type="button">İstek, öneri ve hatalar <span id="c-bugs" class="pill"></span></button>
       <button data-t="members" type="button">Üyeler <span id="c-members" class="pill"></span></button>
       <button data-t="banned" type="button">Engelli üyeler <span id="c-banned" class="pill"></span></button>
       <button data-t="comments" type="button">Son yorumlar</button>
@@ -184,7 +184,7 @@ SANTRA_NAV();
           return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="ek" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin:6px 6px 0 0"></a>' : '<span class="note">(görsel silindi)</span> ';
         }).join('');
       }
-      if (!r2.data.length) html = '<p class="note">Hata bildirimi yok.</p>';
+      if (!r2.data.length) html = '<p class="note">İstek, öneri ya da hata bildirimi yok.</p>';
       else html = '<table class="adm"><tr><th>Bildirim</th><th>Gönderen</th><th>Durum / not</th><th></th></tr>' + r2.data.map(function (x) {
         var opts = ['yeni', 'inceleniyor', 'çözüldü', 'kapandı'].map(function (s) { return '<option' + (s === x.status ? ' selected' : '') + '>' + s + '</option>'; }).join('');
         return '<tr><td style="min-width:240px">' + esc(when(x.created_at)) + '<br>' + esc(x.body).replace(/\n/g, '<br>') + (x.attachments && x.attachments.length ? '<div>' + pics(x) + '</div>' : '') + '</td>' +

@@ -61,7 +61,7 @@ jobs:
         run: |
           # v1.0.1 eski (artık kullanılmayan) anahtarla imzalanmıştı; güncellenemeyeceği için kaldırılır.
           gh release delete v1.0.1 --cleanup-tag --yes 2>/dev/null || true
-          VERSION="1.1.${{ github.run_number }}"
+          VERSION="1.0.${{ github.run_number }}"
           # Yenilikler: önceki sürümden bu yana bütün commit mesajları (attribution satırları hariç)
           PREV=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
           if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then RANGE="$PREV..HEAD"; else RANGE="-1"; fi

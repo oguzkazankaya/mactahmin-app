@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.1.$buildNumber"
+        versionName = "1.0.$buildNumber"
     }
 
     // İmza anahtarı depoda değil: GitHub Actions, KEYSTORE_BASE64 secret'ından app/release.jks dosyasını oluşturur.

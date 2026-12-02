@@ -105,7 +105,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             onDismiss = { bugDialog = false },
             onSent = {
                 bugDialog = false
-                appScope.launch { snackbar.showSnackbar("Bildirimin alındı, teşekkürler!") }
+                appScope.launch { snackbar.showSnackbar("Mesajın alındı, teşekkürler!") }
             },
         )
     }
@@ -246,7 +246,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Hata bildir") },
+                                text = { Text("İstek, Öneri ve Hata Bildir") },
                                 onClick = { menu = false; bugDialog = true },
                             )
                             if (com.mactahmin.app.data.Forum.isAdmin) {

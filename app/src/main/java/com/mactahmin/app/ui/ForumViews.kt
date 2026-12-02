@@ -811,7 +811,7 @@ private fun OutlinedButtonCompat(text: String, onClick: () -> Unit) {
     androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(text) }
 }
 
-/** Hata bildir penceresi (üye olmadan da kullanılabilir) */
+/** İstek, öneri ve hata bildir penceresi (üye olmadan da kullanılabilir) */
 @Composable
 fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
     var body by rememberSaveable { mutableStateOf("") }
@@ -843,18 +843,18 @@ fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = { if (!sending) onDismiss() },
-        title = { Text("Hata bildir") },
+        title = { Text("İstek, Öneri ve Hata Bildir") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Sorunu, hangi ekranda ve hangi maçta gördüğünü yaz. Uygulama sürümü ve telefon modeli otomatik eklenir.",
+                    "İsteğini, önerini ya da gördüğün hatayı yaz (hata ise hangi ekranda ve hangi maçta gördüğünü de ekle). Uygulama sürümü ve telefon modeli otomatik eklenir.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = body,
                     onValueChange = { if (it.length <= 3000) body = it },
-                    label = { Text("Sorun") },
+                    label = { Text("Mesajın") },
                     minLines = 4,
                     maxLines = 8,
                     modifier = Modifier.fillMaxWidth(),
