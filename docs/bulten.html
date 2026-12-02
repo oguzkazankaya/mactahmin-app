@@ -10,7 +10,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar, tahminler ve öneriler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=88ce8eaf">
 </head>
 <body>
 <header class="top">
@@ -166,7 +166,7 @@ SANTRA_NAV();
       h.onclick = function () { var c = h.getAttribute('data-c'); closed[c] = !closed[c]; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} render(); };
     });
     list.querySelectorAll('.fx[data-k]').forEach(function (r) {
-      r.onclick = function () { var k = r.getAttribute('data-k'); open[k] = !open[k]; render(); };
+      r.onclick = function () { if (fallback) return; var k = r.getAttribute('data-k'); open[k] = !open[k]; render(); };
     });
     var upd = updated ? new Date(updated.replace(' ', 'T')).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : null;
     document.getElementById('foot').textContent = 'Bu günün bülteninde ' + day.matches.length + ' maç var' + (upd ? ' · Veriler: ' + upd : '') + (liveN ? ' · canlı skorlar 10 saniyede bir yenilenir' : '');
@@ -176,7 +176,7 @@ SANTRA_NAV();
   async function loadDay(quiet) {
     clearTimeout(timer);
     if (!quiet) document.getElementById('list').innerHTML = '<p class="note">Yükleniyor…</p>';
-    try { day = await getJson(BASE + sel + '.json'); } catch (e) { document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. Biraz sonra tekrar dene.</p>'; return; }
+    try { day = fallback ? await espnDay() : await getJson(BASE + sel + '.json'); } catch (e) { document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. Biraz sonra tekrar dene.</p>'; return; }
     render();
     var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5;
     if (near) { await refreshLive(); var ln = render(); }
@@ -185,8 +185,34 @@ SANTRA_NAV();
   }
   async function loadLiveOnly() { await refreshLive(); var ln = render(); if (sel === today || ln) timer = setTimeout(loadLiveOnly, 10000); }
 
+  // yedek mod: bülten dosyası alınamazsa maçlar doğrudan ESPN'den listelenir (tahminsiz)
+  var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier League', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  async function espnDay() {
+    var codes = Object.keys(SLUG), matches = [];
+    var res = await Promise.all(codes.map(function (c) {
+      return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, ''))
+        .then(function (r) { return r.ok ? r.json() : { events: [] }; }).catch(function () { return { events: [] }; });
+    }));
+    res.forEach(function (j, i) {
+      (j.events || []).forEach(function (ev) {
+        if (ymd(new Date(ev.date)) !== sel) return;
+        var c = ev.competitions[0], h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
+        matches.push({ key: ev.id, comp: codes[i], compTitle: TITLES[codes[i]], home: h.team.displayName, away: a.team.displayName, kickoff: ev.date,
+          timeTbd: c.timeValid === false, espnId: ev.id, played: false, predictable: false, recs: [] });
+      });
+    });
+    matches.sort(function (x, y) { return codes.indexOf(x.comp) - codes.indexOf(y.comp) || new Date(x.kickoff) - new Date(y.kickoff); });
+    return { date: sel, matches: matches };
+  }
+
   (async function start() {
-    try { index = await getJson(BASE + 'index.json'); } catch (e) { document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. Biraz sonra tekrar dene.</p>'; return; }
+    try { index = await getJson(BASE + 'index.json'); }
+    catch (e) {
+      fallback = true;
+      var base = new Date(today + 'T12:00:00Z'), ds = [];
+      for (var i = -3; i <= 7; i++) ds.push({ date: new Date(base.getTime() + i * 864e5).toISOString().slice(0, 10) });
+      index = { days: ds };
+    }
     updated = index.updated;
     var want = (location.hash || '').slice(1), ds = index.days.map(function (d) { return d.date; });
     sel = ds.indexOf(want) >= 0 ? want : ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]);
