@@ -1,0 +1,20 @@
+package com.mactahmin.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.mactahmin.app.ui.MacTahminApp
+import com.mactahmin.app.ui.MacTahminTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MacTahminTheme {
+                MacTahminApp()
+            }
+        }
+    }
+}

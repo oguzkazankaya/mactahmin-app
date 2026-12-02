@@ -1,0 +1,138 @@
+package com.mactahmin.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.mactahmin.app.core.Competition
+import com.mactahmin.app.core.ISTANBUL
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+val TR: Locale = Locale.forLanguageTag("tr-TR")
+val HOUR_MIN: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", TR)
+val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yy", TR)
+private val DAY_LONG = DateTimeFormatter.ofPattern("d MMMM EEEE", TR)
+private val UPDATED = DateTimeFormatter.ofPattern("d MMMM HH:mm", TR)
+
+fun pct(p: Double): String = "%" + (p * 100).roundToInt()
+fun dec(x: Double): String = String.format(TR, "%.2f", x)
+
+fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
+    today -> "Bugün"
+    today.plusDays(1) -> "Yarın"
+    else -> day.format(DAY_LONG).replaceFirstChar { it.titlecase(TR) }
+}
+
+fun updatedLabel(iso: String?): String? = iso?.let {
+    runCatching { Instant.parse(it).atZone(ISTANBUL).format(UPDATED) }.getOrNull()
+}
+
+@Composable
+fun ProbBar(home: Double, draw: Double, away: Double, modifier: Modifier = Modifier, height: Dp = 8.dp) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(50))
+    ) {
+        Box(Modifier.weight(home.toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        Box(Modifier.weight(draw.toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+        Box(Modifier.weight(away.toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.tertiary))
+    }
+}
+
+@Composable
+fun LeagueTag(comp: Competition) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
+    ) {
+        Text(
+            comp.title,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+fun resultColor(c: Char): Color = when (c) {
+    'G' -> ResultColors.win
+    'B' -> ResultColors.draw
+    else -> ResultColors.loss
+}
+
+@Composable
+fun FormBadge(c: Char, size: Dp = 22.dp) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(RoundedCornerShape(5.dp))
+            .background(resultColor(c)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(c.toString(), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+fun InfoCard(text: String) {
+    Card(Modifier.fillMaxWidth()) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+        )
+    }
+}
+
+@Composable
+fun FormRow(form: List<Char>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        form.forEach { FormBadge(it) }
+    }
+}
