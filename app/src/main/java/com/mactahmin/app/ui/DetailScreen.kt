@@ -98,7 +98,7 @@ fun DetailScreen(
             if (currentSeason) add("Kadrolar")
             add("Canlı Puan Durumu")
             add("Form")
-            if (a.markets.any { it.odds != null }) add("Oranlar")
+            add("Oranlar")
         }
     }
     val pager = rememberPagerState(pageCount = { tabs.size })
@@ -204,7 +204,7 @@ fun DetailScreen(
                         }
                     }
                     "Oranlar" -> {
-                        item { OddsCard(a) }
+                        item { OddsSection(a) }
                     }
                 }
                 if (footNotes.isNotEmpty()) {
@@ -351,36 +351,6 @@ private fun ProbLine(label: String, prob: Double) {
             style = MaterialTheme.typography.labelLarge,
             textAlign = TextAlign.End,
             fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-@Composable
-private fun OddsCard(a: Analysis) {
-    SectionCard("Oran Karşılaştırması") {
-        Row {
-            Text("Seçenek", Modifier.weight(1.4f), style = MaterialTheme.typography.labelMedium)
-            Text("Oran", Modifier.weight(0.8f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-            Text("Piyasa", Modifier.weight(0.8f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-            Text("Model", Modifier.weight(0.8f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        a.markets.filter { it.odds != null }.forEach { m ->
-            val higher = m.implied != null && m.model - m.implied >= 0.05
-            val color = if (higher) ResultColors.value else Color.Unspecified
-            Row(Modifier.padding(vertical = 3.dp)) {
-                Text(m.label, Modifier.weight(1.4f), style = MaterialTheme.typography.bodyMedium, color = color)
-                Text(dec(m.odds!!), Modifier.weight(0.8f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
-                Text(m.implied?.let { pct(it) } ?: "-", Modifier.weight(0.8f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
-                Text(pct(m.model), Modifier.weight(0.8f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold, color = color)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Piyasa: bahis şirketlerinin ortalama oranından (marj çıkarılarak) hesaplanan olasılık. " +
-                "Turuncu satırlarda model piyasadan en az 5 puan daha iyimser. Unutma: piyasa genelde basit modellerden daha isabetlidir.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
