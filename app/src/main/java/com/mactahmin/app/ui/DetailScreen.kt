@@ -1,6 +1,7 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -49,7 +50,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null) {
+fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null, onTeam: (String) -> Unit = {}) {
     val p = a.prediction
     val tabs = remember(a) {
         buildList {
@@ -66,7 +67,7 @@ fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null) {
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live) }
+        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, onTeam) }
         ScrollableTabRow(
             selectedTabIndex = pager.currentPage,
             edgePadding = 12.dp,
@@ -91,6 +92,21 @@ fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null) {
                         item { RecsCard(a) }
                     }
                     "Sonuç & Gol" -> {
+                        item {
+                            SectionCard("Beklenen Gol") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Stat(Names.display(a.home), null, Modifier.weight(1f), dec(p.lambdaHome))
+                                    Stat("Toplam", null, Modifier.weight(1f), dec(p.lambdaHome + p.lambdaAway))
+                                    Stat(Names.display(a.away), null, Modifier.weight(1f), dec(p.lambdaAway))
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "Olası skor: ${p.likelyScore.home} - ${p.likelyScore.away}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         item {
                             SectionCard("Maç Sonucu") {
                                 ProbBar(p.home, p.draw, p.away, height = 12.dp)
@@ -133,7 +149,7 @@ fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Stat("KG Var", p.btts, Modifier.weight(1f))
                                     Stat("KG Yok", 1 - p.btts, Modifier.weight(1f))
-                                    Stat("Beklenen gol", null, Modifier.weight(1f), "${dec1(p.lambdaHome)} - ${dec1(p.lambdaAway)}")
+                                    Stat("4,5 Üst", p.over(4.5), Modifier.weight(1f))
                                 }
                             }
                         }
@@ -225,7 +241,7 @@ private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String?
 }
 
 @Composable
-private fun Header(a: Analysis, live: LiveScore?) {
+private fun Header(a: Analysis, live: LiveScore?, onTeam: (String) -> Unit) {
     val p = a.prediction
     val m = a.match
     val played = m?.played == true
@@ -247,12 +263,23 @@ private fun Header(a: Analysis, live: LiveScore?) {
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamHead(Names.display(a.home), a.homeRank, Modifier.weight(1f))
+                TeamHead(Names.display(a.home), a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) })
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
                     when {
                         played -> {
                             Text("${m!!.homeGoals} - ${m.awayGoals}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Text("MS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val ls = p.likelyScore
+                            val scoreHit = ls.home == m.homeGoals && ls.away == m.awayGoals
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Tahminimiz ${ls.home}-${ls.away}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                HitIcon(scoreHit, 13.dp)
+                            }
                         }
                         liveOn -> {
                             Text("${live!!.home} - ${live.away}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = if (live.state == "in") red else Color.Unspecified)
@@ -267,13 +294,24 @@ private fun Header(a: Analysis, live: LiveScore?) {
                             Text("-", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Text(
-                        "beklenen gol ${dec1(p.lambdaHome)} - ${dec1(p.lambdaAway)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
-                TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f))
+                TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) })
+            }
+            if (played) {
+                a.sim.best?.let { r ->
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Önerimiz: ${r.label} ${pct(r.prob)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        r.hit?.let {
+                            Spacer(Modifier.width(3.dp))
+                            HitIcon(it, 13.dp)
+                        }
+                    }
+                }
             }
             val notes = listOfNotNull(
                 a.cupNote,
@@ -299,6 +337,7 @@ private fun TeamHead(name: String, rank: Int?, modifier: Modifier) {
         if (rank != null) {
             Text("$rank. sırada", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Text("maç geçmişi ›", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
 }
 

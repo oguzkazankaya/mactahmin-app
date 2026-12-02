@@ -137,6 +137,18 @@ class Engine(val data: DataSet, val today: LocalDate) {
         map
     }
 
+    /** Takımın oynanmış bütün maçları (lig + Avrupa, eldeki bütün sezonlar), en yeniden eskiye. */
+    fun teamHistory(team: String): List<Match> = playedDesc.filter { it.involves(team) }
+
+    /** Takımın bu sezon listelenmiş oynanmamış maçları, tarih sırasıyla. */
+    fun teamUpcoming(team: String): List<Match> =
+        calendar.values.asSequence().flatten().filter { !it.played && it.involves(team) && !it.kickoff.toLocalDate().isBefore(today) }
+            .sortedBy { it.kickoff }.toList()
+
+    /** Takımın bu sezon oynadığı lig */
+    fun teamLeague(team: String): Competition? =
+        data.league.entries.firstOrNull { (_, ms) -> ms.any { it.season == currentSeason && it.involves(team) } }?.key
+
     /** Lig fikstürlerinin bilinen son günü (sonrasında yalnızca Avrupa maçları listelenir). */
     val lastDomesticFixtureDay: LocalDate? by lazy {
         data.fixtures.filter { it.comp.domestic }.maxOfOrNull { it.kickoff.toLocalDate() }

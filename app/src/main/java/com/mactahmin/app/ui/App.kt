@@ -38,6 +38,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,12 +53,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.Competition
 
+/** Ana sayfanın üstüne açılan sayfalar (geri tuşuyla sırayla kapanır). */
+sealed interface Page {
+    data class Detail(val analysis: Analysis) : Page
+    data class Table(val comp: Competition) : Page
+    data class Team(val name: String) : Page
+}
+
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MacTahminApp(vm: MainViewModel = viewModel()) {
-    var detail by remember { mutableStateOf<Analysis?>(null) }
-    var tableComp by rememberSaveable { mutableStateOf<Competition?>(null) }
+    val stack = remember { mutableStateListOf<Page>() }
     var matchDay by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     val matchesList = rememberLazyListState()
@@ -69,30 +77,28 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             snackbar.showSnackbar(msg)
         }
     }
-    BackHandler(enabled = detail != null || tableComp != null) {
-        if (detail != null) detail = null else tableComp = null
-    }
+    BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
 
     UpdateDialog(vm)
 
-    val current = detail
-    val table = tableComp
-    val sub = current != null || table != null
+    val page = stack.lastOrNull()
+    val sub = page != null
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        when {
-                            current != null -> "Maç Analizi"
-                            table != null -> table.title
-                            else -> "Maç Tahmin"
+                        when (page) {
+                            is Page.Detail -> "Maç Analizi"
+                            is Page.Table -> page.comp.title
+                            is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
+                            null -> "Maç Tahmin"
                         }
                     )
                 },
                 navigationIcon = {
                     if (sub) {
-                        IconButton(onClick = { if (detail != null) detail = null else tableComp = null }) {
+                        IconButton(onClick = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
                         }
                     }
@@ -151,11 +157,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 }
                 is UiState.Ready -> {
                     val engine = st.engine
-                    if (current != null) {
-                        DetailScreen(engine, current, vm.live[current.key])
-                    } else if (table != null) {
-                        StandingsPage(engine, table)
-                    } else {
+                    // her sayfanın kendi durumu olsun (ör. sekme seçimi)
+                    key(page) {
+                    when (page) {
+                        is Page.Detail -> DetailScreen(engine, page.analysis, vm.live[page.analysis.key]) { team -> stack.add(Page.Team(team)) }
+                        is Page.Table -> StandingsPage(engine, page.comp)
+                        is Page.Team -> TeamPage(engine, page.name) { m -> stack.add(Page.Detail(engine.analyze(m))) }
+                        null -> {
                         MatchesScreen(
                             engine = engine,
                             day = matchDay?.let { java.time.LocalDate.parse(it) } ?: engine.defaultDay(),
@@ -164,12 +172,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onToggle = { vm.toggleLeague(it) },
                             onSetAll = { closed, codes -> vm.setAllLeagues(closed, codes) },
                             listState = matchesList,
-                            onOpen = { detail = it },
+                            onOpen = { stack.add(Page.Detail(it)) },
                             live = vm.live,
                             goals = vm.goals,
                             onRefreshLive = { d -> vm.refreshLive(engine, d) },
-                            onTable = { tableComp = it },
+                            onTable = { stack.add(Page.Table(it)) },
                         )
+                        }
+                    }
                     }
                 }
             }

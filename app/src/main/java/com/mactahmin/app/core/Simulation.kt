@@ -101,9 +101,6 @@ object Simulator {
         ev += Event("Maç sonucu", "MS 1 · $h kazanır", gk, 0.05, { x, y -> x > y }, odds?.home)
         ev += Event("Maç sonucu", "MS X · Beraberlik", gk, 0.05, { x, y -> x == y }, odds?.draw)
         ev += Event("Maç sonucu", "MS 2 · $a kazanır", gk, 0.05, { x, y -> x < y }, odds?.away)
-        ev += Event("Çifte şans", "Çifte şans 1X", gk, 0.06, { x, y -> x >= y })
-        ev += Event("Çifte şans", "Çifte şans X2", gk, 0.06, { x, y -> x <= y })
-        ev += Event("Çifte şans", "Çifte şans 12", gk, 0.06, { x, y -> x != y })
         for (l in listOf(0.5, 1.5, 2.5, 3.5, 4.5)) {
             ev += Event("Toplam gol", "Gol ${formatLine(l)} Üst", gk, 0.06, { x, y -> x + y > l }, if (l == 2.5) odds?.over25 else null)
             ev += Event("Toplam gol", "Gol ${formatLine(l)} Alt", gk, 0.06, { x, y -> x + y < l }, if (l == 2.5) odds?.under25 else null)
