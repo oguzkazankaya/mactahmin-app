@@ -19,6 +19,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+/** Canlı maçta yakalanan gol: ne zaman ve hangi taraf attı. */
+data class GoalEvent(val at: Long, val homeScored: Boolean)
+
 sealed interface UiState {
     data object Loading : UiState
     data class Error(val message: String) : UiState
@@ -48,6 +51,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val liveService = LiveService()
 
+    /** Canlı maçlarda yakalanan son goller (anahtar: Match.key) */
+    var goals by mutableStateOf<Map<String, GoalEvent>>(emptyMap())
+        private set
+
     /** Canlı skorlar (anahtar: Match.key) */
     var live by mutableStateOf<Map<String, LiveScore>>(emptyMap())
         private set
@@ -65,7 +72,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val events = runCatching { liveService.fetch(active.map { it.comp }.toSet(), day) }.getOrDefault(emptyList())
         if (events.isEmpty()) return
         val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, active, engine.knownTeams) }
-        if (res.isNotEmpty()) live = live + res
+        if (res.isEmpty()) return
+        // gol yakala: skor bir önceki yoklamaya göre arttıysa
+        val now = System.currentTimeMillis()
+        val newGoals = HashMap<String, GoalEvent>()
+        for ((k, v) in res) {
+            val old = live[k] ?: continue
+            val oh = old.home ?: continue
+            val oa = old.away ?: continue
+            val nh = v.home ?: continue
+            val na = v.away ?: continue
+            if (nh > oh) newGoals[k] = GoalEvent(now, true)
+            else if (na > oa) newGoals[k] = GoalEvent(now, false)
+        }
+        live = live + res
+        if (newGoals.isNotEmpty()) goals = goals + newGoals
     }
 
     private val prefs = app.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)

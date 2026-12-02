@@ -53,6 +53,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.mactahmin.app.core.LiveScore
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.mactahmin.app.core.Rec
 import androidx.compose.material3.Card
 import androidx.lifecycle.Lifecycle
@@ -84,6 +88,7 @@ fun MatchesScreen(
     listState: LazyListState,
     onOpen: (Analysis) -> Unit,
     live: Map<String, LiveScore>,
+    goals: Map<String, GoalEvent>,
     onRefreshLive: suspend (LocalDate) -> Unit,
     onTable: (Competition) -> Unit,
 ) {
@@ -158,6 +163,7 @@ fun MatchesScreen(
                             list = list,
                             closed = closed,
                             live = live,
+                            goals = goals,
                             onToggle = { onToggle(comp.code) },
                             onTable = { onTable(comp) },
                             onOpen = onOpen,
@@ -266,6 +272,7 @@ private fun LeagueSection(
     list: List<Analysis>,
     closed: Boolean,
     live: Map<String, LiveScore>,
+    goals: Map<String, GoalEvent>,
     onToggle: () -> Unit,
     onTable: () -> Unit,
     onOpen: (Analysis) -> Unit,
@@ -305,7 +312,7 @@ private fun LeagueSection(
         if (!closed) {
             list.forEachIndexed { i, a ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                MatchRow(a, live[a.key]) { onOpen(a) }
+                MatchRow(a, live[a.key], goals[a.key]) { onOpen(a) }
             }
         }
     }
@@ -313,68 +320,111 @@ private fun LeagueSection(
 
 private val LIVE_RED = Color(0xFFE53935)
 
-/** Kompakt maç satırı: saat / canlı dakika, iki takım ve skor, en güçlü öneri. */
+private val GOAL_GLOW = Color(0xFF2E9D5B)
+
+/**
+ * Kompakt maç satırı: "Ev - Deplasman" yatay; solda saat / MS / canlı dakika, ortada "-" ya da skor.
+ * Altında en güçlü öneri. Canlı maçta gol olunca satır parlar ve golü atan tarafta "GOL!" görünür.
+ */
 @Composable
-fun MatchRow(a: Analysis, live: LiveScore?, onClick: () -> Unit) {
+fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, onClick: () -> Unit) {
     val m = a.match
     val played = m?.played == true
     val isLive = !played && live?.state == "in"
     val liveDone = !played && live?.state == "post"
     val hs: Int? = if (played) m!!.homeGoals else if (isLive || liveDone) live!!.home else null
     val aws: Int? = if (played) m!!.awayGoals else if (isLive || liveDone) live!!.away else null
-    Row(
+
+    // gol efekti
+    val flash = remember { Animatable(0f) }
+    var badge by remember { mutableStateOf(false) }
+    LaunchedEffect(goal?.at) {
+        if (goal != null && System.currentTimeMillis() - goal.at < 60_000) {
+            badge = true
+            repeat(4) {
+                flash.animateTo(1f, tween(300))
+                flash.animateTo(0f, tween(500))
+            }
+            delay((60_000 - (System.currentTimeMillis() - goal.at)).coerceAtLeast(0))
+            badge = false
+        }
+    }
+    val homeGoalBadge = badge && goal?.homeScored == true
+    val awayGoalBadge = badge && goal?.homeScored == false
+
+    Column(
         Modifier
             .fillMaxWidth()
+            .background(GOAL_GLOW.copy(alpha = 0.35f * flash.value))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
-        Column(Modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            when {
-                isLive -> {
-                    Text(live!!.clock, style = MaterialTheme.typography.labelMedium, color = LIVE_RED, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("CANLI", style = MaterialTheme.typography.labelSmall, color = LIVE_RED)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterStart) {
+                when {
+                    isLive -> Text(live!!.clock, style = MaterialTheme.typography.labelMedium, color = LIVE_RED, fontWeight = FontWeight.Bold, maxLines = 1)
+                    played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> Text(m?.kickoff?.format(HOUR_MIN).orEmpty(), style = MaterialTheme.typography.labelMedium)
                 }
-                played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> Text(m?.kickoff?.format(HOUR_MIN).orEmpty(), style = MaterialTheme.typography.labelMedium)
+            }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (homeGoalBadge) GoalBadge()
+                Text(
+                    Names.display(a.home),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (hs != null && aws != null && hs > aws) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) {
+                if (hs != null && aws != null) {
+                    Text(
+                        "$hs - $aws",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isLive) LIVE_RED else Color.Unspecified,
+                    )
+                } else {
+                    Text("-", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    Names.display(a.away),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (hs != null && aws != null && aws > hs) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (awayGoalBadge) GoalBadge()
             }
         }
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            TeamLine(Names.display(a.home), hs, hs != null && aws != null && hs > aws, isLive)
-            Spacer(Modifier.height(2.dp))
-            TeamLine(Names.display(a.away), aws, hs != null && aws != null && aws > hs, isLive)
+        Row(Modifier.padding(start = 44.dp, top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            a.sim.best?.let { RecMini(it) }
             a.stageLabel?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(
+                    "  $it",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        a.sim.best?.let { RecMini(it) }
     }
 }
 
 @Composable
-private fun TeamLine(name: String, score: Int?, winner: Boolean, live: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            name,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (winner) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (score != null) {
-            Text(
-                "$score",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (live) LIVE_RED else Color.Unspecified,
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
+private fun GoalBadge() {
+    Surface(shape = RoundedCornerShape(4.dp), color = GOAL_GLOW, contentColor = Color.White, modifier = Modifier.padding(horizontal = 4.dp)) {
+        Text("GOL!", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
     }
 }
 
-/** Satırın sağındaki küçük öneri kutusu */
+/** Satırın altındaki öneri: tek satır, olasılık ve oran */
 @Composable
 private fun RecMini(r: Rec) {
     val bg = when (r.hit) {
@@ -382,25 +432,25 @@ private fun RecMini(r: Rec) {
         false -> ResultColors.loss.copy(alpha = 0.18f)
         null -> MaterialTheme.colorScheme.primaryContainer
     }
-    Surface(shape = RoundedCornerShape(8.dp), color = bg, modifier = Modifier.width(132.dp)) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    r.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "${pct(r.prob)} · ${if (r.realOdds) "" else "~"}${dec(r.odds)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            }
+    Surface(shape = RoundedCornerShape(6.dp), color = bg) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                r.label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Text(
+                "  ${pct(r.prob)} · ${if (r.realOdds) "" else "~"}${dec(r.odds)}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+            )
             r.hit?.let {
                 Spacer(Modifier.width(4.dp))
-                HitIcon(it, 18.dp)
+                HitIcon(it, 15.dp)
             }
         }
     }

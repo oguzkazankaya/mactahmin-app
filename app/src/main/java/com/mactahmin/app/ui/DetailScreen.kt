@@ -1,6 +1,14 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,125 +47,178 @@ import com.mactahmin.app.core.Match
 import com.mactahmin.app.core.Names
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null) {
     val p = a.prediction
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item { Header(a, live) }
-
-        item { RecsCard(a) }
-
-        item {
-            SectionCard(tableTitle(a.comp)) { LeagueTable(engine, a.comp, setOf(a.home, a.away)) }
+    val tabs = remember(a) {
+        buildList {
+            add("Öneriler")
+            add("Sonuç & Gol")
+            if (a.corners != null) add("Korner")
+            if (a.cards != null) add("Kart")
+            add("Puan Durumu")
+            add("Form")
+            if (a.markets.any { it.odds != null }) add("Oranlar")
+            add("Güçler")
         }
-
-        item {
-            SectionCard("Maç Sonucu") {
-                ProbBar(p.home, p.draw, p.away, height = 12.dp)
-                Spacer(Modifier.height(10.dp))
-                Row {
-                    Outcome("1", Names.display(a.home), p.home, Modifier.weight(1f))
-                    Outcome("X", "Beraberlik", p.draw, Modifier.weight(1f))
-                    Outcome("2", Names.display(a.away), p.away, Modifier.weight(1f))
-                }
+    }
+    val pager = rememberPagerState(pageCount = { tabs.size })
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live) }
+        ScrollableTabRow(
+            selectedTabIndex = pager.currentPage,
+            edgePadding = 12.dp,
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            tabs.forEachIndexed { i, t ->
+                Tab(
+                    selected = pager.currentPage == i,
+                    onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                    text = { Text(t, maxLines = 1) },
+                )
             }
         }
-
-        item {
-            SectionCard("Gol Tahminleri") {
-                ProbLine("1.5 Üst", p.over(1.5))
-                ProbLine("2.5 Üst", p.over(2.5))
-                ProbLine("3.5 Üst", p.over(3.5))
-                ProbLine("Karşılıklı gol var", p.btts)
-                ProbLine("Karşılıklı gol yok", 1 - p.btts)
-            }
-        }
-
-        item {
-            SectionCard("En Olası Skorlar") {
-                p.topScores(6).chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                        row.forEach { s ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("${s.home} - ${s.away}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Text(pct(s.p), style = MaterialTheme.typography.labelMedium)
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when (tabs[page]) {
+                    "Öneriler" -> {
+                        item { RecsCard(a) }
+                    }
+                    "Sonuç & Gol" -> {
+                        item {
+                            SectionCard("Maç Sonucu") {
+                                ProbBar(p.home, p.draw, p.away, height = 12.dp)
+                                Spacer(Modifier.height(10.dp))
+                                Row {
+                                    Outcome("1", Names.display(a.home), p.home, Modifier.weight(1f))
+                                    Outcome("X", "Beraberlik", p.draw, Modifier.weight(1f))
+                                    Outcome("2", Names.display(a.away), p.away, Modifier.weight(1f))
                                 }
                             }
+                        }
+                        item {
+                            SectionCard("En Olası Skorlar") {
+                                p.topScores(6).chunked(3).forEach { row ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                                        row.forEach { s ->
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text("${s.home} - ${s.away}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                                    Text(pct(s.p), style = MaterialTheme.typography.labelMedium)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            SectionCard("Gol Tahminleri") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Stat("1,5 Üst", p.over(1.5), Modifier.weight(1f))
+                                    Stat("2,5 Üst", p.over(2.5), Modifier.weight(1f))
+                                    Stat("3,5 Üst", p.over(3.5), Modifier.weight(1f))
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Stat("KG Var", p.btts, Modifier.weight(1f))
+                                    Stat("KG Yok", 1 - p.btts, Modifier.weight(1f))
+                                    Stat("Beklenen gol", null, Modifier.weight(1f), "${dec1(p.lambdaHome)} - ${dec1(p.lambdaAway)}")
+                                }
+                            }
+                        }
+                    }
+                    "Korner" -> a.corners?.let { c ->
+                        item { CountCard("Korner Tahmini", "korner", c, a, a.match?.takeIf { it.played }?.let { RateModel.corners(it) }) }
+                    }
+                    "Kart" -> a.cards?.let { c ->
+                        item { CountCard("Kart Tahmini (sarı + kırmızı)", "kart", c, a, a.match?.takeIf { it.played }?.let { RateModel.cards(it) }) }
+                    }
+                    "Puan Durumu" -> {
+                        item { SectionCard(tableTitle(a.comp)) { LeagueTable(engine, a.comp, setOf(a.home, a.away)) } }
+                    }
+                    "Form" -> {
+                        item {
+                            SectionCard("Son 5 Maç") {
+                                TeamForm(Names.display(a.home), a.homeForm)
+                                HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                                TeamForm(Names.display(a.away), a.awayForm)
+                            }
+                        }
+                        item {
+                            SectionCard("Aralarındaki Son Maçlar") {
+                                if (a.h2h.isEmpty()) {
+                                    Text("Kayıtlı maç yok.", style = MaterialTheme.typography.bodyMedium)
+                                } else {
+                                    a.h2h.forEach { ResultLine(it) }
+                                }
+                            }
+                        }
+                    }
+                    "Oranlar" -> {
+                        item { OddsCard(a) }
+                    }
+                    "Güçler" -> {
+                        item {
+                            SectionCard("Takım Güçleri") {
+                                Row(Modifier.fillMaxWidth()) {
+                                    Spacer(Modifier.weight(1.4f))
+                                    Text(Names.display(a.home), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(Names.display(a.away), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                val hr = a.homeRating
+                                val ar = a.awayRating
+                                if (hr != null && ar != null) {
+                                    CompareRow("Hücum (100 = lig ort.)", (hr.attack * 100).roundToInt().toString(), (ar.attack * 100).roundToInt().toString())
+                                    CompareRow("Savunma (100 = lig ort.)", (100 / hr.defence).roundToInt().toString(), (100 / ar.defence).roundToInt().toString())
+                                }
+                                if (a.homeRank != null || a.awayRank != null) {
+                                    CompareRow(
+                                        if (a.comp.domestic) "Lig sırası" else "Lig aşaması sırası",
+                                        a.homeRank?.let { "$it." } ?: "-",
+                                        a.awayRank?.let { "$it." } ?: "-",
+                                    )
+                                }
+                                CompareRow(a.eloLabel, a.homeElo.roundToInt().toString(), a.awayElo.roundToInt().toString())
+                            }
+                        }
+                        item {
+                            Text(
+                                "Yöntem: ${a.method}.\nTahminler istatistiksel tahminlerdir, kesinlik içermez ve bahis tavsiyesi değildir.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                            )
                         }
                     }
                 }
             }
         }
+    }
+}
 
-        a.corners?.let { c ->
-            item { CountCard("Korner Tahmini", "korner", c, a, a.match?.takeIf { it.played }?.let { RateModel.corners(it) }) }
-        }
-        a.cards?.let { c ->
-            item { CountCard("Kart Tahmini (sarı + kırmızı)", "kart", c, a, a.match?.takeIf { it.played }?.let { RateModel.cards(it) }) }
-        }
-
-        if (a.markets.any { it.odds != null }) {
-            item { OddsCard(a) }
-        }
-
-        item {
-            SectionCard("Son 5 Maç") {
-                TeamForm(Names.display(a.home), a.homeForm)
-                HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                TeamForm(Names.display(a.away), a.awayForm)
-            }
-        }
-
-        item {
-            SectionCard("Aralarındaki Son Maçlar") {
-                if (a.h2h.isEmpty()) {
-                    Text("Kayıtlı maç yok.", style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    a.h2h.forEach { ResultLine(it) }
-                }
-            }
-        }
-
-        item {
-            SectionCard("Takım Güçleri") {
-                Row(Modifier.fillMaxWidth()) {
-                    Spacer(Modifier.weight(1.4f))
-                    Text(Names.display(a.home), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(Names.display(a.away), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(6.dp))
-                val hr = a.homeRating
-                val ar = a.awayRating
-                if (hr != null && ar != null) {
-                    CompareRow("Hücum (100 = lig ort.)", (hr.attack * 100).roundToInt().toString(), (ar.attack * 100).roundToInt().toString())
-                    CompareRow("Savunma (100 = lig ort.)", (100 / hr.defence).roundToInt().toString(), (100 / ar.defence).roundToInt().toString())
-                }
-                if (a.homeRank != null || a.awayRank != null) {
-                    CompareRow(
-                        if (a.comp.domestic) "Lig sırası" else "Lig aşaması sırası",
-                        a.homeRank?.let { "$it." } ?: "-",
-                        a.awayRank?.let { "$it." } ?: "-",
-                    )
-                }
-                CompareRow(a.eloLabel, a.homeElo.roundToInt().toString(), a.awayElo.roundToInt().toString())
-            }
-        }
-
-        item {
+/** Küçük istatistik kutusu (yan yana dizilir) */
+@Composable
+private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String? = null) {
+    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
+        Column(Modifier.padding(vertical = 8.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(
-                "Yöntem: ${a.method}.\nTahminler istatistiksel tahminlerdir, kesinlik içermez ve bahis tavsiyesi değildir.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                text ?: pct(prob ?: 0.0),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
             )
         }
     }
@@ -166,64 +227,63 @@ fun DetailScreen(engine: Engine, a: Analysis, live: LiveScore? = null) {
 @Composable
 private fun Header(a: Analysis, live: LiveScore?) {
     val p = a.prediction
+    val m = a.match
+    val played = m?.played == true
+    val liveOn = !played && live != null && live.state != "pre" && live.home != null && live.away != null
+    val red = Color(0xFFE53935)
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LeagueTag(a.comp)
-                a.match?.let {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        it.kickoff.format(DAY_MONTH) + "  " + it.kickoff.format(HOUR_MIN),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-            a.stageLabel?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamHead(Names.display(a.home), a.homeRank, Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(
-                        "${dec(p.lambdaHome)} - ${dec(p.lambdaAway)}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text("beklenen gol", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f))
-            }
-            if (live != null && a.match?.played != true && live.state != "pre" && live.home != null && live.away != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    if (live.state == "in") "CANLI ${live.clock}  ·  ${live.home} - ${live.away}" else "Maç bitti: ${live.home} - ${live.away}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (live.state == "in") androidx.compose.ui.graphics.Color(0xFFE53935) else androidx.compose.ui.graphics.Color.Unspecified,
-                )
-            }
-            a.match?.takeIf { it.played }?.let { m ->
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Maç sonucu: ${m.homeGoals} - ${m.awayGoals}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "Aşağıdaki tahminler yalnızca maçtan önceki verilerle hesaplanmıştır (gerçek maç öncesi tahmin).",
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
+                    listOfNotNull(
+                        a.stageLabel,
+                        m?.let { it.kickoff.format(DAY_MONTH) + " " + it.kickoff.format(HOUR_MIN) },
+                    ).joinToString("  ·  "),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            a.cupNote?.let {
-                Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TeamHead(Names.display(a.home), a.homeRank, Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    when {
+                        played -> {
+                            Text("${m!!.homeGoals} - ${m.awayGoals}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("MS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        liveOn -> {
+                            Text("${live!!.home} - ${live.away}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = if (live.state == "in") red else Color.Unspecified)
+                            Text(
+                                if (live.state == "in") "CANLI ${live.clock}" else "MS",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (live.state == "in") red else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        else -> {
+                            Text("-", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text(
+                        "beklenen gol ${dec1(p.lambdaHome)} - ${dec1(p.lambdaAway)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f))
+            }
+            val notes = listOfNotNull(
+                a.cupNote,
+                if (played) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
+            )
+            if (notes.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
+                    notes.joinToString("\n"),
+                    style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

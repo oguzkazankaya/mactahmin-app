@@ -166,6 +166,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             listState = matchesList,
                             onOpen = { detail = it },
                             live = vm.live,
+                            goals = vm.goals,
                             onRefreshLive = { d -> vm.refreshLive(engine, d) },
                             onTable = { tableComp = it },
                         )
