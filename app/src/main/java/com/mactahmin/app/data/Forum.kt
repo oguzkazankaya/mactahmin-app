@@ -58,10 +58,18 @@ object Forum {
 
     private var prefs: android.content.SharedPreferences? = null
 
+    /** "Beni hatırla": açıksa oturum telefona kaydedilir, kapalıysa uygulama kapanınca çıkış yapılmış olur */
+    var rememberMe: Boolean = true
+        private set
+
+    /** Beni hatırla ile son giriş yapılan e-posta (giriş ekranında hazır gelir) */
+    val lastEmail: String get() = prefs?.getString("last_email", "").orEmpty()
+
     fun init(context: Context) {
         if (prefs != null) return
         val p = context.getSharedPreferences("hesap", Context.MODE_PRIVATE)
         prefs = p
+        rememberMe = p.getBoolean("remember", true)
         val at = p.getString("at", null)
         val rt = p.getString("rt", null)
         val id = p.getString("id", null)
@@ -69,10 +77,12 @@ object Forum {
         if (at != null && rt != null && id != null && un != null) session = Session(at, rt, id, un, p.getLong("exp", 0), p.getString("em", "").orEmpty())
     }
 
+    private val SESSION_KEYS = listOf("at", "rt", "id", "un", "exp", "em")
+
     private fun save(s: Session?) {
         session = s
         prefs?.edit()?.apply {
-            if (s == null) clear() else {
+            if (s == null || !rememberMe) SESSION_KEYS.forEach { remove(it) } else {
                 putString("at", s.accessToken); putString("rt", s.refreshToken)
                 putString("id", s.userId); putString("un", s.username); putLong("exp", s.expiresAt); putString("em", s.email)
             }
@@ -116,11 +126,16 @@ object Forum {
         return true
     }
 
-    suspend fun signIn(email: String, password: String) {
+    suspend fun signIn(email: String, password: String, remember: Boolean = true) {
         val e = email.trim().lowercase()
         emailError(e)?.let { throw ForumException(it) }
         val body = JSONObject().put("email", e).put("password", password)
         val js = JSONObject(call("POST", "/auth/v1/token?grant_type=password", body.toString()))
+        rememberMe = remember
+        prefs?.edit()?.apply {
+            putBoolean("remember", remember)
+            if (remember) putString("last_email", e) else remove("last_email")
+        }?.apply()
         save(sessionOf(js, e.substringBefore('@')))
     }
 

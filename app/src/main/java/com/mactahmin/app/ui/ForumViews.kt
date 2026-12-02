@@ -33,6 +33,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -389,7 +390,8 @@ private fun CommentBubble(
 fun AuthPage(onDone: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var username by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(Forum.lastEmail) }
+    var rememberLogin by rememberSaveable { mutableStateOf(Forum.rememberMe) }
     var password by rememberSaveable { mutableStateOf("") }
     var password2 by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -472,6 +474,22 @@ fun AuthPage(onDone: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            if (tab == 0) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { rememberLogin = !rememberLogin },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = rememberLogin, onCheckedChange = { rememberLogin = it })
+                    Column {
+                        Text("Beni hatırla", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (rememberLogin) "Uygulamayı kapatsan da oturumun açık kalır" else "Uygulama kapanınca çıkış yapılır",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Button(
                 enabled = !busy && Forum.configured && email.isNotBlank() && password.isNotEmpty() && (tab == 0 || username.isNotBlank()),
@@ -479,7 +497,7 @@ fun AuthPage(onDone: () -> Unit) {
                 onClick = {
                     if (tab == 0) {
                         act {
-                            Forum.signIn(email, password)
+                            Forum.signIn(email, password, rememberLogin)
                             onDone()
                         }
                     } else {
