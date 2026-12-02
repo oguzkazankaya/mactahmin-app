@@ -50,9 +50,18 @@ class Analysis(
     val homeRating: TeamRating?,
     val awayRating: TeamRating?,
     val markets: List<Market>,
+    /** Korner tahmini (veri yetersizse null) */
+    val corners: CountPrediction?,
+    /** Kart (sarı + kırmızı) tahmini */
+    val cards: CountPrediction?,
+    /** Maç oynanmış; tahminler yalnızca maç öncesi verilerle hesaplandı. */
+    val preMatch: Boolean,
 ) {
     val key: String get() = match?.key ?: "${comp.code}|$home|$away"
 }
+
+/** Belirli bir tarihteki bilgiyle kurulmuş modeller. */
+class MatchModels(val goals: LeagueModel?, val corners: RateModel?, val cards: RateModel?)
 
 class Engine(val data: DataSet, val today: LocalDate) {
     val currentSeason = Seasons.current(today)
@@ -91,6 +100,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
         )
     }
 
+    @Synchronized
     fun standings(comp: Competition): List<StandingRow> = standingsCache.getOrPut(comp) {
         Stats.standings(data.league[comp].orEmpty().filter { it.season == currentSeason })
     }
@@ -144,9 +154,52 @@ class Engine(val data: DataSet, val today: LocalDate) {
             .sortedWith(compareBy<Match> { it.kickoff }.thenBy { it.comp.ordinal })
     }
 
+    private val currentModels = HashMap<Competition, MatchModels>()
+    private val pastModels = HashMap<String, MatchModels>()
+    private val dayCache = HashMap<LocalDate, List<Analysis>>()
+
+    /**
+     * Oynanmamış maçlar için bugünkü modeller; oynanmış maçlar için yalnızca maçtan önceki
+     * verilerle kurulmuş modeller (böylece geçmiş tahminler gerçekten maç öncesi tahmindir).
+     */
+    @Synchronized
+    fun modelsFor(comp: Competition, match: Match?): MatchModels {
+        if (match == null || !match.played) return currentModels.getOrPut(comp) { fitModels(comp, today) }
+        val asOf = match.date.minusDays(1)
+        return pastModels.getOrPut("${comp.code}|$asOf") { fitModels(comp, asOf) }
+    }
+
+    private fun fitModels(comp: Competition, asOf: LocalDate): MatchModels {
+        val corners: (Match) -> Pair<Int, Int>? = { RateModel.corners(it) }
+        val cards: (Match) -> Pair<Int, Int>? = { RateModel.cards(it) }
+        return if (comp.domestic) {
+            val ms = data.league[comp].orEmpty()
+            val season = Seasons.current(asOf)
+            val goals = if (asOf == today) models.getValue(comp)
+            else LeagueModel.fit(comp, ms, asOf, season, Seasons.previous(asOf))
+            val norm = ms.filter { it.season == season }.flatMap { listOf(it.home, it.away) }.toSet()
+            MatchModels(goals, RateModel.fit(ms, asOf, norm, corners), RateModel.fit(ms, asOf, norm, cards, RateModel.CARD_PRIOR_MATCHES))
+        } else {
+            // Avrupa: korner / kart modeli yalnızca Avrupa kupası maçlarından
+            MatchModels(
+                null,
+                RateModel.fit(data.euro, asOf, emptySet(), corners),
+                RateModel.fit(data.euro, asOf, emptySet(), cards, RateModel.CARD_PRIOR_MATCHES),
+            )
+        }
+    }
+
+    /** Bir günün bütün maçlarının analizleri (önbellekli; arka planda çağrılması önerilir). */
+    @Synchronized
+    fun dayAnalyses(day: LocalDate): List<Analysis> = dayCache.getOrPut(day) {
+        calendar[day].orEmpty().map { analyze(it) }
+    }
+
     fun analyze(m: Match): Analysis = analyze(m.comp, m.home, m.away, m)
 
     fun analyze(comp: Competition, home: String, away: String, match: Match? = null): Analysis {
+        val pre = match?.played == true
+        val mm = modelsFor(comp, match)
         val prediction: Prediction
         val method: String
         var homeRating: TeamRating? = null
@@ -156,7 +209,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
         var stageLabel: String? = null
         var cupNote: String? = null
         if (comp.domestic) {
-            val model = models.getValue(comp)
+            val model = mm.goals ?: models.getValue(comp)
             prediction = model.predict(home, away)
             homeRating = model.rating(home)
             awayRating = model.rating(away)
@@ -166,7 +219,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
             method = "Poisson modeli (son 3 sezon, yakın maçlar daha ağırlıklı" +
                 (if (data.league[comp].orEmpty().any { it.homeXg != null }) ", xG destekli)" else ")")
         } else {
-            val (lh, la) = euroElo.lambdas(home, away, euroBaseGoals, match?.neutral ?: false)
+            val (lh, la) = (if (pre) euroElo.lambdasBefore(match!!, euroBaseGoals) else null)
+                ?: euroElo.lambdas(home, away, euroBaseGoals, match?.neutral ?: false)
             prediction = Prediction.of(lh, la)
             method = "Avrupa Elo puanı (yalnızca Avrupa kupası maçları; lig maçları kullanılmaz)"
             val cup = cups[comp]
@@ -178,19 +232,26 @@ class Engine(val data: DataSet, val today: LocalDate) {
                 awayRank = table.firstOrNull { it.team == away }?.rank
             }
         }
+        val elo = if (comp.domestic) leagueElo else euroElo
+        val eloBefore = if (pre) elo.ratingBefore(match!!) else null
+        val before = if (pre) match!!.kickoff else null
         return Analysis(
             comp = comp, home = home, away = away, match = match,
             prediction = prediction, method = method,
-            homeForm = Stats.form(home, playedDesc), awayForm = Stats.form(away, playedDesc),
-            h2h = Stats.headToHead(home, away, playedDesc),
+            homeForm = Stats.form(home, playedDesc, before = before),
+            awayForm = Stats.form(away, playedDesc, before = before),
+            h2h = Stats.headToHead(home, away, playedDesc, before = before),
             homeRank = homeRank, awayRank = awayRank,
-            homeElo = if (comp.domestic) leagueElo[home] else euroElo[home],
-            awayElo = if (comp.domestic) leagueElo[away] else euroElo[away],
+            homeElo = eloBefore?.first ?: elo[home],
+            awayElo = eloBefore?.second ?: elo[away],
             eloLabel = if (comp.domestic) "Lig Elo" else "Avrupa Elo",
             stageLabel = stageLabel,
             cupNote = cupNote,
             homeRating = homeRating, awayRating = awayRating,
             markets = markets(prediction, match?.odds),
+            corners = mm.corners?.predict(home, away),
+            cards = mm.cards?.predict(home, away),
+            preMatch = pre,
         )
     }
 

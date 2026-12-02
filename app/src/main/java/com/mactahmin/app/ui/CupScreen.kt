@@ -85,14 +85,14 @@ fun CupScreen(
                     item {
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp)) {
                             CupHead("#", 30.dp, TextAlign.Start)
-                            Text("Takım", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                            Text("Takım (Elo)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                             CupHead("O", 22.dp); CupHead("AV", 34.dp); CupHead("P", 28.dp)
                             if (sim) { CupHead("İlk 8", 44.dp); CupHead("İlk 24", 48.dp) }
                         }
                         HorizontalDivider()
                     }
                     itemsIndexed(table, key = { _, r -> r.team }) { i, r ->
-                        CupTableLine(r, sim, if (i % 2 == 1) zebra else Color.Transparent)
+                        CupTableLine(r, sim, if (i % 2 == 1) zebra else Color.Transparent, engine.euroElo[r.team])
                     }
                     item { TableLegend(sim) }
                 }
@@ -154,7 +154,7 @@ fun CupScreen(
 }
 
 @Composable
-private fun CupTableLine(r: CupTableRow, sim: Boolean, bg: Color) {
+private fun CupTableLine(r: CupTableRow, sim: Boolean, bg: Color, elo: Double) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -167,7 +167,7 @@ private fun CupTableLine(r: CupTableRow, sim: Boolean, bg: Color) {
             Text(" ${r.rank}", style = MaterialTheme.typography.bodyMedium)
         }
         Text(
-            Names.display(r.team),
+            teamWithRating(Names.display(r.team), elo),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
@@ -191,7 +191,7 @@ private fun TableLegend(sim: Boolean) {
         LegendLine(Color.Transparent, "25–36: elendi")
         Spacer(Modifier.height(6.dp))
         Text(
-            "Puan tablosu UEFA'nın resmi sıralamasıdır (ESPN). " +
+            "Puan tablosu UEFA'nın resmi sıralamasıdır (ESPN). Parantez içindeki sayı Avrupa Elo puanıdır. " +
                 if (sim) "\"İlk 8\" ve \"İlk 24\": kalan lig aşaması maçları Avrupa Elo'suyla 4000 kez oynatılarak hesaplanan olasılıklar." else "",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

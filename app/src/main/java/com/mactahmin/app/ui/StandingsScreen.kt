@@ -66,7 +66,7 @@ fun StandingsScreen(
             item {
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp)) {
                     Head("#", 26.dp, TextAlign.Start)
-                    Text("Takım", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text("Takım (Elo)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                     Head("O"); Head("G"); Head("B"); Head("M"); Head("AV", 36.dp); Head("P", 32.dp)
                 }
                 HorizontalDivider()
@@ -81,7 +81,7 @@ fun StandingsScreen(
                 ) {
                     Cell("${i + 1}", 26.dp, TextAlign.Start)
                     Text(
-                        Names.display(r.team),
+                        teamWithRating(Names.display(r.team), engine.leagueElo[r.team]),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
@@ -94,7 +94,8 @@ fun StandingsScreen(
             }
             item {
                 Text(
-                    "O: oynanan, G: galibiyet, B: beraberlik, M: mağlubiyet, AV: averaj, P: puan",
+                    "O: oynanan, G: galibiyet, B: beraberlik, M: mağlubiyet, AV: averaj, P: puan. " +
+                        "Parantez içindeki sayı takımın lig Elo puanıdır (yalnızca lig maçlarından; 1500 ortalama).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp, start = 4.dp),

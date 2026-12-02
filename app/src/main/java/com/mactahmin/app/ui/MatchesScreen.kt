@@ -6,6 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
@@ -42,7 +47,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import com.mactahmin.app.core.Pick
+import com.mactahmin.app.core.Picks
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.Competition
 import com.mactahmin.app.core.Engine
@@ -71,8 +84,11 @@ fun MatchesScreen(
         onDay(d)
         scope.launch { listState.scrollToItem(0) }
     }
-    val analyses = remember(engine, day) { engine.calendar[day].orEmpty().map { engine.analyze(it) } }
-    val groups = remember(analyses) { analyses.groupBy { it.comp } }
+    val loaded by produceState<Pair<LocalDate, List<Analysis>>?>(null, engine, day) {
+        value = day to withContext(Dispatchers.Default) { engine.dayAnalyses(day) }
+    }
+    val analyses = loaded?.takeIf { it.first == day }?.second
+    val groups = remember(analyses) { analyses.orEmpty().groupBy { it.comp } }
 
     Column(Modifier.fillMaxSize()) {
         DateBar(engine, day, changeDay)
@@ -83,13 +99,27 @@ fun MatchesScreen(
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (groups.isEmpty()) {
+            if (analyses == null) {
+                item(key = "loading") {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+            } else if (groups.isEmpty()) {
                 item(key = "empty") { InfoCard("Bu tarihte listelenmiş maç yok.") }
             } else {
                 item(key = "summary") {
                     val codes = groups.keys.map { it.code }
                     val allClosed = codes.all { it in collapsed }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val judged = analyses.map { Picks.main(it) }.filter { it.hit != null }
+                        if (judged.isNotEmpty()) {
+                            val hits = judged.count { it.hit == true }
+                            HitIcon(true, 16.dp)
+                            Text(
+                                " $hits/${judged.size} tahmin tuttu  ",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                         Text(
                             "${analyses.size} maç • ${groups.size} turnuva",
                             style = MaterialTheme.typography.bodySmall,
@@ -304,39 +334,123 @@ fun MatchCard(a: Analysis, showLeague: Boolean = true, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            MainPickPill(Picks.main(a), played)
+            Spacer(Modifier.height(8.dp))
+            ProbBar(p.home, p.draw, p.away, height = 6.dp)
+            Spacer(Modifier.height(3.dp))
+            Row {
+                Text("1  ${pct(p.home)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                Text("X  ${pct(p.draw)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                Text("2  ${pct(p.away)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+            }
+            Spacer(Modifier.height(8.dp))
+            EventChips(Picks.events(a))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                listOfNotNull(
+                    "Beklenen gol ${dec(p.lambdaHome)} - ${dec(p.lambdaAway)}",
+                    a.corners?.let { "korner ${dec1(it.home)} - ${dec1(it.away)}" },
+                    a.cards?.let { "kart ${dec1(it.home)} - ${dec1(it.away)}" },
+                ).joinToString("  •  "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (played) {
                 val s = m!!.stats
                 if (s != null && (s.homeShots != null || s.homeCorners != null)) {
-                    Spacer(Modifier.height(6.dp))
                     Text(
-                        listOfNotNull(
-                            if (s.homeShots != null && s.awayShots != null) "Şut ${s.homeShots}-${s.awayShots}" else null,
-                            if (s.homeOnTarget != null && s.awayOnTarget != null) "İsabetli ${s.homeOnTarget}-${s.awayOnTarget}" else null,
-                            if (s.homeCorners != null && s.awayCorners != null) "Korner ${s.homeCorners}-${s.awayCorners}" else null,
+                        "Maçta: " + listOfNotNull(
+                            if (s.homeShots != null && s.awayShots != null) "şut ${s.homeShots}-${s.awayShots}" else null,
+                            if (s.homeCorners != null && s.awayCorners != null) "korner ${s.homeCorners}-${s.awayCorners}" else null,
+                            com.mactahmin.app.core.RateModel.cards(m)?.let { "kart ${it.first}-${it.second}" },
                         ).joinToString("  •  "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else {
-                Spacer(Modifier.height(8.dp))
-                ProbBar(p.home, p.draw, p.away)
-                Spacer(Modifier.height(4.dp))
-                Row {
-                    Text("1  ${pct(p.home)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                    Text("X  ${pct(p.draw)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                    Text("2  ${pct(p.away)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Beklenen gol ${dec(p.lambdaHome)} - ${dec(p.lambdaAway)}  •  2.5 Üst ${pct(p.over(2.5))}  •  KG Var ${pct(p.btts)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             a.cupNote?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+            }
+        }
+    }
+}
+
+@Composable
+fun HitIcon(hit: Boolean, size: Dp = 18.dp) {
+    Icon(
+        if (hit) Icons.Filled.Check else Icons.Filled.Close,
+        contentDescription = if (hit) "Tuttu" else "Tutmadı",
+        tint = if (hit) ResultColors.win else ResultColors.loss,
+        modifier = Modifier.size(size),
+    )
+}
+
+/** Ana tahmin: belirgin kutu. Oynanmış maçta tuttuysa yeşil tik, tutmadıysa kırmızı çarpı. */
+@Composable
+fun MainPickPill(pick: Pick, played: Boolean) {
+    val hit = pick.hit
+    val bg = when (hit) {
+        true -> ResultColors.win.copy(alpha = 0.18f)
+        false -> ResultColors.loss.copy(alpha = 0.18f)
+        null -> MaterialTheme.colorScheme.primaryContainer
+    }
+    Surface(shape = RoundedCornerShape(10.dp), color = bg, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (played) "TAHMİNİMİZ" else "TAHMİN",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                pick.label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(pct(pick.prob), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            if (hit != null) {
+                Spacer(Modifier.width(6.dp))
+                HitIcon(hit, 22.dp)
+            }
+        }
+    }
+}
+
+/** Beklenen olaylar: olasılığı yüksek olanlar daha belirgin. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EventChips(picks: List<Pick>) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        picks.forEach { pk ->
+            val strong = pk.prob >= 0.6
+            val bg = when (pk.hit) {
+                true -> ResultColors.win.copy(alpha = 0.14f)
+                false -> ResultColors.loss.copy(alpha = 0.14f)
+                null -> if (strong) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            Surface(shape = RoundedCornerShape(8.dp), color = bg) {
+                Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(pk.label, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "  ${pct(pk.prob)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (strong) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    )
+                    pk.hit?.let {
+                        Spacer(Modifier.width(4.dp))
+                        HitIcon(it, 15.dp)
+                    }
+                }
             }
         }
     }

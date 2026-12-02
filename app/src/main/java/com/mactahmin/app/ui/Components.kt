@@ -42,6 +42,7 @@ private val UPDATED = DateTimeFormatter.ofPattern("d MMMM HH:mm", TR)
 
 fun pct(p: Double): String = "%" + (p * 100).roundToInt()
 fun dec(x: Double): String = String.format(TR, "%.2f", x)
+fun dec1(x: Double): String = String.format(TR, "%.1f", x)
 
 fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
     today -> "Bugün"
@@ -136,3 +137,19 @@ fun FormRow(form: List<Char>) {
         form.forEach { FormBadge(it) }
     }
 }
+
+/** "Takım (1650)" : parantez içi daha küçük ve ince yazı */
+@Composable
+fun teamWithRating(name: String, rating: Double?): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        append(name)
+        if (rating != null) {
+            withStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                    fontWeight = FontWeight.Light,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            ) { append(" (${rating.roundToInt()})") }
+        }
+    }

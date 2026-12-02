@@ -39,16 +39,19 @@ object Stats {
     }
 
     /** [playedDesc]: oynanmış maçlar, en yeniden eskiye sıralı. */
-    fun form(team: String, playedDesc: List<Match>, n: Int = 5): List<FormItem> =
-        playedDesc.asSequence().filter { it.involves(team) }.take(n).map { m ->
+    fun form(team: String, playedDesc: List<Match>, n: Int = 5, before: java.time.LocalDateTime? = null): List<FormItem> =
+        playedDesc.asSequence()
+            .filter { before == null || it.kickoff < before }
+            .filter { it.involves(team) }.take(n).map { m ->
             val home = m.home == team
             val gf = if (home) m.homeGoals!! else m.awayGoals!!
             val ga = if (home) m.awayGoals!! else m.homeGoals!!
             FormItem(m, if (gf > ga) 'G' else if (gf == ga) 'B' else 'M', home)
         }.toList()
 
-    fun headToHead(a: String, b: String, playedDesc: List<Match>, n: Int = 6): List<Match> =
+    fun headToHead(a: String, b: String, playedDesc: List<Match>, n: Int = 6, before: java.time.LocalDateTime? = null): List<Match> =
         playedDesc.asSequence()
+            .filter { before == null || it.kickoff < before }
             .filter { (it.home == a && it.away == b) || (it.home == b && it.away == a) }
             .take(n).toList()
 }

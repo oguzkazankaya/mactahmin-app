@@ -1,6 +1,7 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mactahmin.app.core.Analysis
+import com.mactahmin.app.core.CountPrediction
+import com.mactahmin.app.core.Picks
+import com.mactahmin.app.core.RateModel
 import com.mactahmin.app.core.FormItem
 import com.mactahmin.app.core.Match
 import com.mactahmin.app.core.Names
@@ -41,6 +45,14 @@ fun DetailScreen(a: Analysis) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { Header(a) }
+
+        item {
+            SectionCard(if (a.preMatch) "Tahminlerimiz ve Sonuçları" else "Tahminler") {
+                MainPickPill(Picks.main(a), a.preMatch)
+                Spacer(Modifier.height(8.dp))
+                EventChips(Picks.events(a))
+            }
+        }
 
         item {
             SectionCard("Maç Sonucu") {
@@ -83,6 +95,13 @@ fun DetailScreen(a: Analysis) {
                     }
                 }
             }
+        }
+
+        a.corners?.let { c ->
+            item { CountCard("Korner Tahmini", "korner", c, a, a.match?.takeIf { it.played }?.let { RateModel.corners(it) }) }
+        }
+        a.cards?.let { c ->
+            item { CountCard("Kart Tahmini (sarı + kırmızı)", "kart", c, a, a.match?.takeIf { it.played }?.let { RateModel.cards(it) }) }
         }
 
         if (a.markets.any { it.odds != null }) {
@@ -184,7 +203,7 @@ private fun Header(a: Analysis) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Bu maç oynandı. Aşağıdaki olasılıklar bugünkü modelle hesaplanmıştır (bu maçın sonucu da modele dahildir).",
+                    "Aşağıdaki tahminler yalnızca maçtan önceki verilerle hesaplanmıştır (gerçek maç öncesi tahmin).",
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -336,5 +355,37 @@ private fun CompareRow(label: String, home: String, away: String) {
         Text(label, Modifier.weight(1.4f), style = MaterialTheme.typography.bodyMedium)
         Text(home, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
         Text(away, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun CountCard(title: String, unit: String, c: CountPrediction, a: Analysis, actual: Pair<Int, Int>?) {
+    SectionCard(title) {
+        CompareRow("Beklenen $unit", dec1(c.home), dec1(c.away))
+        if (actual != null) {
+            CompareRow("Maçta gerçekleşen", "${actual.first}", "${actual.second}")
+        }
+        Text(
+            "Beklenen toplam: ${dec1(c.expected)}" + (actual?.let { " • gerçekleşen toplam: ${it.first + it.second}" } ?: ""),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        ProbLine("${Names.display(a.home)} daha çok", c.homeMore)
+        ProbLine("Eşit", c.equal)
+        ProbLine("${Names.display(a.away)} daha çok", c.awayMore)
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        c.lines().forEach { line ->
+            val p = c.over(line)
+            val total = actual?.let { it.first + it.second }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ProbLine("${Picks.formatLine(line)} Üst", p) }
+                if (total != null) {
+                    Spacer(Modifier.width(6.dp))
+                    HitIcon(if (p >= 0.5) total > line else total < line, 16.dp)
+                }
+            }
+        }
     }
 }
