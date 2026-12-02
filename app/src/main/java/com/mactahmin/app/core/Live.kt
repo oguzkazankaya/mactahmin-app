@@ -19,6 +19,18 @@ data class MatchEvent(
     val player: String?,
 )
 
+/**
+ * Takımın kart sayısı (sarı + kırmızı). football-data ile aynı kural: ikinci sarıdan kırmızı gören oyuncunun
+ * ilk sarısı sayılmaz (ESPN ikisini de ayrı olay olarak verir).
+ */
+fun cardCount(events: List<MatchEvent>, home: Boolean): Int {
+    val mine = events.filter { it.home == home }
+    val reds = mine.filter { it.kind == EventKind.RED }
+    val yellows = mine.filter { it.kind == EventKind.YELLOW }
+    val secondYellow = reds.count { r -> r.player != null && yellows.any { it.player == r.player } }
+    return yellows.size + reds.size - secondYellow
+}
+
 /** Canlı skor (ESPN). state: "pre" başlamadı, "in" oynanıyor, "post" bitti. */
 data class LiveScore(
     val state: String,

@@ -71,6 +71,9 @@ data class Match(
     val note: String? = null,
     /** Saat (ve tarih) henüz kesinleşmedi (ESPN fikstürü) */
     val timeTbd: Boolean = false,
+    /** Uzatmaya giden kupa maçında 90 dakikanın skoru (tahminler buna göre değerlendirilir); [homeGoals] uzatmalar dahildir */
+    val regHomeGoals: Int? = null,
+    val regAwayGoals: Int? = null,
 ) {
     val played: Boolean get() = homeGoals != null && awayGoals != null
 

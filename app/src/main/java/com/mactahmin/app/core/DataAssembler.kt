@@ -54,18 +54,25 @@ object DataAssembler {
         }
         // fikstürde olup doğrulamada sonucu eklenen maçlar lig verisine taşınır
         val fixturesAll = Parser.applyCorrections(text("fixtures.csv")?.let { Parser.league(it, cur) }.orEmpty(), corrections)
-        val fixtures = fixturesAll.filter { !it.played }
         val league = leagueRaw.mapValues { (c, ms) ->
             val keys = ms.map { "${it.home}|${it.away}|${it.date}" }.toHashSet()
             ms + fixturesAll.filter { it.played && it.comp == c && "${it.home}|${it.away}|${it.date}" !in keys }
         }
         val known = league.values.flatten().flatMap { listOf(it.home, it.away) }.toSet()
+        val scheduleAll = Competition.DOMESTIC.flatMap { c ->
+            text("schedule/$cur/${c.code}.csv")?.let { Parser.schedule(it, c, cur, known) }.orEmpty()
+        }
+        // başka güne taşınan maç: fikstür dosyası eski tarihte kalmışsa ESPN takvimindeki yeni tarih ve saat kullanılır
+        // (yoksa maç eski günde görünür, canlı skoru hiç eşleşmez)
+        val schedByPair = scheduleAll.associateBy { "${it.comp.code}|${it.home}|${it.away}" }
+        val fixtures = fixturesAll.filter { !it.played }.map { f ->
+            val s = schedByPair["${f.comp.code}|${f.home}|${f.away}"]
+            if (s != null && s.date != f.date && f.note == null) f.copy(date = s.date, time = s.time, timeTbd = s.timeTbd) else f
+        }
         // sezon fikstürü: veri kaynağında henüz olmayan oynanmamış maçlar (her eşleşme sezonda bir kez)
         val haveKeys = (league.values.flatten().filter { it.season == cur } + fixtures)
             .map { "${it.comp.code}|${it.home}|${it.away}" }.toHashSet()
-        val scheduled = Competition.DOMESTIC.flatMap { c ->
-            text("schedule/$cur/${c.code}.csv")?.let { Parser.schedule(it, c, cur, known) }.orEmpty()
-        }.filter { "${it.comp.code}|${it.home}|${it.away}" !in haveKeys }
+        val scheduled = scheduleAll.filter { "${it.comp.code}|${it.home}|${it.away}" !in haveKeys }
         val euro = euroSeasons.flatMap { s ->
             Competition.EURO.flatMap { c -> text("euro/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
         }

@@ -187,7 +187,8 @@ object Simulator {
 
         // --- gerçekleşen değerler (oynanmış maç)
         val played = match?.takeIf { it.played }
-        val actualGoals = played?.let { it.homeGoals!! to it.awayGoals!! }
+        // tahminler 90 dakikaya göredir: uzatmaya giden kupa maçında 90 dakikanın skoru
+        val actualGoals = played?.let { (it.regHomeGoals ?: it.homeGoals!!) to (it.regAwayGoals ?: it.awayGoals!!) }
         val actualCorners = played?.let { RateModel.corners(it) }
         val actualCards = played?.let { RateModel.cards(it) }
 

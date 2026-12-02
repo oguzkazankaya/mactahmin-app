@@ -102,7 +102,7 @@ SANTRA_NAV();
     lastFetch[id] = Date.now();
     var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
     live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al,
-      hst: hst || null, ast: ast || null, evs: evs || [], endedAt: endedS != null ? Date.now() - endedS * 1000 : (live[id] && live[id].endedAt) || null };
+      hst: hst || null, ast: ast || null, evs: evs || [], et: stt === 'post' && /AET|PEN/.test(name || ''), endedAt: endedS != null ? Date.now() - endedS * 1000 : (live[id] && live[id].endedAt) || null };
   }
   // ESPN yanıtından istatistik ve olaylar (yedek yol)
   function espnStats(t) { var o = {}; (t.statistics || []).forEach(function (x) { if (x.name) o[x.name] = x.displayValue; }); return o; }
@@ -175,17 +175,30 @@ SANTRA_NAV();
     if (ok && (gen === undefined || gen === G)) lastLive = Date.now();
   }
 
-  // öneri tuttu mu: veride sonucu yoksa (ör. korner / kart henüz işlenmemişse) maç sonu canlı veriden değerlendirilir
+  // uygulamadaki gibi: kart sayısında ikinci sarıdan kırmızı görenin ilk sarısı sayılmaz (football-data kuralı)
+  function cardsOf(evs, home) {
+    var mine = evs.filter(function (e) { return !!e.h === home; });
+    var reds = mine.filter(function (e) { return e.k === 'kirmizi'; }), yel = mine.filter(function (e) { return e.k === 'sari'; });
+    var second = reds.filter(function (r) { return r.p && yel.some(function (y) { return y.p === r.p; }); }).length;
+    return yel.length + reds.length - second;
+  }
+  // olayın dakikası 90 ve öncesi mi ("90'+3'" sayılır, "105'" sayılmaz)
+  function in90(e) { var b = parseInt(String(e.m || ''), 10); return isNaN(b) || b <= 90; }
+  // tahmin tuttu mu: veride sonucu yoksa (ör. korner / kart henüz işlenmemişse) maç sonu canlı veriden değerlendirilir.
+  // Tahminler 90 dakikaya göredir: uzatmaya giden maçta skor ve kartlar 90. dakikaya kadarki olaylardan, korner değerlendirilmez.
   function judgeRec(r, m) {
     if (r.hit === true || r.hit === false) return r.hit;
     if (!r.t) return null;
     var L = m.espnId ? live[m.espnId] : null, done = L && L.state === 'post', v = null;
-    if (r.kind === 'GOALS') { if (m.played) v = [m.hg, m.ag]; else if (done) v = [+L.hs, +L.as]; }
-    else if (done && r.kind === 'CORNERS' && L.hst && L.ast) v = [parseInt(L.hst.wonCorners, 10), parseInt(L.ast.wonCorners, 10)];
-    else if (done && r.kind === 'CARDS' && L.evs) {
-      var cards = function (home) { return L.evs.filter(function (e) { return (e.k === 'sari' || e.k === 'kirmizi') && !!e.h === home; }).length; };
-      v = [cards(true), cards(false)];
+    var evs = done ? (L.et ? (L.evs || []).filter(in90) : (L.evs || [])) : [];
+    var isGoal = function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; };
+    if (r.kind === 'GOALS') {
+      if (m.played && !(done && L.et)) v = [m.hg, m.ag];
+      else if (done && L.et) v = [evs.filter(function (e) { return isGoal(e) && e.h; }).length, evs.filter(function (e) { return isGoal(e) && !e.h; }).length];
+      else if (done) v = [+L.hs, +L.as];
     }
+    else if (done && !L.et && r.kind === 'CORNERS' && L.hst && L.ast) v = [parseInt(L.hst.wonCorners, 10), parseInt(L.ast.wonCorners, 10)];
+    else if (done && r.kind === 'CARDS' && L.evs && L.evs.length) v = [cardsOf(evs, true), cardsOf(evs, false)];
     if (!v || isNaN(v[0]) || isNaN(v[1])) return null;
     var n = r.kind === 'GOALS' ? 10 : 30, idx = Math.min(v[0], n - 1) * n + Math.min(v[1], n - 1);
     var nib = parseInt(r.t.charAt(idx >> 2), 16);

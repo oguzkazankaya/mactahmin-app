@@ -57,8 +57,7 @@ object LiveSim {
         val cornersNow = statPair(live, "Korner")?.let { it.first.toInt() to it.second.toInt() }
         val corners = if (cornersNow != null) a.corners?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) } else null
         // kart: olaylardan (sarı + kırmızı)
-        val cardsNow = live.events.count { it.home && (it.kind == EventKind.YELLOW || it.kind == EventKind.RED) } to
-            live.events.count { !it.home && (it.kind == EventKind.YELLOW || it.kind == EventKind.RED) }
+        val cardsNow = cardCount(live.events, true) to cardCount(live.events, false)
         val cards = a.cards?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) }
 
         return Simulator.run(
@@ -94,8 +93,7 @@ object LiveSim {
         val corners = if (et) null else statPair(live, "Korner")?.let { it.first.toInt() to it.second.toInt() }
         // olay listesi boşsa kart verisi yok demektir (0-0 sayılmaz)
         val cards = if (live.events.isNotEmpty()) {
-            ev.count { it.home && (it.kind == EventKind.YELLOW || it.kind == EventKind.RED) } to
-                ev.count { !it.home && (it.kind == EventKind.YELLOW || it.kind == EventKind.RED) }
+            cardCount(ev, true) to cardCount(ev, false)
         } else null
         return recs.map { r -> r.copy(hit = r.hit ?: r.evaluate(goals, corners, cards)) }
     }

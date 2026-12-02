@@ -84,6 +84,8 @@ object Parser {
                 home = Names.canonical(home, knownDomestic), away = Names.canonical(away, knownDomestic),
                 homeGoals = if (played) hg else null,
                 awayGoals = if (played) ag else null,
+                regHomeGoals = if (played && r.int("RegAG") != null) r.int("RegHG") else null,
+                regAwayGoals = if (played && r.int("RegHG") != null) r.int("RegAG") else null,
                 stats = if (played) stats(r) else null,
                 neutral = r["Neutral"]?.trim() == "1" || stage == "final",
                 cup = cup,
@@ -123,7 +125,7 @@ object Parser {
         if (corrections.isEmpty()) return matches
         val byKey = corrections.associateBy { "${it.div}|${it.date}|${it.home}|${it.away}" }
         return matches.map { m ->
-            val d = "%02d/%02d/%04d".format(m.date.dayOfMonth, m.date.monthValue, m.date.year)
+            val d = String.format(java.util.Locale.ROOT, "%02d/%02d/%04d", m.date.dayOfMonth, m.date.monthValue, m.date.year)
             val c = byKey["${m.comp.code}|$d|${m.home}|${m.away}"] ?: return@map m
             var x = m
             if (c.homeGoals != null && c.awayGoals != null) x = x.copy(homeGoals = c.homeGoals, awayGoals = c.awayGoals)

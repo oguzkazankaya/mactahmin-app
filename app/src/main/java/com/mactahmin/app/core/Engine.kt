@@ -115,7 +115,12 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     @Synchronized
     fun standings(comp: Competition): List<StandingRow> = standingsCache.getOrPut(comp) {
-        val rows = Stats.standings(data.league[comp].orEmpty().filter { it.season == currentSeason }, data.deductions[comp].orEmpty())
+        // oynanmamış fikstür maçları da verilir: henüz maç yapmamış takım (açılış haftası, ertelenen ilk maç) tabloda 0 puanla görünür
+        val rows = Stats.standings(
+            data.league[comp].orEmpty().filter { it.season == currentSeason } +
+                data.fixtures.filter { it.comp == comp && it.season == currentSeason && !it.played },
+            data.deductions[comp].orEmpty(),
+        )
         // puan eşitliğinde resmi sıra (ikili averaj gibi kurallar ligden lige değişir)
         val off = data.officialRanks[comp].orEmpty()
         if (off.isEmpty()) rows
