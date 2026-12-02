@@ -1,0 +1,204 @@
+package com.mactahmin.app.core
+
+import java.util.Random
+import kotlin.math.ln
+import kotlin.math.exp
+
+/** Elo ile istatistik modelinin harmanlanması (geçmiş maçlarda ayarlandı). */
+object Blend {
+    /** Lig maçlarında istatistik modelinin payı (kalanı Elo) */
+    const val LEAGUE_STATS_WEIGHT = 0.5
+    /** Lig Elo farkının gole etkisi: f = exp(BETA * fark / 200) */
+    const val LEAGUE_ELO_BETA = 0.4
+    /** Avrupa maçlarında istatistik modelinin payı (kalanı Avrupa Elo'su) */
+    const val EURO_STATS_WEIGHT = 0.4
+
+    fun mix(stat: Double, elo: Double, wStat: Double): Double = exp(wStat * ln(stat) + (1 - wStat) * ln(elo))
+}
+
+/** Simülasyondan çıkan bir öneri. */
+data class Rec(
+    val family: String,
+    val label: String,
+    /** Simülasyonda gerçekleşme oranı */
+    val prob: Double,
+    /** Bahis oranı: gerçek ortalama oran ya da marjlı tahmini oran */
+    val odds: Double,
+    val realOdds: Boolean,
+    /** Oynanmış maçta tuttu mu (veri yoksa null) */
+    val hit: Boolean?,
+)
+
+class SimResult(
+    val runs: Int,
+    /** Önerilecek durumlar: her türden en olası olan (oranı en az [Simulator.MIN_ODDS]), olasılığa göre sıralı */
+    val recs: List<Rec>,
+    val goalHome: Double,
+    val goalAway: Double,
+) {
+    val best: Rec? get() = recs.firstOrNull()
+}
+
+/**
+ * Maçı [N] kez simüle eder. Goller harman (Elo + istatistik) skor dağılımından, korner ve kartlar
+ * istatistik modelinin dağılımlarından çekilir. Sonra her bahis türü için en olası durum seçilir;
+ * bahis sitelerinin oran bile açmayacağı kadar kesin durumlar (oran < 1,35) elenir.
+ */
+object Simulator {
+    const val N = 10_000
+    const val MIN_ODDS = 1.35
+
+    private const val G = 11 // 0..10 gol
+    private const val C = 41 // 0..40 korner / kart
+
+    private enum class Kind { GOALS, CORNERS, CARDS }
+
+    private class Event(
+        val family: String,
+        val label: String,
+        val kind: Kind,
+        val margin: Double,
+        val test: (Int, Int) -> Boolean,
+        val realOdds: Double? = null,
+    )
+
+    fun formatLine(line: Double): String = line.toString().replace('.', ',')
+
+    fun run(
+        prediction: Prediction,
+        corners: CountPrediction?,
+        cards: CountPrediction?,
+        odds: Odds?,
+        homeName: String,
+        awayName: String,
+        match: Match?,
+        seed: Long,
+    ): SimResult {
+        val rnd = Random(seed)
+        // --- örnekleme: histogramlar
+        val goalCdf = DoubleArray(G * G)
+        var acc = 0.0
+        for (i in 0 until G) for (j in 0 until G) { acc += prediction.prob(i, j); goalCdf[i * G + j] = acc }
+        val goalHist = IntArray(G * G)
+        val cornerHist = if (corners != null) IntArray(C * C) else null
+        val cardHist = if (cards != null) IntArray(C * C) else null
+        val cH = corners?.let { cdf(it.homePmf) }; val cA = corners?.let { cdf(it.awayPmf) }
+        val kH = cards?.let { cdf(it.homePmf) }; val kA = cards?.let { cdf(it.awayPmf) }
+        var sumH = 0L; var sumA = 0L
+        repeat(N) {
+            val g = draw(goalCdf, rnd.nextDouble() * acc)
+            goalHist[g]++
+            sumH += g / G; sumA += g % G
+            if (cornerHist != null) cornerHist[draw(cH!!, rnd.nextDouble()) * C + draw(cA!!, rnd.nextDouble())]++
+            if (cardHist != null) cardHist[draw(kH!!, rnd.nextDouble()) * C + draw(kA!!, rnd.nextDouble())]++
+        }
+
+        // --- olaylar
+        val h = Names.display(homeName)
+        val a = Names.display(awayName)
+        val ev = ArrayList<Event>()
+        val gk = Kind.GOALS
+        ev += Event("Maç sonucu", "MS 1 · $h kazanır", gk, 0.05, { x, y -> x > y }, odds?.home)
+        ev += Event("Maç sonucu", "MS X · Beraberlik", gk, 0.05, { x, y -> x == y }, odds?.draw)
+        ev += Event("Maç sonucu", "MS 2 · $a kazanır", gk, 0.05, { x, y -> x < y }, odds?.away)
+        ev += Event("Çifte şans", "Çifte şans 1X", gk, 0.06, { x, y -> x >= y })
+        ev += Event("Çifte şans", "Çifte şans X2", gk, 0.06, { x, y -> x <= y })
+        ev += Event("Çifte şans", "Çifte şans 12", gk, 0.06, { x, y -> x != y })
+        for (l in listOf(0.5, 1.5, 2.5, 3.5, 4.5)) {
+            ev += Event("Toplam gol", "Gol ${formatLine(l)} Üst", gk, 0.06, { x, y -> x + y > l }, if (l == 2.5) odds?.over25 else null)
+            ev += Event("Toplam gol", "Gol ${formatLine(l)} Alt", gk, 0.06, { x, y -> x + y < l }, if (l == 2.5) odds?.under25 else null)
+        }
+        for (l in listOf(0.5, 1.5, 2.5)) {
+            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Üst gol", gk, 0.08, { x, _ -> x > l })
+            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Alt gol", gk, 0.08, { x, _ -> x < l })
+            ev += Event("Deplasman golü", "$a ${formatLine(l)} Üst gol", gk, 0.08, { _, y -> y > l })
+            ev += Event("Deplasman golü", "$a ${formatLine(l)} Alt gol", gk, 0.08, { _, y -> y < l })
+        }
+        ev += Event("Karşılıklı gol", "KG Var", gk, 0.06, { x, y -> x > 0 && y > 0 })
+        ev += Event("Karşılıklı gol", "KG Yok", gk, 0.06, { x, y -> x == 0 || y == 0 })
+        ev += Event("Kombine", "MS 1 & 1,5 Üst", gk, 0.10, { x, y -> x > y && x + y > 1.5 })
+        ev += Event("Kombine", "MS 2 & 1,5 Üst", gk, 0.10, { x, y -> x < y && x + y > 1.5 })
+        ev += Event("Kombine", "1X & 3,5 Alt", gk, 0.10, { x, y -> x >= y && x + y < 3.5 })
+        ev += Event("Kombine", "X2 & 3,5 Alt", gk, 0.10, { x, y -> x <= y && x + y < 3.5 })
+        ev += Event("Kombine", "1X & 1,5 Üst", gk, 0.10, { x, y -> x >= y && x + y > 1.5 })
+        ev += Event("Kombine", "X2 & 1,5 Üst", gk, 0.10, { x, y -> x <= y && x + y > 1.5 })
+        ev += Event("Kombine", "KG Var & 2,5 Üst", gk, 0.10, { x, y -> x > 0 && y > 0 && x + y > 2.5 })
+        ev += Event("Kombine", "KG Yok & 3,5 Alt", gk, 0.10, { x, y -> (x == 0 || y == 0) && x + y < 3.5 })
+        if (corners != null) {
+            for (i in 0..8) {
+                val l = 5.5 + i
+                ev += Event("Korner", "Korner ${formatLine(l)} Üst", Kind.CORNERS, 0.09, { x, y -> x + y > l })
+                ev += Event("Korner", "Korner ${formatLine(l)} Alt", Kind.CORNERS, 0.09, { x, y -> x + y < l })
+            }
+            ev += Event("Korner üstünlüğü", "$h daha çok korner", Kind.CORNERS, 0.09, { x, y -> x > y })
+            ev += Event("Korner üstünlüğü", "$a daha çok korner", Kind.CORNERS, 0.09, { x, y -> x < y })
+        }
+        if (cards != null) {
+            for (i in 0..6) {
+                val l = 1.5 + i
+                ev += Event("Kart", "Kart ${formatLine(l)} Üst", Kind.CARDS, 0.09, { x, y -> x + y > l })
+                ev += Event("Kart", "Kart ${formatLine(l)} Alt", Kind.CARDS, 0.09, { x, y -> x + y < l })
+            }
+            ev += Event("Kart üstünlüğü", "$h daha çok kart görür", Kind.CARDS, 0.09, { x, y -> x > y })
+            ev += Event("Kart üstünlüğü", "$a daha çok kart görür", Kind.CARDS, 0.09, { x, y -> x < y })
+        }
+
+        // --- gerçekleşen değerler (oynanmış maç)
+        val played = match?.takeIf { it.played }
+        val actualGoals = played?.let { it.homeGoals!! to it.awayGoals!! }
+        val actualCorners = played?.let { RateModel.corners(it) }
+        val actualCards = played?.let { RateModel.cards(it) }
+
+        val best = LinkedHashMap<String, Rec>()
+        for (e in ev) {
+            val (hist, size) = when (e.kind) {
+                Kind.GOALS -> goalHist to G
+                Kind.CORNERS -> cornerHist!! to C
+                Kind.CARDS -> cardHist!! to C
+            }
+            var cnt = 0
+            for (i in 0 until size) for (j in 0 until size) {
+                val c = hist[i * size + j]
+                if (c != 0 && e.test(i, j)) cnt += c
+            }
+            val p = cnt.toDouble() / N
+            if (p <= 0.0) continue
+            val real = e.realOdds?.takeIf { it > 1.0 }
+            val o = real ?: (1.0 / (p * (1 + e.margin)))
+            if (o < MIN_ODDS) continue
+            val actual = when (e.kind) {
+                Kind.GOALS -> actualGoals
+                Kind.CORNERS -> actualCorners
+                Kind.CARDS -> actualCards
+            }
+            val rec = Rec(e.family, e.label, p, o, real != null, actual?.let { e.test(it.first, it.second) })
+            val cur = best[e.family]
+            if (cur == null || rec.prob > cur.prob) best[e.family] = rec
+        }
+        return SimResult(
+            N,
+            best.values.sortedByDescending { it.prob },
+            sumH.toDouble() / N,
+            sumA.toDouble() / N,
+        )
+    }
+
+    private fun cdf(p: DoubleArray): DoubleArray {
+        val out = DoubleArray(C)
+        var s = 0.0
+        for (i in 0 until C) { s += if (i < p.size) p[i] else 0.0; out[i] = s }
+        for (i in 0 until C) out[i] /= s
+        return out
+    }
+
+    /** İkili arama ile kümülatif dağılımdan indeks */
+    private fun draw(cdf: DoubleArray, u: Double): Int {
+        var lo = 0
+        var hi = cdf.size - 1
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (cdf[mid] < u) lo = mid + 1 else hi = mid
+        }
+        return lo
+    }
+}

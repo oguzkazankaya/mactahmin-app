@@ -52,8 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import com.mactahmin.app.core.Pick
-import com.mactahmin.app.core.Picks
+import com.mactahmin.app.core.Rec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.mactahmin.app.core.Analysis
@@ -110,12 +109,12 @@ fun MatchesScreen(
                     val codes = groups.keys.map { it.code }
                     val allClosed = codes.all { it in collapsed }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val judged = analyses.map { Picks.main(it) }.filter { it.hit != null }
+                        val judged = analyses.mapNotNull { it.sim.best }.filter { it.hit != null }
                         if (judged.isNotEmpty()) {
                             val hits = judged.count { it.hit == true }
                             HitIcon(true, 16.dp)
                             Text(
-                                " $hits/${judged.size} tahmin tuttu  ",
+                                " $hits/${judged.size} öneri tuttu  ",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -297,7 +296,7 @@ fun MatchCard(a: Analysis, showLeague: Boolean = true, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (played && m!!.homeGoals!! > m.awayGoals!!) FontWeight.Bold else FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -330,12 +329,12 @@ fun MatchCard(a: Analysis, showLeague: Boolean = true, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (played && m!!.awayGoals!! > m.homeGoals!!) FontWeight.Bold else FontWeight.SemiBold,
                     textAlign = TextAlign.End,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.height(10.dp))
-            MainPickPill(Picks.main(a), played)
+            a.sim.best?.let { MainPickPill(it, played) }
             Spacer(Modifier.height(8.dp))
             ProbBar(p.home, p.draw, p.away, height = 6.dp)
             Spacer(Modifier.height(3.dp))
@@ -345,7 +344,7 @@ fun MatchCard(a: Analysis, showLeague: Boolean = true, onClick: () -> Unit) {
                 Text("2  ${pct(p.away)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
             }
             Spacer(Modifier.height(8.dp))
-            EventChips(Picks.events(a))
+            EventChips(a.sim.recs.drop(1).take(4))
             Spacer(Modifier.height(6.dp))
             Text(
                 listOfNotNull(
@@ -388,10 +387,10 @@ fun HitIcon(hit: Boolean, size: Dp = 18.dp) {
     )
 }
 
-/** Ana tahmin: belirgin kutu. Oynanmış maçta tuttuysa yeşil tik, tutmadıysa kırmızı çarpı. */
+/** En güçlü öneri: belirgin kutu. Oynanmış maçta tuttuysa yeşil tik, tutmadıysa kırmızı çarpı. */
 @Composable
-fun MainPickPill(pick: Pick, played: Boolean) {
-    val hit = pick.hit
+fun MainPickPill(rec: Rec, played: Boolean) {
+    val hit = rec.hit
     val bg = when (hit) {
         true -> ResultColors.win.copy(alpha = 0.18f)
         false -> ResultColors.loss.copy(alpha = 0.18f)
@@ -399,54 +398,63 @@ fun MainPickPill(pick: Pick, played: Boolean) {
     }
     Surface(shape = RoundedCornerShape(10.dp), color = bg, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (played) "TAHMİNİMİZ" else "TAHMİN",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                pick.label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text(pct(pick.prob), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (played) "ÖNERİMİZ" else "EN GÜÇLÜ ÖNERİ",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    rec.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(pct(rec.prob), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    oddsText(rec),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (hit != null) {
-                Spacer(Modifier.width(6.dp))
-                HitIcon(hit, 22.dp)
+                Spacer(Modifier.width(8.dp))
+                HitIcon(hit, 24.dp)
             }
         }
     }
 }
 
-/** Beklenen olaylar: olasılığı yüksek olanlar daha belirgin. */
+fun oddsText(r: Rec): String = if (r.realOdds) "oran ${dec(r.odds)}" else "oran ~${dec(r.odds)}"
+
+/** Diğer öneriler: olasılığı yüksek olanlar daha belirgin. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EventChips(picks: List<Pick>) {
+fun EventChips(recs: List<Rec>) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        picks.forEach { pk ->
-            val strong = pk.prob >= 0.6
-            val bg = when (pk.hit) {
+        recs.forEach { r ->
+            val strong = r.prob >= 0.6
+            val bg = when (r.hit) {
                 true -> ResultColors.win.copy(alpha = 0.14f)
                 false -> ResultColors.loss.copy(alpha = 0.14f)
                 null -> if (strong) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
             }
             Surface(shape = RoundedCornerShape(8.dp), color = bg) {
                 Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(pk.label, style = MaterialTheme.typography.labelMedium)
+                    Text(r.label, style = MaterialTheme.typography.labelMedium)
                     Text(
-                        "  ${pct(pk.prob)}",
+                        "  ${pct(r.prob)}",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (strong) FontWeight.ExtraBold else FontWeight.SemiBold,
                     )
-                    pk.hit?.let {
+                    r.hit?.let {
                         Spacer(Modifier.width(4.dp))
                         HitIcon(it, 15.dp)
                     }

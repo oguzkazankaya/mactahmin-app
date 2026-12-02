@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.CountPrediction
-import com.mactahmin.app.core.Picks
+import com.mactahmin.app.core.Engine
+import com.mactahmin.app.core.Simulator
 import com.mactahmin.app.core.RateModel
 import com.mactahmin.app.core.FormItem
 import com.mactahmin.app.core.Match
@@ -37,7 +39,7 @@ import com.mactahmin.app.core.Names
 import kotlin.math.roundToInt
 
 @Composable
-fun DetailScreen(a: Analysis) {
+fun DetailScreen(engine: Engine, a: Analysis) {
     val p = a.prediction
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -46,13 +48,9 @@ fun DetailScreen(a: Analysis) {
     ) {
         item { Header(a) }
 
-        item {
-            SectionCard(if (a.preMatch) "Tahminlerimiz ve Sonuçları" else "Tahminler") {
-                MainPickPill(Picks.main(a), a.preMatch)
-                Spacer(Modifier.height(8.dp))
-                EventChips(Picks.events(a))
-            }
-        }
+        item { RecsCard(a) }
+
+        item { LeagueTableCard(engine, a) }
 
         item {
             SectionCard("Maç Sonucu") {
@@ -380,12 +378,119 @@ private fun CountCard(title: String, unit: String, c: CountPrediction, a: Analys
             val p = c.over(line)
             val total = actual?.let { it.first + it.second }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ProbLine("${Picks.formatLine(line)} Üst", p) }
+                Box(Modifier.weight(1f)) { ProbLine("${Simulator.formatLine(line)} Üst", p) }
                 if (total != null) {
                     Spacer(Modifier.width(6.dp))
                     HitIcon(if (p >= 0.5) total > line else total < line, 16.dp)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RecsCard(a: Analysis) {
+    val sim = a.sim
+    SectionCard(if (a.preMatch) "Simülasyon Önerileri ve Sonuçları" else "Simülasyon Önerileri") {
+        Text(
+            "Maç ${String.format(TR, "%,d", sim.runs)} kez simüle edildi (Elo + maç istatistikleri). " +
+                "Her bahis türünden gerçekleşme ihtimali en yüksek durum, oranı en az ${dec(Simulator.MIN_ODDS)} olacak şekilde seçildi.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        if (sim.recs.isEmpty()) {
+            Text("Uygun öneri bulunamadı.", style = MaterialTheme.typography.bodyMedium)
+        }
+        sim.best?.let { MainPickPill(it, a.preMatch) }
+        Spacer(Modifier.height(8.dp))
+        sim.recs.drop(1).forEach { r ->
+            Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(r.family, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(pct(r.prob), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(oddsText(r), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterEnd) {
+                    r.hit?.let { HitIcon(it, 18.dp) }
+                }
+            }
+            HorizontalDivider()
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "\"oran ~\" bahis sitelerinin olası oranının tahminidir (marj dahil); \"oran\" yazanlar ortalama gerçek orandır.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Maçın liginin güncel puan durumu; maçtaki iki takım vurgulanır. */
+@Composable
+private fun LeagueTableCard(engine: Engine, a: Analysis) {
+    data class Line(val rank: Int, val team: String, val played: Int, val gd: Int, val pts: Int)
+    val lines: List<Line>
+    val elo: (String) -> Double
+    if (a.comp.domestic) {
+        lines = engine.standings(a.comp).mapIndexed { i, r -> Line(i + 1, r.team, r.played, r.goalDiff, r.points) }
+        elo = { engine.leagueElo[it] }
+    } else {
+        val cup = engine.cups[a.comp] ?: return
+        lines = cup.table.map { Line(it.rank, it.team, it.played, it.goalDiff, it.points) }
+        elo = { engine.euroElo[it] }
+    }
+    if (lines.isEmpty()) return
+    val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+    SectionCard(if (a.comp.domestic) "${a.comp.title} Puan Durumu" else "${a.comp.title} · Lig Aşaması") {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
+            Text("#", Modifier.width(26.dp), style = MaterialTheme.typography.labelMedium)
+            Text("Takım (Elo)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Text("O", Modifier.width(26.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+            Text("AV", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+            Text("P", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+        }
+        HorizontalDivider()
+        lines.forEach { l ->
+            val mine = l.team == a.home || l.team == a.away
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(if (mine) highlight else Color.Transparent, RoundedCornerShape(6.dp))
+                    .padding(vertical = 5.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val zone = if (a.comp.domestic) Color.Transparent else when {
+                    l.rank <= 8 -> ResultColors.win
+                    l.rank <= 24 -> Color(0xFF3F88C5)
+                    else -> Color.Transparent
+                }
+                Row(Modifier.width(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(3.dp).height(16.dp).background(zone))
+                    Text(" ${l.rank}", style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    teamWithRating(Names.display(l.team), elo(l.team)),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text("${l.played}", Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                Text(if (l.gd > 0) "+${l.gd}" else "${l.gd}", Modifier.width(36.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                Text("${l.pts}", Modifier.width(32.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (a.comp.domestic) "Güncel puan durumu. Parantez içindeki sayı lig Elo puanıdır."
+            else "UEFA resmi sıralaması. Yeşil: doğrudan Son 16, mavi: play-off. Parantez içi Avrupa Elo puanıdır.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

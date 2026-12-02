@@ -10,8 +10,10 @@ import kotlin.math.roundToInt
  * (Poisson'dan daha dalgalı olduğu için); toplam, iki dağılımın toplamıdır.
  */
 class CountPrediction(val home: Double, val away: Double, val dispersion: Double) {
-    private val ph = nb(home, dispersion)
-    private val pa = nb(away, dispersion)
+    val homePmf: DoubleArray = nb(home, dispersion)
+    val awayPmf: DoubleArray = nb(away, dispersion)
+    private val ph get() = homePmf
+    private val pa get() = awayPmf
     private val total: DoubleArray = DoubleArray(2 * MAX + 1).also { t ->
         for (i in 0..MAX) for (j in 0..MAX) t[i + j] += ph[i] * pa[j]
     }

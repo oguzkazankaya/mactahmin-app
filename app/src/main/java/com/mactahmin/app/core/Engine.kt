@@ -56,6 +56,8 @@ class Analysis(
     val cards: CountPrediction?,
     /** Maç oynanmış; tahminler yalnızca maç öncesi verilerle hesaplandı. */
     val preMatch: Boolean,
+    /** 10.000 maçlık simülasyon ve öneriler */
+    val sim: SimResult,
 ) {
     val key: String get() = match?.key ?: "${comp.code}|$home|$away"
 }
@@ -180,9 +182,9 @@ class Engine(val data: DataSet, val today: LocalDate) {
             val norm = ms.filter { it.season == season }.flatMap { listOf(it.home, it.away) }.toSet()
             MatchModels(goals, RateModel.fit(ms, asOf, norm, corners), RateModel.fit(ms, asOf, norm, cards, RateModel.CARD_PRIOR_MATCHES))
         } else {
-            // Avrupa: korner / kart modeli yalnızca Avrupa kupası maçlarından
+            // Avrupa: gol / korner / kart istatistik modelleri yalnızca Avrupa kupası maçlarından
             MatchModels(
-                null,
+                LeagueModel.fit(Competition.UCL, data.euro, asOf, "", ""),
                 RateModel.fit(data.euro, asOf, emptySet(), corners),
                 RateModel.fit(data.euro, asOf, emptySet(), cards, RateModel.CARD_PRIOR_MATCHES),
             )
@@ -210,19 +212,30 @@ class Engine(val data: DataSet, val today: LocalDate) {
         var cupNote: String? = null
         if (comp.domestic) {
             val model = mm.goals ?: models.getValue(comp)
-            prediction = model.predict(home, away)
+            // Harman: istatistik (Poisson / xG) modeli + lig Elo'su
+            val (sh, sa) = model.lambdas(home, away)
+            val (rh, ra) = (if (pre) leagueElo.ratingBefore(match!!) else null) ?: (leagueElo[home] to leagueElo[away])
+            val f = kotlin.math.exp(Blend.LEAGUE_ELO_BETA * (rh - ra) / 200.0)
+            prediction = Prediction.of(
+                Blend.mix(sh, model.homeBase * f, Blend.LEAGUE_STATS_WEIGHT),
+                Blend.mix(sa, model.awayBase / f, Blend.LEAGUE_STATS_WEIGHT),
+            )
             homeRating = model.rating(home)
             awayRating = model.rating(away)
             val table = standings(comp)
             homeRank = table.indexOfFirst { it.team == home }.takeIf { it >= 0 }?.plus(1)
             awayRank = table.indexOfFirst { it.team == away }.takeIf { it >= 0 }?.plus(1)
-            method = "Poisson modeli (son 3 sezon, yakın maçlar daha ağırlıklı" +
+            method = "Lig Elo puanı %50 + maç istatistikleri %50 (son 3 sezon, yakın maçlar daha ağırlıklı" +
                 (if (data.league[comp].orEmpty().any { it.homeXg != null }) ", xG destekli)" else ")")
         } else {
-            val (lh, la) = (if (pre) euroElo.lambdasBefore(match!!, euroBaseGoals) else null)
+            val (eh, ea) = (if (pre) euroElo.lambdasBefore(match!!, euroBaseGoals) else null)
                 ?: euroElo.lambdas(home, away, euroBaseGoals, match?.neutral ?: false)
-            prediction = Prediction.of(lh, la)
-            method = "Avrupa Elo puanı (yalnızca Avrupa kupası maçları; lig maçları kullanılmaz)"
+            val stat = mm.goals?.lambdas(home, away)
+            prediction = if (stat != null) Prediction.of(
+                Blend.mix(stat.first, eh, Blend.EURO_STATS_WEIGHT),
+                Blend.mix(stat.second, ea, Blend.EURO_STATS_WEIGHT),
+            ) else Prediction.of(eh, ea)
+            method = "Avrupa Elo puanı %60 + Avrupa maç istatistikleri %40 (lig maçları kullanılmaz)"
             val cup = cups[comp]
             if (match != null && cup != null) {
                 stageLabel = cup.stageLabel(match)
@@ -232,6 +245,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
                 awayRank = table.firstOrNull { it.team == away }?.rank
             }
         }
+        val corners = mm.corners?.predict(home, away)
+        val cards = mm.cards?.predict(home, away)
         val elo = if (comp.domestic) leagueElo else euroElo
         val eloBefore = if (pre) elo.ratingBefore(match!!) else null
         val before = if (pre) match!!.kickoff else null
@@ -249,9 +264,13 @@ class Engine(val data: DataSet, val today: LocalDate) {
             cupNote = cupNote,
             homeRating = homeRating, awayRating = awayRating,
             markets = markets(prediction, match?.odds),
-            corners = mm.corners?.predict(home, away),
-            cards = mm.cards?.predict(home, away),
+            corners = corners,
+            cards = cards,
             preMatch = pre,
+            sim = Simulator.run(
+                prediction, corners, cards, match?.odds, home, away, match,
+                seed = (match?.key ?: "${comp.code}|$home|$away").hashCode().toLong(),
+            ),
         )
     }
 
