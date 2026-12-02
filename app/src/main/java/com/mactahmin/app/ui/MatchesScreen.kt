@@ -226,7 +226,7 @@ private fun DateBar(engine: Engine, day: LocalDate, onDay: (LocalDate) -> Unit) 
             ) {
                 Text(dayLabel(day, engine.today), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    if (day == engine.today) day.format(FULL_DATE) else "${day.format(FULL_DATE)} • bugüne dönmek için dokun",
+                    if (day == engine.today) day.format(FULL_DATE) else "Bugüne dönmek için dokun",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -256,7 +256,7 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, count: In
         border = if (isToday && !selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(
-            Modifier.padding(horizontal = 10.dp, vertical = 6.dp).width(44.dp),
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp).width(44.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
@@ -293,7 +293,7 @@ private fun LeagueSection(
                     Modifier
                         .weight(1f)
                         .clickable(onClick = onTable)
-                        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
+                        .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(comp.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -391,7 +391,7 @@ fun MatchRow(
             .background(GOAL_GLOW.copy(alpha = 0.35f * flash.value))
             .background(cardColor.copy(alpha = 0.45f * cardAnim.value))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterStart) {
@@ -409,7 +409,7 @@ fun MatchRow(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (hs != null && aws != null && hs > aws) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.End,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -434,7 +434,7 @@ fun MatchRow(
                         Names.display(a.away),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (hs != null && aws != null && aws > hs) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
@@ -443,25 +443,15 @@ fun MatchRow(
                 if (isLive && penalty == false) PenaltyBadge()
             }
         }
-        Row(Modifier.padding(start = 44.dp, top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            val rec = when {
-                isLive -> liveSim?.best
-                liveDone -> a.sim.best?.let { LiveSim.judge(listOf(it), live!!).first() }
-                else -> a.sim.best
-            }
-            if (isLive && rec != null) {
-                Text("CANLI ", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = LIVE_RED)
-            }
-            rec?.let { RecMini(it) }
-            a.stageLabel?.let {
-                Text(
-                    "  $it",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        a.stageLabel?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 44.dp, top = 1.dp),
+            )
         }
     }
 }
