@@ -119,8 +119,8 @@ fun DetailScreen(
             ) {
                 when (tabs[page]) {
                     "Maç Olayları" -> {
-                        item { EventsCard(a, info, live) }
-                        item { MatchStatsCard(a, info) }
+                        item { EventsCard(a.home, a.away, a.match, info, live) }
+                        item { MatchStatsCard(a.match, info) }
                     }
                     RECS_TAB -> {
                         val mode = when {
@@ -580,14 +580,13 @@ private fun CountCard(title: String, unit: String, c: CountPrediction, a: Analys
 /** Skor tabelasıyla birlikte çalışan olay tablosu: goller ve kartlar, dakikalarıyla, iki taraflı. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun EventsCard(a: Analysis, info: LiveScore?, live: LiveScore?) {
-    val m = a.match
+fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: LiveScore?) {
     val isLive = live?.state == "in"
     SectionCard(if (isLive) "Maç Olayları · CANLI ${live!!.clock}" else "Maç Olayları") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(Names.display(a.home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Names.display(home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("dk", Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(Names.display(a.away), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Names.display(away), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         HorizontalDivider()
         val events = info?.events.orEmpty()
@@ -706,11 +705,11 @@ private fun PeriodRow(text: String, live: Boolean = false) {
 
 /** Maç istatistikleri: canlı / ESPN verisi varsa o, yoksa veri deposundaki istatistikler */
 @Composable
-private fun MatchStatsCard(a: Analysis, info: LiveScore?) {
+fun MatchStatsCard(m0: Match?, info: LiveScore?) {
     val rows = ArrayList<Triple<String, String, String>>()
     if (info != null && info.stats.isNotEmpty()) rows += info.stats
     else {
-        val s = a.match?.stats
+        val s = m0?.stats
         if (s != null) {
             fun add(label: String, h: Int?, aw: Int?) { if (h != null && aw != null) rows += Triple(label, "$h", "$aw") }
             add("Şut", s.homeShots, s.awayShots)
@@ -720,7 +719,7 @@ private fun MatchStatsCard(a: Analysis, info: LiveScore?) {
     }
     // kartlar: olaylardan ya da veriden
     val ev = info?.events
-    val m = a.match
+    val m = m0
     val yh = ev?.count { it.home && it.kind == EventKind.YELLOW } ?: m?.stats?.homeYellow
     val ya = ev?.count { !it.home && it.kind == EventKind.YELLOW } ?: m?.stats?.awayYellow
     val rh = ev?.count { it.home && it.kind == EventKind.RED } ?: m?.stats?.homeRed

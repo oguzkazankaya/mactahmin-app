@@ -61,6 +61,8 @@ sealed interface Page {
     /** [season] null ise güncel sezon */
     data class Team(val name: String, val season: String? = null) : Page
     data object Changelog : Page
+    /** Eski sezon maçı: tahminsiz maç bilgisi */
+    data class Info(val match: com.mactahmin.app.core.Match) : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -96,6 +98,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.Table -> page.comp.title
                             is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
                             is Page.Changelog -> "Sürüm Geçmişi"
+                            is Page.Info -> "Maç Bilgisi"
                             null -> "Maç Tahmin"
                         }
                     )
@@ -228,7 +231,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             team = page.name,
                             season = page.season ?: engine.currentSeason,
                             live = vm.live,
-                        ) { m -> stack.add(Page.Detail(engine.analyze(m))) }
+                        ) { m -> stack.add(if (engine.predictable(m)) Page.Detail(engine.analyze(m)) else Page.Info(m)) }
+                        is Page.Info -> MatchInfoScreen(
+                            engine = engine,
+                            m = page.match,
+                            loadEvents = { m -> vm.loadEvents(engine, m) },
+                            onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
+                        )
                         is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }
                         null -> {
                         MatchesScreen(

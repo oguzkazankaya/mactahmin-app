@@ -161,6 +161,12 @@ class Engine(val data: DataSet, val today: LocalDate) {
         return if (todays.isEmpty()) base else LiveTable.apply(base, todays)
     }
 
+    /**
+     * Bu maç için tahmin yapılır mı? Yalnızca bu sezon ve bir önceki sezon.
+     * Daha eski sezonlar sadece modelin verisi olarak kullanılır.
+     */
+    fun predictable(m: Match): Boolean = m.season >= previousSeason
+
     /** Takımın maçı olan sezonlar, en yeniden eskiye (ör. "2627", "2526") */
     fun teamSeasons(team: String): List<String> =
         (allDomestic.asSequence() + data.euro.asSequence() + data.fixtures.asSequence())
