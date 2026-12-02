@@ -7,7 +7,7 @@
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-type Row = { id: number; token: string; title: string; body: string; match_key: string };
+type Row = { id: number; token: string; title: string; body: string; match_key: string; tag: string | null; silent: boolean | null };
 
 let cached: { token: string; exp: number } | null = null;
 
@@ -81,7 +81,8 @@ Deno.serve(async () => {
             message: {
               token: r.token,
               // yalnızca veri: uygulama bildirimi kendisi gösterir (kapalıyken de)
-              data: { title: r.title, body: r.body, match_key: r.match_key ?? "" },
+              // tag: aynı etiketli bildirim telefonda yerinde güncellenir; silent: ses çalmadan güncelleme (ör. golü atan oyuncu sonradan geldi)
+              data: { title: r.title, body: r.body, match_key: r.match_key ?? "", tag: r.tag ?? "", silent: r.silent ? "1" : "0" },
               android: { priority: "HIGH", ttl: "900s" },
             },
           }),

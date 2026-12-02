@@ -152,9 +152,18 @@ object Push {
         scope.launch { runCatching { Forum.dropPushToken(t) }.onSuccess { prefs?.edit()?.remove("token")?.apply() } }
     }
 
-    fun show(context: Context, title: String, body: String, matchKey: String?) {
+    /**
+     * [tag]: aynı etiketli bildirim telefonda yerinde güncellenir. [silent]: yalnızca güncelleme (ör. golü atan oyuncu
+     * sonradan geldi): bildirim hâlâ duruyorsa (kullanıcı dokunmadı / kaldırmadı) ses çalmadan değiştirilir, yoksa gösterilmez.
+     */
+    fun show(context: Context, title: String, body: String, matchKey: String?, tag: String? = null, silent: Boolean = false) {
         if (!permitted(context)) return
         createChannel(context)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (silent) {
+            if (tag == null || nm == null) return
+            if (nm.activeNotifications.none { it.tag == tag }) return
+        }
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .apply { if (matchKey != null) putExtra(EXTRA_MATCH, matchKey) }
@@ -172,9 +181,13 @@ object Push {
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setAutoCancel(true)
             .setContentIntent(pi)
+            // güncellemede tekrar ses / titreşim yok
+            .setOnlyAlertOnce(true)
+            .apply { if (silent) setSilent(true) }
             .build()
         try {
-            NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
+            if (tag != null) NotificationManagerCompat.from(context).notify(tag, 1, n)
+            else NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
         } catch (_: SecurityException) {
         }
     }
@@ -192,6 +205,10 @@ class SantraMessagingService : FirebaseMessagingService() {
         Push.init(applicationContext)
         val title = message.data["title"] ?: message.notification?.title ?: return
         val body = message.data["body"] ?: message.notification?.body.orEmpty()
-        Push.show(applicationContext, title, body, message.data["match_key"])
+        Push.show(
+            applicationContext, title, body, message.data["match_key"],
+            tag = message.data["tag"]?.takeIf { it.isNotBlank() },
+            silent = message.data["silent"] == "1",
+        )
     }
 }
