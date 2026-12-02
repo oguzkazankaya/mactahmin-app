@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Santra Live · E-posta onayı</title>
+<style>
+  :root { --g1:#13804A; --g2:#0B4D2C; --ring:#B7F0CB; --spark:#FFD54F; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#fff;
+         background: linear-gradient(180deg, var(--g1), var(--g2)); padding:24px; }
+  .card { max-width:420px; width:100%; text-align:center; }
+  h1 { font-size:28px; margin:18px 0 6px; font-weight:800; }
+  p { font-size:16px; line-height:1.5; opacity:.92; margin:10px 0; }
+  .ok { font-size:20px; font-weight:700; margin-top:22px; }
+  .btn { display:inline-block; margin-top:22px; padding:14px 26px; border-radius:28px; background:#fff;
+         color:var(--g2); font-weight:700; text-decoration:none; font-size:16px; }
+  .small { font-size:13px; opacity:.75; margin-top:26px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <svg width="110" height="110" viewBox="0 0 108 108" aria-hidden="true">
+    <path d="M12,54L96,54" stroke="#B7F0CB" stroke-opacity=".5" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M54,25 A29,29 0 1,1 28.89,39.5" fill="none" stroke="#B7F0CB" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="28.89" cy="39.5" r="4" fill="#FFD54F"/>
+    <circle cx="54" cy="54" r="19" fill="#fff"/>
+    <path d="M54,46.5L54,36M61.6,52L71.6,48.7M58.7,61L64.8,69.4M49.3,61L43.2,69.4M46.4,52L36.4,48.7" stroke="#1B2A21" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M54,46.5L61.6,52L58.7,61L49.3,61L46.4,52Z" fill="#1B2A21"/>
+  </svg>
+  <h1>Santra Live</h1>
+
+  <div id="ok" class="hidden">
+    <p class="ok">✓ E-postan onaylandı</p>
+    <p id="ok-android" class="hidden">Uygulamaya dönmek için aşağıdaki düğmeye dokun; girişin kendiliğinden yapılır.</p>
+    <p id="ok-other" class="hidden">Artık Santra Live uygulamasında e-posta adresin ve şifrenle giriş yapabilirsin.</p>
+    <a id="open" class="btn hidden" href="#">Uygulamada aç</a>
+    <p id="later" class="small hidden">Uygulama açılmazsa Santra Live'ı kendin aç ve e-posta adresin ile şifrenle giriş yap.</p>
+  </div>
+
+  <div id="err" class="hidden">
+    <p class="ok">Onay tamamlanamadı</p>
+    <p id="err-text"></p>
+    <p>Santra Live'da <b>Giriş yap</b> ekranından e-posta ve şifreni girip <b>Onay e-postasını tekrar gönder</b>'e dokunarak yeni bağlantı isteyebilirsin.</p>
+  </div>
+
+  <div id="none" class="hidden">
+    <p>Bu sayfa Santra Live üyelik onayı içindir.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var raw = (location.hash || '').replace(/^#/, '') || (location.search || '').replace(/^\?/, '');
+  var p = {};
+  raw.split('&').forEach(function (kv) {
+    var i = kv.indexOf('=');
+    if (i > 0) p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
+  });
+  // bağlantıdaki anahtarlar adres çubuğundan silinir
+  if (raw && history.replaceState) history.replaceState(null, '', location.pathname);
+  var show = function (id) { document.getElementById(id).classList.remove('hidden'); };
+
+  if (p.error || p.error_description) {
+    var d = (p.error_code || '') + ' ' + (p.error_description || '');
+    document.getElementById('err-text').textContent = /expired|otp_expired/i.test(d)
+      ? 'Onay bağlantısının süresi dolmuş ya da daha önce kullanılmış.'
+      : 'Bir hata oluştu: ' + (p.error_description || p.error);
+    show('err');
+    return;
+  }
+  if (!p.access_token || !p.refresh_token) { show('none'); return; }
+
+  show('ok');
+  var android = /Android/i.test(navigator.userAgent);
+  if (!android) { show('ok-other'); return; }
+
+  // uygulama bağlantısı: oturum bilgileri yalnızca telefondaki uygulamaya aktarılır
+  var q = ['access_token', 'refresh_token', 'expires_at', 'expires_in']
+    .filter(function (k) { return p[k]; })
+    .map(function (k) { return k + '=' + encodeURIComponent(p[k]); }).join('&');
+  var link = 'mactahmin://onay#' + q;
+  var a = document.getElementById('open');
+  a.href = link;
+  show('ok-android'); show('open'); show('later');
+  setTimeout(function () { location.href = link; }, 400);
+})();
+</script>
+</body>
+</html>
