@@ -3,6 +3,11 @@ name: APK derle
 on:
   push:
     branches: ["**"]
+    # web sayfası, belgeler ve veritabanı betikleri yeni APK gerektirmez
+    paths-ignore:
+      - "docs/**"
+      - "supabase/**"
+      - "**.md"
   workflow_dispatch:
 
 permissions:
