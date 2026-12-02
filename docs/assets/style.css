@@ -221,3 +221,36 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
   .auth a { padding: 6px 6px; font-size: 13px; }
   .menu-btn label { padding: 6px 6px; }
 }
+
+/* telefon maketi v2: uygulamanın şu anki ana ekranı (9:16) */
+.phone { width: 300px; aspect-ratio: 9 / 16; padding: 10px; border-radius: 36px; }
+.screen { display: flex; flex-direction: column; background: #121714; color: #E6EEE8; font-size: 11px; position: relative; }
+.screen .sb { display: flex; justify-content: space-between; padding: 7px 16px 2px; font-size: 9px; color: #cfd8d2; }
+.screen .scr-top { display: flex; align-items: center; gap: 7px; padding: 6px 12px 8px; font-size: 15px; }
+.screen .scr-top img { width: 24px; height: 24px; }
+.screen .scr-top b { flex: 1; font-weight: 800; }
+.screen .scr-top .ic { font-size: 14px; color: #cfd8d2; width: 16px; text-align: center; }
+.screen .days { display: flex; align-items: center; gap: 3px; padding: 2px 6px 8px; border-bottom: 1px solid #2a332d; }
+.screen .days .arr { color: #cfd8d2; font-size: 15px; width: 10px; text-align: center; }
+.screen .day { flex: 1; text-align: center; background: #232b26; border-radius: 6px; padding: 2px 0; font-size: 8.5px; line-height: 1.2; color: #d7e0da; }
+.screen .day b { display: block; font-size: 10px; font-weight: 600; }
+.screen .day.on { background: #7BE0A5; color: #0b3a21; }
+.screen .list { flex: 1; overflow: hidden; padding: 4px 0; }
+.screen .lg { margin: 6px 8px; border-radius: 12px; overflow: hidden; background: #262d29; }
+.screen .lg-h { background: #3a4a40; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; color: #CDEBD8; }
+.screen .lg-h b { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.screen .lg-h small { font-size: 7px; font-weight: 500; opacity: .8; }
+.screen .lg-h span { font-size: 9.5px; white-space: nowrap; }
+.screen .lg-h em { font-style: normal; display: inline-block; margin-left: 4px; font-size: 10px; }
+.screen .m { display: grid; grid-template-columns: 28px 1fr 30px 1fr; gap: 3px; padding: 7px 8px; border-top: 1px solid #323a35; align-items: center; font-size: 10px; }
+.screen .m .t { color: #c9d3cc; font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.screen .m .h { display: flex; align-items: center; justify-content: flex-end; gap: 4px; text-align: right; line-height: 1.15; }
+.screen .m .a { display: flex; align-items: center; gap: 4px; line-height: 1.15; }
+.screen .m .s { text-align: center; font-weight: 800; font-size: 10.5px; }
+.screen .m.pre .s { font-weight: 500; color: #9aa69e; }
+.screen .m.live .t, .screen .m.live .s { color: #F2545B; font-weight: 700; }
+.screen .m.live .s { animation: pulse 1.4s infinite; }
+.screen .cr { flex: 0 0 auto; display: inline-block; width: 11px; height: 13px; border-radius: 2px 2px 6px 6px; box-shadow: 0 0 0 1px rgba(255,255,255,.15); }
+.screen .foot { padding: 8px 12px; font-size: 8.5px; color: #9aa69e; }
+.screen .nb { display: flex; justify-content: space-around; padding: 7px 30px 9px; color: #cfd8d2; font-size: 11px; background: #0d110f; }
+.screen .m .h, .screen .m .a { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
