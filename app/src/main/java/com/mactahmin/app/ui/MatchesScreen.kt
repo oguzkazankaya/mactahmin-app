@@ -291,7 +291,7 @@ private fun LeagueSection(
         if (!closed) {
             list.forEachIndexed { i, a ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = sharedStage == null) { onOpen(a) } }
+                key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = a.stageLabel != sharedStage) { onOpen(a) } }
             }
         }
     }
@@ -400,6 +400,7 @@ fun MatchRow(
                         textAlign = TextAlign.End,
                         maxLines = 2,
                         lineHeight = 15.sp,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     Spacer(Modifier.width(5.dp))
@@ -450,6 +451,7 @@ fun MatchRow(
                         fontWeight = if (hs != null && aws != null && aws > hs) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 2,
                         lineHeight = 15.sp,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }

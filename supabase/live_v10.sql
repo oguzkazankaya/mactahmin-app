@@ -53,15 +53,19 @@ begin
       select x into h from jsonb_array_elements(c->'competitors') x where x->>'homeAway' = 'home' limit 1;
       select x into a from jsonb_array_elements(c->'competitors') x where x->>'homeAway' = 'away' limit 1;
       if h is null or a is null then continue; end if;
+      -- tek bir bozuk kayıt bütün turu durdurmasın
+      begin
       insert into public.live_events as le (espn_id, slug, day, state, status_name, completed, clock, short_detail,
         home_name, away_name, home_score, away_score, home_logo, away_logo, kickoff, updated_at)
-      values (ev->>'id', p.slug, p.day, st->'type'->>'state', st->'type'->>'name', (st->'type'->>'completed')::boolean,
+      values (ev->>'id', p.slug, p.day, st->'type'->>'state', st->'type'->>'name', case lower(st->'type'->>'completed') when 'true' then true when 'false' then false end,
         st->>'displayClock', st->'type'->>'shortDetail',
         h->'team'->>'displayName', a->'team'->>'displayName', h->>'score', a->>'score', h->'team'->>'logo', a->'team'->>'logo',
         (ev->>'date')::timestamptz, now())
       on conflict (espn_id) do update set state = excluded.state, status_name = excluded.status_name, completed = excluded.completed,
         clock = excluded.clock, short_detail = excluded.short_detail, home_score = excluded.home_score, away_score = excluded.away_score,
         home_logo = excluded.home_logo, away_logo = excluded.away_logo, kickoff = excluded.kickoff, updated_at = now();
+      exception when others then null;
+      end;
     end loop;
   end loop;
 
@@ -88,3 +92,8 @@ begin
   delete from public.live_polls where day < today - 1;
 end; $$;
 revoke all on function public.live_tick() from public, anon, authenticated;
+
+-- site tazeliği sunucu saatine göre ölçer (telefon saati yanlış olsa da)
+create or replace view public.live_events_v with (security_invoker = true) as
+  select e.*, extract(epoch from (now() - e.updated_at))::int as age_s from public.live_events e;
+grant select on public.live_events_v to anon, authenticated;

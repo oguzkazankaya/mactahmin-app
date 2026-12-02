@@ -98,35 +98,44 @@ SANTRA_NAV();
     var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
     live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al };
   }
+  // sunucu tablosundan yalnızca 2 dakikadan taze satırlar alınır (yaş sunucu saatiyle ölçülür); kalanlar ESPN'den
   async function liveFromServer(ids) {
+    var got = {};
     try {
-      var r = await fetch(SB_URL + '/rest/v1/live_events?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,updated_at&espn_id=in.(' + ids.join(',') + ')',
+      var r = await fetch(SB_URL + '/rest/v1/live_events_v?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,age_s&espn_id=in.(' + ids.join(',') + ')',
         { headers: { apikey: SB_KEY }, cache: 'no-store' });
-      if (!r.ok) return false;
-      var rows = await r.json(), fresh = rows.some(function (x) { return Date.now() - new Date(x.updated_at).getTime() < 120000; });
-      if (!fresh) return false;
-      rows.forEach(function (x) { setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo); });
-      return rows.length > 0;
-    } catch (e) { return false; }
-  }
-  async function refreshLive() {
-    var ids = day.matches.filter(function (m) { return m.espnId; }).map(function (m) { return m.espnId; });
-    if (!ids.length) return;
-    if (await liveFromServer(ids)) { lastLive = Date.now(); return; }
-    var comps = {};
-    day.matches.forEach(function (m) { if (m.espnId) comps[m.comp] = 1; });
-    var res = await Promise.all(Object.keys(comps).map(function (c) {
-      return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : { events: [] }; }).catch(function () { return { events: [] }; });
-    }));
-    if (res.some(function (j) { return j && j.events && j.events.length; })) lastLive = Date.now();
-    res.forEach(function (j) {
-      (j.events || []).forEach(function (ev) {
-        var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
-        var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
-        setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, h.team.logo, a.team.logo);
+      if (!r.ok) return got;
+      (await r.json()).forEach(function (x) {
+        if (x.age_s == null || x.age_s > 120) return;
+        setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo);
+        got[x.espn_id] = 1;
       });
-    });
+    } catch (e) {}
+    return got;
+  }
+  async function refreshLive(gen) {
+    var ms = day.matches.filter(function (m) { return m.espnId; });
+    if (!ms.length) return;
+    var got = await liveFromServer(ms.map(function (m) { return m.espnId; }));
+    var ok = Object.keys(got).length > 0;
+    var comps = {};
+    ms.forEach(function (m) { if (!got[m.espnId]) comps[m.comp] = 1; });
+    if (Object.keys(comps).length) {
+      var res = await Promise.all(Object.keys(comps).map(function (c) {
+        return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : { events: [] }; }).catch(function () { return { events: [] }; });
+      }));
+      res.forEach(function (j) {
+        (j.events || []).forEach(function (ev) {
+          if (got[ev.id]) return;
+          ok = true;
+          var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
+          var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
+          setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, h.team.logo, a.team.logo);
+        });
+      });
+    }
+    if (ok && (gen === undefined || gen === G)) lastLive = Date.now();
   }
 
   function row(m) {
@@ -210,13 +219,13 @@ SANTRA_NAV();
     if (gen !== G) return;
     day = d; render();
     var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
-    if (near) { await refreshLive(); if (gen !== G) return; ln = render(); }
+    if (near) { await refreshLive(gen); if (gen !== G) return; ln = render(); }
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
     clearTimeout(timer);
     if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
   }
   async function loadLiveOnly(gen) {
-    await refreshLive();
+    await refreshLive(gen);
     if (gen !== G) return;
     var ln = render();
     clearTimeout(timer);
