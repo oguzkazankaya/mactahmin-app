@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mactahmin.app.core.EventKind
 import com.mactahmin.app.core.LineupPlayer
 import com.mactahmin.app.core.Lineups
@@ -174,23 +175,23 @@ private fun PitchView(
             TeamStrip(homeName, lineups.home.formation, HOME_KIT)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val w = maxWidth
-                val h = w * 1.55f
+                val h = w * 1.75f
                 Box(Modifier.fillMaxWidth().height(h)) {
                     PitchCanvas(Modifier.fillMaxWidth().height(h))
                     // ev sahibi: kaleci en üstte; takım aşağı hücum ettiği için oyuncunun solu ekranın sağında
                     homeRows.forEachIndexed { r, row ->
-                        val y = h * (0.055f + r * (0.40f / (homeRows.size - 1).coerceAtLeast(1)))
+                        val y = h * (0.045f + r * (0.375f / (homeRows.size - 1).coerceAtLeast(1)))
                         row.reversed().forEachIndexed { i, p ->
                             val x = w * ((i + 1f) / (row.size + 1f))
-                            PlayerMarker(p, events.filter { it.home }, HOME_KIT, x, y)
+                            PlayerMarker(p, events.filter { it.home }, HOME_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
                         }
                     }
                     // deplasman: kaleci en altta; yukarı hücum eder, oyuncunun solu ekranın solunda
                     awayRows.forEachIndexed { r, row ->
-                        val y = h * (0.945f - r * (0.40f / (awayRows.size - 1).coerceAtLeast(1)))
+                        val y = h * (0.955f - r * (0.375f / (awayRows.size - 1).coerceAtLeast(1)))
                         row.forEachIndexed { i, p ->
                             val x = w * ((i + 1f) / (row.size + 1f))
-                            PlayerMarker(p, events.filter { !it.home }, AWAY_KIT, x, y)
+                            PlayerMarker(p, events.filter { !it.home }, AWAY_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
                         }
                     }
                 }
@@ -250,12 +251,21 @@ private fun PitchCanvas(modifier: Modifier) {
 
 /** Sahadaki oyuncu: forma numaralı daire, altında kısa ad; gol / kart / çıkış işaretleri */
 @Composable
-private fun PlayerMarker(p: LineupPlayer, events: List<MatchEvent>, kit: Color, x: androidx.compose.ui.unit.Dp, y: androidx.compose.ui.unit.Dp) {
+private fun PlayerMarker(
+    p: LineupPlayer,
+    events: List<MatchEvent>,
+    kit: Color,
+    x: androidx.compose.ui.unit.Dp,
+    y: androidx.compose.ui.unit.Dp,
+    slot: androidx.compose.ui.unit.Dp,
+    crowded: Boolean,
+) {
     val mine = events.filter { it.player != null && it.player == p.name }
     val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
     val yellow = mine.any { it.kind == EventKind.YELLOW }
     val red = mine.any { it.kind == EventKind.RED }
-    val boxW = 84.dp
+    // isim kutusu hattaki oyuncu sayısına göre daralır: komşu isimler birbirine girmez
+    val boxW = slot
     Column(
         Modifier
             .offset(x = x - boxW / 2, y = y - 16.dp)
@@ -278,18 +288,28 @@ private fun PlayerMarker(p: LineupPlayer, events: List<MatchEvent>, kit: Color, 
         Box(Modifier.background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp)) {
             Text(
                 buildString {
-                    append(p.shortName)
+                    // kalabalık hatlarda yalnızca soyadı
+                    append(if (crowded) surname(p.shortName) else p.shortName)
                     if (goals > 0) append(" " + "⚽".repeat(goals.coerceAtMost(3)))
                     if (p.subbedOut) append(" ▼")
                 },
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }
 }
+
+/** Hatta n oyuncu varken bir oyuncuya düşen genişlik (en fazla 92dp, aralarında 4dp boşluk) */
+private fun slotWidth(w: androidx.compose.ui.unit.Dp, n: Int): androidx.compose.ui.unit.Dp =
+    minOf(92.dp, w / (n + 1f) - 4.dp)
+
+/** "J. Pickford" -> "Pickford"; "M. van Ewijk" -> "van Ewijk" */
+private fun surname(short: String): String =
+    short.substringAfter(". ", short).ifBlank { short }
 
 /** Yedekler (oyuna girenler ▲ önce) */
 @Composable
