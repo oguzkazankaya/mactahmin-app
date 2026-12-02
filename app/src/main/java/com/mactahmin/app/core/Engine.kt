@@ -152,7 +152,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
             }
         }
         if (live.isEmpty()) return base
-        val todays = (calendar[today].orEmpty() + calendar[today.minusDays(1)].orEmpty())
+        val todays = (0..4).flatMap { calendar[today.minusDays(it.toLong())].orEmpty() }
             .filter { m ->
                 m.comp == comp && !m.played &&
                     (comp.domestic || m.cup?.stage == Stages.LEAGUE_PHASE)

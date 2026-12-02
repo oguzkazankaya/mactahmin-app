@@ -41,6 +41,11 @@ import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.CountPrediction
 import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.LiveScore
+import com.mactahmin.app.core.LiveSim
+import com.mactahmin.app.core.Rec
+import com.mactahmin.app.core.SimResult
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.alpha
 import com.mactahmin.app.core.EventKind
 import androidx.compose.foundation.layout.FlowRow
 import com.mactahmin.app.core.Match
@@ -53,6 +58,8 @@ import com.mactahmin.app.core.FormItem
 import com.mactahmin.app.core.Names
 import kotlin.math.roundToInt
 
+private const val RECS_TAB = "Öneriler"
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(
@@ -60,6 +67,8 @@ fun DetailScreen(
     a: Analysis,
     liveAll: Map<String, LiveScore> = emptyMap(),
     loadEvents: suspend (Match) -> LiveScore? = { null },
+    liveSim: SimResult? = null,
+    goal: GoalEvent? = null,
     onTeam: (String) -> Unit = {},
 ) {
     val live = liveAll[a.key]
@@ -74,7 +83,7 @@ fun DetailScreen(
     val tabs = remember(a, started) {
         buildList {
             if (started) add("Maç Olayları")
-            add("Öneriler")
+            add(RECS_TAB)
             add("Sonuç & Gol")
             if (a.corners != null) add("Korner")
             if (a.cards != null) add("Kart")
@@ -87,7 +96,7 @@ fun DetailScreen(
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, onTeam) }
+        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, goal, onTeam) }
         ScrollableTabRow(
             selectedTabIndex = pager.currentPage,
             edgePadding = 12.dp,
@@ -112,8 +121,42 @@ fun DetailScreen(
                         item { EventsCard(a, info, live) }
                         item { MatchStatsCard(a, info) }
                     }
-                    "Öneriler" -> {
-                        item { RecsCard(a) }
+                    RECS_TAB -> {
+                        val mode = when {
+                            a.preMatch || info?.state == "post" -> RecMode.PAST
+                            live?.state == "in" -> RecMode.LIVE
+                            else -> RecMode.UPCOMING
+                        }
+                        val recs: List<Rec> = when (mode) {
+                            RecMode.LIVE -> (liveSim ?: LiveSim.run(a, live!!))?.recs.orEmpty()
+                            RecMode.PAST -> if (a.preMatch) a.sim.recs else LiveSim.judge(a.sim.recs, info!!)
+                            RecMode.UPCOMING -> a.sim.recs
+                        }
+                        item(key = "rh") {
+                            RecsHeader(
+                                mode, recs,
+                                if (mode == RecMode.LIVE) "${live!!.clock}  ${live.home}-${live.away}" else null,
+                            )
+                        }
+                        if (recs.isEmpty()) {
+                            item(key = "re") {
+                                InfoCard(
+                                    if (mode == RecMode.LIVE) "Şu an olasılığı yeterli ve oranı 1,35'in üzerinde kalan bir durum yok (maç sonucu büyük ölçüde belli)."
+                                    else "Uygun öneri bulunamadı."
+                                )
+                            }
+                        }
+                        itemsIndexed(recs, key = { _, r -> r.label }) { i, r ->
+                            RecCard(r, i + 1, mode, Modifier.animateItem())
+                        }
+                        item(key = "rf") {
+                            Text(
+                                "\"oran ~\" bahis sitelerinin olası oranının tahminidir (marj dahil); \"oran\" yazanlar ortalama gerçek orandır.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                        }
                     }
                     "Sonuç & Gol" -> {
                         item {
@@ -265,7 +308,8 @@ private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String?
 }
 
 @Composable
-private fun Header(a: Analysis, live: LiveScore?, onTeam: (String) -> Unit) {
+private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, onTeam: (String) -> Unit) {
+    val blink = rememberGoalBlink(goal)
     val p = a.prediction
     val m = a.match
     val played = m?.played == true
@@ -306,7 +350,13 @@ private fun Header(a: Analysis, live: LiveScore?, onTeam: (String) -> Unit) {
                             }
                         }
                         liveOn -> {
-                            Text("${live!!.home} - ${live.away}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = if (live.state == "in") red else Color.Unspecified)
+                            Text(
+                                "${live!!.home} - ${live.away}",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (live.state == "in") red else Color.Unspecified,
+                                modifier = Modifier.alpha(blink),
+                            )
                             Text(
                                 if (live.state == "in") "CANLI ${live.clock}" else "MS",
                                 style = MaterialTheme.typography.labelMedium,
@@ -523,46 +573,6 @@ private fun CountCard(title: String, unit: String, c: CountPrediction, a: Analys
     }
 }
 
-@Composable
-private fun RecsCard(a: Analysis) {
-    val sim = a.sim
-    SectionCard(if (a.preMatch) "Simülasyon Önerileri ve Sonuçları" else "Simülasyon Önerileri") {
-        Text(
-            "Maç ${String.format(TR, "%,d", sim.runs)} kez simüle edildi (Elo + maç istatistikleri). " +
-                "Her bahis türünden gerçekleşme ihtimali en yüksek durum, oranı en az ${dec(Simulator.MIN_ODDS)} olacak şekilde seçildi.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        if (sim.recs.isEmpty()) {
-            Text("Uygun öneri bulunamadı.", style = MaterialTheme.typography.bodyMedium)
-        }
-        sim.best?.let { MainPickPill(it, a.preMatch) }
-        Spacer(Modifier.height(8.dp))
-        sim.recs.drop(1).forEach { r ->
-            Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(r.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Text(r.family, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(pct(r.prob), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(oddsText(r), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterEnd) {
-                    r.hit?.let { HitIcon(it, 18.dp) }
-                }
-            }
-            HorizontalDivider()
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "\"oran ~\" bahis sitelerinin olası oranının tahminidir (marj dahil); \"oran\" yazanlar ortalama gerçek orandır.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
 
 
 /** Skor tabelasıyla birlikte çalışan olay tablosu: goller ve kartlar, dakikalarıyla, iki taraflı. */

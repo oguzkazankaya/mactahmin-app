@@ -53,12 +53,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.mactahmin.app.core.LiveScore
+import com.mactahmin.app.core.LiveSim
+import com.mactahmin.app.core.SimResult
+import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mactahmin.app.core.Rec
-import androidx.compose.material3.Card
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.Color
@@ -90,6 +92,7 @@ fun MatchesScreen(
     live: Map<String, LiveScore>,
     goals: Map<String, GoalEvent>,
     onTable: (Competition) -> Unit,
+    liveRecs: Map<String, SimResult> = emptyMap(),
 ) {
     val scope = rememberCoroutineScope()
     val changeDay: (LocalDate) -> Unit = { d ->
@@ -152,6 +155,7 @@ fun MatchesScreen(
                             closed = closed,
                             live = live,
                             goals = goals,
+                            liveRecs = liveRecs,
                             onToggle = { onToggle(comp.code) },
                             onTable = { onTable(comp) },
                             onOpen = onOpen,
@@ -261,6 +265,7 @@ private fun LeagueSection(
     closed: Boolean,
     live: Map<String, LiveScore>,
     goals: Map<String, GoalEvent>,
+    liveRecs: Map<String, SimResult>,
     onToggle: () -> Unit,
     onTable: () -> Unit,
     onOpen: (Analysis) -> Unit,
@@ -300,7 +305,7 @@ private fun LeagueSection(
         if (!closed) {
             list.forEachIndexed { i, a ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                MatchRow(a, live[a.key], goals[a.key]) { onOpen(a) }
+                MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key]) { onOpen(a) }
             }
         }
     }
@@ -315,7 +320,7 @@ private val GOAL_GLOW = Color(0xFF2E9D5B)
  * Altında en güçlü öneri. Canlı maçta gol olunca satır parlar ve golü atan tarafta "GOL!" görünür.
  */
 @Composable
-fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, onClick: () -> Unit) {
+fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, liveSim: SimResult? = null, onClick: () -> Unit) {
     val m = a.match
     val played = m?.played == true
     val isLive = !played && live?.state == "in"
@@ -337,6 +342,7 @@ fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, onClick: () -> Uni
             badge = false
         }
     }
+    val scoreBlink = rememberGoalBlink(goal)
     val homeGoalBadge = badge && goal?.homeScored == true
     val awayGoalBadge = badge && goal?.homeScored == false
 
@@ -373,6 +379,7 @@ fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, onClick: () -> Uni
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isLive) LIVE_RED else Color.Unspecified,
+                        modifier = Modifier.alpha(scoreBlink),
                     )
                 } else {
                     Text("-", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -391,7 +398,15 @@ fun MatchRow(a: Analysis, live: LiveScore?, goal: GoalEvent?, onClick: () -> Uni
             }
         }
         Row(Modifier.padding(start = 44.dp, top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            a.sim.best?.let { RecMini(it) }
+            val rec = when {
+                isLive -> liveSim?.best
+                liveDone -> a.sim.best?.let { LiveSim.judge(listOf(it), live!!).first() }
+                else -> a.sim.best
+            }
+            if (isLive && rec != null) {
+                Text("CANLI ", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = LIVE_RED)
+            }
+            rec?.let { RecMini(it) }
             a.stageLabel?.let {
                 Text(
                     "  $it",
@@ -421,7 +436,9 @@ private fun RecMini(r: Rec) {
         null -> MaterialTheme.colorScheme.primaryContainer
     }
     Surface(shape = RoundedCornerShape(6.dp), color = bg) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(4.dp).height(22.dp).background(tierColor(r.prob)))
+            Spacer(Modifier.width(7.dp))
             Text(
                 r.label,
                 style = MaterialTheme.typography.labelSmall,
@@ -431,9 +448,16 @@ private fun RecMini(r: Rec) {
                 modifier = Modifier.weight(1f, fill = false),
             )
             Text(
-                "  ${pct(r.prob)} · ${if (r.realOdds) "" else "~"}${dec(r.odds)}",
+                "  ${pct(r.prob)}",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.ExtraBold,
+                color = tierColor(r.prob),
+                maxLines = 1,
+            )
+            Text(
+                " · ${if (r.realOdds) "" else "~"}${dec(r.odds)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
             r.hit?.let {
@@ -529,4 +553,19 @@ fun EventChips(recs: List<Rec>) {
             }
         }
     }
+}
+
+/** Golden sonra skorun yanıp sönmesi için saydamlık değeri (1 = normal) */
+@Composable
+fun rememberGoalBlink(goal: GoalEvent?): Float {
+    val blink = remember { Animatable(1f) }
+    LaunchedEffect(goal?.at) {
+        if (goal != null && System.currentTimeMillis() - goal.at < 60_000) {
+            repeat(8) {
+                blink.animateTo(0.1f, tween(260))
+                blink.animateTo(1f, tween(260))
+            }
+        }
+    }
+    return blink.value
 }

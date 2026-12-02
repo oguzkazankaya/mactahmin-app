@@ -27,7 +27,21 @@ data class Rec(
     val realOdds: Boolean,
     /** Oynanmış maçta tuttu mu (veri yoksa null) */
     val hit: Boolean?,
-)
+    /** "GOALS", "CORNERS" ya da "CARDS" */
+    val kind: String = "GOALS",
+    /** (ev, deplasman) sayısına göre tutup tutmadığı */
+    val test: (Int, Int) -> Boolean = { _, _ -> false },
+) {
+    /** Sonuç bilgisiyle değerlendir (ilgili sayı yoksa null) */
+    fun evaluate(goals: Pair<Int, Int>?, corners: Pair<Int, Int>?, cards: Pair<Int, Int>?): Boolean? {
+        val v = when (kind) {
+            "CORNERS" -> corners
+            "CARDS" -> cards
+            else -> goals
+        } ?: return null
+        return test(v.first, v.second)
+    }
+}
 
 class SimResult(
     val runs: Int,
@@ -47,8 +61,11 @@ class SimResult(
 object Simulator {
     const val N = 10_000
     const val MIN_ODDS = 1.35
+    /** Bu olasılığın altındaki durumlar öneri sayılmaz */
+    const val MIN_PROB = 0.40
 
-    private const val G = 11 // 0..10 gol
+    private const val PG = 11 // skor dağılımı 0..10 gol
+    private const val G = 16 // mevcut skor + kalan: 0..15 gol
     private const val C = 41 // 0..40 korner / kart
 
     private enum class Kind { GOALS, CORNERS, CARDS }
@@ -73,12 +90,16 @@ object Simulator {
         awayName: String,
         match: Match?,
         seed: Long,
+        /** Canlı maçta şu anki skor / korner / kart; simülasyon kalan süreyi bunun üstüne ekler */
+        goalBase: Pair<Int, Int> = 0 to 0,
+        cornerBase: Pair<Int, Int> = 0 to 0,
+        cardBase: Pair<Int, Int> = 0 to 0,
     ): SimResult {
         val rnd = Random(seed)
-        // --- örnekleme: histogramlar
-        val goalCdf = DoubleArray(G * G)
+        // --- örnekleme: histogramlar (kalan + mevcut)
+        val goalCdf = DoubleArray(PG * PG)
         var acc = 0.0
-        for (i in 0 until G) for (j in 0 until G) { acc += prediction.prob(i, j); goalCdf[i * G + j] = acc }
+        for (i in 0 until PG) for (j in 0 until PG) { acc += prediction.prob(i, j); goalCdf[i * PG + j] = acc }
         val goalHist = IntArray(G * G)
         val cornerHist = if (corners != null) IntArray(C * C) else null
         val cardHist = if (cards != null) IntArray(C * C) else null
@@ -87,10 +108,20 @@ object Simulator {
         var sumH = 0L; var sumA = 0L
         repeat(N) {
             val g = draw(goalCdf, rnd.nextDouble() * acc)
-            goalHist[g]++
-            sumH += g / G; sumA += g % G
-            if (cornerHist != null) cornerHist[draw(cH!!, rnd.nextDouble()) * C + draw(cA!!, rnd.nextDouble())]++
-            if (cardHist != null) cardHist[draw(kH!!, rnd.nextDouble()) * C + draw(kA!!, rnd.nextDouble())]++
+            val gh = (g / PG + goalBase.first).coerceAtMost(G - 1)
+            val ga = (g % PG + goalBase.second).coerceAtMost(G - 1)
+            goalHist[gh * G + ga]++
+            sumH += gh; sumA += ga
+            if (cornerHist != null) {
+                val x = (draw(cH!!, rnd.nextDouble()) + cornerBase.first).coerceAtMost(C - 1)
+                val y = (draw(cA!!, rnd.nextDouble()) + cornerBase.second).coerceAtMost(C - 1)
+                cornerHist[x * C + y]++
+            }
+            if (cardHist != null) {
+                val x = (draw(kH!!, rnd.nextDouble()) + cardBase.first).coerceAtMost(C - 1)
+                val y = (draw(kA!!, rnd.nextDouble()) + cardBase.second).coerceAtMost(C - 1)
+                cardHist[x * C + y]++
+            }
         }
 
         // --- olaylar
@@ -165,7 +196,7 @@ object Simulator {
                 if (c != 0 && e.test(i, j)) cnt += c
             }
             val p = cnt.toDouble() / N
-            if (p <= 0.0) continue
+            if (p < MIN_PROB) continue
             val real = e.realOdds?.takeIf { it > 1.0 }
             val o = real ?: (1.0 / (p * (1 + e.margin)))
             if (o < MIN_ODDS) continue
@@ -174,7 +205,10 @@ object Simulator {
                 Kind.CORNERS -> actualCorners
                 Kind.CARDS -> actualCards
             }
-            val rec = Rec(e.family, e.label, p, o, real != null, actual?.let { e.test(it.first, it.second) })
+            val rec = Rec(
+                e.family, e.label, p, o, real != null, actual?.let { e.test(it.first, it.second) },
+                kind = e.kind.name, test = e.test,
+            )
             val cur = best[e.family]
             if (cur == null || rec.prob > cur.prob) best[e.family] = rec
         }

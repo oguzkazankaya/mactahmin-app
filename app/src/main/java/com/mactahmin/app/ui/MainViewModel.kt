@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.ISTANBUL
 import com.mactahmin.app.core.LiveMatcher
+import com.mactahmin.app.core.LiveSim
 import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.data.DataRepository
 import com.mactahmin.app.data.LiveService
@@ -55,6 +56,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Sürüm geçmişi (en yeniden eskiye) */
     suspend fun loadChangelog() = changelog.load()
 
+    /** Devam eden maçların canlı önerileri (anahtar: Match.key) */
+    var liveRecs by mutableStateOf<Map<String, com.mactahmin.app.core.SimResult>>(emptyMap())
+        private set
+
     /** Canlı maçlarda yakalanan son goller (anahtar: Match.key) */
     var goals by mutableStateOf<Map<String, GoalEvent>>(emptyMap())
         private set
@@ -67,16 +72,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Seçili günün başlamış / başlamak üzere olan maçlarının canlı skorlarını ESPN'den çeker.
      * Yalnızca bugün için ve maç saatlerinde çalışır.
      */
+    /** Veri deposuna henüz girmemiş geçmiş maçların son yoklama zamanı */
+    private var lastPastFetch = 0L
+
     suspend fun refreshLive(engine: Engine, day: LocalDate) {
         val now = java.time.LocalDateTime.now(ISTANBUL)
         val active = engine.calendar[day].orEmpty().filter { m ->
             !m.played && !m.kickoff.isAfter(now.plusMinutes(10)) && m.kickoff.isAfter(now.minusHours(4))
         }
-        if (active.isEmpty()) return
-        val events = runCatching { liveService.fetch(active.map { it.comp }.toSet(), day) }.getOrDefault(emptyList())
-        if (events.isEmpty()) return
-        val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, active, engine.knownTeams) }
-        if (res.isEmpty()) return
+        if (active.isNotEmpty()) {
+            val events = runCatching { liveService.fetch(active.map { it.comp }.toSet(), day) }.getOrDefault(emptyList())
+            if (events.isNotEmpty()) {
+                val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, active, engine.knownTeams) }
+                if (res.isNotEmpty()) applyLive(engine, day, res)
+            }
+        }
+        refreshPast(engine, day, now)
+    }
+
+    /**
+     * Son 4 günde oynanmış ama veri deposuna henüz girmemiş maçların sonuçlarını ESPN'den çeker
+     * (veri kaynağı sonuçları genelde ertesi gün yayınlar). En fazla 5 dakikada bir.
+     */
+    private suspend fun refreshPast(engine: Engine, day: LocalDate, now: java.time.LocalDateTime) {
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - lastPastFetch < 5 * 60_000) return
+        val pending = (0..4).flatMap { engine.calendar[day.minusDays(it.toLong())].orEmpty() }.filter { m ->
+            !m.played && m.kickoff.isBefore(now.minusMinutes(110)) && live[m.key]?.state != "post"
+        }
+        lastPastFetch = nowMs
+        if (pending.isEmpty()) return
+        val found = HashMap<String, LiveScore>()
+        for ((date, ms) in pending.groupBy { it.date }) {
+            val events = runCatching { liveService.fetch(ms.map { it.comp }.toSet(), date) }.getOrDefault(emptyList())
+            if (events.isEmpty()) continue
+            found += withContext(Dispatchers.Default) { LiveMatcher.match(events, ms, engine.knownTeams) }
+        }
+        if (found.isNotEmpty()) live = live + found
+    }
+
+    private suspend fun applyLive(engine: Engine, day: LocalDate, res: Map<String, LiveScore>) {
         // gol yakala: skor bir önceki yoklamaya göre arttıysa
         val nowMs = System.currentTimeMillis()
         val newGoals = HashMap<String, GoalEvent>()
@@ -91,6 +126,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         live = live + res
         if (newGoals.isNotEmpty()) goals = goals + newGoals
+        // canlı öneriler: devam eden her maç için kalan süre yeniden simüle edilir
+        val running = res.filterValues { it.state == "in" }
+        if (running.isNotEmpty()) {
+            val recs = withContext(Dispatchers.Default) {
+                val list = engine.dayAnalyses(day)
+                running.mapNotNull { (k, v) -> list.firstOrNull { it.key == k }?.let { a -> LiveSim.run(a, v)?.let { k to it } } }.toMap()
+            }
+            liveRecs = liveRecs + recs
+        }
     }
 
     /** Geçmiş maçların olayları (gol / kart), maç açıldığında ESPN'den bir kez çekilir. */
