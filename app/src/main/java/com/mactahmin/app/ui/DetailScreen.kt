@@ -95,8 +95,6 @@ fun DetailScreen(
             if (started) add("İstatistikler")
             add(RECS_TAB)
             if (currentSeason) add("Kadrolar")
-            if (a.corners != null) add("Korner")
-            if (a.cards != null) add("Kart")
             add("Canlı Puan Durumu")
             add("Form")
             if (a.markets.any { it.odds != null }) add("Oranlar")
@@ -179,12 +177,6 @@ fun DetailScreen(
                                 modifier = Modifier.padding(horizontal = 4.dp),
                             )
                         }
-                    }
-                    "Korner" -> a.corners?.let { c ->
-                        item { CountCard("Korner Tahmini", "korner", c, a, a.match?.takeIf { it.played }?.let { RateModel.corners(it) }) }
-                    }
-                    "Kart" -> a.cards?.let { c ->
-                        item { CountCard("Kart Tahmini (sarı + kırmızı)", "kart", c, a, a.match?.takeIf { it.played }?.let { RateModel.cards(it) }) }
                     }
                     "Canlı Puan Durumu" -> {
                         item { SectionCard(tableTitle(a.comp, live = true)) { LeagueTable(engine, a.comp, setOf(a.home, a.away), liveAll) } }
@@ -502,37 +494,6 @@ private fun CompareRow(label: String, home: String, away: String) {
     }
 }
 
-@Composable
-private fun CountCard(title: String, unit: String, c: CountPrediction, a: Analysis, actual: Pair<Int, Int>?) {
-    SectionCard(title) {
-        CompareRow("Beklenen $unit", dec1(c.home), dec1(c.away))
-        if (actual != null) {
-            CompareRow("Maçta gerçekleşen", "${actual.first}", "${actual.second}")
-        }
-        Text(
-            "Beklenen toplam: ${dec1(c.expected)}" + (actual?.let { " • gerçekleşen toplam: ${it.first + it.second}" } ?: ""),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        ProbLine("${Names.display(a.home)} daha çok", c.homeMore)
-        ProbLine("Eşit", c.equal)
-        ProbLine("${Names.display(a.away)} daha çok", c.awayMore)
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        c.lines().forEach { line ->
-            val p = c.over(line)
-            val total = actual?.let { it.first + it.second }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ProbLine("${Simulator.formatLine(line)} Üst", p) }
-                if (total != null) {
-                    Spacer(Modifier.width(6.dp))
-                    HitIcon(if (p >= 0.5) total > line else total < line, 16.dp)
-                }
-            }
-        }
-    }
-}
 
 
 

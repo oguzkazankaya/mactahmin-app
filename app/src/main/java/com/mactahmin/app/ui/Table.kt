@@ -58,7 +58,7 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
         Text("Bu sezon için puan durumu henüz yok.", style = MaterialTheme.typography.bodyMedium)
         return
     }
-    val anyLive = lines.any { it.liveText != null }
+    val anyLive = lines.any { it.liveApplied }
     val hl = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
