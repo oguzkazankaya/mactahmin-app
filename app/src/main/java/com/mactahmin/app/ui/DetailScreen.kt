@@ -485,7 +485,6 @@ fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: Li
         val aws = if (m?.played == true) m.awayGoals else info?.away
         if (hs != null && aws != null) {
             if (m?.played == true || info?.state == "post") PeriodRow("Maç sonu  $hs - $aws")
-            else if (isLive) PeriodRow("Şu an  $hs - $aws  (${live!!.clock})", live = true)
         }
         Spacer(Modifier.height(6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
