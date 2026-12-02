@@ -1,0 +1,92 @@
+package com.mactahmin.app.core
+
+import java.time.LocalDate
+
+/**
+ * Veri deposundaki dosyalardan [DataSet] kurar. Uygulama (indirip önbellekten) ve bülten üreticisi
+ * (veri deposunun yerel kopyasından) aynı kodu kullanır; böylece site ve uygulama birebir aynı veriyle çalışır.
+ */
+object DataAssembler {
+    /** Dosyanın ne sıklıkla yenileneceği (uygulamadaki önbellek için) */
+    enum class Fresh { HOURS, DAY, NEVER }
+
+    class Plan(val today: LocalDate, val seasons: List<String>, val euroSeasons: List<String>, val cur: String)
+
+    fun plan(today: LocalDate): Plan {
+        val start = Seasons.startYear(today)
+        // lig: son 4 sezon, Avrupa kupaları: son 3 sezon (veri deposunda olan)
+        val seasons = (0 until 4).map { Seasons.code(start - it) }
+        return Plan(today, seasons, seasons.take(3), seasons[0])
+    }
+
+    /** Okunacak dosyalar (veri deposundaki data/ klasörüne göre yol) */
+    fun files(p: Plan): List<Pair<String, Fresh>> = buildList {
+        val cur = p.cur
+        // geçen sezon: sezon sonu maçları ve sonradan gelen düzeltmeler kaçmasın diye günde bir yenilenir
+        for (s in p.seasons) for (c in Competition.DOMESTIC) add(
+            "$s/${c.code}.csv" to when (s) { cur -> Fresh.HOURS; p.seasons[1] -> Fresh.DAY; else -> Fresh.NEVER },
+        )
+        for (s in p.euroSeasons) for (c in Competition.EURO) add("euro/$s/${c.code}.csv" to if (s == cur) Fresh.HOURS else Fresh.DAY)
+        for (c in Competition.EURO) add("euro/$cur/${c.code}_table.csv" to Fresh.HOURS)
+        add("fixtures.csv" to Fresh.HOURS)
+        add("updated.txt" to Fresh.HOURS)
+        // doğrulama: düzeltmeler, özet ve resmi tablolar (puan cezaları)
+        add("corrections.csv" to Fresh.HOURS)
+        add("verify.txt" to Fresh.HOURS)
+        for (c in Competition.DOMESTIC) add("standings/$cur/${c.code}.csv" to Fresh.HOURS)
+        // sezonun bütün lig fikstürü (ESPN)
+        for (c in Competition.DOMESTIC) add("schedule/$cur/${c.code}.csv" to Fresh.HOURS)
+    }
+
+    fun build(p: Plan, text: (String) -> String?, offline: Boolean): DataSet {
+        val seasons = p.seasons
+        val euroSeasons = p.euroSeasons
+        val cur = p.cur
+        val corrections = text("corrections.csv")?.let { Parser.corrections(it) }.orEmpty()
+        val leagueRaw = Competition.DOMESTIC.associateWith { c ->
+            Parser.applyCorrections(
+                seasons.flatMap { s -> text("$s/${c.code}.csv")?.let { Parser.league(it, s) }.orEmpty() },
+                corrections,
+            )
+        }
+        if (leagueRaw.values.all { it.isEmpty() }) {
+            throw java.io.IOException("Veriler indirilemedi. İnternet bağlantını kontrol edip tekrar dene.")
+        }
+        // fikstürde olup doğrulamada sonucu eklenen maçlar lig verisine taşınır
+        val fixturesAll = Parser.applyCorrections(text("fixtures.csv")?.let { Parser.league(it, cur) }.orEmpty(), corrections)
+        val fixtures = fixturesAll.filter { !it.played }
+        val league = leagueRaw.mapValues { (c, ms) ->
+            val keys = ms.map { "${it.home}|${it.away}|${it.date}" }.toHashSet()
+            ms + fixturesAll.filter { it.played && it.comp == c && "${it.home}|${it.away}|${it.date}" !in keys }
+        }
+        val known = league.values.flatten().flatMap { listOf(it.home, it.away) }.toSet()
+        // sezon fikstürü: veri kaynağında henüz olmayan oynanmamış maçlar (her eşleşme sezonda bir kez)
+        val haveKeys = (league.values.flatten().filter { it.season == cur } + fixtures)
+            .map { "${it.comp.code}|${it.home}|${it.away}" }.toHashSet()
+        val scheduled = Competition.DOMESTIC.flatMap { c ->
+            text("schedule/$cur/${c.code}.csv")?.let { Parser.schedule(it, c, cur, known) }.orEmpty()
+        }.filter { "${it.comp.code}|${it.home}|${it.away}" !in haveKeys }
+        val euro = euroSeasons.flatMap { s ->
+            Competition.EURO.flatMap { c -> text("euro/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
+        }
+        val tables = Competition.EURO.associateWith { c ->
+            text("euro/$cur/${c.code}_table.csv")?.let { Parser.euroTable(it, known) }.orEmpty()
+        }
+        return DataSet(
+            league = league,
+            fixtures = fixtures + scheduled,
+            euro = euro,
+            updated = text("updated.txt")?.trim(),
+            offline = offline,
+            euroTables = tables,
+            deductions = Competition.DOMESTIC.associateWith { c ->
+                text("standings/$cur/${c.code}.csv")?.let { Parser.deductions(it, known) }.orEmpty()
+            },
+            officialRanks = Competition.DOMESTIC.associateWith { c ->
+                text("standings/$cur/${c.code}.csv")?.let { Parser.officialRanks(it, known) }.orEmpty()
+            },
+            verifySummary = text("verify.txt")?.lineSequence()?.firstOrNull()?.trim(),
+            correctionCount = corrections.size,
+        )
+    }
+}

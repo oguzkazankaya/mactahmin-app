@@ -1,0 +1,218 @@
+package com.mactahmin.tools
+
+import com.mactahmin.app.core.Analysis
+import com.mactahmin.app.core.Competition
+import com.mactahmin.app.core.DataAssembler
+import com.mactahmin.app.core.Engine
+import com.mactahmin.app.core.EspnEvent
+import com.mactahmin.app.core.ISTANBUL
+import com.mactahmin.app.core.LiveMatcher
+import com.mactahmin.app.core.LiveScore
+import com.mactahmin.app.core.Names
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZonedDateTime
+
+/**
+ * Bülten üreticisi: uygulamanın tahmin motorunu veri deposunun yerel kopyası üzerinde çalıştırır ve
+ * her günün bültenini (maçlar, Türkçe adlar, tur bilgisi, tahminler, öneriler, ESPN maç kimliği) JSON'a yazar.
+ * Site bu dosyaları okur; uygulama aynı veriyle aynı motoru çalıştırdığı için ikisi birebir aynı bilgiyi gösterir.
+ *
+ * Kullanım: java -jar bulletin.jar <data klasörü> <çıktı klasörü>
+ */
+fun main(args: Array<String>) {
+    require(args.size >= 2) { "Kullanım: <data klasörü> <çıktı klasörü>" }
+    val dataDir = File(args[0])
+    val outDir = File(args[1]).apply { mkdirs() }
+    val today = LocalDate.now(ISTANBUL)
+    val plan = DataAssembler.plan(today)
+    val data = DataAssembler.build(plan, { p -> File(dataDir, p).takeIf { it.isFile }?.readText() }, offline = false)
+    val engine = Engine(data, today)
+
+    val days = (-2L..7L).map { today.plusDays(it) }
+    val index = ArrayList<Map<String, Any?>>()
+    for (day in days) {
+        val list = engine.calendar[day].orEmpty()
+        val file = File(outDir, "$day.json")
+        if (list.isEmpty()) { file.delete(); continue }
+        val analyses = engine.dayAnalyses(day)
+        // ESPN maç kimlikleri: site canlı skoru bu kimlikle eşleştirir (yalnızca yakın günler)
+        val espn: Map<String, LiveScore> = if (day >= today.minusDays(2) && day <= today.plusDays(2)) {
+            val comps = list.map { it.comp }.toSet()
+            val events = comps.flatMap { c -> runCatching { Espn.scoreboard(c, day) }.getOrElse { System.err.println("ESPN $c $day: ${it.message}"); emptyList() } }
+            LiveMatcher.match(events, list, engine.knownTeams)
+        } else emptyMap()
+        val matches = analyses.sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a -> matchJson(engine, a, espn[a.key]?.espnId) }
+        file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
+        index += mapOf("date" to day.toString(), "count" to matches.size)
+    }
+    File(outDir, "index.json").writeText(
+        Json.write(mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "updated" to data.updated, "days" to index)),
+    )
+    println("Bülten yazıldı: ${index.joinToString { "${it["date"]}(${it["count"]})" }}")
+}
+
+private fun pct(x: Double) = Math.round(x * 1000) / 10.0
+private fun r2(x: Double) = Math.round(x * 100) / 100.0
+
+private fun matchJson(engine: Engine, a: Analysis, espnId: String?): Map<String, Any?> {
+    val m = a.match
+    val p = a.prediction
+    val ls = p.likelyScore
+    return linkedMapOf(
+        "key" to a.key,
+        "comp" to a.comp.code,
+        "compTitle" to a.comp.title,
+        "domestic" to a.comp.domestic,
+        "home" to Names.display(a.home),
+        "away" to Names.display(a.away),
+        "homeRaw" to a.home,
+        "awayRaw" to a.away,
+        "kickoff" to m?.let { ZonedDateTime.of(it.kickoff, ISTANBUL).toOffsetDateTime().toString() },
+        "timeTbd" to (m?.timeTbd == true),
+        "stage" to a.stageLabel,
+        "cupNote" to a.cupNote,
+        "played" to (m?.played == true),
+        "hg" to m?.homeGoals?.takeIf { m.played },
+        "ag" to m?.awayGoals?.takeIf { m.played },
+        "espnId" to espnId,
+        "homeRank" to a.homeRank,
+        "awayRank" to a.awayRank,
+        "homeElo" to Math.round(a.homeElo),
+        "awayElo" to Math.round(a.awayElo),
+        "eloLabel" to a.eloLabel,
+        "predictable" to (m == null || engine.predictable(m)),
+        "pred" to mapOf(
+            "h" to pct(p.home), "d" to pct(p.draw), "a" to pct(p.away),
+            "score" to "${ls.home}-${ls.away}",
+            "xgH" to r2(p.lambdaHome), "xgA" to r2(p.lambdaAway),
+            "over25" to pct(p.over(2.5)), "btts" to pct(p.btts),
+        ),
+        "recs" to a.sim.recs.map { r ->
+            linkedMapOf("family" to r.family, "label" to r.label, "p" to pct(r.prob), "odds" to r2(r.odds), "realOdds" to r.realOdds, "hit" to r.hit)
+        },
+    )
+}
+
+/** ESPN skor tablosu (yalnızca maç kimliği eşleştirmesi için gereken alanlar) */
+private object Espn {
+    private val SLUGS = mapOf(
+        Competition.T1 to "tur.1", Competition.E0 to "eng.1", Competition.SP1 to "esp.1", Competition.D1 to "ger.1",
+        Competition.I1 to "ita.1", Competition.F1 to "fra.1", Competition.UCL to "uefa.champions",
+        Competition.UEL to "uefa.europa", Competition.UECL to "uefa.europa.conf",
+    )
+
+    fun scoreboard(comp: Competition, day: LocalDate): List<EspnEvent> {
+        val slug = SLUGS[comp] ?: return emptyList()
+        val url = "https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/scoreboard?dates=${day.toString().replace("-", "")}"
+        val c = URL(url).openConnection() as HttpURLConnection
+        val text = try {
+            c.connectTimeout = 15_000
+            c.readTimeout = 20_000
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 santralive-bulletin")
+            if (c.responseCode != 200) return emptyList()
+            c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        } finally {
+            c.disconnect()
+        }
+        val root = Json.parse(text) as? Map<*, *> ?: return emptyList()
+        val out = ArrayList<EspnEvent>()
+        for (ev in root["events"] as? List<*> ?: emptyList<Any>()) {
+            ev as? Map<*, *> ?: continue
+            val id = ev["id"] as? String ?: continue
+            val date = (ev["date"] as? String)?.let { d -> runCatching { Instant.parse(d) }.getOrNull() ?: runCatching { Instant.parse(d.replace("Z", ":00Z")) }.getOrNull() } ?: continue
+            val comp0 = (ev["competitions"] as? List<*>)?.firstOrNull() as? Map<*, *> ?: continue
+            var home: String? = null
+            var away: String? = null
+            for (t in comp0["competitors"] as? List<*> ?: emptyList<Any>()) {
+                t as? Map<*, *> ?: continue
+                val name = (t["team"] as? Map<*, *>)?.get("displayName") as? String ?: continue
+                if (t["homeAway"] == "home") home = name else away = name
+            }
+            if (home == null || away == null) continue
+            out += EspnEvent(comp, home, away, date, LiveScore(state = "pre", home = null, away = null, clock = "", espnId = id))
+        }
+        return out
+    }
+}
+
+/** Küçük JSON okuyucu / yazıcı (ek kütüphane gerektirmesin diye) */
+internal object Json {
+    fun parse(s: String): Any? = Reader(s).run { val v = value(); v }
+
+    private class Reader(val s: String) {
+        var i = 0
+        fun ws() { while (i < s.length && s[i].isWhitespace()) i++ }
+        fun value(): Any? {
+            ws()
+            return when (s[i]) {
+                '{' -> obj()
+                '[' -> arr()
+                '"' -> str()
+                't' -> { i += 4; true }
+                'f' -> { i += 5; false }
+                'n' -> { i += 4; null }
+                else -> num()
+            }
+        }
+        fun obj(): Map<String, Any?> {
+            val m = LinkedHashMap<String, Any?>(); i++; ws()
+            if (s[i] == '}') { i++; return m }
+            while (true) {
+                ws(); val k = str(); ws(); i++ // ':'
+                m[k] = value(); ws()
+                if (s[i] == ',') { i++; continue }
+                i++; return m
+            }
+        }
+        fun arr(): List<Any?> {
+            val l = ArrayList<Any?>(); i++; ws()
+            if (s[i] == ']') { i++; return l }
+            while (true) {
+                l += value(); ws()
+                if (s[i] == ',') { i++; continue }
+                i++; return l
+            }
+        }
+        fun str(): String {
+            val b = StringBuilder(); i++
+            while (s[i] != '"') {
+                if (s[i] == '\\') {
+                    i++
+                    when (s[i]) {
+                        'n' -> b.append('\n'); 't' -> b.append('\t'); 'r' -> b.append('\r'); 'b' -> b.append('\b'); 'f' -> b.append('\u000c')
+                        'u' -> { b.append(s.substring(i + 1, i + 5).toInt(16).toChar()); i += 4 }
+                        else -> b.append(s[i])
+                    }
+                } else b.append(s[i])
+                i++
+            }
+            i++; return b.toString()
+        }
+        fun num(): Double {
+            val st = i
+            while (i < s.length && (s[i].isDigit() || s[i] in "+-.eE")) i++
+            return s.substring(st, i).toDouble()
+        }
+    }
+
+    fun write(v: Any?): String = StringBuilder().also { w(it, v) }.toString()
+
+    private fun w(b: StringBuilder, v: Any?) {
+        when (v) {
+            null -> b.append("null")
+            is String -> { b.append('"'); for (c in v) when {
+                c == '"' -> b.append("\\\""); c == '\\' -> b.append("\\\\"); c == '\n' -> b.append("\\n"); c == '\r' -> b.append("\\r"); c == '\t' -> b.append("\\t")
+                c < ' ' -> b.append(String.format("\\u%04x", c.code)); else -> b.append(c) }; b.append('"') }
+            is Boolean, is Int, is Long -> b.append(v.toString())
+            is Double -> b.append(if (v.isNaN() || v.isInfinite()) "null" else if (v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong().toString() else v.toString())
+            is Map<*, *> -> { b.append('{'); var first = true; for ((k, x) in v) { if (!first) b.append(','); first = false; w(b, k.toString()); b.append(':'); w(b, x) }; b.append('}') }
+            is Iterable<*> -> { b.append('['); var first = true; for (x in v) { if (!first) b.append(','); first = false; w(b, x) }; b.append(']') }
+            else -> w(b, v.toString())
+        }
+    }
+}
