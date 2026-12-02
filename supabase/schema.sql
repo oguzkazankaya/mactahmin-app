@@ -65,3 +65,9 @@ end; $$;
 drop trigger if exists comments_before_insert on public.comments;
 create trigger comments_before_insert before insert on public.comments
   for each row execute function public.comments_before_insert();
+
+-- Data API yetkileri (yeni projelerde tablolar otomatik açılmaz)
+revoke all on public.comments, public.profiles from anon, authenticated;
+grant select on public.comments, public.profiles to anon, authenticated;
+grant insert (match_key, body) on public.comments to authenticated;
+grant delete on public.comments to authenticated;

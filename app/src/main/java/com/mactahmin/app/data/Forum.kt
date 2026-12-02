@@ -14,8 +14,8 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** Supabase projesi (anon anahtarı herkese açık olacak şekilde tasarlanmıştır; yetkiyi veritabanı kuralları verir). */
-private const val SUPABASE_URL = ""
-private const val SUPABASE_ANON_KEY = ""
+private const val SUPABASE_URL = "https://pvthsrzrurautohnwhnn.supabase.co"
+private const val SUPABASE_ANON_KEY = "sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ"
 
 data class Session(
     val accessToken: String,
