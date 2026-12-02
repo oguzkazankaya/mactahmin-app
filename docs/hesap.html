@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="tr">
 <head>
+<script>(function(){var p=location.pathname,n=p.replace(/\/index\.html$/,'/').replace(/\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hesabım — Santra Live</title>
@@ -9,18 +10,18 @@
 <meta property="og:title" content="Hesabım — Santra Live">
 <meta property="og:description" content="Santra Live hesabına giriş yap, üye ol ya da hesabını yönet.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
-<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=8e008ed2">
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css?v=8e008ed2">
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <div class="center">
-      <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+      <a class="brand" href="/"><img src="/assets/logo.svg" alt="">Santra Live</a>
       <input type="checkbox" id="menu" aria-hidden="true">
-      <nav class="nav"><a href="index.html">Ana sayfa</a><a href="bulten.html">Bülten</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="iletisim.html">İletişim</a><a class="cta" href="indir.html">İndir</a></nav>
+      <nav class="nav"><a href="/">Ana sayfa</a><a href="/bulten">Bülten</a><a href="/nasil-calisir">Nasıl çalışır</a><a href="/iletisim">İletişim</a><a class="cta" href="/indir">İndir</a></nav>
     </div>
-    <div class="auth"><a id="nav-login" href="hesap.html#giris">Giriş yap</a><a id="nav-signup" class="cta" href="hesap.html#kayit">Kayıt ol</a><a id="nav-admin" class="hidden" href="admin.html">Yönetim</a><a id="nav-acc" class="hidden on" href="hesap.html">Hesabım</a></div>
+    <div class="auth"><a id="nav-login" href="/hesap#giris">Giriş yap</a><a id="nav-signup" class="cta" href="/hesap#kayit">Kayıt ol</a><a id="nav-admin" class="hidden" href="/admin">Yönetim</a><a id="nav-acc" class="hidden on" href="/hesap">Hesabım</a></div>
     <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
   </div>
 </header>
@@ -60,7 +61,7 @@ SANTRA_NAV();
       <div id="age" class="ask hidden"><b>18 yaşından büyük müsün?</b>
         <div class="row" style="margin-top:10px"><button id="age-yes" class="btn green small" type="button">Evet</button><button id="age-no" class="btn ghost small" type="button">Hayır</button></div></div>
       <div class="row"><button id="s-btn" class="btn green" type="submit">Kayıt ol</button></div>
-      <p class="note">Kayıt olarak <a href="forum-kurallari.html">forum kurallarını</a> ve <a href="gizlilik.html">gizlilik politikasını</a> kabul etmiş olursun.</p>
+      <p class="note">Kayıt olarak <a href="/forum-kurallari">forum kurallarını</a> ve <a href="/gizlilik">gizlilik politikasını</a> kabul etmiş olursun.</p>
     </form>
   </div>
 
@@ -69,11 +70,11 @@ SANTRA_NAV();
     <div id="m-ban" class="msg err hidden" style="margin-bottom:14px"></div>
     <div id="m-del" class="msg err hidden" style="margin-bottom:14px"><span id="m-del-text"></span>
       <div id="m-del-count" style="font-size:22px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums"></div>
-      <div style="margin-top:8px"><a href="hesap-sil.html" style="color:inherit;font-weight:700">Ayrıntılar ve vazgeçme →</a></div></div>
+      <div style="margin-top:8px"><a href="/hesap-sil" style="color:inherit;font-weight:700">Ayrıntılar ve vazgeçme →</a></div></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-      <a class="card" href="sifre.html" style="text-decoration:none;color:inherit"><div class="ic">🔑</div><h3>Şifremi değiştir</h3><p>Mevcut şifrenle yeni bir şifre belirle.</p></a>
-      <a class="card" href="hesap-sil.html" style="text-decoration:none;color:inherit"><div class="ic">🗑️</div><h3>Hesabımı sil</h3><p>E-posta onayıyla, 7 gün bekleme süreli silme.</p></a>
-      <a class="card" href="iletisim.html#hata" style="text-decoration:none;color:inherit"><div class="ic">🐞</div><h3>Hata bildir</h3><p>Bir sorun gördüysen bize yaz.</p></a>
+      <a class="card" href="/sifre" style="text-decoration:none;color:inherit"><div class="ic">🔑</div><h3>Şifremi değiştir</h3><p>Mevcut şifrenle yeni bir şifre belirle.</p></a>
+      <a class="card" href="/hesap-sil" style="text-decoration:none;color:inherit"><div class="ic">🗑️</div><h3>Hesabımı sil</h3><p>E-posta onayıyla, 7 gün bekleme süreli silme.</p></a>
+      <a class="card" href="/iletisim#hata" style="text-decoration:none;color:inherit"><div class="ic">🐞</div><h3>Hata bildir</h3><p>Bir sorun gördüysen bize yaz.</p></a>
     </div>
     <p style="margin-top:22px"><button id="logout" class="btn ghost" type="button">Çıkış yap</button></p>
   </div>
@@ -86,12 +87,12 @@ SANTRA_NAV();
       <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
     </div>
     <nav>
-      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
-      <a href="bulten.html">Bülten</a><a href="hesap.html">Hesap</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+      <a href="/indir">İndir</a><a href="/nasil-calisir">Nasıl çalışır</a><a href="/forum-kurallari">Forum kuralları</a>
+      <a href="/bulten">Bülten</a><a href="/hesap">Hesap</a><a href="/gizlilik">Gizlilik</a><a href="/iletisim">İletişim</a>
     </nav>
   </div>
 </footer>
-<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets/sb.js?v=955d55e9"></script>
+<script src="/assets/supabase.min.js?v=2.45.4"></script><script src="/assets/sb.js?v=955d55e9"></script>
 <script>
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show;

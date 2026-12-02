@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -110,8 +112,11 @@ fun MatchesScreen(
     }
     val analyses = loaded?.takeIf { it.first == day }?.second
     val carried = loaded?.takeIf { it.first == day }?.third.orEmpty().filter { live[it.key]?.state == "in" }
-    val groups = remember(analyses, carried) {
-        (carried + analyses.orEmpty()).groupBy { it.comp }.toSortedMap(compareBy { it.ordinal })
+    val fav = LocalFavorites.current
+    // favorilenen maçlar listenin başında ayrı bölümde, lig bölümlerinde tekrar görünmez
+    val favList = (carried + analyses.orEmpty()).filter { it.key in fav.keys }.sortedBy { it.match?.kickoff }
+    val groups = remember(analyses, carried, fav.keys) {
+        (carried + analyses.orEmpty()).filter { it.key !in fav.keys }.groupBy { it.comp }.toSortedMap(compareBy { it.ordinal })
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -127,9 +132,14 @@ fun MatchesScreen(
                 item(key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
-            } else if (groups.isEmpty()) {
+            } else if (groups.isEmpty() && favList.isEmpty()) {
                 item(key = "empty") { InfoCard("Bu tarihte listelenmiş maç yok.") }
             } else {
+                if (favList.isNotEmpty()) {
+                    item(key = "favoriler") {
+                        FavoritesSection(favList, live, goals, liveRecs, cards, penalties, onOpen)
+                    }
+                }
                 groups.forEach { (comp, list) ->
                     val closed = comp.code in collapsed
                     item(key = "g${comp.code}") {
@@ -463,8 +473,21 @@ fun MatchRow(
                 }
                 if (isLive && penalty == false) PenaltyBadge()
             }
-            // soldaki saat sütununun karşılığı: skor satırın tam ortasında kalır
-            Spacer(Modifier.width(timeW))
+            // soldaki saat sütununun karşılığı: skor satırın tam ortasında kalır (üyeler için favori yıldızı)
+            Box(Modifier.width(timeW), contentAlignment = Alignment.CenterEnd) {
+                val favs = LocalFavorites.current
+                favs.toggle?.let { toggle ->
+                    val on = a.key in favs.keys
+                    IconButton(onClick = { toggle(a) }, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            if (on) Icons.Filled.Star else Icons.Outlined.Star,
+                            contentDescription = if (on) "Favorilerden çıkar" else "Favorile",
+                            tint = if (on) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
+            }
         }
         a.stageLabel?.takeIf { showStage }?.let {
             Text(
@@ -628,4 +651,37 @@ object GoalSeen {
     private val seen = java.util.Collections.synchronizedSet(HashSet<String>())
     /** İlk kez görülüyorsa true döner ve işaretler */
     fun first(key: String): Boolean = seen.add(key)
+}
+
+/** Üyenin favori maçları ve favorileme işlemi (üye değilse toggle null: yıldız gösterilmez) */
+class FavState(val keys: Set<String>, val toggle: ((Analysis) -> Unit)?)
+
+val LocalFavorites = androidx.compose.runtime.compositionLocalOf { FavState(emptySet(), null) }
+
+/** Listenin başındaki Favoriler bölümü */
+@Composable
+private fun FavoritesSection(
+    list: List<Analysis>,
+    live: Map<String, LiveScore>,
+    goals: Map<String, GoalEvent>,
+    liveRecs: Map<String, SimResult>,
+    cards: Map<String, CardFlash>,
+    penalties: Map<String, Boolean>,
+    onOpen: (Analysis) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xFF5A4A12), contentColor = Color(0xFFFFE08A)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFC107), modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Favoriler", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                val liveCount = list.count { live[it.key]?.state == "in" }
+                Text(if (liveCount > 0) "$liveCount canlı • ${list.size} maç" else "${list.size} maç", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        list.forEachIndexed { i, a ->
+            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+            key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = true) { onOpen(a) } }
+        }
+    }
 }

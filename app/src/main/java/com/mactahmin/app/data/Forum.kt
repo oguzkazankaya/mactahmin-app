@@ -229,6 +229,28 @@ object Forum {
         call("POST", "/rest/v1/rpc/cancel_account_deletion", "{}", token())
     }
 
+    /** Favori maçların anahtarları */
+    suspend fun favoriteKeys(): Set<String> {
+        val arr = JSONArray(call("GET", "/rest/v1/favorites?select=match_key&limit=2000", null, token()))
+        return (0 until arr.length()).map { arr.getJSONObject(it).getString("match_key") }.toSet()
+    }
+
+    /** Maçı favorile / favoriden çıkar (espnId: bildirimlerin maçı tanıması için) */
+    suspend fun setFavorite(key: String, on: Boolean, espnId: String?, home: String, away: String, kickoffIso: String?) {
+        if (on) {
+            val js = JSONObject().put("match_key", key).put("home", home).put("away", away)
+            if (espnId != null) js.put("espn_id", espnId)
+            if (kickoffIso != null) js.put("kickoff", kickoffIso)
+            try {
+                call("POST", "/rest/v1/favorites", js.toString(), token(), prefer = "return=minimal")
+            } catch (e: ForumException) {
+                if (e.code != 409) throw e
+            }
+        } else {
+            call("DELETE", "/rest/v1/favorites?match_key=eq.${enc(key)}", null, token(), prefer = "return=minimal")
+        }
+    }
+
     /** Hata bildirimi (üye olmadan da gönderilebilir) */
     suspend fun reportBug(body: String, contact: String?, appVersion: String, device: String, photos: List<ByteArray> = emptyList()) {
         val t = body.trim()

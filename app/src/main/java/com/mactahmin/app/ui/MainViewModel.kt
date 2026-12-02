@@ -41,6 +41,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val currentVersion: String get() = updater.currentVersion
 
+    /** Üyenin favori maçları (Match / Analysis anahtarı) */
+    var favorites by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    fun loadFavorites() {
+        if (com.mactahmin.app.data.Forum.session == null) { favorites = emptySet(); return }
+        viewModelScope.launch {
+            runCatching { com.mactahmin.app.data.Forum.favoriteKeys() }.getOrNull()?.let { favorites = it }
+        }
+    }
+
+    fun toggleFavorite(engine: Engine, a: com.mactahmin.app.core.Analysis) {
+        val m = a.match ?: return
+        val on = a.key !in favorites
+        favorites = if (on) favorites + a.key else favorites - a.key
+        viewModelScope.launch {
+            try {
+                // ESPN maç kimliği: bildirimlerin maçı tanıması için
+                val espn = if (!on) null else live[a.key]?.espnId ?: runCatching {
+                    val events = liveService.fetch(listOf(m.comp), m.date)
+                    withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams) }[m.key]?.espnId
+                }.getOrNull()
+                val ko = java.time.ZonedDateTime.of(m.kickoff, ISTANBUL).toOffsetDateTime().toString()
+                com.mactahmin.app.data.Forum.setFavorite(a.key, on, espn, m.home, m.away, ko)
+            } catch (e: com.mactahmin.app.data.ForumException) {
+                favorites = if (on) favorites - a.key else favorites + a.key
+                message = e.message
+            }
+        }
+    }
+
     /** Açık sayfalar (ana liste hariç) */
     val stack = androidx.compose.runtime.mutableStateListOf<Page>()
 

@@ -108,7 +108,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         )
     }
     // yönetici mi? (menüde Yönetim paneli için)
-    LaunchedEffect(com.mactahmin.app.data.Forum.session?.userId) { com.mactahmin.app.data.Forum.refreshAdmin() }
+    LaunchedEffect(com.mactahmin.app.data.Forum.session?.userId) {
+        com.mactahmin.app.data.Forum.refreshAdmin()
+        vm.loadFavorites()
+    }
 
     val msg = vm.message
     LaunchedEffect(msg) {
@@ -353,6 +356,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }
                         is Page.Auth -> AuthPage { if (stack.lastOrNull() == Page.Auth) stack.removeAt(stack.lastIndex) }
                         null -> {
+                        val favState = FavState(
+                            vm.favorites,
+                            if (com.mactahmin.app.data.Forum.session != null) { a -> vm.toggleFavorite(engine, a) } else null,
+                        )
+                        androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState) {
                         MatchesScreen(
                             engine = engine,
                             day = matchDay?.let { java.time.LocalDate.parse(it) } ?: engine.defaultDay(),
@@ -368,6 +376,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             penalties = vm.penalties,
                             onTable = { stack.add(Page.Table(it)) },
                         )
+                        }
                         }
                     }
                     }
