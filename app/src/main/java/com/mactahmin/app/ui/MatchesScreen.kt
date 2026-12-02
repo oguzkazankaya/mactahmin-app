@@ -246,6 +246,7 @@ private fun LeagueSection(
     onTable: () -> Unit,
     onOpen: (Analysis) -> Unit,
 ) {
+    val sharedStage = list.map { it.stageLabel }.distinct().singleOrNull()
     val headerColor = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer
     val headerText = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
     Card(Modifier.fillMaxWidth()) {
@@ -258,11 +259,14 @@ private fun LeagueSection(
                         .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // lig adına dokununca puan durumu açılır; bütün maçlar aynı turdaysa tur bilgisi başlıkta küçük yazılır
                     Text(comp.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "  Puan durumu ›",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.weight(1f),
+                        sharedStage?.let { "  ($it)" }.orEmpty(),
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).alpha(0.8f),
                     )
                     val liveCount = list.count { live[it.key]?.state == "in" }
                     Text(
@@ -281,7 +285,7 @@ private fun LeagueSection(
         if (!closed) {
             list.forEachIndexed { i, a ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key]) { onOpen(a) } }
+                key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = sharedStage == null) { onOpen(a) } }
             }
         }
     }
@@ -305,6 +309,8 @@ fun MatchRow(
     liveSim: SimResult? = null,
     cardFlash: CardFlash? = null,
     penalty: Boolean? = null,
+    /** tur bilgisi (ör. "Lig Aşaması · 6. hafta") satırda yazılsın mı (başlıkta yazıyorsa hayır) */
+    showStage: Boolean = true,
     onClick: () -> Unit,
 ) {
     val m = a.match
@@ -410,7 +416,7 @@ fun MatchRow(
                 if (isLive && penalty == false) PenaltyBadge()
             }
         }
-        a.stageLabel?.let {
+        a.stageLabel?.takeIf { showStage }?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.labelSmall,
