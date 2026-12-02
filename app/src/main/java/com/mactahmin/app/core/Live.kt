@@ -156,7 +156,11 @@ data class TableLine(
 
 /** Oynanmakta olan (ya da bitmiş ama veriye henüz girmemiş) maçları "şu an bitse" gibi tabloya işler. */
 object LiveTable {
-    fun apply(base: List<TableLine>, live: List<Pair<Match, LiveScore>>): List<TableLine> {
+    /**
+     * [headToHead]: puan eşitliğinde ikili averaj kullanılan liglerde (La Liga, Serie A, Süper Lig) eşit puanlı
+     * takımlar resmi sıralamadaki yerlerini korur; diğerlerinde averaj ve atılan gol belirler.
+     */
+    fun apply(base: List<TableLine>, live: List<Pair<Match, LiveScore>>, headToHead: Boolean = false): List<TableLine> {
         val map = LinkedHashMap<String, TableLine>()
         base.forEach { map[it.team] = it }
         for ((m, s) in live) {
@@ -167,7 +171,8 @@ object LiveTable {
             map[m.away]?.let { r -> map[m.away] = add(r, ag, hg, playing) }
         }
         return map.values.sortedWith(
-            compareByDescending<TableLine> { it.points }
+            if (headToHead) compareByDescending<TableLine> { it.points }.thenBy { it.baseRank }
+            else compareByDescending<TableLine> { it.points }
                 .thenByDescending { it.goalDiff }
                 .thenByDescending { it.goalsFor }
                 .thenBy { it.baseRank }

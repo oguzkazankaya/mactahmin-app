@@ -26,15 +26,21 @@ class LogoService(context: Context) {
         val fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < 7L * 24 * 60 * 60 * 1000
         var pairs: List<Pair<String, String>> = if (fresh) readCache() else emptyList()
         if (pairs.isEmpty()) {
-            val fetched = coroutineScope {
-                slugs.map { slug -> async { runCatching { fetch(slug) }.getOrDefault(emptyList()) } }.awaitAll().flatten()
+            val perLeague = coroutineScope {
+                slugs.map { slug -> async { runCatching { fetch(slug) }.getOrDefault(emptyList()) } }.awaitAll()
             }
+            val fetched = perLeague.flatten()
             if (fetched.isNotEmpty()) {
-                pairs = fetched
+                // alınamayan liglerin logoları eski önbellekten tamamlanır
+                val names = fetched.map { it.first }.toHashSet()
+                pairs = fetched + readCache().filter { it.first !in names }
+                val complete = perLeague.none { it.isEmpty() }
                 runCatching {
                     val arr = JSONArray()
-                    fetched.forEach { (n, u) -> arr.put(JSONObject().put("n", n).put("u", u)) }
+                    pairs.forEach { (n, u) -> arr.put(JSONObject().put("n", n).put("u", u)) }
                     cache.writeText(arr.toString())
+                    // eksik kaldıysa bir sonraki açılışta yeniden denensin
+                    if (!complete) cache.setLastModified(0L)
                 }
             } else {
                 pairs = readCache() // internet yoksa eski kopya

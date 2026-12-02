@@ -41,6 +41,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val currentVersion: String get() = updater.currentVersion
 
+    /** Açık sayfalar (ana liste hariç) */
+    val stack = androidx.compose.runtime.mutableStateListOf<Page>()
+
     var state by mutableStateOf<UiState>(UiState.Loading)
         private set
     var refreshing by mutableStateOf(false)
@@ -337,6 +340,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** İndirilmiş, kurulum ekranı henüz açılamamış güncelleme */
+    private var pendingInstall: java.io.File? = null
+    var appInForeground = true
+
+    fun openPendingInstall() {
+        val apk = pendingInstall ?: return
+        if (!appInForeground || !apk.exists()) return
+        pendingInstall = null
+        runCatching { getApplication<Application>().startActivity(updater.installIntent(apk)) }
+            .onFailure { pendingInstall = apk }
+    }
+
     fun startUpdate() {
         val u = update ?: return
         if (downloadProgress != null) return
@@ -350,7 +365,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val apk = updater.download(u) { p -> downloadProgress = p }
-                app.startActivity(updater.installIntent(apk))
+                // uygulama arka plandaysa Android kurulum ekranını açtırmaz: öne gelince açılır
+                pendingInstall = apk
+                openPendingInstall()
             } catch (e: Exception) {
                 message = "İndirme başarısız: ${e.message ?: "bilinmeyen hata"}"
             } finally {

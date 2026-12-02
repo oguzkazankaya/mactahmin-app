@@ -175,7 +175,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
                     (comp.domestic || m.cup?.stage == Stages.LEAGUE_PHASE)
             }
             .mapNotNull { m -> live[m.key]?.takeIf { it.state != "pre" && it.home != null && it.away != null }?.let { m to it } }
-        return if (todays.isEmpty()) base else LiveTable.apply(base, todays)
+        val h2h = comp == Competition.SP1 || comp == Competition.I1 || comp == Competition.T1
+        return if (todays.isEmpty()) base else LiveTable.apply(base, todays, h2h)
     }
 
     /**

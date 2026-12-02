@@ -75,13 +75,28 @@ sealed interface Page {
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MacTahminApp(vm: MainViewModel = viewModel()) {
-    val stack = remember { mutableStateListOf<Page>() }
+    // sayfa yığını ViewModel'de: ekran döndürme, tema ya da yazı boyutu değişince kaybolmaz
+    val stack = vm.stack
     var matchDay by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
     val matchesList = rememberLazyListState()
     val snackbar = remember { SnackbarHostState() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // uygulama öne gelince bekleyen güncelleme kurulumu açılır
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            when (e) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> { vm.appInForeground = true; vm.openPendingInstall() }
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> vm.appInForeground = false
+                else -> {}
+            }
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    var analyzing by remember { mutableStateOf(false) }
     var bugDialog by remember { mutableStateOf(false) }
     if (bugDialog) {
         BugReportDialog(
@@ -313,10 +328,19 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             live = vm.live,
                         ) { m ->
                             if (!engine.predictable(m)) stack.add(Page.Info(m))
-                            // analiz (model + 10.000 simülasyon) ana iş parçacığını kilitlemesin
-                            else appScope.launch {
-                                val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
-                                stack.add(Page.Detail(an))
+                            // analiz (model + 10.000 simülasyon) ana iş parçacığını kilitlemesin; çift dokunuş iki sayfa açmasın
+                            else if (!analyzing) {
+                                analyzing = true
+                                val from = stack.lastOrNull()
+                                appScope.launch {
+                                    try {
+                                        val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
+                                        // bu arada geri çıkıldıysa açma
+                                        if (stack.lastOrNull() == from) stack.add(Page.Detail(an))
+                                    } finally {
+                                        analyzing = false
+                                    }
+                                }
                             }
                         }
                         is Page.Info -> MatchInfoScreen(

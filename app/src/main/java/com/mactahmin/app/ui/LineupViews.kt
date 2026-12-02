@@ -68,14 +68,14 @@ fun LineupsSection(
             if (hr != null && ar != null) {
                 PitchView(homeName, awayName, lineups, hr, ar, events)
                 Spacer(Modifier.height(10.dp))
-                SubsCard(Names.display(homeName), lineups.home, events.filter { it.home })
+                SubsCard(Names.display(homeName), lineups.home, playerEvents(events, true))
                 Spacer(Modifier.height(10.dp))
-                SubsCard(Names.display(awayName), lineups.away, events.filter { !it.home })
+                SubsCard(Names.display(awayName), lineups.away, playerEvents(events, false))
             } else {
                 // diziliş bilgisi yoksa liste
-                TeamLineupCard(Names.display(homeName), lineups.home, events.filter { it.home })
+                TeamLineupCard(Names.display(homeName), lineups.home, playerEvents(events, true))
                 Spacer(Modifier.height(10.dp))
-                TeamLineupCard(Names.display(awayName), lineups.away, events.filter { !it.home })
+                TeamLineupCard(Names.display(awayName), lineups.away, playerEvents(events, false))
             }
         }
     }
@@ -183,7 +183,7 @@ private fun PitchView(
                         val y = h * (0.045f + r * (0.375f / (homeRows.size - 1).coerceAtLeast(1)))
                         row.reversed().forEachIndexed { i, p ->
                             val x = w * ((i + 1f) / (row.size + 1f))
-                            PlayerMarker(p, events.filter { it.home }, HOME_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
+                            PlayerMarker(p, playerEvents(events, true), HOME_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
                         }
                     }
                     // deplasman: kaleci en altta; yukarı hücum eder, oyuncunun solu ekranın solunda
@@ -191,7 +191,7 @@ private fun PitchView(
                         val y = h * (0.955f - r * (0.375f / (awayRows.size - 1).coerceAtLeast(1)))
                         row.forEachIndexed { i, p ->
                             val x = w * ((i + 1f) / (row.size + 1f))
-                            PlayerMarker(p, events.filter { !it.home }, AWAY_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
+                            PlayerMarker(p, playerEvents(events, false), AWAY_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
                         }
                     }
                 }
@@ -319,3 +319,10 @@ private fun SubsCard(team: String, l: TeamLineup, events: List<MatchEvent>) {
         l.subs.sortedByDescending { it.subbedIn }.forEach { PlayerRow(it, events) }
     }
 }
+
+/**
+ * Bir takımın oyuncularına ait olaylar. Kendi kalesine gol, golden yararlanan takımın hanesine yazılır;
+ * golü atan oyuncu ise karşı takımdadır.
+ */
+private fun playerEvents(events: List<MatchEvent>, home: Boolean): List<MatchEvent> =
+    events.filter { if (it.kind == EventKind.OWN_GOAL) it.home != home else it.home == home }

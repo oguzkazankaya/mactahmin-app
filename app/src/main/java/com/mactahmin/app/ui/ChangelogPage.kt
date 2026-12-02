@@ -49,7 +49,7 @@ fun ChangelogPage(currentVersion: String, load: suspend () -> List<ReleaseNote>)
         if (list.isEmpty()) {
             item { InfoCard("Sürüm geçmişi yüklenemedi. İnternet bağlantını kontrol et.") }
         }
-        items(list, key = { it.versionCode }) { n ->
+        items(list, key = { it.version }) { n ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

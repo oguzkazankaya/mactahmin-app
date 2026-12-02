@@ -83,6 +83,7 @@ class Updater(private val context: Context) {
                     }
                 }
             }
+            if (total > 0 && file.length() != total) throw IOException("İndirme yarım kaldı")
             onProgress(1f)
         } catch (e: Exception) {
             file.delete()
