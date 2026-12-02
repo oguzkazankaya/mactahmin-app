@@ -137,7 +137,7 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
   var q = ['access_token', 'refresh_token', 'expires_at', 'expires_in']
     .filter(function (k) { return p[k]; })
     .map(function (k) { return k + '=' + encodeURIComponent(p[k]); }).join('&');
-  var link = 'mactahmin://onay#' + q;
+  var link = 'santralive://onay#' + q;
   var a = document.getElementById('open');
   a.href = link;
   show('ok-android'); show('open'); show('later');
