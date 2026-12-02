@@ -53,12 +53,14 @@ jobs:
           # (kullanılmış etiketler atlanır). 1.0 serisinde yama yerine derleme numarası kullanılır.
           LINE=$(tr -d '[:space:]' < app/version.txt)
           if [ "$LINE" = "1.0" ]; then
-            VERSION="${{ steps.ver.outputs.version }}"
+            VERSION="1.0.${{ github.run_number }}"
           else
             P=0
             while git rev-parse -q --verify "refs/tags/v$LINE.$P" >/dev/null; do P=$((P+1)); done
             VERSION="$LINE.$P"
           fi
+          # boş ya da bozuk numarayla asla yayınlanmasın
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::Geçersiz sürüm: '$VERSION'"; exit 1; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Sürüm: $VERSION"

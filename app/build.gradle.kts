@@ -17,7 +17,7 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         // sürüm adı derleme iş akışında belirlenir (APP_VERSION: 1.1.0, 1.1.1 ...); yerel derlemede 0.0.<no>
-        versionName = System.getenv("APP_VERSION") ?: "0.0.$buildNumber"
+        versionName = System.getenv("APP_VERSION")?.takeIf { it.isNotBlank() } ?: "0.0.$buildNumber"
     }
 
     // İmza anahtarı depoda değil: GitHub Actions, KEYSTORE_BASE64 secret'ından app/release.jks dosyasını oluşturur.
