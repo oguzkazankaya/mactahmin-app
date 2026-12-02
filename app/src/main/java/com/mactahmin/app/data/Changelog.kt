@@ -112,7 +112,7 @@ class ChangelogService(context: Context) {
             )),
             7 to ("10.000 maçlık simülasyon" to listOf(
                 "Her maç 10.000 kez simüle edilir (reyting + maç istatistikleri)",
-                "Her bahis türünden en olası durum önerilir; oranı 1,35'in altında kalan kesin durumlar önerilmez",
+                "Her bahis türünden en olası durum önerilir",
                 "Tek sayfa tasarım; maç analizinde o ligin puan durumu",
                 "Bütün takım adları düzeltildi (ör. Hull City, Leeds United, Bayern Münih)",
             )),

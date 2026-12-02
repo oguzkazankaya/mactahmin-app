@@ -187,7 +187,7 @@ fun DetailScreen(
                         if (recs.isEmpty()) {
                             item(key = "re") {
                                 InfoCard(
-                                    if (mode == RecMode.LIVE) "Şu an olasılığı yeterli ve oranı 1,35'in üzerinde kalan bir durum yok (maç sonucu büyük ölçüde belli)."
+                                    if (mode == RecMode.LIVE) "Şu an önerilecek bir durum yok (maç sonucu büyük ölçüde belli)."
                                     else "Uygun öneri bulunamadı."
                                 )
                             }
