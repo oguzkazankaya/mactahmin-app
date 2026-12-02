@@ -1,0 +1,65 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// GitHub Actions her derlemede numarayı artırır; böylece yeni APK eskisinin üzerine kurulur.
+val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+
+android {
+    namespace = "com.mactahmin.app"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.mactahmin.yeni"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
+    }
+
+    // İmza anahtarı depoda değil: GitHub Actions, KEYSTORE_BASE64 secret'ından app/release.jks dosyasını oluşturur.
+    // Bütün sürümler aynı anahtarla imzalandığı için yeni APK eskisinin üzerine kurulabilir.
+    val releaseKeystore = file("release.jks")
+    signingConfigs {
+        create("release") {
+            storeFile = releaseKeystore
+            storePassword = "mactahmin"
+            keyAlias = "mactahmin"
+            keyPassword = "mactahmin"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(composeBom)
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+}
