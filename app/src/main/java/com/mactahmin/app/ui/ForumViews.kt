@@ -173,7 +173,17 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit) {
                                     comments = comments?.map {
                                         if (it.id == cm.id) it.copy(likedByMe = like, likes = (it.likes + if (like) 1 else -1).coerceAtLeast(0)) else it
                                     }
-                                    act { Forum.setLike(cm.id, like) }
+                                    scope.launch {
+                                        try {
+                                            Forum.setLike(cm.id, like)
+                                        } catch (e: ForumException) {
+                                            // sunucu reddettiyse görünümü geri al
+                                            comments = comments?.map {
+                                                if (it.id == cm.id) it.copy(likedByMe = !like, likes = (it.likes + if (like) -1 else 1).coerceAtLeast(0)) else it
+                                            }
+                                            error = e.message
+                                        }
+                                    }
                                 }
                             },
                             onReply = {

@@ -82,9 +82,16 @@ SANTRA_NAV();
   async function run(q, okText) { var r = await q; if (r.error) { msg(S.tr(r.error)); return false; } if (okText) msg(okText, true); await draw(); return true; }
 
   var acts = {
-    hide: function (id, v) { return run(sb.from('comments').update({ hidden: v }).eq('id', id), v ? 'Yorum gizlendi.' : 'Yorum yeniden görünür.'); },
+    hide: async function (id, v) {
+      if (!v) { var c = await sb.from('comment_reports').delete().eq('comment_id', id); if (c.error) return msg(S.tr(c.error)); }
+      return run(sb.from('comments').update({ hidden: v }).eq('id', id), v ? 'Yorum gizlendi.' : 'Yorum yeniden görünür (şikâyetleri de temizlendi).');
+    },
     delc: function (id) { if (!confirm('Yorum (ve yanıtları) silinsin mi?')) return; return run(sb.from('comments').delete().eq('id', id), 'Yorum silindi.'); },
-    clr: function (id) { return run(sb.from('comment_reports').delete().eq('comment_id', id), 'Şikâyetler temizlendi.'); },
+    clr: async function (id) {
+      var r = await sb.from('comment_reports').delete().eq('comment_id', id);
+      if (r.error) return msg(S.tr(r.error));
+      return run(sb.from('comments').update({ hidden: false }).eq('id', id), 'Şikâyetler temizlendi, yorum yeniden görünür.');
+    },
     ban: function (uid, v) {
       if (uid === me) return msg('Kendini engelleyemezsin.');
       if (!v) return run(sb.rpc('admin_set_ban', { uid: uid, until: null }), 'Engel kaldırıldı.');
@@ -119,7 +126,7 @@ SANTRA_NAV();
           '<td><b>' + c.report_count + '</b><br>' + (c.reasons || []).map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join(' ') + '</td>' +
           '<td>' + (c.hidden ? '<span class="pill red">Gizli</span>' : '<span class="pill green">Görünür</span>') + (c.banned ? ' <span class="pill red">Üye engelli</span>' : '') + '</td>' +
           '<td class="adm-actions">' + b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') +
-          b('Şikâyetleri temizle', 'ADM.clr(' + c.id + ')') + b(c.banned ? 'Engeli kaldır' : 'Üyeyi engelle', "ADM.ban('" + c.user_id + "'," + !c.banned + ')') + '</td></tr>';
+          b('Şikâyetleri temizle', 'ADM.clr(' + c.id + ')') + (c.author_admin || c.user_id === me ? '' : b(c.banned ? 'Engeli kaldır' : 'Üyeyi engelle', "ADM.ban('" + c.user_id + "'," + !c.banned + ')')) + '</td></tr>';
       }).join('') + '</table>';
     } else if (tab === 'bugs') {
       var r2 = await sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(300);

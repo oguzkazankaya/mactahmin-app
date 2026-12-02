@@ -173,17 +173,29 @@ SANTRA_NAV();
     return liveN;
   }
 
+  var G = 0;
   async function loadDay(quiet) {
     clearTimeout(timer);
+    var gen = ++G;
     if (!quiet) document.getElementById('list').innerHTML = '<p class="note">Yükleniyor…</p>';
-    try { day = fallback ? await espnDay() : await getJson(BASE + sel + '.json'); } catch (e) { document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. Biraz sonra tekrar dene.</p>'; return; }
-    render();
-    var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5;
-    if (near) { await refreshLive(); var ln = render(); }
+    var d;
+    try { d = fallback ? await espnDay() : await getJson(BASE + sel + '.json'); }
+    catch (e) { if (gen === G) document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. Biraz sonra tekrar dene.</p>'; return; }
+    if (gen !== G) return;
+    day = d; render();
+    var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
+    if (near) { await refreshLive(); if (gen !== G) return; ln = render(); }
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
-    if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(); }, 10000);
+    clearTimeout(timer);
+    if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
   }
-  async function loadLiveOnly() { await refreshLive(); var ln = render(); if (sel === today || ln) timer = setTimeout(loadLiveOnly, 10000); }
+  async function loadLiveOnly(gen) {
+    await refreshLive();
+    if (gen !== G) return;
+    var ln = render();
+    clearTimeout(timer);
+    if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
+  }
 
   // yedek mod: bülten dosyası alınamazsa maçlar doğrudan ESPN'den listelenir (tahminsiz)
   var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier League', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };

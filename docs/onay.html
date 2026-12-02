@@ -47,7 +47,7 @@
   <div id="err" class="hidden">
     <p class="ok">Onay tamamlanamadı</p>
     <p id="err-text"></p>
-    <p>Santra Live'da <b>Giriş yap</b> ekranından e-posta ve şifreni girip <b>Onay e-postasını tekrar gönder</b>'e dokunarak yeni bağlantı isteyebilirsin.</p>
+    <p>Bağlantıların süresi sınırlıdır ve her bağlantı bir kez kullanılabilir. Yeni bir bağlantı iste: üyelik onayı için giriş ekranındaki <b>Onay e-postasını tekrar gönder</b>, şifre için <b>Şifremi unuttum</b>, hesap silme için <b>Hesabım → Hesabımı sil</b>.</p>
   </div>
 
   <div id="reset" class="hidden">
@@ -92,7 +92,7 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
   if (p.error || p.error_description) {
     var d = (p.error_code || '') + ' ' + (p.error_description || '');
     document.getElementById('err-text').textContent = /expired|otp_expired/i.test(d)
-      ? 'Onay bağlantısının süresi dolmuş ya da daha önce kullanılmış.'
+      ? 'Bağlantının süresi dolmuş ya da daha önce kullanılmış.'
       : 'Bir hata oluştu: ' + (p.error_description || p.error);
     show('err');
     return;

@@ -99,6 +99,9 @@ object Forum {
         else -> null
     }
 
+    private const val ONAY_URL = "https://santralive.com/onay.html"
+    private val REDIRECT = "redirect_to=" + URLEncoder.encode(ONAY_URL, "UTF-8")
+
     private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$")
 
     fun emailError(e: String): String? = if (EMAIL.matches(e.trim())) null else "Geçerli bir e-posta adresi gir"
@@ -119,11 +122,12 @@ object Forum {
             .put("email", e)
             .put("password", password)
             .put("data", JSONObject().put("username", u).put("adult", true))
-        val js = JSONObject(call("POST", "/auth/v1/signup", body.toString()))
+        val js = JSONObject(call("POST", "/auth/v1/signup?$REDIRECT", body.toString()))
         if (js.has("access_token")) {
             save(sessionOf(js, u))
             return false
         }
+        markPendingConfirm()
         return true
     }
 
@@ -144,7 +148,8 @@ object Forum {
     suspend fun resendConfirmation(email: String) {
         val e = email.trim().lowercase()
         emailError(e)?.let { throw ForumException(it) }
-        call("POST", "/auth/v1/resend", JSONObject().put("type", "signup").put("email", e).toString())
+        call("POST", "/auth/v1/resend?$REDIRECT", JSONObject().put("type", "signup").put("email", e).toString())
+        markPendingConfirm()
     }
 
     fun signOut() = save(null)
@@ -153,7 +158,7 @@ object Forum {
     suspend fun recoverPassword(email: String) {
         val e = email.trim().lowercase()
         emailError(e)?.let { throw ForumException(it) }
-        call("POST", "/auth/v1/recover", JSONObject().put("email", e).toString())
+        call("POST", "/auth/v1/recover?$REDIRECT", JSONObject().put("email", e).toString())
     }
 
     /** Giriş yapmış üyenin şifresini değiştirir; önce mevcut şifre doğrulanır. */
@@ -217,7 +222,7 @@ object Forum {
         save(fresh)
         call("POST", "/rest/v1/rpc/request_account_deletion", "{}", fresh.accessToken)
         // onay bağlantısı (tek kullanımlık giriş bağlantısı) santralive.com/onay.html sayfasını açar
-        call("POST", "/auth/v1/otp", JSONObject().put("email", email).put("create_user", false).toString())
+        call("POST", "/auth/v1/otp?$REDIRECT", JSONObject().put("email", email).put("create_user", false).toString())
     }
 
     suspend fun cancelDeletion() {
@@ -242,6 +247,15 @@ object Forum {
         isAdmin = session != null && runCatching { call("POST", "/rest/v1/rpc/is_admin", "{}", token()).trim() == "true" }.getOrDefault(false)
     }
 
+    /** Bu telefonda onay e-postası istendi mi (bağlantıyla gelen oturum yalnızca o zaman kabul edilir) */
+    private fun markPendingConfirm() { prefs?.edit()?.putLong("pending_confirm", System.currentTimeMillis())?.apply() }
+
+    private fun takePendingConfirm(): Boolean {
+        val t = prefs?.getLong("pending_confirm", 0L) ?: 0L
+        prefs?.edit()?.remove("pending_confirm")?.apply()
+        return t > 0 && System.currentTimeMillis() - t < 3L * 24 * 3600 * 1000
+    }
+
     /** Uygulama içinde gösterilecek tek seferlik bilgi (ör. "E-postan onaylandı") */
     var notice by mutableStateOf<String?>(null)
 
@@ -261,6 +275,11 @@ object Forum {
         }
         val at = p["access_token"] ?: return
         val rt = p["refresh_token"] ?: return
+        // başka birinin hazırladığı bir bağlantı telefonu onun hesabına sokamasın
+        if (!takePendingConfirm()) {
+            notice = "E-postan onaylandı. Şimdi e-posta ve şifrenle giriş yapabilirsin."
+            return
+        }
         try {
             val user = JSONObject(call("GET", "/auth/v1/user", null, at))
             val name = user.optJSONObject("user_metadata")?.optString("username")?.takeIf { it.isNotEmpty() }
@@ -312,9 +331,9 @@ object Forum {
     suspend fun comments(matchKey: String): List<Comment> {
         val bearer = tokenOrNull()
         val q = "/rest/v1/comments?select=id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)" +
-            "&match_key=eq.${enc(matchKey)}&order=created_at.asc&limit=500"
+            "&match_key=eq.${enc(matchKey)}&order=created_at.desc&limit=500"
         val arr = JSONArray(call("GET", q, null, bearer))
-        val list = (0 until arr.length()).map { i ->
+        val list = (arr.length() - 1 downTo 0).map { i ->
             val o = arr.getJSONObject(i)
             val likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0
             Comment(
@@ -426,6 +445,7 @@ object Forum {
             "too_fast" in raw -> "Çok sık gönderiyorsun, biraz bekleyip tekrar dene"
             "banned" in raw -> "Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin"
             "rate limit" in raw || code == 429 -> "Çok fazla deneme yapıldı, biraz sonra tekrar dene"
+            "row-level security" in raw || "42501" in raw -> "Bu işlemi şu an yapamazsın; hesabın engellenmiş olabilir"
             code == 401 || code == 403 -> "Bu işlem için yetkin yok, yeniden giriş yap"
             else -> "Bir hata oluştu ($code)"
         }
