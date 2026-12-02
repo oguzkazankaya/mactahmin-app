@@ -548,7 +548,7 @@ fun MainPickPill(rec: Rec, played: Boolean) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(pct(rec.prob), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                Text(
+                if (ODDS_VISIBLE) Text(
                     oddsText(rec),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -104,7 +104,7 @@ fun DetailScreen(
             if (currentSeason) add("Kadrolar")
             add("Canlı Puan Durumu")
             add("Form")
-            add("Oranlar")
+            if (ODDS_VISIBLE) add("Oranlar")
             add(FORUM_TAB)
         }
     }
@@ -197,7 +197,8 @@ fun DetailScreen(
                         }
                         item(key = "rf") {
                             Text(
-                                "\"oran ~\" bahis sitelerinin olası oranının tahminidir; \"oran\" yazanlar ortalama gerçek orandır. Tahminler istatistikseldir, kesinlik içermez ve bahis tavsiyesi değildir.",
+                                (if (ODDS_VISIBLE) "\"oran ~\" bahis sitelerinin olası oranının tahminidir; \"oran\" yazanlar ortalama gerçek orandır. " else "") +
+                                    "Tahminler istatistikseldir, kesinlik içermez ve bahis tavsiyesi değildir.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -349,7 +350,7 @@ private fun Outcome(label: String, team: String, prob: Double, modifier: Modifie
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(pct(prob), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(team, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        if (prob > 0.001) {
+        if (ODDS_VISIBLE && prob > 0.001) {
             Text(
                 "adil oran ${dec(1 / prob)}",
                 style = MaterialTheme.typography.labelSmall,
@@ -585,7 +586,7 @@ private fun SummaryPoller(
     }
 }
 
-/** Öneriler sayfasının başındaki sade tahmin özeti: 1/X/2, beklenen gol, olası skor, 2,5 Üst, KG */
+/** Öneriler sayfasının başındaki sade tahmin özeti: 1/X/2 ve 1,5 / 2,5 / 3,5 Üst, KG Var olasılıkları */
 @Composable
 private fun PredictionSummary(a: Analysis, mode: RecMode) {
     val p = a.prediction
@@ -607,9 +608,10 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Stat("Beklenen gol", null, Modifier.weight(1.2f), "${dec1(p.lambdaHome)} - ${dec1(p.lambdaAway)}")
-                Stat("Olası skor", null, Modifier.weight(1f), "${p.likelyScore.home}-${p.likelyScore.away}")
+                // olası skor ve beklenen gol yerine diğer durumların olasılıkları
+                Stat("1,5 Üst", p.over(1.5), Modifier.weight(1f))
                 Stat("2,5 Üst", p.over(2.5), Modifier.weight(1f))
+                Stat("3,5 Üst", p.over(3.5), Modifier.weight(1f))
                 Stat("KG Var", p.btts, Modifier.weight(1f))
             }
         }

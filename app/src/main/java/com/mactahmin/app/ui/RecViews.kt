@@ -163,7 +163,7 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Pill(r.family, Color.White.copy(alpha = 0.22f), Color.White)
                             Spacer(Modifier.width(6.dp))
-                            Pill(oddsText(r), Color.White.copy(alpha = 0.22f), Color.White)
+                            if (ODDS_VISIBLE) Pill(oddsText(r), Color.White.copy(alpha = 0.22f), Color.White)
                             delta?.let { Spacer(Modifier.width(6.dp)); DeltaBadge(it, onDark = true) }
                         }
                     }
@@ -202,7 +202,7 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                     Column(Modifier.weight(1f)) {
                         Text(r.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "${r.family}  ·  ${oddsText(r)}",
+                            if (ODDS_VISIBLE) "${r.family}  ·  ${oddsText(r)}" else r.family,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -43,6 +43,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 val TR: Locale = Locale.forLanguageTag("tr-TR")
+
+/**
+ * Oranlar şimdilik gizli (Oranlar sekmesi ve önerilerdeki oran etiketleri). Kod duruyor;
+ * tekrar göstermek için true yapmak yeterli.
+ */
+const val ODDS_VISIBLE = false
 val HOUR_MIN: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", TR)
 val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yy", TR)
 private val DAY_LONG = DateTimeFormatter.ofPattern("d MMMM EEEE", TR)

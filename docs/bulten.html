@@ -64,6 +64,7 @@ SANTRA_NAV();
   var BASE = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/';
   var SLUG = { T1: 'tur.1', E0: 'eng.1', SP1: 'esp.1', D1: 'ger.1', I1: 'ita.1', F1: 'fra.1', UCL: 'uefa.champions', UEL: 'uefa.europa', UECL: 'uefa.europa.conf' };
   var TZ = 'Europe/Istanbul';
+  var ODDS = false; // oranlar şimdilik gizli (tekrar göstermek için true)
   var closed = {}, open = {};
   try { closed = JSON.parse(localStorage.getItem('bulten-kapali') || '{}'); } catch (e) {}
   function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
@@ -90,7 +91,28 @@ SANTRA_NAV();
 
   // ESPN canlı skor (uygulamayla aynı kaynak): maçlar bültendeki ESPN kimliğiyle eşleşir
   var lastLive = 0;
+  // canlı skor: önce Santra Live sunucusundaki tablo (Supabase, ESPN'i sunucu tarafında yoklar);
+  // tablo güncel değilse (2 dakikadan eski) doğrudan ESPN denenir
+  var SB_URL = 'https://pvthsrzrurautohnwhnn.supabase.co', SB_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
+  function setLive(id, stt, name, completed, clock, shortD, hs, as, hl, al) {
+    var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
+    live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al };
+  }
+  async function liveFromServer(ids) {
+    try {
+      var r = await fetch(SB_URL + '/rest/v1/live_events?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,updated_at&espn_id=in.(' + ids.join(',') + ')',
+        { headers: { apikey: SB_KEY }, cache: 'no-store' });
+      if (!r.ok) return false;
+      var rows = await r.json(), fresh = rows.some(function (x) { return Date.now() - new Date(x.updated_at).getTime() < 120000; });
+      if (!fresh) return false;
+      rows.forEach(function (x) { setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo); });
+      return rows.length > 0;
+    } catch (e) { return false; }
+  }
   async function refreshLive() {
+    var ids = day.matches.filter(function (m) { return m.espnId; }).map(function (m) { return m.espnId; });
+    if (!ids.length) return;
+    if (await liveFromServer(ids)) { lastLive = Date.now(); return; }
     var comps = {};
     day.matches.forEach(function (m) { if (m.espnId) comps[m.comp] = 1; });
     var res = await Promise.all(Object.keys(comps).map(function (c) {
@@ -100,14 +122,9 @@ SANTRA_NAV();
     if (res.some(function (j) { return j && j.events && j.events.length; })) lastLive = Date.now();
     res.forEach(function (j) {
       (j.events || []).forEach(function (ev) {
-        var c = ev.competitions[0], st = (ev.status || c.status || {}).type || {};
+        var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
         var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
-        var name = st.name || '', off = st.state === 'post' && (st.completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name));
-        live[ev.id] = {
-          state: off ? 'off' : st.state, hs: h.score, as: a.score,
-          clock: /HALFTIME/.test(name) ? 'İY' : ((ev.status || c.status).displayClock || st.shortDetail || ''),
-          hl: h.team.logo, al: a.team.logo
-        };
+        setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, h.team.logo, a.team.logo);
       });
     });
   }
@@ -136,8 +153,8 @@ SANTRA_NAV();
     var rk = function (r, e) { return (r ? r + '. · ' : '') + m.eloLabel.replace('reytingi', 'reyting') + ' ' + e; };
     out += '<p class="note" style="margin:6px 0">' + esc(m.home) + ': ' + esc(rk(m.homeRank, m.homeElo)) + ' &nbsp;|&nbsp; ' + esc(m.away) + ': ' + esc(rk(m.awayRank, m.awayElo)) + '</p>';
     if (!m.predictable) return out + '</div>';
-    out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0">' +
-      [['1', pct(p.h)], ['X', pct(p.d)], ['2', pct(p.a)], ['Olası skor', p.score]].map(function (x) {
+    out += '<div class="grid" style="grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0">' +
+      [['1', pct(p.h)], ['X', pct(p.d)], ['2', pct(p.a)], ['2,5 Üst', pct(p.over25)], ['KG Var', pct(p.btts)]].map(function (x) {
         return '<div class="card" style="padding:10px;text-align:center"><div class="note">' + x[0] + '</div><b>' + esc(x[1]) + '</b></div>';
       }).join('') + '</div>';
     if (m.recs.length) {
@@ -145,7 +162,7 @@ SANTRA_NAV();
       out += m.recs.map(function (r, i) {
         var hit = r.hit === true ? ' <span style="color:var(--accent)">✓</span>' : r.hit === false ? ' <span style="color:var(--red)">✗</span>' : '';
         return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><span>' + (i + 1) + '. ' + esc(r.label) + hit +
-          '</span><span class="note" style="white-space:nowrap">' + pct(r.p) + ' · ' + odd(r.odds) + '</span></div>';
+          '</span><span class="note" style="white-space:nowrap">' + pct(r.p) + (ODDS ? ' · ' + odd(r.odds) : '') + '</span></div>';
       }).join('');
     }
     return out + '<p class="note" style="margin-top:8px">Canlı öneriler, istatistikler, kadrolar ve maç forumu uygulamada.</p></div>';
