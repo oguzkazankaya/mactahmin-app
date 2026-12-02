@@ -30,6 +30,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,6 +70,7 @@ fun DetailScreen(
     a: Analysis,
     liveAll: Map<String, LiveScore> = emptyMap(),
     loadEvents: suspend (Match) -> LiveScore? = { null },
+    loadLineups: suspend (Match) -> com.mactahmin.app.core.Lineups? = { null },
     liveSim: SimResult? = null,
     goal: GoalEvent? = null,
     penalty: Boolean? = null,
@@ -80,11 +84,15 @@ fun DetailScreen(
         if (m0 != null && m0.played) value = loadEvents(m0)
     }
     val info: LiveScore? = if (live != null && live.state != "pre") live else past
+    // kadrolar: sekme açılınca yüklenir; canlı maçta 10 dakikada bir yenilenir
+    var lineupsLoaded by remember(a.key) { mutableStateOf(false) }
+    var lineups by remember(a.key) { mutableStateOf<com.mactahmin.app.core.Lineups?>(null) }
     val p = a.prediction
     val tabs = remember(a, started) {
         buildList {
             if (started) add("Maç Olayları")
             add(RECS_TAB)
+            if (m0 != null) add("Kadrolar")
             add("Sonuç & Gol")
             if (a.corners != null) add("Korner")
             if (a.cards != null) add("Kart")
@@ -121,6 +129,19 @@ fun DetailScreen(
                     "Maç Olayları" -> {
                         item { EventsCard(a.home, a.away, a.match, info, live) }
                         item { MatchStatsCard(a.match, info) }
+                    }
+                    "Kadrolar" -> {
+                        item(key = "lineups") {
+                            LaunchedEffect(a.key, live?.state) {
+                                while (true) {
+                                    lineups = loadLineups(m0!!)
+                                    lineupsLoaded = true
+                                    if (m0.played || live?.state == "post") break
+                                    kotlinx.coroutines.delay(5 * 60_000)
+                                }
+                            }
+                            LineupsSection(a.home, a.away, !lineupsLoaded, lineups, info?.events.orEmpty())
+                        }
                     }
                     RECS_TAB -> {
                         val mode = when {
@@ -389,6 +410,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
                 }
             }
             val notes = listOfNotNull(
+                a.match?.note?.let { "✓ Doğrulandı: $it" },
                 a.cupNote,
                 if (played) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
             )

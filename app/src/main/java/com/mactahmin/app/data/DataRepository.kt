@@ -42,20 +42,34 @@ class DataRepository(context: Context) {
             for (c in Competition.EURO) add(Req("euro/$cur/${c.code}_table.csv", FRESH_MS))
             add(Req("fixtures.csv", FRESH_MS))
             add(Req("updated.txt", FRESH_MS))
+            // doğrulama: düzeltmeler, özet ve resmi tablolar (puan cezaları)
+            add(Req("corrections.csv", FRESH_MS))
+            add(Req("verify.txt", FRESH_MS))
+            for (c in Competition.DOMESTIC) add(Req("standings/$cur/${c.code}.csv", FRESH_MS))
         }
         val results: Map<String, Res> = coroutineScope {
             reqs.map { r -> async { r.path to fetch(r, force) } }.awaitAll().toMap()
         }
         fun text(p: String) = results[p]?.text
 
-        val league = Competition.DOMESTIC.associateWith { c ->
-            seasons.flatMap { s -> text("$s/${c.code}.csv")?.let { Parser.league(it, s) }.orEmpty() }
+        val corrections = text("corrections.csv")?.let { Parser.corrections(it) }.orEmpty()
+        val leagueRaw = Competition.DOMESTIC.associateWith { c ->
+            Parser.applyCorrections(
+                seasons.flatMap { s -> text("$s/${c.code}.csv")?.let { Parser.league(it, s) }.orEmpty() },
+                corrections,
+            )
         }
-        if (league.values.all { it.isEmpty() }) {
+        if (leagueRaw.values.all { it.isEmpty() }) {
             throw IOException("Veriler indirilemedi. İnternet bağlantını kontrol edip tekrar dene.")
         }
+        // fikstürde olup doğrulamada sonucu eklenen maçlar lig verisine taşınır
+        val fixturesAll = Parser.applyCorrections(text("fixtures.csv")?.let { Parser.league(it, cur) }.orEmpty(), corrections)
+        val fixtures = fixturesAll.filter { !it.played }
+        val league = leagueRaw.mapValues { (c, ms) ->
+            val keys = ms.map { "${it.home}|${it.away}|${it.date}" }.toHashSet()
+            ms + fixturesAll.filter { it.played && it.comp == c && "${it.home}|${it.away}|${it.date}" !in keys }
+        }
         val known = league.values.flatten().flatMap { listOf(it.home, it.away) }.toSet()
-        val fixtures = text("fixtures.csv")?.let { Parser.league(it, cur) }.orEmpty()
         val euro = euroSeasons.flatMap { s ->
             Competition.EURO.flatMap { c -> text("euro/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
         }
@@ -69,6 +83,11 @@ class DataRepository(context: Context) {
             updated = text("updated.txt")?.trim(),
             offline = results.values.any { it.failed },
             euroTables = tables,
+            deductions = Competition.DOMESTIC.associateWith { c ->
+                text("standings/$cur/${c.code}.csv")?.let { Parser.deductions(it, known) }.orEmpty()
+            },
+            verifySummary = text("verify.txt")?.lineSequence()?.firstOrNull()?.trim(),
+            correctionCount = corrections.size,
         )
     }
 

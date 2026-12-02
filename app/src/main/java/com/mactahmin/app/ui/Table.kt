@@ -105,6 +105,9 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
                     l.liveText?.let {
                         Text(it, style = MaterialTheme.typography.labelSmall, color = if (l.playing) LIVE_TEXT else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (l.deduction != 0) {
+                        Text("−${l.deduction} puan ceza", style = MaterialTheme.typography.labelSmall, color = ResultColors.loss, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 Text("${l.played}", Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, color = color)
                 Text(if (l.goalDiff > 0) "+${l.goalDiff}" else "${l.goalDiff}", Modifier.width(36.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, color = color)

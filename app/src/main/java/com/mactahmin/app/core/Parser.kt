@@ -99,4 +99,42 @@ object Parser {
                 note = r["Note"].orEmpty(),
             )
         }.sortedBy { it.rank }
+
+    fun corrections(text: String): List<Correction> =
+        Csv.parse(text).mapNotNull { r ->
+            Correction(
+                div = r["Div"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null,
+                date = r["Date"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null,
+                home = r["HomeTeam"].orEmpty(),
+                away = r["AwayTeam"].orEmpty(),
+                homeGoals = r.int("FTHG"),
+                awayGoals = r.int("FTAG"),
+                newDate = date(r["NewDate"]),
+                newTime = r["NewTime"]?.takeIf { it.isNotBlank() },
+                note = r["Note"].orEmpty(),
+            )
+        }
+
+    /** Düzeltmeleri maçlara uygular (lig, tarih ve takımlara göre). */
+    fun applyCorrections(matches: List<Match>, corrections: List<Correction>): List<Match> {
+        if (corrections.isEmpty()) return matches
+        val byKey = corrections.associateBy { "${it.div}|${it.date}|${it.home}|${it.away}" }
+        return matches.map { m ->
+            val d = "%02d/%02d/%04d".format(m.date.dayOfMonth, m.date.monthValue, m.date.year)
+            val c = byKey["${m.comp.code}|$d|${m.home}|${m.away}"] ?: return@map m
+            var x = m
+            if (c.homeGoals != null && c.awayGoals != null) x = x.copy(homeGoals = c.homeGoals, awayGoals = c.awayGoals)
+            if (c.newDate != null) x = x.copy(date = c.newDate)
+            if (c.newTime != null) x = x.copy(time = c.newTime)
+            x.copy(note = c.note.ifBlank { null })
+        }
+    }
+
+    /** Resmi puan tablosundan puan silme cezaları: takım -> ceza puanı */
+    fun deductions(text: String, knownDomestic: Set<String>): Map<String, Int> =
+        Csv.parse(text).mapNotNull { r ->
+            val team = r["Team"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val d = r.int("Deductions") ?: 0
+            if (d == 0) null else Names.canonical(team, knownDomestic) to d
+        }.toMap()
 }

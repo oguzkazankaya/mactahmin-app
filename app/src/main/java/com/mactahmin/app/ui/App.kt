@@ -220,6 +220,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             a = page.analysis,
                             liveAll = vm.live,
                             loadEvents = { m -> vm.loadEvents(engine, m) },
+                            loadLineups = { m -> vm.loadLineups(engine, m) },
                             liveSim = vm.liveRecs[page.analysis.key],
                             goal = vm.goals[page.analysis.key],
                             penalty = vm.penalties[page.analysis.key],
@@ -236,6 +237,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             engine = engine,
                             m = page.match,
                             loadEvents = { m -> vm.loadEvents(engine, m) },
+                            loadLineups = { m -> vm.loadLineups(engine, m) },
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
                         )
                         is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }

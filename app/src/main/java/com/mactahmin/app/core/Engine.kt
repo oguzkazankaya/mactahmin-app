@@ -13,6 +13,12 @@ class DataSet(
     val offline: Boolean,
     /** Bu sezonun Avrupa kupası lig aşaması resmi puan tabloları. */
     val euroTables: Map<Competition, List<EuroTableRow>> = emptyMap(),
+    /** Lig puan silme cezaları: lig -> (takım -> ceza) */
+    val deductions: Map<Competition, Map<String, Int>> = emptyMap(),
+    /** Son veri doğrulamasının özeti (ör. "725 maç ESPN ile karşılaştırıldı | 1 düzeltme") */
+    val verifySummary: String? = null,
+    /** Doğrulamada düzeltilen maç sayısı */
+    val correctionCount: Int = 0,
 )
 
 /** Bir bahis piyasası için model ve piyasa karşılaştırması. */
@@ -107,7 +113,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     @Synchronized
     fun standings(comp: Competition): List<StandingRow> = standingsCache.getOrPut(comp) {
-        Stats.standings(data.league[comp].orEmpty().filter { it.season == currentSeason })
+        Stats.standings(data.league[comp].orEmpty().filter { it.season == currentSeason }, data.deductions[comp].orEmpty())
     }
 
     fun teams(comp: Competition): List<String> =
@@ -144,7 +150,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
     fun liveTable(comp: Competition, live: Map<String, LiveScore>): List<TableLine> {
         val base: List<TableLine> = if (comp.domestic) {
             standings(comp).mapIndexed { i, r ->
-                TableLine(r.team, r.played, r.won, r.drawn, r.lost, r.goalsFor, r.goalsAgainst, i + 1)
+                TableLine(r.team, r.played, r.won, r.drawn, r.lost, r.goalsFor, r.goalsAgainst, i + 1, deduction = r.deduction)
             }
         } else {
             cups[comp]?.table.orEmpty().map {

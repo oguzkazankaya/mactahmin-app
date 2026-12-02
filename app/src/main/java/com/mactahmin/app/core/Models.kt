@@ -63,6 +63,8 @@ data class Match(
     val neutral: Boolean = false,
     /** Avrupa kupası tur bilgisi (lig maçlarında null). */
     val cup: CupInfo? = null,
+    /** Doğrulamada yapılan düzeltmenin açıklaması (ör. "Skor düzeltildi ...") */
+    val note: String? = null,
 ) {
     val played: Boolean get() = homeGoals != null && awayGoals != null
 
@@ -137,3 +139,16 @@ data class EuroTableRow(
 ) {
     val goalDiff get() = goalsFor - goalsAgainst
 }
+
+/** Doğrulama düzeltmesi (veri deposundaki data/corrections.csv). */
+data class Correction(
+    val div: String,
+    val date: String,
+    val home: String,
+    val away: String,
+    val homeGoals: Int?,
+    val awayGoals: Int?,
+    val newDate: java.time.LocalDate?,
+    val newTime: String?,
+    val note: String,
+)

@@ -143,6 +143,55 @@ class LiveService {
         return out
     }
 
+    /** Maç özetini (summary) çeker */
+    private fun summary(slug: String, id: String): JSONObject? {
+        val c = URL("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/summary?event=$id").openConnection() as HttpURLConnection
+        val text = try {
+            c.connectTimeout = 10_000
+            c.readTimeout = 20_000
+            c.useCaches = false
+            c.setRequestProperty("Cache-Control", "no-cache")
+            if (c.responseCode != 200) return null
+            c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        } finally {
+            c.disconnect()
+        }
+        return JSONObject(text)
+    }
+
+    /** Maç kadroları (açıklanmadıysa boş listeler); hata olursa null. */
+    suspend fun lineups(comp: Competition, espnId: String): com.mactahmin.app.core.Lineups? = withContext(Dispatchers.IO) {
+        val slug = slugs[comp] ?: return@withContext null
+        runCatching {
+            val js = summary(slug, espnId) ?: return@runCatching null
+            val rosters = js.optJSONArray("rosters")
+            var home = com.mactahmin.app.core.TeamLineup(null, emptyList())
+            var away = com.mactahmin.app.core.TeamLineup(null, emptyList())
+            if (rosters != null) for (i in 0 until rosters.length()) {
+                val r = rosters.getJSONObject(i)
+                val list = ArrayList<com.mactahmin.app.core.LineupPlayer>()
+                val arr = r.optJSONArray("roster")
+                if (arr != null) for (j in 0 until arr.length()) {
+                    val p = arr.getJSONObject(j)
+                    val name = p.optJSONObject("athlete")?.optString("displayName").orEmpty()
+                    if (name.isBlank()) continue
+                    list += com.mactahmin.app.core.LineupPlayer(
+                        jersey = p.optString("jersey"),
+                        name = name,
+                        position = p.optJSONObject("position")?.optString("abbreviation").orEmpty(),
+                        starter = p.optBoolean("starter"),
+                        subbedIn = p.optBoolean("subbedIn"),
+                        subbedOut = p.optBoolean("subbedOut"),
+                        formationPlace = p.optString("formationPlace").toIntOrNull() ?: 99,
+                    )
+                }
+                val tl = com.mactahmin.app.core.TeamLineup(r.optString("formation").takeIf { it.isNotBlank() && it != "null" }, list)
+                if (r.optString("homeAway") == "home") home = tl else away = tl
+            }
+            com.mactahmin.app.core.Lineups(home, away)
+        }.getOrNull()
+    }
+
     /**
      * Maç anlatımını çekip bekleyen penaltıyı döner (true ev sahibi, false deplasman, null yok).
      * Hata olursa null.
@@ -153,18 +202,8 @@ class LiveService {
         val home = live.espnHome ?: return@withContext null
         val away = live.espnAway ?: return@withContext null
         runCatching {
-            val c = URL("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/summary?event=$id").openConnection() as HttpURLConnection
-            val text = try {
-                c.connectTimeout = 10_000
-                c.readTimeout = 20_000
-                c.useCaches = false
-                c.setRequestProperty("Cache-Control", "no-cache")
-                if (c.responseCode != 200) return@runCatching null
-                c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-            } finally {
-                c.disconnect()
-            }
-            val arr = JSONObject(text).optJSONArray("commentary") ?: return@runCatching null
+            val js = summary(slug, id) ?: return@runCatching null
+            val arr = js.optJSONArray("commentary") ?: return@runCatching null
             val items = (0 until arr.length()).map { arr.getJSONObject(it) }
                 .sortedBy { it.optInt("sequence", 0) }
             com.mactahmin.app.core.PenaltyWatch.pending(items.map { it.optString("text") }, home, away)

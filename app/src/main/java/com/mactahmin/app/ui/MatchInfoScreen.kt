@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -40,9 +42,15 @@ fun MatchInfoScreen(
     engine: Engine,
     m: Match,
     loadEvents: suspend (Match) -> LiveScore?,
+    loadLineups: suspend (Match) -> com.mactahmin.app.core.Lineups?,
     onTeam: (String) -> Unit,
 ) {
     val info by produceState<LiveScore?>(null, m.key) { value = loadEvents(m) }
+    var lineupsLoaded by remember(m.key) { mutableStateOf(false) }
+    val lineups by produceState<com.mactahmin.app.core.Lineups?>(null, m.key) {
+        value = loadLineups(m)
+        lineupsLoaded = true
+    }
     val h2h = remember(engine, m.key) { Stats.headToHead(m.home, m.away, engine.playedDesc, n = 8, before = m.kickoff) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -90,6 +98,7 @@ fun MatchInfoScreen(
         }
         item { EventsCard(m.home, m.away, m, info, null) }
         item { MatchStatsCard(m, info) }
+        item { LineupsSection(m.home, m.away, !lineupsLoaded, lineups, info?.events.orEmpty()) }
         item {
             SectionCard("O Tarihe Kadarki Karşılaşmalar") {
                 if (h2h.isEmpty()) {

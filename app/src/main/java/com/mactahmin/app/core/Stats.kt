@@ -3,8 +3,10 @@ package com.mactahmin.app.core
 class StandingRow(val team: String) {
     var played = 0; var won = 0; var drawn = 0; var lost = 0
     var goalsFor = 0; var goalsAgainst = 0
+    /** Puan silme cezası */
+    var deduction = 0
     val goalDiff get() = goalsFor - goalsAgainst
-    val points get() = won * 3 + drawn
+    val points get() = won * 3 + drawn - deduction
     val form = ArrayList<Char>() // en yeni en sonda
 }
 
@@ -14,7 +16,7 @@ data class FormItem(val match: Match, val result: Char, val atHome: Boolean) {
 }
 
 object Stats {
-    fun standings(seasonMatches: List<Match>): List<StandingRow> {
+    fun standings(seasonMatches: List<Match>, deductions: Map<String, Int> = emptyMap()): List<StandingRow> {
         val rows = HashMap<String, StandingRow>()
         for (m in seasonMatches.sortedBy { it.date }) {
             val h = rows.getOrPut(m.home) { StandingRow(m.home) }
@@ -30,6 +32,7 @@ object Stats {
                 else -> { h.drawn++; a.drawn++; h.form += 'B'; a.form += 'B' }
             }
         }
+        for ((t, d) in deductions) rows[t]?.deduction = d
         return rows.values.sortedWith(
             compareByDescending<StandingRow> { it.points }
                 .thenByDescending { it.goalDiff }

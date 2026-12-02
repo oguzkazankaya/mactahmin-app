@@ -147,8 +147,10 @@ data class TableLine(
     val playing: Boolean = false,
     /** Takımın gözünden canlı skor ve dakika, ör. "1-0 · 67'" */
     val liveText: String? = null,
+    /** Puan silme cezası */
+    val deduction: Int = 0,
 ) {
-    val points get() = 3 * won + drawn
+    val points get() = 3 * won + drawn - deduction
     val goalDiff get() = goalsFor - goalsAgainst
 }
 
@@ -183,4 +185,26 @@ object LiveTable {
         playing = playing,
         liveText = text,
     )
+}
+
+/** Maç kadrosundaki oyuncu (ESPN). */
+data class LineupPlayer(
+    val jersey: String,
+    val name: String,
+    /** ESPN mevki kısaltması (G, CD-L, DM, F ...) */
+    val position: String,
+    val starter: Boolean,
+    val subbedIn: Boolean,
+    val subbedOut: Boolean,
+    val formationPlace: Int,
+)
+
+data class TeamLineup(val formation: String?, val players: List<LineupPlayer>) {
+    val starters get() = players.filter { it.starter }.sortedBy { it.formationPlace }
+    val subs get() = players.filter { !it.starter }
+}
+
+/** İki takımın kadroları; açıklanmadıysa takım listeleri boştur. */
+data class Lineups(val home: TeamLineup, val away: TeamLineup) {
+    val announced get() = home.players.isNotEmpty() || away.players.isNotEmpty()
 }

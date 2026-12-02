@@ -185,6 +185,14 @@ fun MatchesScreen(
                     buildString {
                         if (upd != null) append("Veriler: $upd")
                         if (engine.data.offline) append(" • çevrimdışı (kayıtlı veri)")
+                        engine.data.verifySummary?.split("|")?.map { it.trim() }?.let { parts ->
+                            if (parts.size >= 3) {
+                                val at = updatedLabel(parts[0].replace("Z", ":00Z"))
+                                append("\nDoğrulama")
+                                if (at != null) append(" ($at)")
+                                append(": ${parts[1]}, ${parts[2].substringBefore(" (")}")
+                            }
+                        }
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

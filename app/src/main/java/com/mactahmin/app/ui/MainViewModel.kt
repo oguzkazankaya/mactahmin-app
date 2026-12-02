@@ -206,6 +206,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return res
     }
 
+    /** Kadrolar: anahtar Match.key -> (çekilme zamanı, kadro) */
+    private val lineupCache = HashMap<String, Pair<Long, com.mactahmin.app.core.Lineups?>>()
+
+    /**
+     * Maç kadrolarını ESPN'den çeker. Açıklanmamışsa 5 dakika sonra yeniden dener;
+     * açıklanmış kadro maç bitene kadar 10 dakikada bir yenilenir (oyuna girenler / çıkanlar).
+     */
+    suspend fun loadLineups(engine: Engine, m: com.mactahmin.app.core.Match): com.mactahmin.app.core.Lineups? {
+        val nowMs = System.currentTimeMillis()
+        lineupCache[m.key]?.let { (at, l) ->
+            val ttl = when {
+                l == null || !l.announced -> 5 * 60_000L
+                m.played || live[m.key]?.state == "post" -> Long.MAX_VALUE
+                else -> 10 * 60_000L
+            }
+            if (nowMs - at < ttl) return l
+        }
+        val id = live[m.key]?.espnId ?: run {
+            val events = runCatching { liveService.fetch(listOf(m.comp), m.date) }.getOrDefault(emptyList())
+            withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams) }[m.key]?.espnId
+        } ?: return null
+        val l = liveService.lineups(m.comp, id)
+        lineupCache[m.key] = nowMs to l
+        return l
+    }
+
     private val prefs = app.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)
 
     /** Ana sayfada kapalı (gizli) lig kodları; uygulama kapansa da hatırlanır. */
