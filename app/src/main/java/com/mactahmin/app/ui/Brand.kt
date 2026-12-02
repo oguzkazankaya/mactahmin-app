@@ -83,7 +83,7 @@ fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
 }
 
 /**
- * Logo: futbol topu ve etrafında dönen simülasyon yörüngesi.
+ * Santra logosu: orta saha çizgisi, başlama noktasındaki top ve etrafında dönen simülasyon yörüngesi (orta yuvarlak).
  * [ring] 0..1 yörüngenin ne kadarının çizildiği, [spin] derece cinsinden dönüş.
  */
 @Composable
@@ -93,6 +93,14 @@ fun LogoMark(size: Dp, ring: Float = 1f, spin: Float = 0f, ballScale: Float = 1f
         val c = Offset(w / 2, w / 2)
         val rRing = w * 0.40f
         val stroke = w * 0.045f
+        // orta saha çizgisi (santra: orta yuvarlak ve başlama noktası)
+        drawLine(
+            RING.copy(alpha = 0.5f * ring),
+            Offset(w * 0.04f, c.y),
+            Offset(w * 0.96f, c.y),
+            strokeWidth = stroke * 0.6f,
+            cap = StrokeCap.Round,
+        )
         // yörünge
         rotate(spin, c) {
             drawArc(
@@ -148,7 +156,7 @@ fun LoadingLogo() {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             LogoMark(132.dp, ring = 1f, spin = spin, ballScale = pulse)
             Spacer(Modifier.height(18.dp))
-            Text("Maç Tahmin", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("Santra", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
             Spacer(Modifier.height(6.dp))
             Text("Veriler hazırlanıyor…", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         }
@@ -193,7 +201,7 @@ fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
             LogoMark(150.dp, ring = ring.value, spin = spin.value, ballScale = ball.value)
             Spacer(Modifier.height(20.dp))
             Column(Modifier.alpha(text.value), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Maç Tahmin", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text("Santra", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Spacer(Modifier.height(18.dp))
                 Text(
                     if (readyState.value) " " else "Maçlar hazırlanıyor…",

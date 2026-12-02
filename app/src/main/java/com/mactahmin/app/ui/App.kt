@@ -113,7 +113,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.Changelog -> "Sürüm Geçmişi"
                             is Page.Auth -> "Üyelik"
                             is Page.Info -> "Maç Bilgisi"
-                            null -> "Maç Tahmin"
+                            null -> "Santra"
                         }
                     )
                 },

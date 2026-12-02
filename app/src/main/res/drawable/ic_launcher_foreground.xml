@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Maç Tahmin logosu: futbol topu ve etrafında simülasyon yörüngesi -->
+<!-- Santra logosu: orta yuvarlak (simülasyon yörüngesi), orta saha çizgisi ve başlama noktasındaki top -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- orta saha çizgisi -->
+    <path
+        android:strokeColor="#80B7F0CB"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M12,54L96,54" />
     <!-- yörünge (300 derecelik yay) -->
     <path
         android:strokeColor="#FFB7F0CB"

@@ -1,4 +1,4 @@
-# Maç Tahmin (Android)
+# Santra (Android)
 
 Süper Lig, Premier League, La Liga, Bundesliga, Serie A, Ligue 1 ve Avrupa kupaları için maç tahmin uygulaması.
 Veriler [mactahmin-data](https://github.com/oguzkazankaya/mactahmin-data) deposundan okunur.
@@ -11,7 +11,7 @@ Telefondan en son sürümü indirmek için: <https://github.com/oguzkazankaya/ma
 
 İlk kurulumdan sonra APK'yı tekrar indirmene gerek yok: uygulama açılışta (ve yenile düğmesine basınca)
 yeni sürüm olup olmadığına bakar, varsa **Güncelle** penceresi çıkar. Pencerede o sürümün yenilikleri
-(commit mesajı) görünür. İlk güncellemede Android, Maç Tahmin'e "bilinmeyen uygulamaları yükle" izni ister.
+(commit mesajı) görünür. İlk güncellemede Android, Santra'ya "bilinmeyen uygulamaları yükle" izni ister.
 
 ### İmza anahtarı
 
