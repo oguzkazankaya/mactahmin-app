@@ -24,6 +24,7 @@ data class Session(
     val username: String,
     /** saniye (epoch) */
     val expiresAt: Long,
+    val email: String = "",
 )
 
 data class Comment(
@@ -32,9 +33,15 @@ data class Comment(
     val username: String,
     val body: String,
     val createdAt: String,
+    /** yanıtsa ana yorumun kimliği */
+    val parentId: Long? = null,
+    val likes: Int = 0,
+    val likedByMe: Boolean = false,
+    /** şikâyetler nedeniyle gizlendi (yalnızca yazarı görür) */
+    val hidden: Boolean = false,
 )
 
-class ForumException(message: String) : Exception(message)
+class ForumException(message: String, val code: Int = 0) : Exception(message)
 
 /**
  * Üyelik ve maç forumu (Supabase). Kayıt: kullanıcı adı, e-posta ve şifre; e-posta onaylanınca
@@ -59,7 +66,7 @@ object Forum {
         val rt = p.getString("rt", null)
         val id = p.getString("id", null)
         val un = p.getString("un", null)
-        if (at != null && rt != null && id != null && un != null) session = Session(at, rt, id, un, p.getLong("exp", 0))
+        if (at != null && rt != null && id != null && un != null) session = Session(at, rt, id, un, p.getLong("exp", 0), p.getString("em", "").orEmpty())
     }
 
     private fun save(s: Session?) {
@@ -67,7 +74,7 @@ object Forum {
         prefs?.edit()?.apply {
             if (s == null) clear() else {
                 putString("at", s.accessToken); putString("rt", s.refreshToken)
-                putString("id", s.userId); putString("un", s.username); putLong("exp", s.expiresAt)
+                putString("id", s.userId); putString("un", s.username); putLong("exp", s.expiresAt); putString("em", s.email)
             }
         }?.apply()
     }
@@ -126,6 +133,31 @@ object Forum {
 
     fun signOut() = save(null)
 
+    /** Şifre sıfırlama bağlantısı gönderir (bağlantı santralive.com'daki sayfada yeni şifre sorar). */
+    suspend fun recoverPassword(email: String) {
+        val e = email.trim().lowercase()
+        emailError(e)?.let { throw ForumException(it) }
+        call("POST", "/auth/v1/recover", JSONObject().put("email", e).toString())
+    }
+
+    /** Giriş yapmış üyenin şifresini değiştirir; önce mevcut şifre doğrulanır. */
+    suspend fun changePassword(current: String, new: String) {
+        if (new.length < 6) throw ForumException("Yeni şifre en az 6 karakter olmalı")
+        val s = session ?: throw ForumException("Önce giriş yapmalısın")
+        val email = s.email.ifEmpty {
+            JSONObject(call("GET", "/auth/v1/user", null, token())).optString("email")
+        }
+        // mevcut şifreyi doğrula (yanlışsa "E-posta ya da şifre yanlış" döner)
+        val js = try {
+            JSONObject(call("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", current).toString()))
+        } catch (e: ForumException) {
+            throw if (e.code == 400) ForumException("Mevcut şifre yanlış") else e
+        }
+        val fresh = sessionOf(js, s.username)
+        save(fresh)
+        call("PUT", "/auth/v1/user", JSONObject().put("password", new).toString(), fresh.accessToken)
+    }
+
     /** Uygulama içinde gösterilecek tek seferlik bilgi (ör. "E-postan onaylandı") */
     var notice by mutableStateOf<String?>(null)
 
@@ -151,7 +183,7 @@ object Forum {
                 ?: user.optString("email").substringBefore('@')
             val exp = p["expires_at"]?.toLongOrNull()
                 ?: (System.currentTimeMillis() / 1000 + (p["expires_in"]?.toLongOrNull() ?: 3600))
-            save(Session(at, rt, user.optString("id"), name, exp))
+            save(Session(at, rt, user.optString("id"), name, exp, user.optString("email")))
             notice = "E-postan onaylandı, $name olarak giriş yapıldı."
         } catch (e: ForumException) {
             notice = "E-postan onaylandı. Şimdi e-posta ve şifrenle giriş yapabilirsin."
@@ -167,6 +199,7 @@ object Forum {
             userId = user?.optString("id").orEmpty(),
             username = name,
             expiresAt = js.optLong("expires_at", System.currentTimeMillis() / 1000 + js.optLong("expires_in", 3600)),
+            email = user?.optString("email").orEmpty(),
         )
     }
 
@@ -176,7 +209,7 @@ object Forum {
         if (s.expiresAt - 60 > System.currentTimeMillis() / 1000) return s.accessToken
         return try {
             val js = JSONObject(call("POST", "/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", s.refreshToken).toString()))
-            val n = sessionOf(js, s.username)
+            val n = sessionOf(js, s.username).let { if (it.email.isEmpty()) it.copy(email = s.email) else it }
             save(n)
             n.accessToken
         } catch (e: ForumException) {
@@ -185,25 +218,73 @@ object Forum {
         }
     }
 
+    /** Oturum varsa geçerli anahtar, yoksa null (okuma isteklerinde: kendi gizlenen yorumlarını da görmek için) */
+    private suspend fun tokenOrNull(): String? = if (session == null) null else runCatching { token() }.getOrNull()
+
     suspend fun comments(matchKey: String): List<Comment> {
-        val q = "/rest/v1/comments?select=id,user_id,username,body,created_at&match_key=eq.${enc(matchKey)}&order=created_at.asc&limit=500"
-        val arr = JSONArray(call("GET", q, null))
-        return (0 until arr.length()).map { i ->
+        val bearer = tokenOrNull()
+        val q = "/rest/v1/comments?select=id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)" +
+            "&match_key=eq.${enc(matchKey)}&order=created_at.asc&limit=500"
+        val arr = JSONArray(call("GET", q, null, bearer))
+        val list = (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            Comment(o.getLong("id"), o.optString("user_id"), o.optString("username"), o.optString("body"), o.optString("created_at"))
+            val likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0
+            Comment(
+                id = o.getLong("id"),
+                userId = o.optString("user_id"),
+                username = o.optString("username"),
+                body = o.optString("body"),
+                createdAt = o.optString("created_at"),
+                parentId = if (o.isNull("parent_id")) null else o.optLong("parent_id"),
+                likes = likes,
+                hidden = o.optBoolean("hidden"),
+            )
         }
+        val me = session?.userId
+        if (me.isNullOrEmpty() || list.isEmpty()) return list
+        // benim beğendiklerim
+        val ids = list.joinToString(",") { it.id.toString() }
+        val mine = runCatching {
+            val la = JSONArray(call("GET", "/rest/v1/comment_likes?select=comment_id&user_id=eq.$me&comment_id=in.($ids)", null, bearer))
+            (0 until la.length()).map { la.getJSONObject(it).getLong("comment_id") }.toSet()
+        }.getOrDefault(emptySet())
+        return list.map { if (it.id in mine) it.copy(likedByMe = true) else it }
     }
 
-    suspend fun post(matchKey: String, text: String) {
+    suspend fun post(matchKey: String, text: String, parentId: Long? = null) {
         val t = text.trim()
         if (t.isEmpty()) return
         if (t.length > 1000) throw ForumException("Yorum en fazla 1000 karakter olabilir")
         val body = JSONObject().put("match_key", matchKey).put("body", t)
+        if (parentId != null) body.put("parent_id", parentId)
         call("POST", "/rest/v1/comments", body.toString(), token(), prefer = "return=minimal")
     }
 
     suspend fun delete(id: Long) {
         call("DELETE", "/rest/v1/comments?id=eq.$id", null, token(), prefer = "return=minimal")
+    }
+
+    /** Beğen / beğeniyi kaldır */
+    suspend fun setLike(id: Long, like: Boolean) {
+        val t = token()
+        if (like) {
+            try {
+                call("POST", "/rest/v1/comment_likes", JSONObject().put("comment_id", id).toString(), t, prefer = "return=minimal")
+            } catch (e: ForumException) {
+                if (e.code != 409) throw e // zaten beğenilmiş
+            }
+        } else {
+            call("DELETE", "/rest/v1/comment_likes?comment_id=eq.$id&user_id=eq.${session?.userId}", null, t, prefer = "return=minimal")
+        }
+    }
+
+    /** Uygunsuz yorumu şikâyet et (3 farklı üye şikâyet edince yorum gizlenir) */
+    suspend fun report(id: Long, reason: String) {
+        try {
+            call("POST", "/rest/v1/comment_reports", JSONObject().put("comment_id", id).put("reason", reason.take(200)).toString(), token(), prefer = "return=minimal")
+        } catch (e: ForumException) {
+            if (e.code == 409) throw ForumException("Bu yorumu zaten şikâyet ettin", 409) else throw e
+        }
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
@@ -228,7 +309,7 @@ object Forum {
                 }
                 val code = c.responseCode
                 val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-                if (code !in 200..299) throw ForumException(errorText(code, text))
+                if (code !in 200..299) throw ForumException(errorText(code, text), code)
                 text
             } catch (e: IOException) {
                 throw ForumException("Bağlantı kurulamadı, internetini kontrol et")
@@ -242,6 +323,9 @@ object Forum {
         val raw = listOfNotNull(js?.optString("msg"), js?.optString("message"), js?.optString("error_description"), js?.optString("error_code"))
             .joinToString(" ").lowercase()
         return when {
+            "same_password" in raw || "should be different" in raw -> "Yeni şifre eskisiyle aynı olamaz"
+            "bad_parent" in raw -> "Yanıtlanan yorum bulunamadı"
+            code == 409 -> "Bu işlem zaten yapılmış"
             "not confirmed" in raw || "email_not_confirmed" in raw -> NOT_CONFIRMED
             "already registered" in raw || "user_already_exists" in raw || "email_exists" in raw -> "Bu e-posta adresiyle zaten bir hesap var"
             "duplicate" in raw || "database error saving" in raw || "unexpected_failure" in raw -> "Kayıt tamamlanamadı, kullanıcı adı alınmış olabilir"

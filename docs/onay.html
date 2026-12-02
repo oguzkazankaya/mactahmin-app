@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Santra Live · E-posta onayı</title>
+<title>Santra Live · Hesap</title>
 <style>
   :root { --g1:#13804A; --g2:#0B4D2C; --ring:#B7F0CB; --spark:#FFD54F; }
   * { box-sizing: border-box; }
@@ -19,6 +19,9 @@
          color:var(--g2); font-weight:700; text-decoration:none; font-size:16px; }
   .small { font-size:13px; opacity:.75; margin-top:26px; }
   .hidden { display:none; }
+  input { width:100%; padding:13px 14px; border-radius:12px; border:0; font-size:16px; margin-top:10px; }
+  button.btn { border:0; cursor:pointer; }
+  .err { color:#FFD54F; font-weight:600; }
 </style>
 </head>
 <body>
@@ -47,11 +50,29 @@
     <p>Santra Live'da <b>Giriş yap</b> ekranından e-posta ve şifreni girip <b>Onay e-postasını tekrar gönder</b>'e dokunarak yeni bağlantı isteyebilirsin.</p>
   </div>
 
+  <div id="reset" class="hidden">
+    <p class="ok">Yeni şifreni belirle</p>
+    <form id="reset-form">
+      <input id="pw1" type="password" placeholder="Yeni şifre (en az 6 karakter)" autocomplete="new-password" required minlength="6">
+      <input id="pw2" type="password" placeholder="Yeni şifre (tekrar)" autocomplete="new-password" required minlength="6">
+      <p id="reset-err" class="err hidden"></p>
+      <button id="reset-btn" class="btn" type="submit">Şifremi kaydet</button>
+    </form>
+  </div>
+
+  <div id="reset-ok" class="hidden">
+    <p class="ok">✓ Şifren değiştirildi</p>
+    <p>Santra Live uygulamasında e-posta adresin ve yeni şifrenle giriş yapabilirsin.</p>
+  </div>
+
   <div id="none" class="hidden">
-    <p>Bu sayfa Santra Live üyelik onayı içindir.</p>
+    <p>Bu sayfa Santra Live üyelik onayı ve şifre sıfırlama içindir.</p>
   </div>
 </div>
 <script>
+// herkese açık anahtar (uygulamadakiyle aynı); yetkiyi veritabanı kuralları verir
+var SUPABASE_URL = 'https://pvthsrzrurautohnwhnn.supabase.co';
+var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
 (function () {
   var raw = (location.hash || '').replace(/^#/, '') || (location.search || '').replace(/^\?/, '');
   var p = {};
@@ -72,6 +93,41 @@
     return;
   }
   if (!p.access_token || !p.refresh_token) { show('none'); return; }
+
+  // şifre sıfırlama bağlantısı: yeni şifre bu sayfada belirlenir (her cihazda çalışır)
+  if (p.type === 'recovery') {
+    show('reset');
+    var hide = function (id) { document.getElementById(id).classList.add('hidden'); };
+    document.getElementById('reset-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var a = document.getElementById('pw1').value, b = document.getElementById('pw2').value;
+      var err = document.getElementById('reset-err');
+      var fail = function (t) { err.textContent = t; err.classList.remove('hidden'); };
+      if (a.length < 6) return fail('Şifre en az 6 karakter olmalı.');
+      if (a !== b) return fail('Şifreler aynı değil.');
+      var btn = document.getElementById('reset-btn');
+      btn.disabled = true; btn.textContent = 'Kaydediliyor…';
+      fetch(SUPABASE_URL + '/auth/v1/user', {
+        method: 'PUT',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + p.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: a })
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; });
+      }).then(function (res) {
+        if (res.ok) { hide('reset'); show('reset-ok'); return; }
+        var m = ((res.j.error_code || '') + ' ' + (res.j.msg || res.j.message || '')).toLowerCase();
+        fail(/same_password|different/.test(m) ? 'Yeni şifre eskisiyle aynı olamaz.'
+          : /weak|6/.test(m) ? 'Şifre en az 6 karakter olmalı.'
+          : /expired|jwt|session/.test(m) ? 'Bağlantının süresi dolmuş. Uygulamadan yeniden "Şifremi unuttum" iste.'
+          : 'Şifre kaydedilemedi, tekrar dene.');
+        btn.disabled = false; btn.textContent = 'Şifremi kaydet';
+      }).catch(function () {
+        fail('Bağlantı kurulamadı, internetini kontrol et.');
+        btn.disabled = false; btn.textContent = 'Şifremi kaydet';
+      });
+    });
+    return;
+  }
 
   show('ok');
   var android = /Android/i.test(navigator.userAgent);

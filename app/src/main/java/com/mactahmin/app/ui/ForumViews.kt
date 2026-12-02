@@ -23,7 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -78,16 +84,22 @@ private val TIME_FMT = DateTimeFormatter.ofPattern("d MMM HH:mm", TR)
 private fun timeText(iso: String): String =
     runCatching { OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault()).format(TIME_FMT) }.getOrDefault("")
 
-/** Detay sayfasındaki Forum sekmesi: yorumlar ve en altta yazma kutusu */
+private val REPORT_REASONS = listOf("Hakaret / küfür", "Spam / reklam", "Yanıltıcı ya da zararlı", "Diğer")
+
+/** Detay sayfasındaki Forum sekmesi: yorumlar (yanıtlarıyla), beğeni, şikâyet ve en altta yazma kutusu */
 @Composable
 fun ForumPane(a: Analysis, onLogin: () -> Unit) {
     val key = remember(a) { forumKey(a) }
     val scope = rememberCoroutineScope()
     var comments by remember(key) { mutableStateOf<List<Comment>?>(null) }
     var error by remember(key) { mutableStateOf<String?>(null) }
+    var info by remember(key) { mutableStateOf<String?>(null) }
     var text by rememberSaveable(key) { mutableStateOf("") }
+    var replyTo by remember(key) { mutableStateOf<Comment?>(null) }
     var sending by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
+    /** bu oturumda şikâyet edilip gizlenen yorumlar */
+    var reported by rememberSaveable(key) { mutableStateOf(setOf<Long>()) }
     val list = rememberLazyListState()
     val session = Forum.session
 
@@ -98,20 +110,33 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit) {
         return
     }
     // açıkken 15 saniyede bir yenilenir
-    LaunchedEffect(key, reload) {
+    LaunchedEffect(key, reload, session?.userId) {
         while (true) {
             try {
                 val c = Forum.comments(key)
                 val grew = (comments?.size ?: 0) < c.size
                 comments = c
                 error = null
-                if (grew && c.isNotEmpty()) list.animateScrollToItem(c.lastIndex)
+                if (grew && c.isNotEmpty() && reload > 0) list.animateScrollToItem(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
             } catch (e: ForumException) {
                 error = e.message
             }
             delay(15_000)
         }
     }
+    LaunchedEffect(info) { if (info != null) { delay(3_000); info = null } }
+
+    fun act(block: suspend () -> Unit) {
+        scope.launch {
+            try { block() } catch (e: ForumException) { error = e.message }
+        }
+    }
+    fun requireLogin(): Boolean = (session == null).also { if (it) onLogin() }
+
+    // ana yorumlar ve altlarındaki yanıtlar
+    val visible = comments.orEmpty().filter { it.id !in reported }
+    val roots = visible.filter { it.parentId == null }
+    val replies = visible.filter { it.parentId != null }.groupBy { it.parentId }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(
@@ -120,12 +145,11 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit) {
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val c = comments
             when {
-                c == null && error == null -> item {
+                comments == null && error == null -> item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
-                c.isNullOrEmpty() -> item {
+                roots.isEmpty() -> item {
                     Text(
                         error ?: "Bu maç için henüz yorum yok. İlk yorumu sen yaz!",
                         style = MaterialTheme.typography.bodyMedium,
@@ -134,45 +158,80 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                     )
                 }
-                else -> items(c, key = { it.id }) { cm ->
-                    CommentBubble(cm, mine = session?.userId == cm.userId) {
-                        scope.launch {
-                            try {
-                                Forum.delete(cm.id)
-                                comments = comments?.filter { it.id != cm.id }
-                            } catch (e: ForumException) {
-                                error = e.message
-                            }
-                        }
+                else -> roots.forEach { root ->
+                    val thread = listOf(root) + replies[root.id].orEmpty()
+                    items(thread, key = { it.id }) { cm ->
+                        CommentBubble(
+                            c = cm,
+                            mine = session?.userId == cm.userId,
+                            reply = cm.parentId != null,
+                            onLike = {
+                                if (!requireLogin()) {
+                                    val like = !cm.likedByMe
+                                    // anında göster, sonra sunucuya yaz
+                                    comments = comments?.map {
+                                        if (it.id == cm.id) it.copy(likedByMe = like, likes = (it.likes + if (like) 1 else -1).coerceAtLeast(0)) else it
+                                    }
+                                    act { Forum.setLike(cm.id, like) }
+                                }
+                            },
+                            onReply = {
+                                if (!requireLogin()) replyTo = if (cm.parentId == null) cm else comments?.firstOrNull { it.id == cm.parentId } ?: cm
+                            },
+                            onReport = { reason ->
+                                if (!requireLogin()) act {
+                                    Forum.report(cm.id, reason)
+                                    reported = reported + cm.id
+                                    info = "Şikâyetin alındı, teşekkürler. Bu yorumu artık görmeyeceksin."
+                                }
+                            },
+                            onDelete = {
+                                act {
+                                    Forum.delete(cm.id)
+                                    comments = comments?.filter { it.id != cm.id && it.parentId != cm.id }
+                                }
+                            },
+                        )
                     }
                 }
             }
         }
         HorizontalDivider()
+        (info ?: error?.takeIf { !comments.isNullOrEmpty() })?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (info != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 14.dp, top = 6.dp, end = 14.dp),
+            )
+        }
         if (session == null) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Yorum yazmak için üye girişi yap.",
+                    "Yorum yazmak, beğenmek ve yanıtlamak için üye girişi yap.",
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(onClick = onLogin) { Text("Giriş yap") }
             }
         } else {
-            if (error != null && !comments.isNullOrEmpty()) {
-                Text(
-                    error!!,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 14.dp, top = 6.dp),
-                )
+            replyTo?.let { r ->
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "↪ ${r.username} kullanıcısına yanıt",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    TextButton(onClick = { replyTo = null }) { Text("Vazgeç") }
+                }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { if (it.length <= 1000) text = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("${session.username} olarak yorum yaz…") },
+                    placeholder = { Text(if (replyTo != null) "Yanıtını yaz…" else "${session.username} olarak yorum yaz…") },
                     maxLines = 4,
                     shape = RoundedCornerShape(20.dp),
                 )
@@ -182,8 +241,9 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit) {
                         sending = true
                         scope.launch {
                             try {
-                                Forum.post(key, text)
+                                Forum.post(key, text, replyTo?.id)
                                 text = ""
+                                replyTo = null
                                 reload++
                             } catch (e: ForumException) {
                                 error = e.message
@@ -202,12 +262,26 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit) {
 }
 
 @Composable
-private fun CommentBubble(c: Comment, mine: Boolean, onDelete: () -> Unit) {
-    var ask by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 10.dp)) {
+private fun CommentBubble(
+    c: Comment,
+    mine: Boolean,
+    reply: Boolean,
+    onLike: () -> Unit,
+    onReply: () -> Unit,
+    onReport: (String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var askDelete by remember { mutableStateOf(false) }
+    var askReport by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    Card(
+        Modifier.fillMaxWidth().padding(start = if (reply) 28.dp else 0.dp),
+        colors = if (reply) androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        else androidx.compose.material3.CardDefaults.cardColors(),
+    ) {
+        Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(24.dp)) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(if (reply) 20.dp else 24.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             c.username.take(1).uppercase(TR),
@@ -225,24 +299,84 @@ private fun CommentBubble(c: Comment, mine: Boolean, onDelete: () -> Unit) {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(timeText(c.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (mine) {
-                    IconButton(onClick = { ask = true }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Yorumu sil", modifier = Modifier.size(18.dp))
+                Box {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "Seçenekler", modifier = Modifier.size(18.dp))
                     }
-                } else {
-                    Spacer(Modifier.width(8.dp))
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (mine) {
+                            DropdownMenuItem(text = { Text("Sil") }, onClick = { menu = false; askDelete = true })
+                        } else {
+                            DropdownMenuItem(text = { Text("Şikâyet et") }, onClick = { menu = false; askReport = true })
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            if (c.hidden) {
+                Text(
+                    "Bu yorum şikâyetler nedeniyle diğer üyelerden gizlendi.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
             Text(c.body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
+            // beğeni ve yanıt
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onLike, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Icon(
+                        if (c.likedByMe) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        contentDescription = if (c.likedByMe) "Beğeniyi kaldır" else "Beğen",
+                        tint = if (c.likedByMe) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    if (c.likes > 0) {
+                        Text(" ${c.likes}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                TextButton(onClick = onReply, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text("Yanıtla", style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
     }
-    if (ask) {
+    if (askDelete) {
         AlertDialog(
-            onDismissRequest = { ask = false },
+            onDismissRequest = { askDelete = false },
             title = { Text("Yorum silinsin mi?") },
-            confirmButton = { TextButton(onClick = { ask = false; onDelete() }) { Text("Sil") } },
-            dismissButton = { TextButton(onClick = { ask = false }) { Text("Vazgeç") } },
+            text = { Text(if (!reply) "Yorumun altındaki yanıtlar da silinir." else "Bu işlem geri alınamaz.") },
+            confirmButton = { TextButton(onClick = { askDelete = false; onDelete() }) { Text("Sil") } },
+            dismissButton = { TextButton(onClick = { askDelete = false }) { Text("Vazgeç") } },
+        )
+    }
+    if (askReport) {
+        var reason by remember { mutableStateOf(REPORT_REASONS.first()) }
+        AlertDialog(
+            onDismissRequest = { askReport = false },
+            title = { Text("Yorumu şikâyet et") },
+            text = {
+                Column {
+                    Text("Neden uygunsuz?", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    REPORT_REASONS.forEach { r ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { reason = r }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = reason == r, onClick = { reason = r })
+                            Text(r, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Bir yorum 3 farklı üye tarafından şikâyet edilirse otomatik olarak gizlenir.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { askReport = false; onReport(reason) }) { Text("Şikâyet et") } },
+            dismissButton = { TextButton(onClick = { askReport = false }) { Text("Vazgeç") } },
         )
     }
 }
@@ -280,13 +414,7 @@ fun AuthPage(onDone: () -> Unit) {
     }
 
     if (session != null) {
-        Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Giriş yapıldı", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(session.username, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(20.dp))
-            Button(onClick = { Forum.signOut() }) { Text("Çıkış yap") }
-        }
+        AccountView(session)
         return
     }
 
@@ -366,6 +494,21 @@ fun AuthPage(onDone: () -> Unit) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(if (tab == 0) "Giriş yap" else "Kayıt ol")
             }
+            if (tab == 0) {
+                TextButton(
+                    enabled = !busy && Forum.configured,
+                    onClick = {
+                        val bad = Forum.emailError(email)
+                        if (bad != null) {
+                            error = "Şifreni sıfırlamak için önce e-posta adresini yaz"
+                        } else act {
+                            Forum.recoverPassword(email)
+                            info = "Şifre sıfırlama bağlantısı $email adresine gönderildi (hesap varsa). " +
+                                "Bağlantıya dokununca açılan sayfada yeni şifreni belirleyebilirsin."
+                        }
+                    },
+                ) { Text("Şifremi unuttum") }
+            }
             // onaylanmamış hesapta onay e-postasını yeniden gönder
             if (tab == 0 && error == Forum.NOT_CONFIRMED) {
                 TextButton(
@@ -410,4 +553,105 @@ fun AuthPage(onDone: () -> Unit) {
             },
         )
     }
+}
+
+/** Hesabım: kullanıcı adı, e-posta, şifre değiştirme ve çıkış */
+@Composable
+private fun AccountView(session: com.mactahmin.app.data.Session) {
+    var current by remember { mutableStateOf("") }
+    var new1 by remember { mutableStateOf("") }
+    var new2 by remember { mutableStateOf("") }
+    var open by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    Column(
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(64.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    session.username.take(1).uppercase(TR),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+        Text(session.username, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (session.email.isNotEmpty()) {
+            Text(session.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        info?.let {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
+                Text(it, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        if (!open) {
+            OutlinedButtonCompat("Şifremi değiştir") { open = true; info = null }
+        } else {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Şifremi değiştir", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    listOf(
+                        Triple("Mevcut şifre", current) { v: String -> current = v },
+                        Triple("Yeni şifre (en az 6 karakter)", new1) { v: String -> new1 = v },
+                        Triple("Yeni şifre (tekrar)", new2) { v: String -> new2 = v },
+                    ).forEach { (label, value, set) ->
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = set,
+                            label = { Text(label) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { open = false; error = null; current = ""; new1 = ""; new2 = "" }) { Text("Vazgeç") }
+                        Button(
+                            enabled = !busy && current.isNotEmpty() && new1.isNotEmpty(),
+                            onClick = {
+                                error = when {
+                                    new1.length < 6 -> "Yeni şifre en az 6 karakter olmalı"
+                                    new1 != new2 -> "Yeni şifreler aynı değil"
+                                    new1 == current -> "Yeni şifre eskisiyle aynı olamaz"
+                                    else -> null
+                                }
+                                if (error == null) {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            Forum.changePassword(current, new1)
+                                            info = "Şifren değiştirildi."
+                                            open = false
+                                            current = ""; new1 = ""; new2 = ""
+                                        } catch (e: ForumException) {
+                                            error = e.message
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            },
+                        ) {
+                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Kaydet")
+                        }
+                    }
+                }
+            }
+        }
+        OutlinedButtonCompat("Çıkış yap") { Forum.signOut() }
+    }
+}
+
+@Composable
+private fun OutlinedButtonCompat(text: String, onClick: () -> Unit) {
+    androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(text) }
 }
