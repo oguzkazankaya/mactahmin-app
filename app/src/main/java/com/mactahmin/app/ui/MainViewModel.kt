@@ -50,6 +50,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private val liveService = LiveService()
+    private val changelog = com.mactahmin.app.data.ChangelogService(app)
+
+    /** Sürüm geçmişi (en yeniden eskiye) */
+    suspend fun loadChangelog() = changelog.load()
 
     /** Canlı maçlarda yakalanan son goller (anahtar: Match.key) */
     var goals by mutableStateOf<Map<String, GoalEvent>>(emptyMap())

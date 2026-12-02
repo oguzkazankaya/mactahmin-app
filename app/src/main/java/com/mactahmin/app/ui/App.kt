@@ -58,6 +58,7 @@ sealed interface Page {
     data class Detail(val analysis: Analysis) : Page
     data class Table(val comp: Competition) : Page
     data class Team(val name: String) : Page
+    data object Changelog : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -92,6 +93,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.Detail -> "Maç Analizi"
                             is Page.Table -> page.comp.title
                             is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
+                            is Page.Changelog -> "Sürüm Geçmişi"
                             null -> "Maç Tahmin"
                         }
                     )
@@ -130,9 +132,20 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 onClick = { menu = false; vm.checkUpdate(manual = true) },
                             )
                             DropdownMenuItem(
-                                text = { Text("Sürüm ${vm.currentVersion}", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                enabled = false,
-                                onClick = {},
+                                text = {
+                                    Column {
+                                        Text("Sürüm ${vm.currentVersion}")
+                                        Text(
+                                            "Yenilikleri gör",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    menu = false
+                                    if (stack.lastOrNull() != Page.Changelog) stack.add(Page.Changelog)
+                                },
                             )
                         }
                     }
@@ -163,6 +176,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         is Page.Detail -> DetailScreen(engine, page.analysis, vm.live[page.analysis.key]) { team -> stack.add(Page.Team(team)) }
                         is Page.Table -> StandingsPage(engine, page.comp)
                         is Page.Team -> TeamPage(engine, page.name) { m -> stack.add(Page.Detail(engine.analyze(m))) }
+                        is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }
                         null -> {
                         MatchesScreen(
                             engine = engine,
