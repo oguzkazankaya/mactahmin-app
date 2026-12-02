@@ -301,6 +301,9 @@ private val CARD_RED = Color(0xFFE53935)
  * Kompakt maç satırı: "Ev - Deplasman" yatay; solda saat / MS / canlı dakika, ortada "-" ya da skor.
  * Altında en güçlü öneri. Canlı maçta gol olunca satır parlar ve golü atan tarafta "GOL!" görünür.
  */
+/** Maç listesinde bütün takım adları aynı boyutta (sığmayan ad "…" ile kısalır) */
+private val TEAM_FONT = 13.sp
+
 @Composable
 fun MatchRow(
     a: Analysis,
@@ -376,10 +379,13 @@ fun MatchRow(
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     if (homeGoalBadge) GoalBadge()
-                    AutoSizeText(
+                    Text(
                         Names.display(a.home),
+                        fontSize = TEAM_FONT,
                         fontWeight = if (hs != null && aws != null && hs > aws) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     Spacer(Modifier.width(5.dp))
@@ -399,16 +405,20 @@ fun MatchRow(
                         modifier = Modifier.alpha(scoreBlink),
                     )
                 } else {
-                    Text("-", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // başlamamış maç: takımlar arasında "v"
+                    Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TeamLogo(a.away, 18.dp)
                     Spacer(Modifier.width(5.dp))
-                    AutoSizeText(
+                    Text(
                         Names.display(a.away),
+                        fontSize = TEAM_FONT,
                         fontWeight = if (hs != null && aws != null && aws > hs) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (awayGoalBadge) GoalBadge()

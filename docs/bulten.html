@@ -109,7 +109,7 @@ SANTRA_NAV();
     var isLive = L && L.state === 'in', done = m.played || (L && L.state === 'post');
     var hs = m.played ? m.hg : (L && (isLive || done) ? +L.hs : null), as = m.played ? m.ag : (L && (isLive || done) ? +L.as : null);
     var t = L && L.state === 'off' ? 'Ertelendi' : isLive ? L.clock : done ? 'MS' : (m.timeTbd ? 'Saat ?' : new Date(m.kickoff).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }));
-    var score = hs != null ? hs + ' - ' + as : '-';
+    var score = hs != null ? hs + ' - ' + as : 'v';
     function team(name, logo, home, win) {
       var img = logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy">' : '';
       var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
