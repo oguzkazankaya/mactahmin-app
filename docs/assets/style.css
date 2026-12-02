@@ -254,3 +254,6 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .screen .foot { padding: 8px 12px; font-size: 8.5px; color: #9aa69e; }
 .screen .nb { display: flex; justify-content: space-around; padding: 7px 30px 9px; color: #cfd8d2; font-size: 11px; background: #0d110f; }
 .screen .m .h, .screen .m .a { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.screen .sb { align-items: center; }
+.screen .sbi { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; }
+.screen .scr-top svg.ic { width: 17px; height: 17px; color: #cfd8d2; flex: 0 0 auto; margin-left: 6px; }
