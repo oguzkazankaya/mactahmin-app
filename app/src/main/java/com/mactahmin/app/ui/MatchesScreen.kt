@@ -102,11 +102,17 @@ fun MatchesScreen(
         onDay(d)
         scope.launch { listState.scrollToItem(0) }
     }
-    val loaded by produceState<Pair<LocalDate, List<Analysis>>?>(null, engine, day) {
-        value = day to withContext(Dispatchers.Default) { engine.dayAnalyses(day) }
+    // bugünse dünün maçları da hazırlanır: gece yarısını geçen ve hâlâ süren maçlar bugünün listesinde de görünür
+    val loaded by produceState<Triple<LocalDate, List<Analysis>, List<Analysis>>?>(null, engine, day) {
+        value = withContext(Dispatchers.Default) {
+            Triple(day, engine.dayAnalyses(day), if (day == engine.today) engine.dayAnalyses(day.minusDays(1)) else emptyList())
+        }
     }
     val analyses = loaded?.takeIf { it.first == day }?.second
-    val groups = remember(analyses) { analyses.orEmpty().groupBy { it.comp } }
+    val carried = loaded?.takeIf { it.first == day }?.third.orEmpty().filter { live[it.key]?.state == "in" }
+    val groups = remember(analyses, carried) {
+        (carried + analyses.orEmpty()).groupBy { it.comp }.toSortedMap(compareBy { it.ordinal })
+    }
 
     Column(Modifier.fillMaxSize()) {
         DateBar(engine, day, changeDay)

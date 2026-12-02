@@ -261,3 +261,5 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .card.pcard { position: relative; overflow: hidden; padding: 10px; text-align: center;
   background: linear-gradient(0deg, color-mix(in srgb, var(--g1) 30%, var(--surface)) var(--fill), var(--surface) var(--fill)); }
 .card.pcard b, .card.pcard .note { position: relative; }
+.card.pcard .note { white-space: nowrap; font-size: 12px; }
+@media (max-width: 480px) { .card.pcard { padding: 8px 2px; } .card.pcard b { font-size: 14px; } }

@@ -10,7 +10,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar, tahminler ve öneriler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=0f98e0b8">
+<link rel="stylesheet" href="assets/style.css?v=854c66b8">
 </head>
 <body>
 <header class="top">
@@ -69,6 +69,9 @@ SANTRA_NAV();
   try { closed = JSON.parse(localStorage.getItem('bulten-kapali') || '{}'); } catch (e) {}
   function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
   var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, updated = null;
+  // dün başlayıp henüz bitmemiş maçlar bugünün listesinde de görünür (bitince yalnızca başladığı günde kalır)
+  var carry = [];
+  function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pct(x) { return '%' + Math.round(x); }
   function odd(x) { return x.toFixed(2).replace('.', ','); }
@@ -94,32 +97,41 @@ SANTRA_NAV();
   // canlı skor: önce Santra Live sunucusundaki tablo (Supabase, ESPN'i sunucu tarafında yoklar);
   // tablo güncel değilse (2 dakikadan eski) doğrudan ESPN denenir
   var SB_URL = 'https://pvthsrzrurautohnwhnn.supabase.co', SB_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
-  function setLive(id, stt, name, completed, clock, shortD, hs, as, hl, al) {
+  function setLive(id, stt, name, completed, clock, shortD, hs, as, hl, al, hst, ast, evs) {
     var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
-    live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al };
+    live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al,
+      hst: hst || null, ast: ast || null, evs: evs || [] };
+  }
+  // ESPN yanıtından istatistik ve olaylar (yedek yol)
+  function espnStats(t) { var o = {}; (t.statistics || []).forEach(function (x) { if (x.name) o[x.name] = x.displayValue; }); return o; }
+  function espnEvents(c, hid) {
+    return (c.details || []).filter(function (x) { return (x.scoringPlay || x.yellowCard || x.redCard) && !x.shootout; }).map(function (x) {
+      return { k: x.ownGoal ? 'kk' : (x.penaltyKick && x.scoringPlay) ? 'pen' : x.scoringPlay ? 'gol' : x.redCard ? 'kirmizi' : 'sari',
+        m: (x.clock || {}).displayValue, h: (x.team || {}).id === hid, p: ((x.athletesInvolved || [])[0] || {}).displayName };
+    });
   }
   // sunucu tablosundan yalnızca 2 dakikadan taze satırlar alınır (yaş sunucu saatiyle ölçülür); kalanlar ESPN'den
   async function liveFromServer(ids) {
     var got = {};
     try {
-      var r = await fetch(SB_URL + '/rest/v1/live_events_v?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,age_s&espn_id=in.(' + ids.join(',') + ')',
+      var r = await fetch(SB_URL + '/rest/v1/live_events_v?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,home_stats,away_stats,events,age_s&espn_id=in.(' + ids.join(',') + ')',
         { headers: { apikey: SB_KEY }, cache: 'no-store' });
       if (!r.ok) return got;
       (await r.json()).forEach(function (x) {
         if (x.age_s == null || x.age_s > 120) return;
-        setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo);
+        setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo, x.home_stats, x.away_stats, x.events);
         got[x.espn_id] = 1;
       });
     } catch (e) {}
     return got;
   }
   async function refreshLive(gen) {
-    var ms = day.matches.filter(function (m) { return m.espnId; });
+    var ms = day.matches.concat(carry).filter(function (m) { return m.espnId; });
     if (!ms.length) return;
     var got = await liveFromServer(ms.map(function (m) { return m.espnId; }));
     var ok = Object.keys(got).length > 0;
     var comps = {};
-    ms.forEach(function (m) { if (!got[m.espnId]) comps[m.comp] = 1; });
+    day.matches.forEach(function (m) { if (m.espnId && !got[m.espnId]) comps[m.comp] = 1; });
     if (Object.keys(comps).length) {
       var res = await Promise.all(Object.keys(comps).map(function (c) {
         return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
@@ -131,7 +143,8 @@ SANTRA_NAV();
           ok = true;
           var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
           var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
-          setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, h.team.logo, a.team.logo);
+          setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, h.team.logo, a.team.logo,
+            espnStats(h), espnStats(a), espnEvents(c, h.team.id));
         });
       });
     }
@@ -156,12 +169,41 @@ SANTRA_NAV();
     return html;
   }
 
+  var STATS = [['possessionPct', 'Topa sahip olma', '%'], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
+    ['foulsCommitted', 'Faul'], ['offsides', 'Ofsayt'], ['yellowCards', 'Sarı kart'], ['redCards', 'Kırmızı kart'], ['saves', 'Kurtarış']];
+  var EV_ICON = { gol: '⚽', pen: '⚽ (P)', kk: '⚽ (K.K.)', sari: '🟨', kirmizi: '🟥' };
+  function liveBlock(m) {
+    var L = m.espnId && live[m.espnId];
+    if (!L || L.state === 'pre' || L.state === 'off') return '';
+    var out = '';
+    if (L.evs && L.evs.length) {
+      out += '<div class="note" style="margin:10px 0 4px">Maç olayları</div>' + L.evs.map(function (e) {
+        var txt = '<b>' + esc(e.m || '') + '</b> ' + (EV_ICON[e.k] || '') + ' ' + esc(e.p || '');
+        return '<div style="display:flex;justify-content:' + (e.h ? 'flex-start' : 'flex-end') + ';padding:3px 0;font-size:14px">' + txt + '</div>';
+      }).join('');
+    }
+    if (L.hst && L.ast) {
+      var rows = STATS.filter(function (x) { return L.hst[x[0]] != null && L.ast[x[0]] != null; }).map(function (x) {
+        var h = parseFloat(L.hst[x[0]]) || 0, a = parseFloat(L.ast[x[0]]) || 0, t = h + a, hp = t ? h / t * 100 : 50;
+        var fmtv = function (v) { v = String(v).replace('.', ','); return x[2] ? '%' + v : v; };
+        var hv = fmtv(L.hst[x[0]]), av = fmtv(L.ast[x[0]]);
+        return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><b>' + esc(hv) + '</b><span class="note">' + x[1] + '</span><b>' + esc(av) + '</b></div>' +
+          '<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--surface2);margin-top:3px">' +
+          '<div style="width:' + hp.toFixed(1) + '%;background:var(--g1)"></div><div style="flex:1;background:#E5484D;opacity:.75"></div></div></div>';
+      }).join('');
+      if (rows) out += '<div class="note" style="margin:12px 0 2px">' + (L.state === 'in' ? 'Canlı istatistikler' : 'Maç istatistikleri') + '</div>' + rows;
+    }
+    return out;
+  }
+
   function detail(m, hs, as) {
     var p = m.pred, out = '<div style="padding:4px 14px 14px;border-top:1px dashed var(--line)">';
+    out += liveBlock(m);
     if (m.cupNote) out += '<p class="note" style="margin:6px 0">' + esc(m.cupNote) + '</p>';
     var rk = function (r, e) { return (r ? r + '. · ' : '') + m.eloLabel.replace('reytingi', 'reyting') + ' ' + e; };
     out += '<p class="note" style="margin:6px 0">' + esc(m.home) + ': ' + esc(rk(m.homeRank, m.homeElo)) + ' &nbsp;|&nbsp; ' + esc(m.away) + ': ' + esc(rk(m.awayRank, m.awayElo)) + '</p>';
-    if (!m.predictable) return out + '</div>';
+    if (!m.predictable || !p) return out + '</div>';
+    if (liveBlock(m)) out += '<div class="note" style="margin:14px 0 0">Maç öncesi tahmin</div>';
     out += '<div class="grid" style="grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0">' +
       [['1', p.h], ['X', p.d], ['2', p.a], ['2,5 Üst', p.over25], ['KG Var', p.btts]].map(function (x) {
         // kart, olasılık kadar alttan dolar
@@ -181,7 +223,10 @@ SANTRA_NAV();
 
   function render() {
     var groups = [], by = {};
-    day.matches.forEach(function (m) { if (!by[m.comp]) { by[m.comp] = []; groups.push(m.comp); } by[m.comp].push(m); });
+    var carried = carry.filter(function (m) { var L = live[m.espnId]; return L && L.state === 'in'; });
+    carried.concat(day.matches).forEach(function (m) { if (!by[m.comp]) { by[m.comp] = []; groups.push(m.comp); } by[m.comp].push(m); });
+    var ORDER = ['T1', 'E0', 'SP1', 'D1', 'I1', 'F1', 'UCL', 'UEL', 'UECL'];
+    groups.sort(function (x, y) { return ORDER.indexOf(x) - ORDER.indexOf(y); });
     var html = '', liveN = 0;
     groups.forEach(function (c) {
       var ms = by[c];
@@ -219,6 +264,11 @@ SANTRA_NAV();
     try { d = fallback ? await espnDay() : await getJson(BASE + sel + '.json'); }
     catch (e) { if (gen === G) document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. Biraz sonra tekrar dene.</p>'; return; }
     if (gen !== G) return;
+    carry = [];
+    if (sel === today && !fallback && index.days.some(function (x) { return x.date === yesterday(); })) {
+      try { var y = await getJson(BASE + yesterday() + '.json'); carry = y.matches.filter(function (m) { return !m.played && m.espnId; }); } catch (e) {}
+      if (gen !== G) return;
+    }
     day = d; render();
     var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
     if (near) { await refreshLive(gen); if (gen !== G) return; ln = render(); }

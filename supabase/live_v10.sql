@@ -9,6 +9,7 @@ create table if not exists public.live_events (
   clock text, short_detail text,
   home_name text, away_name text, home_score text, away_score text, home_logo text, away_logo text,
   kickoff timestamptz,
+  home_stats jsonb, away_stats jsonb, events jsonb,
   updated_at timestamptz not null default now()
 );
 create index if not exists live_events_day on public.live_events (day, slug);
@@ -56,14 +57,28 @@ begin
       -- tek bir bozuk kayıt bütün turu durdurmasın
       begin
       insert into public.live_events as le (espn_id, slug, day, state, status_name, completed, clock, short_detail,
-        home_name, away_name, home_score, away_score, home_logo, away_logo, kickoff, updated_at)
+        home_name, away_name, home_score, away_score, home_logo, away_logo, kickoff, home_stats, away_stats, events, updated_at)
       values (ev->>'id', p.slug, p.day, st->'type'->>'state', st->'type'->>'name', case lower(st->'type'->>'completed') when 'true' then true when 'false' then false end,
         st->>'displayClock', st->'type'->>'shortDetail',
         h->'team'->>'displayName', a->'team'->>'displayName', h->>'score', a->>'score', h->'team'->>'logo', a->'team'->>'logo',
-        (ev->>'date')::timestamptz, now())
+        (ev->>'date')::timestamptz,
+        -- maç istatistikleri: ad -> değer
+        (select jsonb_object_agg(x->>'name', x->>'displayValue') from jsonb_array_elements(coalesce(h->'statistics', '[]'::jsonb)) x where x->>'name' is not null),
+        (select jsonb_object_agg(x->>'name', x->>'displayValue') from jsonb_array_elements(coalesce(a->'statistics', '[]'::jsonb)) x where x->>'name' is not null),
+        -- goller ve kartlar: k (gol / kk / pen / sari / kirmizi), dakika, ev mi, oyuncu
+        (select jsonb_agg(jsonb_build_object(
+            'k', case when x->>'ownGoal' = 'true' then 'kk' when x->>'penaltyKick' = 'true' and x->>'scoringPlay' = 'true' then 'pen'
+                      when x->>'scoringPlay' = 'true' then 'gol' when x->>'redCard' = 'true' then 'kirmizi' else 'sari' end,
+            'm', x->'clock'->>'displayValue',
+            'h', (x->'team'->>'id') = (h->'team'->>'id'),
+            'p', x->'athletesInvolved'->0->>'displayName'))
+         from jsonb_array_elements(coalesce(c->'details', '[]'::jsonb)) x
+         where (x->>'scoringPlay' = 'true' or x->>'yellowCard' = 'true' or x->>'redCard' = 'true') and coalesce(x->>'shootout', 'false') <> 'true'),
+        now())
       on conflict (espn_id) do update set state = excluded.state, status_name = excluded.status_name, completed = excluded.completed,
         clock = excluded.clock, short_detail = excluded.short_detail, home_score = excluded.home_score, away_score = excluded.away_score,
-        home_logo = excluded.home_logo, away_logo = excluded.away_logo, kickoff = excluded.kickoff, updated_at = now();
+        home_logo = excluded.home_logo, away_logo = excluded.away_logo, kickoff = excluded.kickoff,
+        home_stats = excluded.home_stats, away_stats = excluded.away_stats, events = excluded.events, updated_at = now();
       exception when others then null;
       end;
     end loop;
@@ -93,8 +108,13 @@ begin
 end; $$;
 revoke all on function public.live_tick() from public, anon, authenticated;
 
+alter table public.live_events add column if not exists home_stats jsonb;
+alter table public.live_events add column if not exists away_stats jsonb;
+alter table public.live_events add column if not exists events jsonb;
+
 -- site tazeliği sunucu saatine göre ölçer (telefon saati yanlış olsa da)
-create or replace view public.live_events_v with (security_invoker = true) as
+drop view if exists public.live_events_v;
+create view public.live_events_v with (security_invoker = true) as
   select e.*, extract(epoch from (now() - e.updated_at))::int as age_s from public.live_events e;
 grant select on public.live_events_v to anon, authenticated;
 -- zamanlanmış görev (kurulu): select cron.schedule('canli-skor', '10 seconds', 'select public.live_tick()');
