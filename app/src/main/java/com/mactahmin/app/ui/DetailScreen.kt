@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -250,8 +251,21 @@ fun DetailScreen(
 /** Küçük istatistik kutusu (yan yana dizilir) */
 @Composable
 private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String? = null) {
+    // olasılık kartı, yüzde kadar alttan dolar
+    val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+    val fill = (prob ?: 0.0).toFloat().coerceIn(0f, 1f)
     Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
-        Column(Modifier.padding(vertical = 8.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier
+                .drawBehind {
+                    if (prob != null) {
+                        val h = size.height * fill
+                        drawRect(fillColor, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
+                    }
+                }
+                .padding(vertical = 8.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(
                 text ?: pct(prob ?: 0.0),

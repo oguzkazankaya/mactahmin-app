@@ -257,3 +257,7 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .screen .sb { align-items: center; }
 .screen .sbi { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; }
 .screen .scr-top svg.ic { width: 17px; height: 17px; color: #cfd8d2; flex: 0 0 auto; margin-left: 6px; }
+/* bülten: olasılık kartı, yüzde kadar alttan dolar */
+.card.pcard { position: relative; overflow: hidden; padding: 10px; text-align: center;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--g1) 30%, var(--surface)) var(--fill), var(--surface) var(--fill)); }
+.card.pcard b, .card.pcard .note { position: relative; }
