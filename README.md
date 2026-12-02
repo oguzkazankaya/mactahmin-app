@@ -1,5 +1,7 @@
 # Santra (Android)
 
+Tam adı: **Santra Canlı Sonuçlar ve Öngörü**. Uygulamada şimdilik kısa ad (Santra) kullanılıyor.
+
 Süper Lig, Premier League, La Liga, Bundesliga, Serie A, Ligue 1 ve Avrupa kupaları için maç tahmin uygulaması.
 Veriler [mactahmin-data](https://github.com/oguzkazankaya/mactahmin-data) deposundan okunur.
 
