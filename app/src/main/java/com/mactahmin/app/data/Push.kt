@@ -38,6 +38,9 @@ object Push {
     private const val PROJECT_ID = "santra-live"
     private const val SENDER_ID = "399968991448"
     const val CHANNEL = "favoriler"
+    /** gol (tribün sevinci) ve maç sonu (bitiş düdüğü) kendi sesleriyle; Android'de ses kanala bağlıdır */
+    private const val CHANNEL_GOAL = "gol_sevinci_v1"
+    private const val CHANNEL_FT = "mac_sonu_v1"
     const val EXTRA_MATCH = "match_key"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -71,12 +74,37 @@ object Push {
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (nm.getNotificationChannel(CHANNEL) != null) return
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Favori maçlar", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Favorilediğin maçlarda gol, kart, ilk yarı ve maç sonucu"
-            }
-        )
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Favori maçlar", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Favorilediğin maçlarda kart, ilk yarı ve maç başlangıcı"
+                }
+            )
+        }
+        fun withSound(id: String, name: String, desc: String, raw: Int) {
+            if (nm.getNotificationChannel(id) != null) return
+            val uri = android.net.Uri.parse("android.resource://${context.packageName}/$raw")
+            val attrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            nm.createNotificationChannel(
+                NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = desc
+                    setSound(uri, attrs)
+                    enableVibration(true)
+                }
+            )
+        }
+        withSound(CHANNEL_GOAL, "Goller", "Favori maçlarda gol (tribün sevinci sesiyle)", R.raw.gol_sevinci)
+        withSound(CHANNEL_FT, "Maç sonucu", "Favori maçlarda maç sonucu (bitiş düdüğü sesiyle)", R.raw.bitis_dudugu)
+    }
+
+    /** bildirimin kanalı: gol ve maç sonu kendi sesleriyle */
+    private fun channelFor(title: String): String = when {
+        title.contains("GOL!") -> CHANNEL_GOAL
+        title.contains("Maç sonucu") -> CHANNEL_FT
+        else -> CHANNEL
     }
 
     /** Android 13+ bildirim izni var mı */
@@ -124,7 +152,7 @@ object Push {
             context, (matchKey ?: title).hashCode(), open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = NotificationCompat.Builder(context, CHANNEL)
+        val n = NotificationCompat.Builder(context, channelFor(title))
             .setSmallIcon(R.drawable.ic_stat_santra)
             .setColor(0xFF13804A.toInt())
             .setContentTitle(title)
