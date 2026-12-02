@@ -174,8 +174,38 @@ object Forum {
         call("PUT", "/auth/v1/user", JSONObject().put("password", new).toString(), fresh.accessToken)
     }
 
-    /** Hesabı ve bütün yorum / beğeni / şikâyetleri kalıcı olarak siler; önce şifre doğrulanır. */
-    suspend fun deleteAccount(password: String) {
+    /** Hesap durumu: silme planı ve engel */
+    data class AccountStatus(
+        val deleteRequested: Boolean,
+        /** onaylanmış silme: bu tarihte silinecek (epoch saniye) */
+        val deleteAt: java.time.OffsetDateTime?,
+        val bannedUntil: java.time.OffsetDateTime?,
+        val banReason: String?,
+    )
+
+    private fun ts(o: JSONObject, k: String): java.time.OffsetDateTime? =
+        o.optString(k).takeIf { it.isNotEmpty() && it != "null" }?.let { v ->
+            if (v.startsWith("infinity")) java.time.OffsetDateTime.MAX
+            else runCatching { java.time.OffsetDateTime.parse(v.replace(" ", "T").let { if (Regex("[+-]\\d\\d$").containsMatchIn(it)) "$it:00" else it }) }.getOrNull()
+        }
+
+    suspend fun accountStatus(): AccountStatus? {
+        if (session == null) return null
+        val arr = JSONArray(call("POST", "/rest/v1/rpc/my_account_status", "{}", token()))
+        val o = arr.optJSONObject(0) ?: return null
+        return AccountStatus(
+            deleteRequested = ts(o, "delete_requested_at") != null,
+            deleteAt = ts(o, "delete_scheduled_for"),
+            bannedUntil = ts(o, "banned_until"),
+            banReason = o.optString("ban_reason").takeIf { it.isNotEmpty() && it != "null" },
+        )
+    }
+
+    /**
+     * Hesap silme isteği: şifre doğrulanır, istek kaydedilir ve e-postaya onay bağlantısı gönderilir.
+     * Bağlantıya dokunulunca hesap 7 gün sonra silinmek üzere planlanır; bu sürede iptal edilebilir.
+     */
+    suspend fun requestDeletion(password: String) {
         val s = session ?: throw ForumException("Önce giriş yapmalısın")
         val email = s.email.ifEmpty { JSONObject(call("GET", "/auth/v1/user", null, token())).optString("email") }
         val js = try {
@@ -183,9 +213,15 @@ object Forum {
         } catch (e: ForumException) {
             throw if (e.code == 400) ForumException("Şifre yanlış") else e
         }
-        call("POST", "/rest/v1/rpc/delete_my_account", "{}", js.getString("access_token"))
-        prefs?.edit()?.remove("last_email")?.apply()
-        save(null)
+        val fresh = sessionOf(js, s.username)
+        save(fresh)
+        call("POST", "/rest/v1/rpc/request_account_deletion", "{}", fresh.accessToken)
+        // onay bağlantısı (tek kullanımlık giriş bağlantısı) santralive.com/onay.html sayfasını açar
+        call("POST", "/auth/v1/otp", JSONObject().put("email", email).put("create_user", false).toString())
+    }
+
+    suspend fun cancelDeletion() {
+        call("POST", "/rest/v1/rpc/cancel_account_deletion", "{}", token())
     }
 
     /** Hata bildirimi (üye olmadan da gönderilebilir) */
@@ -388,7 +424,7 @@ object Forum {
             "password" in raw && ("6" in raw || "weak" in raw) -> "Şifre en az 6 karakter olmalı"
             "adult_required" in raw -> "Üye olmak için 18 yaşından büyük olmalısın"
             "too_fast" in raw -> "Çok sık gönderiyorsun, biraz bekleyip tekrar dene"
-            "banned" in raw -> "Hesabın kural ihlali nedeniyle yorum yazmaya kapatıldı"
+            "banned" in raw -> "Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin"
             "rate limit" in raw || code == 429 -> "Çok fazla deneme yapıldı, biraz sonra tekrar dene"
             code == 401 || code == 403 -> "Bu işlem için yetkin yok, yeniden giriş yap"
             else -> "Bir hata oluştu ($code)"

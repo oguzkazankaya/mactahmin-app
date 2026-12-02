@@ -584,7 +584,10 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
     var error by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     var askDelete by remember { mutableStateOf(false) }
+    var reloadStatus by remember { mutableStateOf(0) }
+    var status by remember { mutableStateOf<Forum.AccountStatus?>(null) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(session.userId, reloadStatus) { status = runCatching { Forum.accountStatus() }.getOrNull() }
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -668,8 +671,46 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
         }
         OutlinedButtonCompat("Çıkış yap") { Forum.signOut() }
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = { askDelete = true }) {
-            Text("Hesabımı sil", color = MaterialTheme.colorScheme.error)
+        val st = status
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", TR)
+        fun date(t: java.time.OffsetDateTime) = if (t.year > 9000) "süresiz" else t.atZoneSameInstant(java.time.ZoneId.systemDefault()).format(fmt)
+        st?.bannedUntil?.let { until ->
+            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    (if (until.year > 9000) "Hesabın kalıcı olarak engellendi." else "Hesabın ${date(until)} tarihine kadar engellendi.") +
+                        (st?.banReason?.let { " Sebep: $it" } ?: "") + " Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.",
+                    Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+        if (st?.deleteAt != null || st?.deleteRequested == true) {
+            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        st?.deleteAt?.let { "Hesabın ${date(it)} tarihinde kalıcı olarak silinecek." }
+                            ?: "Hesap silme isteğin e-posta onayı bekliyor. E-postadaki bağlantıya dokunmazsan hesabın silinmez.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    TextButton(onClick = {
+                        scope.launch {
+                            try {
+                                Forum.cancelDeletion()
+                                info = "Hesap silme işlemi iptal edildi."
+                                reloadStatus++
+                            } catch (e: ForumException) {
+                                info = e.message
+                            }
+                        }
+                    }) { Text("Silmekten vazgeç") }
+                }
+            }
+        } else {
+            TextButton(onClick = { askDelete = true }) {
+                Text("Hesabımı sil", color = MaterialTheme.colorScheme.error)
+            }
         }
     }
     if (askDelete) {
@@ -682,7 +723,8 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Hesabın, bütün yorumların, beğenilerin ve şikâyetlerin kalıcı olarak silinir. Bu işlem geri alınamaz.",
+                        "E-postana bir onay bağlantısı gönderilecek. Bağlantıya dokunduğunda hesabın 7 gün sonra, bütün yorumların, " +
+                            "beğenilerin ve şikâyetlerinle birlikte kalıcı olarak silinir. Bu 7 gün içinde istediğin zaman vazgeçebilirsin.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedTextField(
@@ -704,8 +746,10 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
                         delErr = null
                         scope.launch {
                             try {
-                                Forum.deleteAccount(pw)
-                                Forum.notice = "Hesabın silindi."
+                                Forum.requestDeletion(pw)
+                                askDelete = false
+                                info = "Onay bağlantısı e-postana gönderildi. Bağlantıya dokunduğunda hesabın 7 gün sonra silinmek üzere planlanır."
+                                reloadStatus++
                             } catch (e: ForumException) {
                                 delErr = e.message
                             } finally {
@@ -715,7 +759,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
                     },
                 ) {
                     if (deleting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    else Text("Kalıcı olarak sil", color = MaterialTheme.colorScheme.error)
+                    else Text("Onay e-postası gönder", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = { TextButton(enabled = !deleting, onClick = { askDelete = false }) { Text("Vazgeç") } },
