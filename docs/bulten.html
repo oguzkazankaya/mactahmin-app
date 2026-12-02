@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bülten — Santra Live</title>
+<meta name="description" content="Günün maçları, canlı skorlar ve sonuçlar: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
+<meta name="theme-color" content="#13804A">
+<meta property="og:title" content="Bülten — Santra Live">
+<meta property="og:description" content="Günün maçları, canlı skorlar ve sonuçlar: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
+<meta property="og:image" content="https://santralive.com/assets/logo.svg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+    <input type="checkbox" id="menu" aria-hidden="true">
+    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+    <nav class="nav"><a href="index.html">Ana sayfa</a><a href="bulten.html" class=on>Bülten</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="iletisim.html">İletişim</a><a href="hesap.html">Hesabım</a><a class="cta" href="indir.html">İndir</a></nav>
+  </div>
+</header>
+
+<div class="page-head"><div class="wrap"><h1>Bülten</h1><p>Günün maçları, canlı skorlar ve sonuçlar. Tahminler ve öneriler için <a href="indir.html" style="color:#FFD54F">uygulamayı indir</a>.</p></div></div>
+<div class="wrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
+  <div id="dates" class="datebar"></div>
+  <div id="list"><p class="note">Yükleniyor…</p></div>
+  <p id="foot" class="note"></p>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
+    </div>
+    <nav>
+      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="bulten.html">Bülten</a><a href="hesap.html">Hesabım</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var LEAGUES = [
+    ['tur.1', 'Süper Lig'], ['eng.1', 'Premier League'], ['esp.1', 'La Liga'], ['ger.1', 'Bundesliga'],
+    ['ita.1', 'Serie A'], ['fra.1', 'Ligue 1'], ['uefa.champions', 'Şampiyonlar Ligi'],
+    ['uefa.europa', 'Avrupa Ligi'], ['uefa.europa.conf', 'Konferans Ligi']
+  ];
+  var TZ = 'Europe/Istanbul';
+  var closed = {};
+  try { closed = JSON.parse(localStorage.getItem('bulten-kapali') || '{}'); } catch (e) {}
+  function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
+  var today = ymd(new Date());
+  var sel = (location.hash || '').slice(1) || today;
+  var timer = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function dates() {
+    var box = document.getElementById('dates'); box.innerHTML = '';
+    var base = new Date(today + 'T12:00:00Z');
+    for (var i = -3; i <= 7; i++) {
+      var d = new Date(base.getTime() + i * 864e5), key = d.toISOString().slice(0, 10);
+      var b = document.createElement('button');
+      b.className = key === sel ? 'on' : '';
+      var wd = i === 0 ? 'Bugün' : d.toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'UTC' });
+      b.innerHTML = esc(wd) + '<b>' + esc(d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })) + '</b>';
+      b.onclick = (function (k) { return function () { sel = k; location.hash = k; dates(); load(); }; })(key);
+      box.appendChild(b);
+      if (key === sel) setTimeout(function (bb) { bb.scrollIntoView({ inline: 'center', block: 'nearest' }); }.bind(null, b), 0);
+    }
+  }
+
+  async function league(slug) {
+    var r = await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + slug + '/scoreboard?dates=' + sel.replace(/-/g, ''));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return (await r.json()).events || [];
+  }
+
+  function row(ev) {
+    var c = ev.competitions[0], st = (ev.status || c.status || {}).type || {};
+    var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
+    var name = st.name || '';
+    var off = st.state === 'post' && (st.completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name));
+    var live = st.state === 'in' && !off, done = st.state === 'post' && !off;
+    var t;
+    if (off) t = 'Ertelendi';
+    else if (live) t = /HALFTIME/.test(name) ? 'İY' : ((ev.status || c.status).displayClock || st.shortDetail || '');
+    else if (done) t = 'MS';
+    else t = c.timeValid === false ? 'Saat ?' : new Date(ev.date).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+    var hs = +h.score, as = +a.score, score = (live || done) ? (h.score + ' - ' + a.score) : '-';
+    function team(x, cls) {
+      var logo = x.team.logo ? '<img src="' + esc(x.team.logo) + '" alt="" loading="lazy">' : '';
+      var nm = '<span class="' + cls + '">' + esc(x.team.shortDisplayName || x.team.displayName) + '</span>';
+      return x.homeAway === 'home' ? nm + logo : logo + nm;
+    }
+    return '<div class="fx' + (live ? ' live' : '') + '"><span class="t">' + esc(t) + '</span>' +
+      '<span class="h">' + team(h, (live || done) && hs > as ? 'win' : '') + '</span>' +
+      '<span class="s">' + esc(score) + '</span>' +
+      '<span class="a">' + team(a, (live || done) && as > hs ? 'win' : '') + '</span></div>';
+  }
+
+  async function load(quiet) {
+    clearTimeout(timer);
+    var list = document.getElementById('list');
+    if (!quiet) list.innerHTML = '<p class="note">Yükleniyor…</p>';
+    var res = await Promise.all(LEAGUES.map(function (l) { return league(l[0]).then(function (e) { return [l, e]; }, function () { return [l, null]; }); }));
+    var html = '', total = 0, liveN = 0, failed = 0;
+    res.forEach(function (p) {
+      var l = p[0], evs = p[1];
+      if (evs === null) { failed++; return; }
+      evs = evs.filter(function (ev) { return ymd(new Date(ev.date)) === sel; })
+        .sort(function (x, y) { return new Date(x.date) - new Date(y.date); });
+      if (!evs.length) return;
+      total += evs.length;
+      var ln = evs.filter(function (ev) { return ((ev.status || {}).type || {}).state === 'in'; }).length;
+      liveN += ln;
+      var isClosed = closed[l[0]];
+      html += '<div class="league-card"><h3 data-slug="' + l[0] + '">' + esc(l[1]) +
+        '<small>' + (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + evs.length + ' maç ' + (isClosed ? '▾' : '▴') + '</small></h3>' +
+        (isClosed ? '' : evs.map(row).join('')) + '</div>';
+    });
+    if (failed === LEAGUES.length) html = '<p class="msg err">Maç verileri şu an alınamadı. Biraz sonra tekrar dene.</p>';
+    else if (!total) html = '<p class="note">Bu tarihte listelenmiş maç yok.</p>';
+    list.innerHTML = html;
+    list.querySelectorAll('h3[data-slug]').forEach(function (h) {
+      h.onclick = function () { var s = h.getAttribute('data-slug'); closed[s] = !closed[s]; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} load(true); };
+    });
+    document.getElementById('foot').textContent = total ? 'Bu günün bülteninde ' + total + ' maç var' + (liveN ? ' · canlı skorlar 30 saniyede bir yenilenir' : '') : '';
+    if (sel === today || liveN) timer = setTimeout(function () { load(true); }, 30000);
+  }
+  dates(); load();
+})();
+</script>
+</body>
+</html>

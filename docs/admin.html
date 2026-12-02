@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yönetim — Santra Live</title>
+<meta name="description" content="Santra Live yönetim paneli.">
+<meta name="theme-color" content="#13804A">
+<meta property="og:title" content="Yönetim — Santra Live">
+<meta property="og:description" content="Santra Live yönetim paneli.">
+<meta property="og:image" content="https://santralive.com/assets/logo.svg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+<meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+    <input type="checkbox" id="menu" aria-hidden="true">
+    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+    <nav class="nav"><a href="index.html">Ana sayfa</a><a href="bulten.html">Bülten</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="iletisim.html">İletişim</a><a href="hesap.html">Hesabım</a><a class="cta" href="indir.html">İndir</a></nav>
+  </div>
+</header>
+
+<div class="page-head"><div class="wrap"><h1>Yönetim paneli</h1><p>Şikâyetler, hata bildirimleri, üyeler ve yorumlar.</p></div></div>
+<div class="wrap" style="padding-top:24px;padding-bottom:56px">
+  <p id="loading" class="note">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+  <form id="f-login" class="form hidden">
+    <p>Yönetici hesabınla giriş yap.</p>
+    <label>E-posta<input id="l-email" type="email" required></label>
+    <label>Şifre<input id="l-pw" type="password" required></label>
+    <div class="row"><button class="btn green" type="submit">Giriş yap</button></div>
+  </form>
+  <p id="denied" class="msg err hidden">Bu sayfaya erişim yetkin yok.</p>
+  <div id="panel" class="hidden">
+    <div class="tabs">
+      <button data-t="reports" class="on" type="button">Şikâyetler <span id="c-reports" class="pill"></span></button>
+      <button data-t="bugs" type="button">Hata bildirimleri <span id="c-bugs" class="pill"></span></button>
+      <button data-t="members" type="button">Üyeler <span id="c-members" class="pill"></span></button>
+      <button data-t="comments" type="button">Son yorumlar</button>
+    </div>
+    <div id="view" class="adm-wrap"></div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
+    </div>
+    <nav>
+      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="bulten.html">Bülten</a><a href="hesap.html">Hesabım</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+    </nav>
+  </div>
+</footer>
+<script src="assets/supabase.min.js"></script><script src="assets/sb.js"></script>
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc, when = S.when;
+  var tab = 'reports', me = null;
+  function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); setTimeout(function () { m.className = 'msg hidden'; }, 4000); }
+  function matchName(k) { var p = String(k || '').split('|'); return p.length >= 4 ? p[2] + ' - ' + p[3] + ' (' + p[0] + ')' : k; }
+  async function run(q, okText) { var r = await q; if (r.error) { msg(S.tr(r.error)); return false; } if (okText) msg(okText, true); await draw(); return true; }
+
+  var acts = {
+    hide: function (id, v) { return run(sb.from('comments').update({ hidden: v }).eq('id', id), v ? 'Yorum gizlendi.' : 'Yorum yeniden görünür.'); },
+    delc: function (id) { if (!confirm('Yorum (ve yanıtları) silinsin mi?')) return; return run(sb.from('comments').delete().eq('id', id), 'Yorum silindi.'); },
+    clr: function (id) { return run(sb.from('comment_reports').delete().eq('comment_id', id), 'Şikâyetler temizlendi.'); },
+    ban: function (uid, v) { if (uid === me) return msg('Kendini engelleyemezsin.'); return run(sb.from('profiles').update({ banned: v }).eq('id', uid), v ? 'Üye engellendi.' : 'Engel kaldırıldı.'); },
+    status: function (id, v) { return run(sb.from('bug_reports').update({ status: v }).eq('id', id), 'Durum güncellendi.'); },
+    note: function (id, v) { return run(sb.from('bug_reports').update({ admin_note: v || null }).eq('id', id), 'Not kaydedildi.'); },
+    delb: function (id) { if (!confirm('Bildirim silinsin mi?')) return; return run(sb.from('bug_reports').delete().eq('id', id), 'Bildirim silindi.'); }
+  };
+  window.ADM = acts;
+  function b(label, call, cls) { return '<button class="btn small ' + (cls || 'ghost') + '" type="button" onclick="' + call + '">' + label + '</button>'; }
+
+  async function draw() {
+    var v = el('view'), html = '';
+    if (tab === 'reports') {
+      var r = await sb.rpc('admin_reported_comments');
+      if (r.error) return msg(S.tr(r.error));
+      el('c-reports').textContent = r.data.length || '';
+      if (!r.data.length) html = '<p class="note">Şikâyet edilen yorum yok.</p>';
+      else html = '<table class="adm"><tr><th>Yorum</th><th>Şikâyet</th><th>Durum</th><th>İşlem</th></tr>' + r.data.map(function (c) {
+        return '<tr><td><b>' + esc(c.username) + '</b> · ' + esc(matchName(c.match_key)) + ' · ' + esc(when(c.created_at)) + '<br>' + esc(c.body) + '</td>' +
+          '<td><b>' + c.report_count + '</b><br>' + (c.reasons || []).map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join(' ') + '</td>' +
+          '<td>' + (c.hidden ? '<span class="pill red">Gizli</span>' : '<span class="pill green">Görünür</span>') + (c.banned ? ' <span class="pill red">Üye engelli</span>' : '') + '</td>' +
+          '<td class="adm-actions">' + b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') +
+          b('Şikâyetleri temizle', 'ADM.clr(' + c.id + ')') + b(c.banned ? 'Engeli kaldır' : 'Üyeyi engelle', "ADM.ban('" + c.user_id + "'," + !c.banned + ')') + '</td></tr>';
+      }).join('') + '</table>';
+    } else if (tab === 'bugs') {
+      var r2 = await sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(300);
+      if (r2.error) return msg(S.tr(r2.error));
+      el('c-bugs').textContent = r2.data.filter(function (x) { return x.status === 'yeni'; }).length || '';
+      if (!r2.data.length) html = '<p class="note">Hata bildirimi yok.</p>';
+      else html = '<table class="adm"><tr><th>Bildirim</th><th>Gönderen</th><th>Durum / not</th><th></th></tr>' + r2.data.map(function (x) {
+        var opts = ['yeni', 'inceleniyor', 'çözüldü', 'kapandı'].map(function (s) { return '<option' + (s === x.status ? ' selected' : '') + '>' + s + '</option>'; }).join('');
+        return '<tr><td style="min-width:240px">' + esc(when(x.created_at)) + '<br>' + esc(x.body).replace(/\n/g, '<br>') + '</td>' +
+          '<td>' + esc(x.contact || '—') + '<br><span class="note">' + esc(x.source) + (x.app_version ? ' · v' + esc(x.app_version) : '') + '<br>' + esc(x.device || '') + '</span></td>' +
+          '<td class="form" style="min-width:180px"><select onchange="ADM.status(' + x.id + ',this.value)">' + opts + '</select>' +
+          '<textarea placeholder="Not" onchange="ADM.note(' + x.id + ',this.value)" style="min-height:60px">' + esc(x.admin_note || '') + '</textarea></td>' +
+          '<td>' + b('Sil', 'ADM.delb(' + x.id + ')', 'danger') + '</td></tr>';
+      }).join('') + '</table>';
+    } else if (tab === 'members') {
+      var r3 = await sb.rpc('admin_members');
+      if (r3.error) return msg(S.tr(r3.error));
+      el('c-members').textContent = r3.data.length || '';
+      html = '<table class="adm"><tr><th>Kullanıcı</th><th>E-posta</th><th>Kayıt</th><th>Yorum</th><th>Durum</th><th></th></tr>' + r3.data.map(function (m) {
+        return '<tr><td><b>' + esc(m.username) + '</b>' + (m.is_admin ? ' <span class="pill green">yönetici</span>' : '') + '</td><td>' + esc(m.email) + '</td>' +
+          '<td>' + esc(when(m.created_at)) + '<br>' + (m.confirmed ? '<span class="pill green">onaylı</span>' : '<span class="pill">onaysız</span>') + '</td>' +
+          '<td>' + m.comment_count + '</td><td>' + (m.banned ? '<span class="pill red">Engelli</span>' : '—') + '</td>' +
+          '<td>' + (m.is_admin ? '' : b(m.banned ? 'Engeli kaldır' : 'Engelle', "ADM.ban('" + m.id + "'," + !m.banned + ')', m.banned ? 'ghost' : 'danger')) + '</td></tr>';
+      }).join('') + '</table>';
+    } else {
+      var r4 = await sb.from('comments').select('id,user_id,username,body,match_key,hidden,created_at,parent_id').order('created_at', { ascending: false }).limit(150);
+      if (r4.error) return msg(S.tr(r4.error));
+      if (!r4.data.length) html = '<p class="note">Henüz yorum yok.</p>';
+      else html = '<table class="adm"><tr><th>Yorum</th><th>Maç</th><th>Durum</th><th></th></tr>' + r4.data.map(function (c) {
+        return '<tr><td><b>' + esc(c.username) + '</b> · ' + esc(when(c.created_at)) + (c.parent_id ? ' · <span class="note">yanıt</span>' : '') + '<br>' + esc(c.body) + '</td>' +
+          '<td>' + esc(matchName(c.match_key)) + '</td><td>' + (c.hidden ? '<span class="pill red">Gizli</span>' : '<span class="pill green">Görünür</span>') + '</td>' +
+          '<td class="adm-actions">' + b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') + '</td></tr>';
+      }).join('') + '</table>';
+    }
+    v.innerHTML = html;
+  }
+
+  document.querySelectorAll('.tabs button').forEach(function (bt) {
+    bt.onclick = function () { tab = bt.getAttribute('data-t'); document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === bt); }); draw(); };
+  });
+  el('f-login').onsubmit = async function (e) {
+    e.preventDefault();
+    var r = await sb.auth.signInWithPassword({ email: el('l-email').value.trim().toLowerCase(), password: el('l-pw').value });
+    if (r.error) return msg(S.tr(r.error));
+    start();
+  };
+  async function start() {
+    var s = (await sb.auth.getSession()).data.session;
+    show('loading', false);
+    if (!s) { show('f-login', true); return; }
+    show('f-login', false);
+    me = s.user.id;
+    var a = await sb.rpc('is_admin');
+    if (a.data !== true) { show('denied', true); return; }
+    show('panel', true);
+    // sekme sayaçları
+    sb.rpc('admin_reported_comments').then(function (r) { if (r.data) el('c-reports').textContent = r.data.length || ''; });
+    sb.from('bug_reports').select('id', { count: 'exact', head: true }).eq('status', 'yeni').then(function (r) { el('c-bugs').textContent = r.count || ''; });
+    draw();
+  }
+  start();
+})();
+</script>
+</body>
+</html>

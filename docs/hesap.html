@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hesabım — Santra Live</title>
+<meta name="description" content="Santra Live hesabına giriş yap, üye ol ya da hesabını yönet.">
+<meta name="theme-color" content="#13804A">
+<meta property="og:title" content="Hesabım — Santra Live">
+<meta property="og:description" content="Santra Live hesabına giriş yap, üye ol ya da hesabını yönet.">
+<meta property="og:image" content="https://santralive.com/assets/logo.svg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+    <input type="checkbox" id="menu" aria-hidden="true">
+    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+    <nav class="nav"><a href="index.html">Ana sayfa</a><a href="bulten.html">Bülten</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="iletisim.html">İletişim</a><a href="hesap.html" class=on>Hesabım</a><a class="cta" href="indir.html">İndir</a></nav>
+  </div>
+</header>
+
+<div class="page-head"><div class="wrap"><h1>Hesabım</h1><p>Uygulamadaki hesabınla aynı. Burada giriş yapabilir, üye olabilir, şifreni değiştirebilir ya da hesabını silebilirsin.</p></div></div>
+<div class="prose">
+  <p id="loading" class="muted">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+
+  <div id="guest" class="hidden">
+    <div class="tabs"><button id="t-login" class="on" type="button">Giriş yap</button><button id="t-signup" type="button">Kayıt ol</button></div>
+    <form id="f-login" class="form">
+      <label>E-posta<input id="l-email" type="email" autocomplete="email" required></label>
+      <label>Şifre<input id="l-pw" type="password" autocomplete="current-password" required></label>
+      <div class="row"><button class="btn green" type="submit">Giriş yap</button>
+        <a href="#" id="forgot">Şifremi unuttum</a><a href="#" id="resend" class="hidden">Onay e-postasını tekrar gönder</a></div>
+    </form>
+    <form id="f-signup" class="form hidden">
+      <label>Kullanıcı adı <span class="note">(3-20 karakter: harf, rakam, nokta, alt çizgi — yorumlarda görünür)</span><input id="s-user" maxlength="20" autocomplete="username" required></label>
+      <label>E-posta <span class="note">(onay bağlantısı gönderilir, başka üyelere gösterilmez)</span><input id="s-email" type="email" autocomplete="email" required></label>
+      <label>Şifre <span class="note">(en az 6 karakter)</span><input id="s-pw" type="password" autocomplete="new-password" required minlength="6"></label>
+      <label>Şifre (tekrar)<input id="s-pw2" type="password" autocomplete="new-password" required minlength="6"></label>
+      <div id="age" class="ask hidden"><b>18 yaşından büyük müsün?</b>
+        <div class="row" style="margin-top:10px"><button id="age-yes" class="btn green small" type="button">Evet</button><button id="age-no" class="btn ghost small" type="button">Hayır</button></div></div>
+      <div class="row"><button id="s-btn" class="btn green" type="submit">Kayıt ol</button></div>
+      <p class="note">Kayıt olarak <a href="forum-kurallari.html">forum kurallarını</a> ve <a href="gizlilik.html">gizlilik politikasını</a> kabul etmiş olursun.</p>
+    </form>
+  </div>
+
+  <div id="member" class="hidden">
+    <div class="card" style="margin-bottom:18px"><h3 id="m-user"></h3><p id="m-email"></p>
+      <p id="m-admin" class="hidden" style="margin-top:10px"><a class="btn green small" href="admin.html">Yönetim paneli</a></p></div>
+    <h2>Şifremi değiştir</h2>
+    <form id="f-pw" class="form">
+      <label>Mevcut şifre<input id="p-cur" type="password" autocomplete="current-password" required></label>
+      <label>Yeni şifre<input id="p-new" type="password" autocomplete="new-password" required minlength="6"></label>
+      <label>Yeni şifre (tekrar)<input id="p-new2" type="password" autocomplete="new-password" required minlength="6"></label>
+      <div class="row"><button class="btn green" type="submit">Kaydet</button></div>
+    </form>
+    <h2>Oturum</h2>
+    <p><button id="logout" class="btn ghost" type="button">Çıkış yap</button></p>
+    <h2>Hesabımı sil</h2>
+    <p class="muted">Hesabın, bütün yorumların, beğenilerin ve şikâyetlerin kalıcı olarak silinir. Bu işlem geri alınamaz.</p>
+    <form id="f-del" class="form">
+      <label>Onaylamak için şifren<input id="d-pw" type="password" autocomplete="current-password" required></label>
+      <div class="row"><button class="btn danger" type="submit">Hesabımı kalıcı olarak sil</button></div>
+    </form>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
+    </div>
+    <nav>
+      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="bulten.html">Bülten</a><a href="hesap.html">Hesabım</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+    </nav>
+  </div>
+</footer>
+<script src="assets/supabase.min.js"></script><script src="assets/sb.js"></script>
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show;
+  var REDIRECT = 'https://santralive.com/onay.html';
+  function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function clear() { el('msg').className = 'msg hidden'; }
+  function busy(form, on) { form.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
+  function tab(signup) {
+    el('t-login').classList.toggle('on', !signup); el('t-signup').classList.toggle('on', signup);
+    show('f-login', !signup); show('f-signup', signup); clear();
+  }
+  el('t-login').onclick = function () { tab(false); };
+  el('t-signup').onclick = function () { tab(true); };
+
+  async function render() {
+    var r = await sb.auth.getSession();
+    var s = r.data.session;
+    show('loading', false);
+    show('guest', !s); show('member', !!s);
+    if (!s) return;
+    var u = s.user;
+    el('m-user').textContent = (u.user_metadata && u.user_metadata.username) || u.email.split('@')[0];
+    el('m-email').textContent = u.email;
+    var a = await sb.rpc('is_admin');
+    show('m-admin', a.data === true);
+  }
+
+  el('f-login').onsubmit = async function (e) {
+    e.preventDefault(); clear(); busy(this, true);
+    var email = el('l-email').value.trim().toLowerCase();
+    var r = await sb.auth.signInWithPassword({ email: email, password: el('l-pw').value });
+    busy(this, false);
+    if (r.error) { msg(S.tr(r.error)); show('resend', /not confirmed/i.test(r.error.message || '') || r.error.code === 'email_not_confirmed'); return; }
+    el('l-pw').value = ''; render();
+  };
+  el('forgot').onclick = async function (e) {
+    e.preventDefault();
+    var email = el('l-email').value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { msg('Şifreni sıfırlamak için önce e-posta adresini yaz.'); return; }
+    var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: REDIRECT });
+    if (r.error) msg(S.tr(r.error)); else msg('Şifre sıfırlama bağlantısı ' + email + ' adresine gönderildi (hesap varsa).', true);
+  };
+  el('resend').onclick = async function (e) {
+    e.preventDefault();
+    var email = el('l-email').value.trim().toLowerCase();
+    var r = await sb.auth.resend({ type: 'signup', email: email, options: { emailRedirectTo: REDIRECT } });
+    if (r.error) msg(S.tr(r.error)); else msg('Onay e-postası ' + email + ' adresine yeniden gönderildi.', true);
+  };
+
+  el('f-signup').onsubmit = function (e) {
+    e.preventDefault(); clear();
+    var u = el('s-user').value.trim();
+    if (!/^[A-Za-z0-9_.]{3,20}$/.test(u)) return msg('Kullanıcı adı 3-20 karakter olmalı; yalnızca harf (Türkçe karakter hariç), rakam, nokta ve alt çizgi.');
+    if (el('s-pw').value.length < 6) return msg('Şifre en az 6 karakter olmalı.');
+    if (el('s-pw').value !== el('s-pw2').value) return msg('Şifreler aynı değil.');
+    show('age', true); show('s-btn', false);
+  };
+  el('age-no').onclick = function () { show('age', false); show('s-btn', true); msg('Üye olmak için 18 yaşından büyük olmalısın.'); };
+  el('age-yes').onclick = async function () {
+    var f = el('f-signup'); busy(f, true);
+    var u = el('s-user').value.trim(), email = el('s-email').value.trim().toLowerCase();
+    var free = await sb.rpc('username_available', { u: u });
+    if (free.data === false) { busy(f, false); show('age', false); show('s-btn', true); return msg('Bu kullanıcı adı alınmış.'); }
+    var r = await sb.auth.signUp({ email: email, password: el('s-pw').value,
+      options: { data: { username: u, adult: true }, emailRedirectTo: REDIRECT } });
+    busy(f, false); show('age', false); show('s-btn', true);
+    if (r.error) return msg(S.tr(r.error));
+    if (r.data.session) { render(); return msg('Hoş geldin ' + u + '!', true); }
+    f.reset(); tab(false); el('l-email').value = email;
+    msg('Onay bağlantısı ' + email + ' adresine gönderildi. E-postadaki bağlantıya dokunduktan sonra giriş yapabilirsin. Gelmezse spam klasörüne bak.', true);
+  };
+
+  el('f-pw').onsubmit = async function (e) {
+    e.preventDefault(); clear();
+    var n1 = el('p-new').value, n2 = el('p-new2').value, cur = el('p-cur').value;
+    if (n1.length < 6) return msg('Yeni şifre en az 6 karakter olmalı.');
+    if (n1 !== n2) return msg('Yeni şifreler aynı değil.');
+    busy(this, true);
+    var s = (await sb.auth.getSession()).data.session;
+    var v = await sb.auth.signInWithPassword({ email: s.user.email, password: cur });
+    if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Mevcut şifre yanlış.' : S.tr(v.error)); }
+    var r = await sb.auth.updateUser({ password: n1 });
+    busy(this, false);
+    if (r.error) return msg(S.tr(r.error));
+    this.reset(); msg('Şifren değiştirildi.', true);
+  };
+  el('logout').onclick = async function () { await sb.auth.signOut(); clear(); render(); };
+  el('f-del').onsubmit = async function (e) {
+    e.preventDefault(); clear();
+    if (!confirm('Hesabın ve bütün verilerin kalıcı olarak silinecek. Emin misin?')) return;
+    busy(this, true);
+    var s = (await sb.auth.getSession()).data.session;
+    var v = await sb.auth.signInWithPassword({ email: s.user.email, password: el('d-pw').value });
+    if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Şifre yanlış.' : S.tr(v.error)); }
+    var r = await sb.rpc('delete_my_account');
+    busy(this, false);
+    if (r.error) return msg(S.tr(r.error));
+    await sb.auth.signOut({ scope: 'local' });
+    this.reset(); render(); msg('Hesabın silindi.', true);
+  };
+  render();
+})();
+</script>
+</body>
+</html>
