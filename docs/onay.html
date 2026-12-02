@@ -65,8 +65,13 @@
     <p>Santra Live uygulamasında e-posta adresin ve yeni şifrenle giriş yapabilirsin.</p>
   </div>
 
+  <div id="del" class="hidden">
+    <p class="ok" id="del-title">Hesap silme onaylanıyor…</p>
+    <p id="del-text"></p>
+  </div>
+
   <div id="none" class="hidden">
-    <p>Bu sayfa Santra Live üyelik onayı ve şifre sıfırlama içindir.</p>
+    <p>Bu sayfa Santra Live üyelik onayı, şifre sıfırlama ve hesap silme onayı içindir.</p>
   </div>
 </div>
 <script>
@@ -93,6 +98,31 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
     return;
   }
   if (!p.access_token || !p.refresh_token) { show('none'); return; }
+
+  // hesap silme onayı (e-postadaki tek kullanımlık giriş bağlantısı): hesap 7 gün sonra silinmek üzere planlanır
+  if (p.type === 'magiclink') {
+    show('del');
+    fetch(SUPABASE_URL + '/rest/v1/rpc/confirm_account_deletion', {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + p.access_token, 'Content-Type': 'application/json' },
+      body: '{}'
+    }).then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        var t = document.getElementById('del-title'), x = document.getElementById('del-text');
+        if (res.ok) {
+          var when = new Date(res.j).toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+          t.textContent = 'Hesap silme onaylandı';
+          x.innerHTML = 'Hesabın <b>' + when + '</b> tarihinde kalıcı olarak silinecek. Vazgeçmek istersen bu tarihe kadar uygulamada ya da ' +
+            '<a href="hesap.html" style="color:#FFD54F">santralive.com/hesap</a> sayfasında giriş yapıp <b>Silmekten vazgeç</b>\'e dokun.';
+        } else {
+          var m = ((res.j && (res.j.message || res.j.msg)) || '').toLowerCase();
+          t.textContent = 'Onaylanamadı';
+          x.textContent = /no_request/.test(m) ? 'Bu bağlantıyla eşleşen güncel bir silme isteği bulunamadı. İstek 1 saat içinde onaylanmalı; gerekirse yeniden iste.'
+            : 'Bir hata oluştu, bağlantının süresi dolmuş olabilir. Hesabım sayfasından yeniden iste.';
+        }
+      }).catch(function () { document.getElementById('del-text').textContent = 'Bağlantı kurulamadı, internetini kontrol et.'; });
+    return;
+  }
 
   // şifre sıfırlama bağlantısı: yeni şifre bu sayfada belirlenir (her cihazda çalışır)
   if (p.type === 'recovery') {
