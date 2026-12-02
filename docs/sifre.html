@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şifremi değiştir — Santra Live</title>
+<meta name="description" content="Santra Live hesabının şifresini değiştir.">
+<meta name="theme-color" content="#13804A">
+<meta property="og:title" content="Şifremi değiştir — Santra Live">
+<meta property="og:description" content="Santra Live hesabının şifresini değiştir.">
+<meta property="og:image" content="https://santralive.com/assets/logo.svg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css?v=88ce8eaf">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="center">
+      <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+      <input type="checkbox" id="menu" aria-hidden="true">
+      <nav class="nav"><a href="index.html">Ana sayfa</a><a href="bulten.html">Bülten</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="iletisim.html">İletişim</a><a class="cta" href="indir.html">İndir</a></nav>
+    </div>
+    <div class="auth"><a id="nav-login" href="hesap.html#giris">Giriş yap</a><a id="nav-signup" class="cta" href="hesap.html#kayit">Kayıt ol</a><a id="nav-admin" class="hidden" href="admin.html">Yönetim</a><a id="nav-acc" class="hidden on" href="hesap.html">Hesabım</a></div>
+    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+  </div>
+</header>
+<script>
+// giriş yapılmışsa "Hesabım", yapılmamışsa "Giriş yap" ve "Kayıt ol" (oturum bilgisi tarayıcıda)
+window.SANTRA_NAV = function () {
+  var on = false;
+  try { var a = JSON.parse(localStorage.getItem('santra-auth') || 'null'); on = !!(a && a.user); } catch (e) {}
+  var adm = false;
+  try { adm = on && localStorage.getItem('santra-admin') === '1'; } catch (e) {}
+  document.getElementById('nav-admin').classList.toggle('hidden', !adm);
+  document.getElementById('nav-acc').classList.toggle('hidden', !on);
+  document.getElementById('nav-login').classList.toggle('hidden', on);
+  document.getElementById('nav-signup').classList.toggle('hidden', on);
+};
+SANTRA_NAV();
+</script>
+
+<div class="page-head"><div class="wrap"><h1>Şifremi değiştir</h1><p>Mevcut şifrenle yeni bir şifre belirle. Şifreni hatırlamıyorsan giriş ekranındaki "Şifremi unuttum"u kullan.</p></div></div>
+<div class="prose">
+  <p><a href="hesap.html">← Hesabım</a></p>
+  <p id="loading" class="muted">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+  <p id="need" class="hidden">Bu sayfa için önce <a href="hesap.html#giris">giriş yap</a>.</p>
+  <form id="f-pw" class="form hidden">
+    <label>Mevcut şifre<input id="p-cur" type="password" autocomplete="current-password" required></label>
+    <label>Yeni şifre <span class="note">(en az 6 karakter)</span><input id="p-new" type="password" autocomplete="new-password" required minlength="6"></label>
+    <label>Yeni şifre (tekrar)<input id="p-new2" type="password" autocomplete="new-password" required minlength="6"></label>
+    <div class="row"><button class="btn green" type="submit">Kaydet</button></div>
+  </form>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
+    </div>
+    <nav>
+      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="bulten.html">Bülten</a><a href="hesap.html">Hesap</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+    </nav>
+  </div>
+</footer>
+<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets/sb.js?v=955d55e9"></script>
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show;
+
+  function fmt(t) { return new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }); }
+  function countdown(id, endIso) {
+    clearInterval(window._cd); var box = el(id); if (!box) return; box.textContent = '';
+    if (!endIso) return;
+    var end = new Date(endIso).getTime();
+    var tick = function () {
+      var ms = Math.max(0, end - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sn = Math.floor(ms / 1e3) % 60;
+      box.textContent = 'Kalan süre: ' + d + ' gün ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sn).padStart(2, '0');
+    };
+    tick(); window._cd = setInterval(tick, 1000);
+  }
+  // yönetici bilgisi üst menüdeki Yönetim düğmesi için tarayıcıda saklanır
+  async function syncAdmin() {
+    var a = await sb.rpc('is_admin');
+    try { localStorage.setItem('santra-admin', a.data === true ? '1' : '0'); } catch (e) {}
+    if (window.SANTRA_NAV) SANTRA_NAV();
+    return a.data === true;
+  }
+  function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function clear() { el('msg').className = 'msg hidden'; }
+  function busy(form, on) { form.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
+
+  sb.auth.getSession().then(function (r) { var s = r.data.session; show('loading', false); show('need', !s); show('f-pw', !!s); });
+  el('f-pw').onsubmit = async function (e) {
+    e.preventDefault(); clear();
+    var n1 = el('p-new').value, n2 = el('p-new2').value, cur = el('p-cur').value;
+    if (n1.length < 6) return msg('Yeni şifre en az 6 karakter olmalı.');
+    if (n1 !== n2) return msg('Yeni şifreler aynı değil.');
+    if (n1 === cur) return msg('Yeni şifre eskisiyle aynı olamaz.');
+    busy(this, true);
+    var s = (await sb.auth.getSession()).data.session;
+    var v = await sb.auth.signInWithPassword({ email: s.user.email, password: cur });
+    if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Mevcut şifre yanlış.' : S.tr(v.error)); }
+    var r = await sb.auth.updateUser({ password: n1 });
+    busy(this, false);
+    if (r.error) return msg(S.tr(r.error));
+    this.reset(); msg('Şifren değiştirildi.', true);
+  };
+})();
+</script>
+</body>
+</html>

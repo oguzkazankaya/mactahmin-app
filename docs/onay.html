@@ -39,7 +39,8 @@
   <div id="ok" class="hidden">
     <p class="ok">✓ E-postan onaylandı</p>
     <p id="ok-android" class="hidden">Uygulamaya dönmek için aşağıdaki düğmeye dokun; girişin kendiliğinden yapılır.</p>
-    <p id="ok-other" class="hidden">Artık Santra Live uygulamasında e-posta adresin ve şifrenle giriş yapabilirsin.</p>
+    <p id="ok-other" class="hidden">Artık Santra Live uygulamasında ya da sitede e-posta adresin ve şifrenle giriş yapabilirsin.</p>
+    <a id="ok-login" class="btn hidden" href="hesap.html#giris">Giriş yap</a>
     <a id="open" class="btn hidden" href="#">Uygulamada aç</a>
     <p id="later" class="small hidden">Uygulama açılmazsa Santra Live'ı kendin aç ve e-posta adresin ile şifrenle giriş yap.</p>
   </div>
@@ -73,6 +74,7 @@
   <div id="none" class="hidden">
     <p>Bu sayfa Santra Live üyelik onayı, şifre sıfırlama ve hesap silme onayı içindir.</p>
   </div>
+  <div id="home-link" style="margin-top:22px"><a href="index.html" style="color:#fff;font-weight:700;text-decoration:none;border:1.5px solid rgba(255,255,255,.7);border-radius:28px;padding:12px 22px;display:inline-block">Ana sayfaya git</a></div>
 </div>
 <script>
 // herkese açık anahtar (uygulamadakiyle aynı); yetkiyi veritabanı kuralları verir
@@ -177,7 +179,7 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
 
   show('ok');
   var android = /Android/i.test(navigator.userAgent);
-  if (!android) { show('ok-other'); return; }
+  if (!android) { show('ok-other'); show('ok-login'); return; }
 
   // uygulama bağlantısı: oturum bilgileri yalnızca telefondaki uygulamaya aktarılır
   var q = ['access_token', 'refresh_token', 'expires_at', 'expires_in']

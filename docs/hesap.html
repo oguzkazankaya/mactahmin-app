@@ -20,7 +20,7 @@
       <input type="checkbox" id="menu" aria-hidden="true">
       <nav class="nav"><a href="index.html">Ana sayfa</a><a href="bulten.html">Bülten</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="iletisim.html">İletişim</a><a class="cta" href="indir.html">İndir</a></nav>
     </div>
-    <div class="auth"><a id="nav-login" href="hesap.html#giris">Giriş yap</a><a id="nav-signup" class="cta" href="hesap.html#kayit">Kayıt ol</a><a id="nav-acc" class="hidden on" href="hesap.html">Hesabım</a></div>
+    <div class="auth"><a id="nav-login" href="hesap.html#giris">Giriş yap</a><a id="nav-signup" class="cta" href="hesap.html#kayit">Kayıt ol</a><a id="nav-admin" class="hidden" href="admin.html">Yönetim</a><a id="nav-acc" class="hidden on" href="hesap.html">Hesabım</a></div>
     <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
   </div>
 </header>
@@ -29,6 +29,9 @@
 window.SANTRA_NAV = function () {
   var on = false;
   try { var a = JSON.parse(localStorage.getItem('santra-auth') || 'null'); on = !!(a && a.user); } catch (e) {}
+  var adm = false;
+  try { adm = on && localStorage.getItem('santra-admin') === '1'; } catch (e) {}
+  document.getElementById('nav-admin').classList.toggle('hidden', !adm);
   document.getElementById('nav-acc').classList.toggle('hidden', !on);
   document.getElementById('nav-login').classList.toggle('hidden', on);
   document.getElementById('nav-signup').classList.toggle('hidden', on);
@@ -36,7 +39,7 @@ window.SANTRA_NAV = function () {
 SANTRA_NAV();
 </script>
 
-<div class="page-head"><div class="wrap"><h1>Hesabım</h1><p>Uygulamadaki hesabınla aynı. Burada giriş yapabilir, üye olabilir, şifreni değiştirebilir ya da hesabını silebilirsin.</p></div></div>
+<div class="page-head"><div class="wrap"><h1>Hesabım</h1><p>Uygulamadaki hesabınla aynı. Buradan giriş yapabilir, üye olabilir ve hesabını yönetebilirsin.</p></div></div>
 <div class="prose">
   <p id="loading" class="muted">Yükleniyor…</p>
   <div id="msg" class="msg hidden"></div>
@@ -62,29 +65,17 @@ SANTRA_NAV();
   </div>
 
   <div id="member" class="hidden">
-    <div class="card" style="margin-bottom:18px"><h3 id="m-user"></h3><p id="m-email"></p>
-      <p id="m-admin" class="hidden" style="margin-top:10px"><a class="btn green small" href="admin.html">Yönetim paneli</a></p></div>
+    <div class="card" style="margin-bottom:18px"><h3 id="m-user"></h3><p id="m-email"></p></div>
     <div id="m-ban" class="msg err hidden" style="margin-bottom:14px"></div>
     <div id="m-del" class="msg err hidden" style="margin-bottom:14px"><span id="m-del-text"></span>
-      <div id="m-del-count" style="font-size:26px;font-weight:800;margin-top:8px;font-variant-numeric:tabular-nums"></div>
-      <div style="margin-top:10px"><button id="cancel-del" class="btn small primary" type="button" style="background:#fff;color:#0B4D2C">Silmekten vazgeç</button></div></div>
-    <h2>Şifremi değiştir</h2>
-    <form id="f-pw" class="form">
-      <label>Mevcut şifre<input id="p-cur" type="password" autocomplete="current-password" required></label>
-      <label>Yeni şifre<input id="p-new" type="password" autocomplete="new-password" required minlength="6"></label>
-      <label>Yeni şifre (tekrar)<input id="p-new2" type="password" autocomplete="new-password" required minlength="6"></label>
-      <div class="row"><button class="btn green" type="submit">Kaydet</button></div>
-    </form>
-    <h2>Oturum</h2>
-    <p><button id="logout" class="btn ghost" type="button">Çıkış yap</button></p>
-    <div id="del-box">
-    <h2>Hesabımı sil</h2>
-    <p class="muted">E-postana bir onay bağlantısı gönderilir. Bağlantıya dokunduğunda hesabın <b>7 gün sonra</b>, bütün yorumların, beğenilerin ve şikâyetlerinle birlikte kalıcı olarak silinir. Bu 7 gün içinde istediğin zaman vazgeçebilirsin.</p>
-    <form id="f-del" class="form">
-      <label>Onaylamak için şifren<input id="d-pw" type="password" autocomplete="current-password" required></label>
-      <div class="row"><button class="btn danger" type="submit">Onay e-postası gönder</button></div>
-    </form>
+      <div id="m-del-count" style="font-size:22px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums"></div>
+      <div style="margin-top:8px"><a href="hesap-sil.html" style="color:inherit;font-weight:700">Ayrıntılar ve vazgeçme →</a></div></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+      <a class="card" href="sifre.html" style="text-decoration:none;color:inherit"><div class="ic">🔑</div><h3>Şifremi değiştir</h3><p>Mevcut şifrenle yeni bir şifre belirle.</p></a>
+      <a class="card" href="hesap-sil.html" style="text-decoration:none;color:inherit"><div class="ic">🗑️</div><h3>Hesabımı sil</h3><p>E-posta onayıyla, 7 gün bekleme süreli silme.</p></a>
+      <a class="card" href="iletisim.html#hata" style="text-decoration:none;color:inherit"><div class="ic">🐞</div><h3>Hata bildir</h3><p>Bir sorun gördüysen bize yaz.</p></a>
     </div>
+    <p style="margin-top:22px"><button id="logout" class="btn ghost" type="button">Çıkış yap</button></p>
   </div>
 </div>
 
@@ -105,9 +96,29 @@ SANTRA_NAV();
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show;
   var REDIRECT = 'https://santralive.com/onay.html';
+
+  function fmt(t) { return new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }); }
+  function countdown(id, endIso) {
+    clearInterval(window._cd); var box = el(id); if (!box) return; box.textContent = '';
+    if (!endIso) return;
+    var end = new Date(endIso).getTime();
+    var tick = function () {
+      var ms = Math.max(0, end - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sn = Math.floor(ms / 1e3) % 60;
+      box.textContent = 'Kalan süre: ' + d + ' gün ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sn).padStart(2, '0');
+    };
+    tick(); window._cd = setInterval(tick, 1000);
+  }
+  // yönetici bilgisi üst menüdeki Yönetim düğmesi için tarayıcıda saklanır
+  async function syncAdmin() {
+    var a = await sb.rpc('is_admin');
+    try { localStorage.setItem('santra-admin', a.data === true ? '1' : '0'); } catch (e) {}
+    if (window.SANTRA_NAV) SANTRA_NAV();
+    return a.data === true;
+  }
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function clear() { el('msg').className = 'msg hidden'; }
   function busy(form, on) { form.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
+
   function tab(signup) {
     el('t-login').classList.toggle('on', !signup); el('t-signup').classList.toggle('on', signup);
     show('f-login', !signup); show('f-signup', signup); clear();
@@ -116,43 +127,25 @@ SANTRA_NAV();
   el('t-signup').onclick = function () { tab(true); };
   if (location.hash === '#kayit') tab(true);
   window.addEventListener('hashchange', function () { if (location.hash === '#kayit') tab(true); if (location.hash === '#giris') tab(false); });
-  function fmt(t) { return new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }); }
 
   async function render() {
-    var r = await sb.auth.getSession();
-    var s = r.data.session;
+    var s = (await sb.auth.getSession()).data.session;
     show('loading', false);
     show('guest', !s); show('member', !!s);
-    if (window.SANTRA_NAV) SANTRA_NAV();
-    if (!s) return;
+    if (!s) { try { localStorage.removeItem('santra-admin'); } catch (e) {} if (window.SANTRA_NAV) SANTRA_NAV(); return; }
     var u = s.user;
     el('m-user').textContent = (u.user_metadata && u.user_metadata.username) || u.email.split('@')[0];
     el('m-email').textContent = u.email;
-    var a = await sb.rpc('is_admin');
-    show('m-admin', a.data === true);
+    syncAdmin();
     var st = await sb.rpc('my_account_status');
     var x = st.data && st.data[0];
     var ban = x && x.banned_until, del = x && (x.delete_scheduled_for || x.delete_requested_at);
-    if (ban) { el('m-ban').textContent = (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmt(ban) + ' tarihine kadar engellendi.') + (x.ban_reason ? ' Sebep: ' + x.ban_reason : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.'; }
+    if (ban) el('m-ban').textContent = (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmt(ban) + ' tarihine kadar engellendi.') + (x.ban_reason ? ' Sebep: ' + x.ban_reason : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.';
     show('m-ban', !!ban);
-    if (del) el('m-del-text').textContent = x.delete_scheduled_for ? 'Hesabın ' + fmt(x.delete_scheduled_for) + ' tarihinde kalıcı olarak silinecek.' : 'Hesap silme isteğin e-posta onayı bekliyor. E-postadaki bağlantıya dokunmazsan hesabın silinmez.';
-    show('m-del', !!del); show('del-box', !del);
-    // silinmeye kalan süre (saniye saniye)
-    clearInterval(window._cd); el('m-del-count').textContent = '';
-    if (x && x.delete_scheduled_for) {
-      var end = new Date(x.delete_scheduled_for).getTime();
-      var tick = function () {
-        var ms = Math.max(0, end - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sn = Math.floor(ms / 1e3) % 60;
-        el('m-del-count').textContent = 'Kalan süre: ' + d + ' gün ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sn).padStart(2, '0');
-      };
-      tick(); window._cd = setInterval(tick, 1000);
-    }
+    if (del) el('m-del-text').textContent = x.delete_scheduled_for ? 'Hesabın ' + fmt(x.delete_scheduled_for) + ' tarihinde kalıcı olarak silinecek.' : 'Hesap silme isteğin e-posta onayı bekliyor.';
+    show('m-del', !!del);
+    countdown('m-del-count', x && x.delete_scheduled_for);
   }
-  el('cancel-del').onclick = async function () {
-    var r = await sb.rpc('cancel_account_deletion');
-    if (r.error) return msg(S.tr(r.error));
-    msg('Hesap silme işlemi iptal edildi.', true); render();
-  };
 
   el('f-login').onsubmit = async function (e) {
     e.preventDefault(); clear(); busy(this, true);
@@ -198,36 +191,7 @@ SANTRA_NAV();
     f.reset(); tab(false); el('l-email').value = email;
     msg('Onay bağlantısı ' + email + ' adresine gönderildi. E-postadaki bağlantıya dokunduktan sonra giriş yapabilirsin. Gelmezse spam klasörüne bak.', true);
   };
-
-  el('f-pw').onsubmit = async function (e) {
-    e.preventDefault(); clear();
-    var n1 = el('p-new').value, n2 = el('p-new2').value, cur = el('p-cur').value;
-    if (n1.length < 6) return msg('Yeni şifre en az 6 karakter olmalı.');
-    if (n1 !== n2) return msg('Yeni şifreler aynı değil.');
-    busy(this, true);
-    var s = (await sb.auth.getSession()).data.session;
-    var v = await sb.auth.signInWithPassword({ email: s.user.email, password: cur });
-    if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Mevcut şifre yanlış.' : S.tr(v.error)); }
-    var r = await sb.auth.updateUser({ password: n1 });
-    busy(this, false);
-    if (r.error) return msg(S.tr(r.error));
-    this.reset(); msg('Şifren değiştirildi.', true);
-  };
   el('logout').onclick = async function () { await sb.auth.signOut(); clear(); render(); };
-  el('f-del').onsubmit = async function (e) {
-    e.preventDefault(); clear();
-    busy(this, true);
-    var s = (await sb.auth.getSession()).data.session;
-    var v = await sb.auth.signInWithPassword({ email: s.user.email, password: el('d-pw').value });
-    if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Şifre yanlış.' : S.tr(v.error)); }
-    var r = await sb.rpc('request_account_deletion');
-    if (r.error) { busy(this, false); return msg(S.tr(r.error)); }
-    var o = await sb.auth.signInWithOtp({ email: s.user.email, options: { shouldCreateUser: false, emailRedirectTo: REDIRECT } });
-    busy(this, false);
-    if (o.error) return msg(S.tr(o.error));
-    this.reset(); render();
-    msg('Onay bağlantısı ' + s.user.email + ' adresine gönderildi. Bağlantıya dokunduğunda hesabın 7 gün sonra silinmek üzere planlanır.', true);
-  };
   render();
 })();
 </script>
