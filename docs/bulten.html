@@ -10,7 +10,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar, tahminler ve öneriler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=4b97931a">
+<link rel="stylesheet" href="assets/style.css?v=7185494f">
 </head>
 <body>
 <header class="top">
@@ -91,13 +91,13 @@ SANTRA_NAV();
   // ESPN canlı skor (uygulamayla aynı kaynak): maçlar bültendeki ESPN kimliğiyle eşleşir
   var lastLive = 0;
   async function refreshLive() {
-    lastLive = Date.now();
     var comps = {};
     day.matches.forEach(function (m) { if (m.espnId) comps[m.comp] = 1; });
     var res = await Promise.all(Object.keys(comps).map(function (c) {
       return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : { events: [] }; }).catch(function () { return { events: [] }; });
     }));
+    if (res.some(function (j) { return j && j.events && j.events.length; })) lastLive = Date.now();
     res.forEach(function (j) {
       (j.events || []).forEach(function (ev) {
         var c = ev.competitions[0], st = (ev.status || c.status || {}).type || {};
@@ -182,6 +182,7 @@ SANTRA_NAV();
   async function loadDay(quiet) {
     clearTimeout(timer);
     var gen = ++G;
+    lastLive = 0;
     if (!quiet) document.getElementById('list').innerHTML = '<p class="note">Yükleniyor…</p>';
     var d;
     try { d = fallback ? await espnDay() : await getJson(BASE + sel + '.json'); }

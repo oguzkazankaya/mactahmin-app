@@ -10,7 +10,7 @@
 <meta property="og:description" content="Santra Live ile iletişim ve hata bildirimi.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=4b97931a">
+<link rel="stylesheet" href="assets/style.css?v=7185494f">
 </head>
 <body>
 <header class="top">
@@ -101,29 +101,44 @@ SANTRA_NAV();
       w.appendChild(im); w.appendChild(x); box.appendChild(w);
     });
   }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
   el('b-files').onchange = async function () {
-    var files = Array.prototype.slice.call(this.files || []);
-    for (var i = 0; i < files.length && photos.length < 3; i++) {
-      try { photos.push(await shrink(files[i])); } catch (e) {}
+    var files = Array.prototype.slice.call(this.files || []), skipped = 0, failed = 0;
+    for (var i = 0; i < files.length; i++) {
+      if (photos.length >= 3) { skipped++; continue; }
+      try { photos.push(await shrink(files[i])); } catch (e) { failed++; }
     }
     this.value = ''; thumbs();
+    var m = el('msg');
+    if (skipped || failed) { m.textContent = (skipped ? 'En fazla 3 fotoğraf eklenebilir. ' : '') + (failed ? 'Bazı dosyalar açılamadı (desteklenmeyen biçim olabilir).' : ''); m.className = 'msg err'; }
   };
   el('f-bug').onsubmit = async function (e) {
     e.preventDefault();
     var m = el('msg'), body = el('b-body').value.trim(), btn = this.querySelector('button[type=submit]');
     if (body.length < 5) { m.textContent = 'Lütfen sorunu biraz daha ayrıntılı yaz.'; m.className = 'msg err'; return; }
     btn.disabled = true; btn.textContent = 'Gönderiliyor…';
-    var day = new Date().toISOString().slice(0, 10).replace(/-/g, ''), paths = [];
-    for (var i = 0; i < photos.length; i++) {
-      var path = day + '/' + crypto.randomUUID() + '.jpg';
-      var up = await S.client.storage.from('hata-ekleri').upload(path, photos[i], { contentType: 'image/jpeg' });
-      if (up.error) { btn.disabled = false; btn.textContent = 'Gönder'; m.textContent = 'Fotoğraf yüklenemedi: ' + S.tr(up.error); m.className = 'msg err'; return; }
-      paths.push(path);
+    var form = this;
+    try {
+      var day = new Date().toISOString().slice(0, 10).replace(/-/g, ''), paths = [];
+      for (var i = 0; i < photos.length; i++) {
+        var path = day + '/' + uuid() + '.jpg';
+        var up = await S.client.storage.from('hata-ekleri').upload(path, photos[i], { contentType: 'image/jpeg' });
+        if (up.error) { m.textContent = 'Fotoğraf yüklenemedi: ' + S.tr(up.error); m.className = 'msg err'; return; }
+        paths.push(path);
+      }
+      var r = await S.client.from('bug_reports').insert({ body: body, contact: el('b-contact').value.trim() || null, source: 'web', device: navigator.userAgent.slice(0, 120), attachments: paths });
+      if (r.error) { m.textContent = S.tr(r.error); m.className = 'msg err'; return; }
+      form.reset(); photos = []; thumbs(); m.textContent = 'Bildirimin alındı, teşekkürler!'; m.className = 'msg ok';
+    } catch (err) {
+      m.textContent = 'Gönderilemedi, tekrar dene.'; m.className = 'msg err';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Gönder';
     }
-    var r = await S.client.from('bug_reports').insert({ body: body, contact: el('b-contact').value.trim() || null, source: 'web', device: navigator.userAgent.slice(0, 120), attachments: paths });
-    btn.disabled = false; btn.textContent = 'Gönder';
-    if (r.error) { m.textContent = S.tr(r.error); m.className = 'msg err'; return; }
-    this.reset(); photos = []; thumbs(); m.textContent = 'Bildirimin alındı, teşekkürler!'; m.className = 'msg ok';
   };
 
 })();

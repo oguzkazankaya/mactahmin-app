@@ -271,14 +271,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Veri deposu güncellendiyse (site bülteni de o anda yenilenir) veriler sessizce yeniden yüklenir;
      * böylece uygulama ve site aynı veriyle çalışır.
      */
+    private var lastDataCheck = 0L
+    private var lastRemoteTried: String? = null
+
     suspend fun checkDataUpdate(engine: Engine) {
+        // 5 dakikada bir; aynı uzak sürüm için tekrar tekrar yeniden yükleme yapılmaz
+        val now = System.currentTimeMillis()
+        if (now - lastDataCheck < 5 * 60_000) return
+        lastDataCheck = now
         val remote = repo.remoteUpdated() ?: return
-        if (remote != engine.data.updated?.trim()) load(force = true, silent = true)
+        if (remote != engine.data.updated?.trim() && remote != lastRemoteTried) {
+            lastRemoteTried = remote
+            load(force = true, silent = true)
+        }
     }
 
+    /** yükleme sürüyor mu (sessiz yüklemede üst çubuktaki gösterge dönmez) */
+    private var loading = false
+
     fun load(force: Boolean, silent: Boolean = false) {
-        if (refreshing) return
-        refreshing = true
+        if (loading) return
+        loading = true
+        if (!silent) refreshing = true
         viewModelScope.launch {
             try {
                 val data = repo.load(force)
@@ -301,6 +315,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } finally {
                 refreshing = false
+                loading = false
             }
         }
         if (force && !silent) checkUpdate(manual = false)

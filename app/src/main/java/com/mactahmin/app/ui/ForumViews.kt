@@ -800,11 +800,18 @@ fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
         androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(3),
     ) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        // yalnızca kalan yer kadar fotoğraf açılır (bellek)
+        val room = 3 - photos.size
+        val take = uris.take(room.coerceAtLeast(0))
         scope.launch {
             val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                uris.mapNotNull { u -> runCatching { shrinkPhoto(ctx, u) }.getOrNull() }
+                take.mapNotNull { u -> runCatching { shrinkPhoto(ctx, u) }.getOrNull() }
             }
-            if (added.size < uris.size) error = "Bazı fotoğraflar açılamadı"
+            error = when {
+                uris.size > take.size -> "En fazla 3 fotoğraf eklenebilir"
+                added.size < take.size -> "Bazı fotoğraflar açılamadı"
+                else -> null
+            }
             photos = (photos + added).take(3)
         }
     }
@@ -940,8 +947,20 @@ private fun shrinkPhoto(ctx: android.content.Context, uri: android.net.Uri): Pai
         val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
         val raw = ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
             ?: throw java.io.IOException("açılamadı")
+        // Android 8'de fotoğrafın yönü (EXIF) elle uygulanır
+        val rotation = runCatching {
+            ctx.contentResolver.openInputStream(uri)?.use {
+                when (android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                    android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                    android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                    android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                    else -> 0
+                }
+            }
+        }.getOrNull() ?: 0
         val scale = minOf(1f, max.toFloat() / maxOf(raw.width, raw.height))
-        if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(raw, (raw.width * scale).toInt(), (raw.height * scale).toInt(), true) else raw
+        val m = android.graphics.Matrix().apply { postScale(scale, scale); if (rotation != 0) postRotate(rotation.toFloat()) }
+        if (scale < 1f || rotation != 0) android.graphics.Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true) else raw
     }
     val out = java.io.ByteArrayOutputStream()
     bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)

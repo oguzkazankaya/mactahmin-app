@@ -208,8 +208,16 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 @media (max-width: 600px) {
   .card.feat { min-height: 0; }
   .card.feat .feat-bg { left: auto; right: 0; top: 0; width: 60%; height: 100%; opacity: .8; }
-  .card.feat::after { top: 0; height: 100%; background: linear-gradient(90deg, rgba(8,52,29,.97) 38%, rgba(8,52,29,.6) 70%, rgba(8,52,29,.15) 100%); }
-  .card.feat .feat-tx { margin-top: 0; background: none; padding: 20px 20px 22px; max-width: 78%; }
+  .card.feat::after { top: 0; height: 100%; background: linear-gradient(90deg, rgba(8,52,29,.97) 60%, rgba(8,52,29,.55) 85%, rgba(8,52,29,.15) 100%); }
+  .card.feat .feat-tx { margin-top: 0; background: none; padding: 20px 20px 22px; max-width: 66%; }
   .card.feat h3 { min-height: 0; display: block; font-size: 18px; }
   .card.feat p { font-size: 15px; }
+}
+
+@media (max-width: 400px) {
+  .top .wrap { padding: 0 10px; gap: 4px; }
+  .brand { gap: 6px; }
+  .auth { gap: 2px; }
+  .auth a { padding: 6px 6px; font-size: 13px; }
+  .menu-btn label { padding: 6px 6px; }
 }

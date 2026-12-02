@@ -10,7 +10,7 @@
 <meta property="og:description" content="Santra Live yönetim paneli.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=4b97931a">
+<link rel="stylesheet" href="assets/style.css?v=7185494f">
 <meta name="robots" content="noindex, nofollow">
 </head>
 <body>
@@ -115,11 +115,32 @@ SANTRA_NAV();
     delb: async function (id) {
       if (!confirm('Bildirim (ve fotoğrafları) silinsin mi?')) return;
       var r = await sb.from('bug_reports').select('attachments').eq('id', id).single();
-      if (r.data && r.data.attachments && r.data.attachments.length) await sb.storage.from('hata-ekleri').remove(r.data.attachments);
+      if (r.data && r.data.attachments && r.data.attachments.length) {
+        var rm = await sb.storage.from('hata-ekleri').remove(r.data.attachments);
+        if (rm.error) return msg('Fotoğraflar silinemedi, bildirim silinmedi: ' + S.tr(rm.error));
+      }
       return run(sb.from('bug_reports').delete().eq('id', id), 'Bildirim silindi.');
     }
   };
   window.ADM = acts;
+  var swept = false;
+  async function sweepOrphans() {
+    if (swept) return; swept = true;
+    var refs = {}, all = await sb.from('bug_reports').select('attachments').neq('attachments', '{}').limit(5000);
+    if (all.error) return;
+    all.data.forEach(function (x) { (x.attachments || []).forEach(function (p) { refs[p] = 1; }); });
+    var dirs = await sb.storage.from('hata-ekleri').list('', { limit: 1000 });
+    if (dirs.error) return;
+    var cutoff = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+    for (var i = 0; i < dirs.data.length; i++) {
+      var d = dirs.data[i].name;
+      if (!/^[0-9]{8}$/.test(d) || d >= cutoff) continue;
+      var files = await sb.storage.from('hata-ekleri').list(d, { limit: 1000 });
+      if (files.error) continue;
+      var gone = files.data.map(function (f) { return d + '/' + f.name; }).filter(function (p) { return !refs[p]; });
+      if (gone.length) await sb.storage.from('hata-ekleri').remove(gone);
+    }
+  }
   function b(label, call, cls) { return '<button class="btn small ' + (cls || 'ghost') + '" type="button" onclick="' + call + '">' + label + '</button>'; }
 
   async function draw() {
@@ -139,6 +160,8 @@ SANTRA_NAV();
     } else if (tab === 'bugs') {
       var r2 = await sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(300);
       if (r2.error) return msg(S.tr(r2.error));
+      // hiçbir bildirime bağlı olmayan (gönderimi yarıda kalan) 2 günden eski fotoğraflar silinir
+      sweepOrphans();
       // kapatılalı 7 günü geçen bildirimlerin fotoğrafları silinir (yer kaplamasın)
       var old = r2.data.filter(function (x) { return x.closed_at && (x.attachments || []).length && Date.now() - new Date(x.closed_at).getTime() > 7 * 864e5; });
       for (var oi = 0; oi < old.length; oi++) {

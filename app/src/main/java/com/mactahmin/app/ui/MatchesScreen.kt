@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -326,7 +327,10 @@ fun MatchRow(
     // gol efekti: skorun üzerinde "GOL!" iki kez görünüp kaybolur; aynı gol bir daha gösterilmez
     val flash = remember { Animatable(0f) }
     val golAlpha = remember { Animatable(0f) }
-    LaunchedEffect(goal?.at) {
+    // satır ekrana yerleşmeden (ör. listenin önceden hazırlanan kısmı) efekt "görüldü" sayılmasın
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(goal?.at, placed) {
+        if (!placed) return@LaunchedEffect
         val g = goal ?: return@LaunchedEffect
         if (System.currentTimeMillis() - g.at < 60_000 && GoalSeen.first("${a.key}|${g.at}")) {
             repeat(2) {
@@ -345,7 +349,8 @@ fun MatchRow(
     // yeni kart: her kart için satır o kartın renginde yanıp söner
     val cardAnim = remember { Animatable(0f) }
     var cardColor by remember { mutableStateOf(CARD_YELLOW) }
-    LaunchedEffect(cardFlash?.at) {
+    LaunchedEffect(cardFlash?.at, placed) {
+        if (!placed) return@LaunchedEffect
         val cf = cardFlash
         // aynı kart için bir kez (maça girip çıkınca tekrar etmez)
         if (cf != null && System.currentTimeMillis() - cf.at < 60_000 && GoalSeen.first("card|${a.key}|${cf.at}")) {
@@ -365,6 +370,7 @@ fun MatchRow(
             .fillMaxWidth()
             .background(GOAL_GLOW.copy(alpha = 0.35f * flash.value))
             .background(cardColor.copy(alpha = 0.45f * cardAnim.value))
+            .onGloballyPositioned { if (!placed && it.isAttached && it.size.height > 0) placed = true }
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
