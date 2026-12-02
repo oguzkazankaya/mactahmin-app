@@ -98,7 +98,6 @@ fun DetailScreen(
             add("Canlı Puan Durumu")
             add("Form")
             if (a.markets.any { it.odds != null }) add("Oranlar")
-            add("Güçler")
         }
     }
     val pager = rememberPagerState(pageCount = { tabs.size })
@@ -171,7 +170,7 @@ fun DetailScreen(
                         }
                         item(key = "rf") {
                             Text(
-                                "\"oran ~\" bahis sitelerinin olası oranının tahminidir (marj dahil); \"oran\" yazanlar ortalama gerçek orandır.",
+                                "\"oran ~\" bahis sitelerinin olası oranının tahminidir; \"oran\" yazanlar ortalama gerçek orandır. Tahminler istatistikseldir, kesinlik içermez ve bahis tavsiyesi değildir.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -202,40 +201,7 @@ fun DetailScreen(
                     "Oranlar" -> {
                         item { OddsCard(a) }
                     }
-                    "Güçler" -> {
-                        item {
-                            SectionCard("Takım Güçleri") {
-                                Row(Modifier.fillMaxWidth()) {
-                                    Spacer(Modifier.weight(1.4f))
-                                    Text(Names.display(a.home), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(Names.display(a.away), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                val hr = a.homeRating
-                                val ar = a.awayRating
-                                if (hr != null && ar != null) {
-                                    CompareRow("Hücum (100 = lig ort.)", (hr.attack * 100).roundToInt().toString(), (ar.attack * 100).roundToInt().toString())
-                                    CompareRow("Savunma (100 = lig ort.)", (100 / hr.defence).roundToInt().toString(), (100 / ar.defence).roundToInt().toString())
-                                }
-                                if (a.homeRank != null || a.awayRank != null) {
-                                    CompareRow(
-                                        if (a.comp.domestic) "Lig sırası" else "Lig aşaması sırası",
-                                        a.homeRank?.let { "$it." } ?: "-",
-                                        a.awayRank?.let { "$it." } ?: "-",
-                                    )
-                                }
-                                CompareRow(a.eloLabel, a.homeElo.roundToInt().toString(), a.awayElo.roundToInt().toString())
-                            }
-                        }
-                        item {
-                            Text(
-                                "Yöntem: ${a.method}.\nTahminler istatistiksel tahminlerdir, kesinlik içermez ve bahis tavsiyesi değildir.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
+
                 }
             }
         }

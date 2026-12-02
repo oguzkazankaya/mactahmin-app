@@ -63,6 +63,8 @@ object Simulator {
     const val MIN_ODDS = 1.35
     /** Bu olasılığın altındaki durumlar öneri sayılmaz */
     const val MIN_PROB = 0.40
+    /** Gösterilen en fazla öneri sayısı */
+    const val MAX_RECS = 5
 
     private const val PG = 11 // skor dağılımı 0..10 gol
     private const val G = 16 // mevcut skor + kalan: 0..15 gol
@@ -214,7 +216,7 @@ object Simulator {
         }
         return SimResult(
             N,
-            best.values.sortedWith(compareByDescending<Rec> { it.prob }.thenByDescending { it.odds }),
+            best.values.sortedWith(compareByDescending<Rec> { it.prob }.thenByDescending { it.odds }).take(MAX_RECS),
             sumH.toDouble() / N,
             sumA.toDouble() / N,
         )
