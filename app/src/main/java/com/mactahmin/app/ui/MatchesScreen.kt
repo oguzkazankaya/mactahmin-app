@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -480,7 +481,7 @@ fun MatchRow(
                     val on = a.key in favs.keys
                     IconButton(onClick = { toggle(a) }, modifier = Modifier.size(30.dp)) {
                         Icon(
-                            if (on) Icons.Filled.Star else Icons.Outlined.Star,
+                            if (on) Icons.Filled.Star else androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.mactahmin.app.R.drawable.ic_star_border),
                             contentDescription = if (on) "Favorilerden çıkar" else "Favorile",
                             tint = if (on) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.size(19.dp),
@@ -566,7 +567,7 @@ fun MainPickPill(rec: Rec, played: Boolean) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (played) "ÖNERİMİZ" else "EN GÜÇLÜ ÖNERİ",
+                    if (played) "TAHMİNİMİZ" else "EN GÜÇLÜ TAHMİN",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

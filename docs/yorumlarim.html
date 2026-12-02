@@ -112,14 +112,19 @@ SANTRA_NAV();
   async function thread(c, box, btn) {
     if (box.innerHTML) { box.innerHTML = ''; btn.textContent = 'Yerinde gör'; return; }
     btn.disabled = true;
-    var r = await sb.from('comments').select('id,username,body,created_at,parent_id,hidden')
-      .eq('match_key', c.match_key).order('created_at', { ascending: true }).limit(500);
+    var rootId = c.parent_id || c.id;
+    // yalnızca bu konu (ana yorum + yanıtları) ve forumdaki toplam yorum sayısı
+    var res = await Promise.all([
+      sb.from('comments').select('id,username,body,created_at,parent_id,hidden')
+        .eq('match_key', c.match_key).or('id.eq.' + rootId + ',parent_id.eq.' + rootId).order('created_at', { ascending: true }).limit(500),
+      sb.from('comments').select('id', { count: 'exact', head: true }).eq('match_key', c.match_key)
+    ]);
     btn.disabled = false;
+    var r = res[0];
     if (r.error) return msg(S.tr(r.error));
-    var all = r.data || [], rootId = c.parent_id || c.id;
-    var th = all.filter(function (x) { return x.id === rootId || x.parent_id === rootId; });
+    var th = r.data || [], total = res[1].count;
     if (!th.length) th = [c];
-    box.innerHTML = '<div class="thread"><div class="note" style="margin:0 0 4px">Maç forumunda (' + all.length + ' yorum) bu konu:</div>' + th.map(function (x) {
+    box.innerHTML = '<div class="thread"><div class="note" style="margin:0 0 4px">Maç forumunda' + (total != null ? ' (' + total + ' yorum)' : '') + ' bu konu:</div>' + th.map(function (x) {
       return '<div class="c' + (x.parent_id ? ' rep' : '') + (x.id === c.id ? ' me' : '') + '"><b>' + esc(x.username || 'Ben') + '</b><small>' + esc(S.when(x.created_at)) + '</small><p>' + esc(x.body) + '</p></div>';
     }).join('') + '<div class="note" style="margin-top:6px">Forumun tamamı uygulamada maçın Forum sekmesinde.</div></div>';
     btn.textContent = 'Gizle';

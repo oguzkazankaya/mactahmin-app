@@ -35,6 +35,8 @@ data class LiveScore(
     /** ESPN'deki takım adları (anlatımda takım tanımak için) */
     val espnHome: String? = null,
     val espnAway: String? = null,
+    /** Maç uzatmaya (ve penaltılara) gitti: skor 120 dakikanın skorudur */
+    val extraTime: Boolean = false,
 )
 
 /**

@@ -123,19 +123,22 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         if (!ok) appScope.launch { snackbar.showSnackbar("Bildirim izni verilmedi; favori maç bildirimleri gelmeyecek.") }
     }
 
-    val msg = vm.message
-    LaunchedEffect(msg) {
-        if (msg != null) {
-            vm.consumeMessage()
-            snackbar.showSnackbar(msg)
+    // mesaj tüketilince efekt iptal olmasın diye akış olarak dinlenir (yoksa snackbar hemen kaybolur)
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { vm.message }.collect { m ->
+            if (m != null) {
+                vm.consumeMessage()
+                appScope.launch { snackbar.showSnackbar(m) }
+            }
         }
     }
     // e-posta onay bağlantısından dönüş gibi üyelik bildirimleri
-    val notice = com.mactahmin.app.data.Forum.notice
-    LaunchedEffect(notice) {
-        if (notice != null) {
-            com.mactahmin.app.data.Forum.notice = null
-            snackbar.showSnackbar(notice)
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { com.mactahmin.app.data.Forum.notice }.collect { n ->
+            if (n != null) {
+                com.mactahmin.app.data.Forum.notice = null
+                appScope.launch { snackbar.showSnackbar(n) }
+            }
         }
     }
     BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
@@ -308,13 +311,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     val openKey = com.mactahmin.app.data.Push.pendingOpen
                     LaunchedEffect(openKey, engine) {
                         val k = openKey ?: return@LaunchedEffect
-                        com.mactahmin.app.data.Push.pendingOpen = null
-                        val m = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        // anahtar iş bitince temizlenir: önce temizlenirse efekt kendi kendini iptal eder
+                        val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                             engine.calendar.values.asSequence().flatten().firstOrNull { it.key == k }
-                        } ?: return@LaunchedEffect
-                        if (!engine.predictable(m)) return@LaunchedEffect
-                        val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
-                        stack.add(Page.Detail(an))
+                                ?.takeIf { engine.predictable(it) }?.let { engine.analyze(it) }
+                        }
+                        if (an != null) stack.add(Page.Detail(an))
+                        if (com.mactahmin.app.data.Push.pendingOpen == k) com.mactahmin.app.data.Push.pendingOpen = null
                     }
                     // Canlı skorlar: hangi sayfada olursa olsun, uygulama ekrandayken 10 saniyede bir
                     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
@@ -328,6 +331,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 if (today != engine.today) vm.load(force = false)
                                 vm.refreshLive(engine, today)
                                 vm.fixFavoriteEspn(engine)
+                                vm.fixFavoriteKeys(engine)
                                 kotlinx.coroutines.delay(10_000)
                             }
                         }

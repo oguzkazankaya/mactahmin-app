@@ -12,7 +12,8 @@ import java.time.Instant
 /** Bir sürümün yenilikleri. */
 data class ReleaseNote(
     val version: String,
-    val versionCode: Int,
+    /** Sıralama değeri (bkz. [Versions.order]) */
+    val order: Long,
     val date: Instant?,
     val title: String,
     val items: List<String>,
@@ -30,9 +31,11 @@ class ChangelogService(context: Context) {
             ?: cache.takeIf { it.exists() }?.readText()
         val fromGithub = text?.let { parse(it) }.orEmpty()
         // GitHub'da olmayan (ör. internet yokken) eski sürümler için elle yazılmış notlar
-        val known = fromGithub.map { it.versionCode }.toSet()
-        val extra = CURATED.filterKeys { it !in known }.map { (code, n) -> ReleaseNote("1.0.$code", code, null, n.first, n.second) }
-        (fromGithub + extra).sortedByDescending { it.versionCode }
+        val known = fromGithub.map { it.version }.toSet()
+        val extra = CURATED.filterKeys { "1.0.$it" !in known }.map { (code, n) ->
+            ReleaseNote("1.0.$code", Versions.order("1.0.$code") ?: 0L, null, n.first, n.second)
+        }
+        (fromGithub + extra).sortedByDescending { it.order }
     }
 
     private fun download(): String {
@@ -55,11 +58,13 @@ class ChangelogService(context: Context) {
             val o = arr.getJSONObject(i)
             if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue
             val tag = o.optString("tag_name")
-            val code = tag.substringAfterLast('.').toIntOrNull() ?: continue
+            if (tag in HIDDEN) continue
+            val order = Versions.order(tag) ?: continue
             val date = runCatching { Instant.parse(o.optString("published_at")) }.getOrNull()
-            val curated = CURATED[code]
+            // elle yazılmış notlar yalnızca 1.0 serisi (etiketin son sayısı derleme numarası) içindir
+            val curated = if (tag.startsWith("v1.0.")) tag.substringAfterLast('.').toIntOrNull()?.let { CURATED[it] } else null
             val (title, items) = curated ?: split(o.optString("body"))
-            out += ReleaseNote(tag.removePrefix("v"), code, date, title, items)
+            out += ReleaseNote(tag.removePrefix("v"), order, date, title, items)
         }
         return out
     }
@@ -86,6 +91,9 @@ class ChangelogService(context: Context) {
 
     companion object {
         const val API = "https://api.github.com/repos/oguzkazankaya/mactahmin-app/releases?per_page=100"
+
+        /** Yanlışlıkla yeni numarayla yayınlanmış ara derleme (içeriği 1.0 serisinin aynısı) */
+        private val HIDDEN = setOf("v1.1.84")
 
         /** İlk sürümler için okunaklı notlar (sürüm numarası -> başlık, maddeler) */
         private val CURATED: Map<Int, Pair<String, List<String>>> = mapOf(

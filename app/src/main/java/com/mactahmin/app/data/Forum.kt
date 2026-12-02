@@ -257,6 +257,19 @@ object Forum {
         call("PATCH", "/rest/v1/favorites?match_key=eq.${enc(key)}", JSONObject().put("espn_id", espnId).toString(), token(), prefer = "return=minimal")
     }
 
+    /** Tarihi değişen (ertelenen / kesinleşen) favori maçı yeni anahtara taşır */
+    suspend fun moveFavorite(oldKey: String, newKey: String, kickoffIso: String?) {
+        val js = JSONObject().put("match_key", newKey)
+        if (kickoffIso != null) js.put("kickoff", kickoffIso)
+        try {
+            call("PATCH", "/rest/v1/favorites?match_key=eq.${enc(oldKey)}", js.toString(), token(), prefer = "return=minimal")
+        } catch (e: ForumException) {
+            // yeni anahtar zaten favoride: eskisi silinir
+            if (e.code != 409) throw e
+            call("DELETE", "/rest/v1/favorites?match_key=eq.${enc(oldKey)}", null, token(), prefer = "return=minimal")
+        }
+    }
+
     /** Maçı favorile / favoriden çıkar (espnId: bildirimlerin maçı tanıması için) */
     suspend fun setFavorite(key: String, on: Boolean, espnId: String?, home: String, away: String, kickoffIso: String?) {
         if (on) {

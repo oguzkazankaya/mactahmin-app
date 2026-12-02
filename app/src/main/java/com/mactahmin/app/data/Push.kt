@@ -39,8 +39,8 @@ object Push {
     private const val SENDER_ID = "399968991448"
     const val CHANNEL = "favoriler"
     /** gol (tribün sevinci) ve maç sonu (bitiş düdüğü) kendi sesleriyle; Android'de ses kanala bağlıdır */
-    private const val CHANNEL_GOAL = "gol_sevinci_v1"
-    private const val CHANNEL_FT = "mac_sonu_v2"
+    private const val CHANNEL_GOAL = "gol_sevinci_v2"
+    private const val CHANNEL_FT = "mac_sonu_v3"
     const val EXTRA_MATCH = "match_key"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -74,8 +74,8 @@ object Push {
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        // sesi değişen eski kanallar (Android'de kanal sesi sonradan değiştirilemez)
-        listOf("mac_sonu_v1").forEach { runCatching { nm.deleteNotificationChannel(it) } }
+        // sesi değişen eski kanallar (v2/v1: ses kaynak numarasıyla bağlanmıştı, sürümler arasında kayabilir) (Android'de kanal sesi sonradan değiştirilemez)
+        listOf("mac_sonu_v1", "mac_sonu_v2", "gol_sevinci_v1").forEach { runCatching { nm.deleteNotificationChannel(it) } }
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Favori maçlar", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -83,9 +83,9 @@ object Push {
                 }
             )
         }
-        fun withSound(id: String, name: String, desc: String, raw: Int) {
+        fun withSound(id: String, name: String, desc: String, raw: String) {
             if (nm.getNotificationChannel(id) != null) return
-            val uri = android.net.Uri.parse("android.resource://${context.packageName}/$raw")
+            val uri = android.net.Uri.parse("android.resource://${context.packageName}/raw/$raw")
             val attrs = android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -98,8 +98,8 @@ object Push {
                 }
             )
         }
-        withSound(CHANNEL_GOAL, "Goller", "Favori maçlarda gol (tribün sevinci sesiyle)", R.raw.gol_sevinci)
-        withSound(CHANNEL_FT, "Maç sonucu", "Favori maçlarda maç sonucu (bitiş düdüğü sesiyle)", R.raw.bitis_dudugu)
+        withSound(CHANNEL_GOAL, "Goller", "Favori maçlarda gol (tribün sevinci sesiyle)", "gol_sevinci")
+        withSound(CHANNEL_FT, "Maç sonucu", "Favori maçlarda maç sonucu (bitiş düdüğü sesiyle)", "bitis_dudugu")
     }
 
     /** bildirimin kanalı: gol ve maç sonu kendi sesleriyle */
@@ -137,11 +137,19 @@ object Push {
         }
     }
 
+    /**
+     * Uygulama açılışında (Forum.init'ten sonra) çağrılır: oturum yoksa ("Beni hatırla" kapalıydı ya da çıkış
+     * çevrimdışı yapıldı) bu cihazın eski kaydı sunucudan silinir.
+     */
+    fun dropIfSignedOut() {
+        if (Forum.session == null) unregister()
+    }
+
     /** Çıkış yapılınca bu cihaz bildirim almaz. */
     fun unregister() {
         val t = prefs?.getString("token", null) ?: return
-        prefs?.edit()?.remove("token")?.apply()
-        scope.launch { runCatching { Forum.dropPushToken(t) } }
+        // kayıt ancak sunucudan silinince unutulur; çevrimdışıysa sonraki açılışta yeniden denenir
+        scope.launch { runCatching { Forum.dropPushToken(t) }.onSuccess { prefs?.edit()?.remove("token")?.apply() } }
     }
 
     fun show(context: Context, title: String, body: String, matchKey: String?) {

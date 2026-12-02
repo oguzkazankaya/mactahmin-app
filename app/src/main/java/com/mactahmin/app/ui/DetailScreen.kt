@@ -66,7 +66,7 @@ import com.mactahmin.app.core.FormItem
 import com.mactahmin.app.core.Names
 import kotlin.math.roundToInt
 
-private const val RECS_TAB = "Öneriler"
+private const val RECS_TAB = "Tahminler"
 
 @OptIn(ExperimentalFoundationApi::class)
 private const val FORUM_TAB = "Forum"
@@ -94,6 +94,13 @@ fun DetailScreen(
         if (m0 != null && m0.played) value = loadEvents(m0)
     }
     val info: LiveScore? = if (live != null && live.state != "pre") live else past
+    // canlı tahmin hazır değilse (ör. ilk yoklama) burada, ana iş parçacığını bekletmeden simüle edilir
+    val liveSimLocal by produceState<SimResult?>(null, a.key, live, liveSim) {
+        val l = live
+        value = if (liveSim == null && l != null && l.state == "in")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LiveSim.run(a, l) }
+        else null
+    }
     // maç özeti (kadrolar + ayrıntılı istatistikler): ilgili sekme açılınca yüklenir, canlı maçta yenilenir
     var summaryLoaded by remember(a.key) { mutableStateOf(false) }
     var summary by remember(a.key) { mutableStateOf<com.mactahmin.app.core.MatchSummary?>(null) }
@@ -111,10 +118,11 @@ fun DetailScreen(
             add(FORUM_TAB)
         }
     }
-    val pager = rememberPagerState(pageCount = { tabs.size })
-    val scope = rememberCoroutineScope()
     // seçili sekme adıyla tutulur: maç başlayınca öne sekme eklendiğinde kullanıcı bulunduğu sekmede kalır
     var selectedTab by rememberSaveable(a.key) { mutableStateOf<String?>(if (focusComment != null) FORUM_TAB else null) }
+    // "Yerinde gör" ile gelindiyse sayfa doğrudan Forum sekmesinde açılır
+    val pager = rememberPagerState(initialPage = selectedTab?.let { tabs.indexOf(it) }?.coerceAtLeast(0) ?: 0, pageCount = { tabs.size })
+    val scope = rememberCoroutineScope()
     val tabsNow by rememberUpdatedState(tabs)
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { i -> tabsNow.getOrNull(i)?.let { selectedTab = it } }
@@ -176,7 +184,7 @@ fun DetailScreen(
                             else -> RecMode.UPCOMING
                         }
                         val recs: List<Rec> = when (mode) {
-                            RecMode.LIVE -> (liveSim ?: LiveSim.run(a, live!!))?.recs.orEmpty()
+                            RecMode.LIVE -> (liveSim ?: liveSimLocal)?.recs.orEmpty()
                             // veride henüz olmayan korner / kart sonuçları ESPN'in maç sonu verisinden değerlendirilir
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> a.sim.recs
@@ -191,8 +199,8 @@ fun DetailScreen(
                         if (recs.isEmpty()) {
                             item(key = "re") {
                                 InfoCard(
-                                    if (mode == RecMode.LIVE) "Şu an önerilecek bir durum yok."
-                                    else "Uygun öneri bulunamadı."
+                                    if (mode == RecMode.LIVE) "Şu an öne çıkan bir tahmin yok."
+                                    else "Uygun tahmin bulunamadı."
                                 )
                             }
                         }

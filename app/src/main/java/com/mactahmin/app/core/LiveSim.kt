@@ -79,11 +79,23 @@ object LiveSim {
     /** Biten maçta (veri henüz güncellenmemişken) maç öncesi önerileri canlı sonuca göre değerlendirir. */
     fun judge(recs: List<Rec>, live: LiveScore): List<Rec> {
         if (live.state != "post") return recs
-        val goals = if (live.home != null && live.away != null) live.home to live.away else null
-        val corners = statPair(live, "Korner")?.let { it.first.toInt() to it.second.toInt() }
-        val cards = if (live.events.isNotEmpty() || goals != null) {
-            live.events.count { it.home && (it.kind == EventKind.YELLOW || it.kind == EventKind.RED) } to
-                live.events.count { !it.home && (it.kind == EventKind.YELLOW || it.kind == EventKind.RED) }
+        // tahminler 90 dakikaya göredir: uzatmaya giden maçta skor ve kartlar 90. dakikaya kadarki olaylardan sayılır
+        // (uzatma golleri 90'dan büyük saatle gelir; 90+ eklemeleri 90' değerinde kalır)
+        val et = live.extraTime
+        val ev = if (et) live.events.filter { it.seconds <= 5400 } else live.events
+        val isGoal = { e: MatchEvent -> e.kind == EventKind.GOAL || e.kind == EventKind.PENALTY || e.kind == EventKind.OWN_GOAL }
+        val goals = when {
+            et -> if (live.events.isEmpty() && (live.home ?: 0) + (live.away ?: 0) > 0) null
+                  else ev.count { it.home && isGoal(it) } to ev.count { !it.home && isGoal(it) }
+            live.home != null && live.away != null -> live.home to live.away
+            else -> null
+        }
+        // korner istatistiği uzatmaları da kapsar: uzatmalı maçta değerlendirilmez
+        val corners = if (et) null else statPair(live, "Korner")?.let { it.first.toInt() to it.second.toInt() }
+        // olay listesi boşsa kart verisi yok demektir (0-0 sayılmaz)
+        val cards = if (live.events.isNotEmpty()) {
+            ev.count { it.home && (it.kind == EventKind.YELLOW || it.kind == EventKind.RED) } to
+                ev.count { !it.home && (it.kind == EventKind.YELLOW || it.kind == EventKind.RED) }
         } else null
         return recs.map { r -> r.copy(hit = r.hit ?: r.evaluate(goals, corners, cards)) }
     }

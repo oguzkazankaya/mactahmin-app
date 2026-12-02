@@ -50,11 +50,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Olasılık seviyesine göre renk: yüksek yeşil, orta mavi, düşük turuncu */
-fun tierColor(p: Double): Color = when {
-    p >= 0.65 -> Color(0xFF2E9D5B)
-    p >= 0.55 -> Color(0xFF3F88C5)
-    else -> Color(0xFFE0A100)
-}
+/** Tahmin kartlarının rengi: olasılıktan bağımsız, hepsi aynı mavi */
+@Suppress("UNUSED_PARAMETER")
+fun tierColor(p: Double): Color = Color(0xFF3F88C5)
 
 enum class RecMode { UPCOMING, LIVE, PAST }
 
@@ -66,7 +64,7 @@ fun PulsingDot(color: Color = Color(0xFFE53935)) {
     Box(Modifier.size(9.dp).alpha(a).background(color, CircleShape))
 }
 
-/** Öneriler bölümünün başlığı */
+/** Tahminler bölümünün başlığı */
 @Composable
 fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
@@ -75,11 +73,11 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
                 RecMode.LIVE -> {
                     PulsingDot()
                     Spacer(Modifier.width(8.dp))
-                    Text("CANLI ÖNERİLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE53935))
+                    Text("CANLI TAHMİNLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE53935))
                     liveText?.let { Text("  ·  $it", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
                 }
                 RecMode.PAST -> {
-                    Text("GEÇMİŞ ÖNERİLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                    Text("GEÇMİŞ TAHMİNLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                     val judged = recs.filter { it.hit != null }
                     if (judged.isNotEmpty()) {
                         Spacer(Modifier.weight(1f))
@@ -91,13 +89,13 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
                         )
                     }
                 }
-                RecMode.UPCOMING -> Text("ÖNERİLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                RecMode.UPCOMING -> Text("TAHMİNLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             }
         }
         Text(
             when (mode) {
                 RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve reytingler ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
-                RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan öneriler ve sonuçları."
+                RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan tahminler ve sonuçları."
                 RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi (reyting + maç istatistikleri). En olası durumlar."
             },
             style = MaterialTheme.typography.labelSmall,
@@ -107,7 +105,7 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
 }
 
 /**
- * Öneri kartı. 1. sıradaki büyük (halka göstergeli), diğerleri sıra numaralı ve çubuklu.
+ * Tahmin kartı. 1. sıradaki büyük (halka göstergeli), diğerleri sıra numaralı ve çubuklu.
  * Olasılık değişince kart parlar ve ▲/▼ farkı birkaç saniye görünür.
  */
 @Composable
@@ -149,9 +147,9 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             when (mode) {
-                                RecMode.LIVE -> "ŞU AN EN GÜÇLÜ ÖNERİ"
-                                RecMode.PAST -> "MAÇ ÖNCESİ EN GÜÇLÜ ÖNERİ"
-                                RecMode.UPCOMING -> "EN GÜÇLÜ ÖNERİ"
+                                RecMode.LIVE -> "ŞU AN EN GÜÇLÜ TAHMİN"
+                                RecMode.PAST -> "MAÇ ÖNCESİ EN GÜÇLÜ TAHMİN"
+                                RecMode.UPCOMING -> "EN GÜÇLÜ TAHMİN"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,

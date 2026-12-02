@@ -84,5 +84,15 @@ fun ChangelogPage(currentVersion: String, load: suspend () -> List<ReleaseNote>)
                 }
             }
         }
+        // kullanılan seslerin lisans bilgisi (CC BY 4.0 kaynak gösterilmesini ister)
+        item(key = "credits") {
+            Text(
+                "Bildirim sesleri: gol sevinci \"Crowd Cheering Sounds\" – Gregor Quendel (CC BY 4.0, OpenGameArt), " +
+                    "bitiş düdüğü – splicesound (CC0, Freesound). Seslerin kısaltılmış hâlleri kullanılmaktadır.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            )
+        }
     }
 }

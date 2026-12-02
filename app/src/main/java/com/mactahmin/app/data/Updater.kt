@@ -15,7 +15,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 data class UpdateInfo(
-    val versionCode: Int,
+    /** Sürümün sıralama değeri (bkz. [Versions.order]) */
+    val order: Long,
     val versionName: String,
     val apkUrl: String,
     val notes: String,
@@ -23,7 +24,8 @@ data class UpdateInfo(
 
 /**
  * GitHub Releases'taki en son sürümü kontrol eder, APK'yı indirir ve Android'in kurulum ekranını açar.
- * Sürüm etiketi "v1.<ara sürüm>.<derleme no>" biçimindedir (ör. v1.1.84); derleme no uygulamanın versionCode'udur.
+ * Sürüm etiketi "v<ana>.<ara>.<yama>" biçimindedir (ör. v1.1.0, v1.1.1); sürümler bu üç sayıyla karşılaştırılır.
+ * (1.0 serisinde yama yerine derleme numarası kullanılmıştı: v1.0.83 < v1.1.0.)
  */
 class Updater(private val context: Context) {
 
@@ -39,7 +41,7 @@ class Updater(private val context: Context) {
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
             val json = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
             val tag = json.optString("tag_name")
-            val code = tag.substringAfterLast('.').toIntOrNull() ?: return@withContext null
+            val order = Versions.order(tag) ?: return@withContext null
             val assets = json.optJSONArray("assets") ?: return@withContext null
             var url: String? = null
             for (i in 0 until assets.length()) {
@@ -49,8 +51,8 @@ class Updater(private val context: Context) {
                     break
                 }
             }
-            if (url.isNullOrEmpty() || code <= BuildConfig.VERSION_CODE) return@withContext null
-            UpdateInfo(code, tag.removePrefix("v"), url, json.optString("body").trim())
+            if (url.isNullOrEmpty() || order <= (Versions.order(BuildConfig.VERSION_NAME) ?: 0L)) return@withContext null
+            UpdateInfo(order, tag.removePrefix("v"), url, json.optString("body").trim())
         } finally {
             c.disconnect()
         }
@@ -59,7 +61,7 @@ class Updater(private val context: Context) {
     suspend fun download(info: UpdateInfo, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, "SantraLive-${info.versionCode}.apk")
+        val file = File(dir, "SantraLive-${info.versionName}.apk")
         val c = URL(info.apkUrl).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000
@@ -111,4 +113,15 @@ class Updater(private val context: Context) {
     companion object {
         const val LATEST_API = "https://api.github.com/repos/oguzkazankaya/mactahmin-app/releases/latest"
     }
+}
+
+/** Sürüm adlarının karşılaştırılması: "v1.1.2" / "1.0.83" → sıralanabilir sayı */
+object Versions {
+    fun parts(v: String): List<Int>? {
+        val p = v.trim().removePrefix("v").split('.')
+        if (p.size != 3) return null
+        return p.map { it.toIntOrNull() ?: return null }
+    }
+
+    fun order(v: String): Long? = parts(v)?.let { (a, b, c) -> a * 1_000_000_000L + b * 1_000_000L + c }
 }

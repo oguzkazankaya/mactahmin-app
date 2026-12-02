@@ -138,6 +138,7 @@ class LiveService {
                     clock = clock,
                     events = list,
                     stats = stats,
+                    extraTime = state == "post" && (statusName.contains("AET") || statusName.contains("PEN")),
                     espnId = ev.optString("id").takeIf { it.isNotBlank() },
                     espnHome = home.optJSONObject("team")?.optString("displayName"),
                     espnAway = away.optJSONObject("team")?.optString("displayName"),

@@ -193,7 +193,8 @@ SANTRA_NAV();
     f.reset(); tab(false); el('l-email').value = email;
     msg('Onay bağlantısı ' + email + ' adresine gönderildi. E-postadaki bağlantıya dokunduktan sonra giriş yapabilirsin. Gelmezse spam klasörüne bak.', true);
   };
-  el('logout').onclick = async function () { await sb.auth.signOut(); clear(); render(); };
+  // yalnızca bu tarayıcıdan çıkış (uygulamadaki ve diğer cihazlardaki oturumlar açık kalır)
+  el('logout').onclick = async function () { await sb.auth.signOut({ scope: 'local' }); clear(); render(); };
   render();
 })();
 </script>

@@ -149,20 +149,26 @@ SANTRA_NAV();
     var got = await liveFromServer(ms.map(function (m) { return m.espnId; }));
     var ok = Object.keys(got).length > 0;
     var comps = {};
-    ms.forEach(function (m) { if (day.matches.indexOf(m) >= 0 && !got[m.espnId]) comps[m.comp] = 1; });
+    // ESPN'e lig + gün olarak sorulur: dünden devreden maçlar dünün tarihiyle
+    ms.forEach(function (m) { if (!got[m.espnId] && SLUG[m.comp]) comps[m.comp + '|' + (day.matches.indexOf(m) >= 0 ? sel : yesterday())] = 1; });
     if (Object.keys(comps).length) {
-      var res = await Promise.all(Object.keys(comps).map(function (c) {
-        return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
+      var res = await Promise.all(Object.keys(comps).map(function (k) {
+        var c = k.split('|')[0], dd = k.split('|')[1];
+        return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + dd.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
           .then(function (r) { return r.ok ? r.json() : { events: [] }; }).catch(function () { return { events: [] }; });
       }));
       res.forEach(function (j) {
         (j.events || []).forEach(function (ev) {
           if (got[ev.id]) return;
-          ok = true;
-          var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
-          var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
-          setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, h.team.logo, a.team.logo,
-            espnStats(h), espnStats(a), espnEvents(c, h.team.id), null);
+          try {
+            var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
+            var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
+            if (!h || !a) return;
+            var ht = h.team || {}, at = a.team || {};
+            setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, ht.logo, at.logo,
+              espnStats(h), espnStats(a), espnEvents(c, ht.id), null);
+            ok = true;
+          } catch (e) {}
         });
       });
     }
@@ -312,7 +318,13 @@ SANTRA_NAV();
     if (!quiet) document.getElementById('list').innerHTML = '<p class="note">Yükleniyor…</p>';
     var d;
     try { d = fallback ? await espnDay() : await getJson(BASE + sel + '.json'); }
-    catch (e) { if (gen === G) document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. Biraz sonra tekrar dene.</p>'; return; }
+    catch (e) {
+      if (gen === G) {
+        document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. 30 saniye sonra yeniden denenecek.</p>';
+        timer = setTimeout(function () { if (gen === G) loadDay(); }, 30000);
+      }
+      return;
+    }
     if (gen !== G) return;
     carry = [];
     if (sel === today && !fallback && index.days.some(function (x) { return x.date === yesterday(); })) {
@@ -321,17 +333,26 @@ SANTRA_NAV();
     }
     day = d; render();
     var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
-    if (near) { await refreshLive(gen); if (gen !== G) return; ln = render(); }
+    if (near) { try { await refreshLive(gen); } catch (e) {} if (gen !== G) return; ln = render(); }
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
     clearTimeout(timer);
     if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
   }
   async function loadLiveOnly(gen) {
-    await refreshLive(gen);
-    if (gen !== G) return;
-    var ln = render();
-    clearTimeout(timer);
-    if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
+    // gece yarısı geçtiyse (sayfa açık kaldıysa) yeni gün yüklenir
+    var now = ymd(new Date());
+    if (now !== today) {
+      var wasToday = sel === today;
+      today = now;
+      if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
+    }
+    var ln = 0;
+    try { await refreshLive(gen); if (gen !== G) return; ln = render(); }
+    catch (e) {}
+    finally {
+      // bir hata yoklamayı durdurmasın
+      if (gen === G) { clearTimeout(timer); if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000); }
+    }
   }
 
   // yedek mod: bülten dosyası alınamazsa maçlar doğrudan ESPN'den listelenir (tahminsiz)
@@ -366,6 +387,11 @@ SANTRA_NAV();
     var want = (location.hash || '').slice(1), ds = index.days.map(function (d) { return d.date; });
     sel = ds.indexOf(want) >= 0 ? want : ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]);
     dates(); loadDay();
+    // tarayıcının geri / ileri tuşu: adresteki güne geçilir
+    window.addEventListener('hashchange', function () {
+      var w = (location.hash || '').slice(1);
+      if (w && w !== sel && index.days.some(function (d) { return d.date === w; })) { sel = w; dates(); loadDay(); }
+    });
   })();
 })();
 </script>

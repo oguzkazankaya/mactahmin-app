@@ -72,6 +72,8 @@ Deno.serve(async () => {
       const rows: Row[] = (await rpc("push_take", { n: 200 })) ?? [];
       if (!rows.length) break;
       await Promise.all(rows.map(async (r) => {
+        // tek bir ağ hatası bütün turu (ve kuyruktan alınmış diğer bildirimleri) düşürmesin
+        try {
         const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
           method: "POST",
           headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" },
@@ -89,6 +91,10 @@ Deno.serve(async () => {
         const txt = await res.text();
         if (res.status === 404 || /UNREGISTERED|registration-token-not-registered/.test(txt)) dead.push(r.token);
         else console.error("fcm", res.status, txt.slice(0, 300));
+        } catch (e) {
+          failed++;
+          console.error("fcm ağ hatası", String(e));
+        }
       }));
     }
     if (dead.length) await rpc("push_drop_tokens", { ts: dead });

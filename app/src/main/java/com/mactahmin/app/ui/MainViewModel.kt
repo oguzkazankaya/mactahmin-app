@@ -20,6 +20,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
@@ -49,8 +50,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (com.mactahmin.app.data.Forum.session == null) { favorites = emptySet(); return }
         viewModelScope.launch {
             runCatching { com.mactahmin.app.data.Forum.favoriteKeys() }.getOrNull()?.let { map ->
-                favorites = map.keys
+                // yazılması süren değişiklikler sunucudaki eski hâlle ezilmesin
+                val pending = favSeq.keys.filter { it in favBusy }.toSet()
+                favorites = (map.keys - pending) + favorites.filter { it in pending }
                 favNoEspn = map.filterValues { it == null }.keys
+                favKeysChecked = false
+            }
+        }
+    }
+
+    /** Her favori anahtarı için son dokunuşun sırası ve yazılması süren anahtarlar */
+    private val favSeq = mutableMapOf<String, Int>()
+    private val favBusy = mutableSetOf<String>()
+    private val favLock = kotlinx.coroutines.sync.Mutex()
+    private var favKeysChecked = false
+
+    /**
+     * Takvimde artık bulunmayan favori anahtarlarını (maç ertelendi ya da tarihi kesinleşti) aynı maçın
+     * yeni anahtarına taşır; böylece yıldız ve Favoriler bölümü maçı kaybetmez.
+     */
+    fun fixFavoriteKeys(engine: Engine) {
+        if (favKeysChecked || favorites.isEmpty() || com.mactahmin.app.data.Forum.session == null) return
+        favKeysChecked = true
+        viewModelScope.launch {
+            val moves = withContext(Dispatchers.Default) {
+                val all = engine.calendar.values.flatten()
+                val keys = all.mapTo(HashSet()) { it.key }
+                favorites.filter { it !in keys && it !in favBusy }.mapNotNull { old ->
+                    val p = old.split('|')
+                    if (p.size != 4) return@mapNotNull null
+                    val d = runCatching { java.time.LocalDate.parse(p[1]) }.getOrNull() ?: return@mapNotNull null
+                    all.filter { it.comp.code == p[0] && it.home == p[2] && it.away == p[3] && kotlin.math.abs(it.date.toEpochDay() - d.toEpochDay()) <= 90 }
+                        .minByOrNull { kotlin.math.abs(it.date.toEpochDay() - d.toEpochDay()) }
+                        ?.let { old to it }
+                }
+            }
+            for ((old, m) in moves) {
+                val ko = java.time.ZonedDateTime.of(m.kickoff, ISTANBUL).toOffsetDateTime().toString()
+                val ok = favLock.withLock { runCatching { com.mactahmin.app.data.Forum.moveFavorite(old, m.key, ko) }.isSuccess }
+                if (ok) {
+                    favorites = favorites - old + m.key
+                    if (old in favNoEspn) favNoEspn = favNoEspn - old + m.key
+                }
             }
         }
     }
@@ -81,21 +122,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleFavorite(engine: Engine, a: com.mactahmin.app.core.Analysis) {
         val m = a.match ?: return
-        val on = a.key !in favorites
-        favorites = if (on) favorites + a.key else favorites - a.key
+        val key = a.key
+        val on = key !in favorites
+        favorites = if (on) favorites + key else favorites - key
+        val seq = (favSeq[key] ?: 0) + 1
+        favSeq[key] = seq
+        favBusy += key
         viewModelScope.launch {
             try {
                 // ESPN maç kimliği: bildirimlerin maçı tanıması için
-                val espn = if (!on) null else live[a.key]?.espnId ?: runCatching {
+                val espn = if (!on) null else live[key]?.espnId ?: runCatching {
                     val events = liveService.fetch(listOf(m.comp), m.date)
                     withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams) }[m.key]?.espnId
                 }.getOrNull()
                 val ko = java.time.ZonedDateTime.of(m.kickoff, ISTANBUL).toOffsetDateTime().toString()
-                com.mactahmin.app.data.Forum.setFavorite(a.key, on, espn, m.home, m.away, ko)
-                if (on && espn == null) { favNoEspn = favNoEspn + a.key; lastEspnFix = 0L }
+                // yazmalar sırayla yapılır; arada yeni dokunuş olduysa bu eski istek yazılmaz (son dokunuş kazanır)
+                favLock.withLock {
+                    if (favSeq[key] == seq) {
+                        com.mactahmin.app.data.Forum.setFavorite(key, on, espn, m.home, m.away, ko)
+                        if (on && espn == null) { favNoEspn = favNoEspn + key; lastEspnFix = 0L }
+                    }
+                }
             } catch (e: com.mactahmin.app.data.ForumException) {
-                favorites = if (on) favorites - a.key else favorites + a.key
-                message = e.message
+                if (favSeq[key] == seq) {
+                    favorites = if (on) favorites - key else favorites + key
+                    message = e.message
+                }
+            } finally {
+                if (favSeq[key] == seq) favBusy -= key
             }
         }
     }
@@ -280,7 +334,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val running = res.filterValues { it.state == "in" }
         if (running.isNotEmpty()) {
             val recs = withContext(Dispatchers.Default) {
-                val list = engine.dayAnalyses(day)
+                // takvim Türkiye tarihine göredir; ESPN sorgusunun (İngiltere) tarihi bir gün kayabilir
+                val days = listOf(day, day.plusDays(1), day.minusDays(1))
+                    .filter { d -> engine.calendar[d].orEmpty().any { it.key in running } }
+                val list = days.flatMap { engine.dayAnalyses(it) }
                 running.mapNotNull { (k, v) -> list.firstOrNull { it.key == k }?.let { a -> LiveSim.run(a, v)?.let { k to it } } }.toMap()
             }
             liveRecs = liveRecs + recs
@@ -412,7 +469,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val u = found.getOrNull()
             when {
                 u != null -> {
-                    val isNew = update?.versionCode != u.versionCode
+                    val isNew = update?.order != u.order
                     update = u
                     if (isNew || manual) showUpdateDialog = true
                 }

@@ -17,7 +17,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         com.mactahmin.app.data.Forum.init(applicationContext)
         com.mactahmin.app.data.Push.init(applicationContext)
-        handleLink(intent)
+        com.mactahmin.app.data.Push.dropIfSignedOut()
+        // Son kullanılanlardan açılış ya da yeniden oluşturma: ilk bildirimin maçı tekrar açılmasın
+        val fromHistory = intent?.flags?.and(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (savedInstanceState != null || fromHistory) intent?.removeExtra(com.mactahmin.app.data.Push.EXTRA_MATCH)
+        if (savedInstanceState == null) handleLink(intent)
         enableEdgeToEdge()
         setContent {
             MacTahminTheme {

@@ -26,9 +26,9 @@ Tek sayfa:
 
 - **Maçlar**: tarih şeridiyle günler arasında gezinme, lig başlıkları altında açılıp kapanan bölümler
 - Her maç **10.000 kez simüle edilir**; her bahis türünden en olası durum, bahis oranı en az 1,35 olacak
-  şekilde önerilir (ör. "1X & 3,5 Alt %66 · oran ~1,43"). Geçmiş maçlarda tutan öneriler yeşil tik,
+  şekilde önerilir (ör. "1X & 3,5 Alt %66 · oran ~1,43"). Geçmiş maçlarda tutan tahminler yeşil tik,
   tutmayanlar kırmızı çarpı.
-- **Maç analizi** (maça dokununca): simülasyon önerileri, skor / gol / korner / kart olasılıkları,
+- **Maç analizi** (maça dokununca): simülasyon tahminleri, skor / gol / korner / kart olasılıkları,
   oran karşılaştırması, o ligin güncel puan durumu (iki takım vurgulu, Elo puanlarıyla), son 5 maç,
   aralarındaki maçlar
 - Uygulama içinden güncelleme (sağ üst menü)
@@ -40,10 +40,10 @@ Tek sayfa:
   Ağırlıklar geçmiş maçlarda test edilerek seçildi. Lig ve Avrupa Elo'ları birbirinden tamamen ayrıdır.
 - **Korner ve kart**: takım bazlı model, negatif binom dağılımı (kartta hakem etkisi büyük olduğu için
   daha güçlü ortalamaya çekme).
-- **Simülasyon**: skor, korner ve kart dağılımlarından 10.000 örnek; öneriler bu örneklerden sayılır.
+- **Simülasyon**: skor, korner ve kart dağılımlarından 10.000 örnek; tahminler bu örneklerden sayılır.
   Gerçek ortalama oran yoksa bahis sitesi marjıyla tahmini oran hesaplanır.
 - Geçmiş maçların tahminleri yalnızca o maçtan önceki verilerle hesaplanır.
-- Bu sezon maç öncesi testte 1. öneri %68, 2.–4. öneriler %62–65 tuttu.
+- Bu sezon maç öncesi testte 1. tahmin %68, 2.–4. tahminler %62–65 tuttu.
 
 ## Kod yapısı
 
@@ -56,4 +56,6 @@ Tek sayfa:
 - `app/src/main/res/raw/bitis_dudugu.ogg`: maç sonu düdüğü. Kaynak: Wikimedia Commons,
   "218318 splicesound referee-whistle-blow-gymnasium.wav" (CC0, splicesound / Freesound),
   tek üfleme kısa-kısa-uzun düdük olarak düzenlendi.
-- `app/src/main/res/raw/gol_sevinci.ogg`: gol sevinci.
+- `app/src/main/res/raw/gol_sevinci.ogg`: gol sevinci (tribün). Kaynak: OpenGameArt, Gregor Quendel,
+  "Free Crowd Cheering Sounds" — "04 - Strong cheering - II - Short" (CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/); 4.–9,5. saniyeleri alınıp giriş / çıkış yumuşatıldı ve ses düzeyi ayarlandı.
