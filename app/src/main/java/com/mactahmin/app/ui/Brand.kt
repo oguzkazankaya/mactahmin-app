@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -192,12 +194,6 @@ fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Column(Modifier.alpha(text.value), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Maç Tahmin", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Reyting · İstatistik · 10.000 simülasyon",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                )
                 Spacer(Modifier.height(18.dp))
                 Text(
                     if (readyState.value) " " else "Maçlar hazırlanıyor…",
@@ -206,6 +202,17 @@ fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
                 )
             }
         }
+        // en altta ortada uygulama sürümü
+        Text(
+            "v${com.mactahmin.app.BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.7f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .alpha(text.value)
+                .navigationBarsPadding()
+                .padding(bottom = 20.dp),
+        )
     }
 }
 
