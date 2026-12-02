@@ -436,22 +436,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loading = true
         if (!silent) refreshing = true
         viewModelScope.launch {
+            // açılış: telefondaki son kopyadan liste hemen gösterilir, yenisi arka planda indirilir
+            var fromCache = false
             try {
-                val data = repo.load(force)
-                // açılış gününün maçları da hazırlanır: açılış animasyonu kalktığında liste dolu gelir
-                val engine = withContext(Dispatchers.Default) {
-                    Engine(data, LocalDate.now(ISTANBUL)).also { e -> runCatching { e.dayAnalyses(e.defaultDay()) } }
+                if (!force && state !is UiState.Ready) {
+                    val cached = runCatching { repo.cached() }.getOrNull()
+                    if (cached != null) {
+                        val engine = runCatching { buildEngine(cached) }.getOrNull()
+                        if (engine != null && state !is UiState.Ready) {
+                            state = UiState.Ready(engine)
+                            fromCache = true
+                            loadLogos(engine)
+                        }
+                    }
                 }
-                state = UiState.Ready(engine)
-                if (logos.isEmpty() || force) {
-                    launch { runCatching { logoService.load(engine.knownTeams) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it } }
+                val res = repo.load(force)
+                // veri değişmediyse (ve önbellekten açıldıysa) aynı hesap boşuna tekrarlanmaz
+                if (!fromCache || res.changed || res.data.updated != (state as? UiState.Ready)?.engine?.data?.updated) {
+                    val engine = buildEngine(res.data)
+                    state = UiState.Ready(engine)
+                    if (logos.isEmpty() || force) loadLogos(engine)
                 }
+                val data = res.data
                 if (force && !silent) {
                     message = if (data.offline) "İnternete ulaşılamadı, kayıtlı veriler gösteriliyor" else "Veriler güncellendi"
                 }
             } catch (e: Exception) {
                 if (state is UiState.Ready) {
-                    message = e.message ?: "Güncelleme başarısız"
+                    // önbellekten açılmış listenin arka plan yenilemesi sessizce başarısız olabilir
+                    if (!fromCache) message = e.message ?: "Güncelleme başarısız"
                 } else {
                     state = UiState.Error(e.message ?: "Bilinmeyen hata")
                 }
@@ -461,6 +474,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (force && !silent) checkUpdate(manual = false)
+    }
+
+    /** açılış gününün maçları da hazırlanır: açılış animasyonu kalktığında liste dolu gelir */
+    private suspend fun buildEngine(data: com.mactahmin.app.core.DataSet): Engine = withContext(Dispatchers.Default) {
+        Engine(data, LocalDate.now(ISTANBUL)).also { e -> runCatching { e.dayAnalyses(e.defaultDay()) } }
+    }
+
+    private fun loadLogos(engine: Engine) {
+        viewModelScope.launch { runCatching { logoService.load(engine.knownTeams) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it } }
     }
 
     fun checkUpdate(manual: Boolean) {

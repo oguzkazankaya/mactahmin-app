@@ -24,9 +24,23 @@ class DataRepository(context: Context) {
 
     /** [maxAgeMs]: önbellekteki kopya bu süreden eskiyse yeniden indirilir (null = hiç eskimez). */
     private class Req(val path: String, val maxAgeMs: Long?)
-    private class Res(val text: String?, val failed: Boolean)
+    private class Res(val text: String?, val failed: Boolean, val changed: Boolean = false)
 
-    suspend fun load(force: Boolean): DataSet = withContext(Dispatchers.IO) {
+    /** [changed]: indirilen dosyalardan en az biri telefondaki kopyadan farklıydı (ya da hiç kopya yoktu). */
+    class Loaded(val data: DataSet, val changed: Boolean)
+
+    /**
+     * Telefondaki son tam kopyadan anında veri kurar (ağ beklenmez). Daha önce eksiksiz bir indirme yapılmamışsa
+     * ya da sezon değiştiyse null döner.
+     */
+    suspend fun cached(): DataSet? = withContext(Dispatchers.IO) {
+        val plan = DataAssembler.plan(LocalDate.now(ISTANBUL))
+        val mark = File(dir, COMPLETE)
+        if (!mark.isFile || mark.readText().trim() != plan.cur) return@withContext null
+        DataAssembler.build(plan, { p -> File(dir, p).takeIf { it.isFile }?.readText() }, offline = false)
+    }
+
+    suspend fun load(force: Boolean): Loaded = withContext(Dispatchers.IO) {
         val plan = DataAssembler.plan(LocalDate.now(ISTANBUL))
         val reqs = DataAssembler.files(plan).map { (path, fresh) ->
             Req(path, when (fresh) { DataAssembler.Fresh.HOURS -> FRESH_MS; DataAssembler.Fresh.DAY -> DAY_MS; DataAssembler.Fresh.NEVER -> null })
@@ -34,7 +48,10 @@ class DataRepository(context: Context) {
         val results: Map<String, Res> = coroutineScope {
             reqs.map { r -> async { r.path to fetch(r, force) } }.awaitAll().toMap()
         }
-        DataAssembler.build(plan, { p -> results[p]?.text }, offline = results.values.any { it.failed })
+        val failed = results.values.any { it.failed }
+        // eksiksiz indirme: sonraki açılışlarda liste bu kopyadan beklemeden açılır
+        if (!failed) runCatching { dir.mkdirs(); File(dir, COMPLETE).writeText(plan.cur) }
+        Loaded(DataAssembler.build(plan, { p -> results[p]?.text }, offline = failed), results.values.any { it.changed })
     }
 
     /** Veri deposundaki son güncelleme zamanı (küçük dosya; yeni veri var mı diye bakmak için) */
@@ -49,13 +66,14 @@ class DataRepository(context: Context) {
         if (fresh) return Res(file.readText(), false)
         return try {
             val text = download(BASE + r.path)
+            val old = file.takeIf { it.exists() }?.readText()
             if (text != null) {
                 file.parentFile?.mkdirs()
                 val tmp = File(file.path + ".tmp")
                 tmp.writeText(text)
                 tmp.renameTo(file)
             }
-            Res(text ?: file.takeIf { it.exists() }?.readText(), false)
+            Res(text ?: old, false, changed = text != null && text != old)
         } catch (e: IOException) {
             Res(file.takeIf { it.exists() }?.readText(), true)
         }
@@ -80,6 +98,7 @@ class DataRepository(context: Context) {
     companion object {
         const val BASE = "https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/"
         private const val FRESH_MS = 3L * 60 * 60 * 1000
+        private const val COMPLETE = "complete.txt"
         private const val DAY_MS = 24L * 60 * 60 * 1000
     }
 }
