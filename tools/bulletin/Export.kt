@@ -93,7 +93,11 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?): Map<String,
             "over25" to pct(p.over(2.5)), "btts" to pct(p.btts),
         ),
         "recs" to a.sim.recs.map { r ->
-            linkedMapOf("family" to r.family, "label" to r.label, "p" to pct(r.prob), "odds" to r2(r.odds), "realOdds" to r.realOdds, "hit" to r.hit)
+            linkedMapOf(
+                "family" to r.family, "label" to r.label, "p" to pct(r.prob), "odds" to r2(r.odds), "realOdds" to r.realOdds, "hit" to r.hit,
+                // sitede sonuç sonradan (canlı veriden) değerlendirilebilsin: tür ve (ev, dep) sayılarına göre tutma tablosu
+                "kind" to r.kind, "t" to testTable(r),
+            )
         },
     )
 }
@@ -215,4 +219,19 @@ internal object Json {
             else -> w(b, v.toString())
         }
     }
+}
+
+/** Önerinin (ev, deplasman) sayılarına göre tutup tutmadığı: n x n bit tablosu, onaltılık (gol n=10, korner/kart n=30) */
+fun testTable(r: com.mactahmin.app.core.Rec): String {
+    val n = if (r.kind == "GOALS") 10 else 30
+    val sb = StringBuilder()
+    var acc = 0
+    var bits = 0
+    for (i in 0 until n) for (j in 0 until n) {
+        acc = (acc shl 1) or (if (r.test(i, j)) 1 else 0)
+        bits++
+        if (bits == 4) { sb.append("0123456789abcdef"[acc]); acc = 0; bits = 0 }
+    }
+    if (bits > 0) sb.append("0123456789abcdef"[acc shl (4 - bits)])
+    return sb.toString()
 }

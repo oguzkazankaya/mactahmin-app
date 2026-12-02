@@ -177,7 +177,8 @@ fun DetailScreen(
                         }
                         val recs: List<Rec> = when (mode) {
                             RecMode.LIVE -> (liveSim ?: LiveSim.run(a, live!!))?.recs.orEmpty()
-                            RecMode.PAST -> if (a.preMatch) a.sim.recs else LiveSim.judge(a.sim.recs, info!!)
+                            // veride henüz olmayan korner / kart sonuçları ESPN'in maç sonu verisinden değerlendirilir
+                            RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> a.sim.recs
                         }
                         item(key = "summary") { PredictionSummary(a, mode) }

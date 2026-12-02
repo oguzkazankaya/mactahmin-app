@@ -133,9 +133,10 @@ SANTRA_NAV();
   // 2 günden eski maçlar için hiç veri alınmaz (olduğu gibi kalır)
   var lastFetch = {};
   function due(m, now) {
-    if (m.played) return false;
     var ko = new Date(m.kickoff).getTime(), L = live[m.espnId];
     if (now - ko > 48 * 3600e3) return false;
+    // veride sonucu olan maç: istatistikleri (korner, kart) için bir kez alınır
+    if (m.played) return !L;
     if (!L || L.state !== 'post') return true;
     var age = now - (L.endedAt || ko + 115 * 60e3), last = lastFetch[m.espnId] || 0;
     if (age < 10 * 60e3) return true;
@@ -166,6 +167,23 @@ SANTRA_NAV();
       });
     }
     if (ok && (gen === undefined || gen === G)) lastLive = Date.now();
+  }
+
+  // öneri tuttu mu: veride sonucu yoksa (ör. korner / kart henüz işlenmemişse) maç sonu canlı veriden değerlendirilir
+  function judgeRec(r, m) {
+    if (r.hit === true || r.hit === false) return r.hit;
+    if (!r.t) return null;
+    var L = m.espnId ? live[m.espnId] : null, done = L && L.state === 'post', v = null;
+    if (r.kind === 'GOALS') { if (m.played) v = [m.hg, m.ag]; else if (done) v = [+L.hs, +L.as]; }
+    else if (done && r.kind === 'CORNERS' && L.hst && L.ast) v = [parseInt(L.hst.wonCorners, 10), parseInt(L.ast.wonCorners, 10)];
+    else if (done && r.kind === 'CARDS' && L.evs) {
+      var cards = function (home) { return L.evs.filter(function (e) { return (e.k === 'sari' || e.k === 'kirmizi') && !!e.h === home; }).length; };
+      v = [cards(true), cards(false)];
+    }
+    if (!v || isNaN(v[0]) || isNaN(v[1])) return null;
+    var n = r.kind === 'GOALS' ? 10 : 30, idx = Math.min(v[0], n - 1) * n + Math.min(v[1], n - 1);
+    var nib = parseInt(r.t.charAt(idx >> 2), 16);
+    return isNaN(nib) ? null : ((nib >> (3 - (idx & 3))) & 1) === 1;
   }
 
   function row(m) {
@@ -230,6 +248,7 @@ SANTRA_NAV();
     if (m.recs.length) {
       out += '<div class="note" style="margin:8px 0 4px">' + (m.played ? 'Maç öncesi öneriler' : 'Öneriler (10.000 simülasyon)') + '</div>';
       out += m.recs.map(function (r, i) {
+        r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? ' <span style="color:var(--accent)">✓</span>' : r.hit === false ? ' <span style="color:var(--red)">✗</span>' : '';
         return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><span>' + (i + 1) + '. ' + esc(r.label) + hit +
           '</span><span class="note" style="white-space:nowrap">' + pct(r.p) + (ODDS ? ' · ' + odd(r.odds) : '') + '</span></div>';

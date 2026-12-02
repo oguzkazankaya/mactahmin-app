@@ -23,7 +23,7 @@ data class UpdateInfo(
 
 /**
  * GitHub Releases'taki en son sürümü kontrol eder, APK'yı indirir ve Android'in kurulum ekranını açar.
- * Sürüm etiketi "v1.0.<derleme no>" biçimindedir; derleme no uygulamanın versionCode'udur.
+ * Sürüm etiketi "v1.<ara sürüm>.<derleme no>" biçimindedir (ör. v1.1.84); derleme no uygulamanın versionCode'udur.
  */
 class Updater(private val context: Context) {
 
