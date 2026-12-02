@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nasıl çalışır — Santra Live</title>
+<meta name="description" content="Santra Live tahminlerinin arkasındaki yöntem: reyting, gol modeli ve 10.000 maç simülasyonu.">
+<meta name="theme-color" content="#13804A">
+<meta property="og:title" content="Nasıl çalışır — Santra Live">
+<meta property="og:description" content="Santra Live tahminlerinin arkasındaki yöntem: reyting, gol modeli ve 10.000 maç simülasyonu.">
+<meta property="og:image" content="https://santralive.com/assets/logo.svg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+    <input type="checkbox" id="menu" aria-hidden="true">
+    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+    <nav class="nav"><a href="index.html">Ana sayfa</a><a href="nasil-calisir.html" class=on>Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a><a href="iletisim.html">İletişim</a><a class="cta" href="indir.html">İndir</a></nav>
+  </div>
+</header>
+
+<div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Santra Live'ın tahminleri istatistiksel modellerden ve maç simülasyonlarından gelir. İşte adım adım yöntem.</p></div></div>
+<div class="prose">
+  <h2>1. Veri</h2>
+  <p>Süper Lig ve Avrupa'nın 5 büyük liginin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının son üç sezonu kullanılır. Veriler günde birkaç kez güncellenir ve ayrı bir kaynakla karşılaştırılarak doğrulanır; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
+
+  <h2>2. Takım reytingleri</h2>
+  <p>Her takımın bir <b>reytingi</b> vardır ve her maçtan sonra sonuca göre güncellenir: güçlü rakibi yenen daha çok puan kazanır. Lig maçları ve Avrupa kupaları için reytingler <b>tamamen ayrı</b> tutulur; ligden yeni çıkan takımlar daha düşük bir başlangıç reytingiyle başlar.</p>
+
+  <h2>3. Gol modeli</h2>
+  <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
+
+  <h2>4. 10.000 simülasyon</h2>
+  <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar. Canlı maçlarda simülasyon, mevcut skor, kalan süre, kırmızı kartlar ve isabetli şutlarla yeniden yapılır.</p>
+
+  <h2>5. Öneriler</h2>
+  <ul>
+    <li>En yüksek olasılıklı seçenekler öne çıkarılır; en fazla <b>5 öneri</b> gösterilir.</li>
+    <li>Tahmini oranı <b>1,35'in altında</b> kalan (yani çok düşük getirili) seçenekler önerilmez.</li>
+    <li>Biten maçlarda öneriler yalnızca <b>maç öncesi verilerle</b> hesaplanır ve tutup tutmadığı ✓ / ✗ ile gösterilir.</li>
+  </ul>
+
+  <div class="box warn"><b>Önemli:</b> Futbolda sürpriz her zaman mümkündür. Santra Live'daki olasılıklar ve öneriler bilgi amaçlıdır; kesin sonuç garantisi vermez ve bahis tavsiyesi değildir. Bahis oynuyorsan yalnızca yasal kuruluşlarla ve kaybetmeyi göze alabileceğin miktarlarla oyna.</div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
+    </div>
+    <nav>
+      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

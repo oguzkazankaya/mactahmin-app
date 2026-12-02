@@ -1,6 +1,116 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Santra Live</title>
-<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Roboto,sans-serif;color:#fff;background:linear-gradient(180deg,#13804A,#0B4D2C);text-align:center;padding:24px}a{color:#FFD54F}</style>
-</head><body><div><h1>Santra Live</h1><p>Canlı Sonuçlar ve Öngörü</p>
-<p><a href="https://github.com/oguzkazankaya/mactahmin-app/releases/latest">Android uygulamasını indir</a></p></div></body></html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santra Live — Canlı Sonuçlar ve Öngörü</title>
+<meta name="description" content="Canlı skorlar, 10.000 maç simülasyonuyla tahminler, canlı puan durumu ve her maç için forum. Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
+<meta name="theme-color" content="#13804A">
+<meta property="og:title" content="Santra Live — Canlı Sonuçlar ve Öngörü">
+<meta property="og:description" content="Canlı skorlar, 10.000 maç simülasyonuyla tahminler, canlı puan durumu ve her maç için forum. Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.">
+<meta property="og:image" content="https://santralive.com/assets/logo.svg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+    <input type="checkbox" id="menu" aria-hidden="true">
+    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+    <nav class="nav"><a href="index.html" class=on>Ana sayfa</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a><a href="iletisim.html">İletişim</a><a class="cta" href="indir.html">İndir</a></nav>
+  </div>
+</header>
+
+<section class="hero" style="padding:0">
+  <div class="wrap">
+    <div>
+      <div class="badges"><span class="badge"><span class="dot"></span>Canlı</span><span class="badge">9 turnuva</span><span class="badge">Ücretsiz</span></div>
+      <h1>Maçı başlamadan <span>oyna.</span></h1>
+      <p class="lead">Santra Live, canlı skorları takip ederken her maçı 10.000 kez simüle eder; sonucu, golleri, kornerleri ve kartları olasılıklarıyla önüne koyar.</p>
+      <div class="actions">
+        <a class="btn primary" href="indir.html"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg> Android için indir</a>
+        <a class="btn ghost" href="nasil-calisir.html">Nasıl çalışır?</a>
+      </div>
+      <div class="note">Android 8.0 ve üzeri · iPhone sürümü yakında</div>
+    </div>
+    
+<div class="phone" aria-label="Santra Live uygulamasının ana ekranı">
+  <div class="screen">
+    <div class="scr-top"><img src="assets/logo.svg" alt="">Santra Live</div>
+    <div class="days">
+      <div class="day">Pzt<b>30</b></div><div class="day">Sal<b>1 Ara</b></div><div class="day on">Bugün<b>2 Ara</b></div><div class="day">Per<b>3 Ara</b></div><div class="day">Cum<b>4 Ara</b></div>
+    </div>
+    <div class="lg"><div class="lg-h">Süper Lig <small>Puan durumu ›</small></div>
+      <div class="m live"><span class="t">67'</span><span class="h">Galatasaray</span><span class="s">2 - 1</span><span class="a">Beşiktaş</span></div>
+      <div class="m"><span class="t">20:00</span><span class="h">Fenerbahçe</span><span class="s">-</span><span class="a">Trabzonspor</span></div>
+    </div>
+    <div class="lg"><div class="lg-h">Premier League <small>Puan durumu ›</small></div>
+      <div class="m"><span class="t"></span><span class="h">Arsenal</span><span class="s">1 - 1<span class="ms">MS</span></span><span class="a">Chelsea</span></div>
+      <div class="m live"><span class="t">38'</span><span class="h">Liverpool</span><span class="s">0 - 0</span><span class="a">Man. City</span></div>
+      <div class="m"><span class="t">22:30</span><span class="h">Aston Villa</span><span class="s">-</span><span class="a">Everton</span></div>
+    </div>
+    <div class="lg"><div class="lg-h">Şampiyonlar Ligi <small>Lig aşaması</small></div>
+      <div class="m"><span class="t">23:00</span><span class="h">Real Madrid</span><span class="s">-</span><span class="a">Bayern Münih</span></div>
+    </div>
+    <div style="height:10px"></div>
+  </div>
+</div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Özellikler</div>
+    <h2>Maçla ilgili her şey, tek ekranda</h2>
+    <p class="sub">Canlı sonuçtan istatistiğe, kadrodan foruma kadar bir maçı takip etmek için gereken her şey.</p>
+    <div class="grid"><div class="card"><div class="ic">⚡</div><h3>Canlı skor</h3><p>Maçlar 10 saniyede bir güncellenir. Gol anında skor yanıp söner, kart ve penaltı anlık olarak işaretlenir.</p></div><div class="card"><div class="ic">🎯</div><h3>10.000 simülasyon</h3><p>Her maç, takımların reytingi ve istatistikleriyle 10.000 kez oynatılır. Sonuç, gol, korner ve kart olasılıkları buradan çıkar.</p></div><div class="card"><div class="ic">📈</div><h3>Takım reytingleri</h3><p>Lig ve Avrupa kupaları için ayrı tutulan, her maçtan sonra güncellenen reytingler.</p></div><div class="card"><div class="ic">💡</div><h3>Akıllı öneriler</h3><p>En yüksek olasılıklı en fazla 5 öneri. Oranı 1,35'in altında kalan önerilmez. Canlı maçta öneriler anlık yeniden sıralanır.</p></div><div class="card"><div class="ic">🏆</div><h3>Canlı puan durumu</h3><p>Oynanan maçlarla anlık değişen puan tablosu. Sahadaki takımlar kırmızı, yer değiştirenler ▲▼ ile görünür.</p></div><div class="card"><div class="ic">📋</div><h3>Maç merkezi</h3><p>Maç olayları, istatistikler, kadrolar (saha dizilişiyle), form ve oranlar tek sayfada.</p></div><div class="card"><div class="ic">💬</div><h3>Maç forumu</h3><p>Her maçın kendi forumu: yorum yaz, beğen, yanıtla. Uygunsuz yorumlar şikâyetle gizlenir.</p></div><div class="card"><div class="ic">🔄</div><h3>Kendini güncelleyen uygulama</h3><p>Yeni sürümler uygulama içinden tek dokunuşla yüklenir; veriler her gün doğrulanır.</p></div></div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="kicker">Nasıl çalışır</div>
+    <h2>Veriden tahmine üç adım</h2>
+    <p class="sub">Tahminler sezgiyle değil, binlerce maçın verisiyle üretilir.</p>
+    <div class="steps">
+      <div class="step"><h3>Veri</h3><p>Son sezonların bütün maç sonuçları, şut, korner, kart ve beklenen gol (xG) verileri her gün güncellenir ve doğrulanır.</p></div>
+      <div class="step"><h3>Model</h3><p>Takımların hücum ve savunma gücü ile reytingleri birleştirilir; her takımın beklenen gol sayısı hesaplanır.</p></div>
+      <div class="step"><h3>Simülasyon</h3><p>Maç 10.000 kez oynatılır. Olasılıklar ve en güvenilir öneriler bu simülasyonlardan çıkar.</p></div>
+    </div>
+    <p style="margin-top:22px"><a href="nasil-calisir.html">Ayrıntılı anlatım →</a></p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Kapsam</div>
+    <h2>Takip edilen turnuvalar</h2>
+    <p class="sub">Türkiye ve Avrupa'nın 5 büyük ligi ile UEFA kupalarının bütün maçları.</p>
+    <div class="leagues"><span class="league">Süper Lig<small>TR</small></span><span class="league">Premier League<small>ENG</small></span><span class="league">La Liga<small>ESP</small></span><span class="league">Bundesliga<small>GER</small></span><span class="league">Serie A<small>ITA</small></span><span class="league">Ligue 1<small>FRA</small></span><span class="league">Şampiyonlar Ligi<small>UEFA</small></span><span class="league">Avrupa Ligi<small>UEFA</small></span><span class="league">Konferans Ligi<small>UEFA</small></span></div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="cta-band">
+      <div><h2>Santra Live'ı hemen indir</h2><p>Ücretsiz. Üyelik yalnızca forum için gerekir.</p></div>
+      <a class="btn primary" href="indir.html"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg> İndir</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
+    </div>
+    <nav>
+      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
