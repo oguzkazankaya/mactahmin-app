@@ -266,7 +266,7 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
             Text(
                 when {
                     sc != null -> "${sc.first}-${sc.second}"
-                    else -> m.kickoff.format(HOUR_MIN)
+                    else -> kickoffTime(m)
                 },
                 style = if (sc != null) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
                 fontWeight = if (sc != null) FontWeight.Bold else FontWeight.Normal,

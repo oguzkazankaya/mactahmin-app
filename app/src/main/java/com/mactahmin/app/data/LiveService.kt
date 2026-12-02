@@ -174,8 +174,10 @@ class LiveService {
                 val arr = r.optJSONArray("roster")
                 if (arr != null) for (j in 0 until arr.length()) {
                     val p = arr.getJSONObject(j)
-                    val name = p.optJSONObject("athlete")?.optString("displayName").orEmpty()
+                    val ath = p.optJSONObject("athlete")
+                    val name = ath?.optString("displayName").orEmpty()
                     if (name.isBlank()) continue
+                    val short = ath?.optString("shortName")?.takeIf { it.isNotBlank() } ?: name
                     list += com.mactahmin.app.core.LineupPlayer(
                         jersey = p.optString("jersey"),
                         name = name,
@@ -184,6 +186,7 @@ class LiveService {
                         subbedIn = p.optBoolean("subbedIn"),
                         subbedOut = p.optBoolean("subbedOut"),
                         formationPlace = p.optString("formationPlace").toIntOrNull() ?: 99,
+                        shortName = short,
                     )
                 }
                 val tl = com.mactahmin.app.core.TeamLineup(r.optString("formation").takeIf { it.isNotBlank() && it != "null" }, list)

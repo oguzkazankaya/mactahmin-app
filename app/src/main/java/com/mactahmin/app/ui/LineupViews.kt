@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,9 +62,20 @@ fun LineupsSection(
         lineups == null -> InfoCard("Kadro bilgisi alınamadı (internet bağlantısını kontrol et).")
         !lineups.announced -> InfoCard("Kadrolar henüz açıklanmadı. Genelde maçtan yaklaşık 1 saat önce açıklanır; açıklanınca burada görünecek.")
         else -> Column {
-            TeamLineupCard(Names.display(homeName), lineups.home, events.filter { it.home })
-            Spacer(Modifier.height(10.dp))
-            TeamLineupCard(Names.display(awayName), lineups.away, events.filter { !it.home })
+            val hr = lineups.home.pitchRows()
+            val ar = lineups.away.pitchRows()
+            if (hr != null && ar != null) {
+                PitchView(homeName, awayName, lineups, hr, ar, events)
+                Spacer(Modifier.height(10.dp))
+                SubsCard(Names.display(homeName), lineups.home, events.filter { it.home })
+                Spacer(Modifier.height(10.dp))
+                SubsCard(Names.display(awayName), lineups.away, events.filter { !it.home })
+            } else {
+                // diziliş bilgisi yoksa liste
+                TeamLineupCard(Names.display(homeName), lineups.home, events.filter { it.home })
+                Spacer(Modifier.height(10.dp))
+                TeamLineupCard(Names.display(awayName), lineups.away, events.filter { !it.home })
+            }
         }
     }
 }
@@ -138,3 +150,150 @@ private fun PlayerRow(p: LineupPlayer, events: List<MatchEvent>) {
 
 @Suppress("unused")
 private val unusedColor = Color.Unspecified
+
+private val PITCH_GREEN = Color(0xFF2F7D3A)
+private val PITCH_STRIPE = Color(0xFF358A41)
+private val HOME_KIT = Color(0xFF13804A)
+private val AWAY_KIT = Color(0xFF2F6378)
+
+/**
+ * Saha görünümü: ev sahibi üst yarıda (aşağı doğru hücum eder), deplasman alt yarıda (yukarı doğru).
+ * Oyuncular dizilişe göre çizgiler hâlinde; forma numarası, kısa ad, gol / kart / oyundan çıkış işaretleri.
+ */
+@Composable
+private fun PitchView(
+    homeName: String,
+    awayName: String,
+    lineups: Lineups,
+    homeRows: List<List<LineupPlayer>>,
+    awayRows: List<List<LineupPlayer>>,
+    events: List<MatchEvent>,
+) {
+    androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+        Column {
+            TeamStrip(Names.display(homeName), lineups.home.formation, HOME_KIT)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val w = maxWidth
+                val h = w * 1.55f
+                Box(Modifier.fillMaxWidth().height(h)) {
+                    PitchCanvas(Modifier.fillMaxWidth().height(h))
+                    // ev sahibi: kaleci en üstte; takım aşağı hücum ettiği için oyuncunun solu ekranın sağında
+                    homeRows.forEachIndexed { r, row ->
+                        val y = h * (0.055f + r * (0.40f / (homeRows.size - 1).coerceAtLeast(1)))
+                        row.reversed().forEachIndexed { i, p ->
+                            val x = w * ((i + 1f) / (row.size + 1f))
+                            PlayerMarker(p, events.filter { it.home }, HOME_KIT, x, y)
+                        }
+                    }
+                    // deplasman: kaleci en altta; yukarı hücum eder, oyuncunun solu ekranın solunda
+                    awayRows.forEachIndexed { r, row ->
+                        val y = h * (0.945f - r * (0.40f / (awayRows.size - 1).coerceAtLeast(1)))
+                        row.forEachIndexed { i, p ->
+                            val x = w * ((i + 1f) / (row.size + 1f))
+                            PlayerMarker(p, events.filter { !it.home }, AWAY_KIT, x, y)
+                        }
+                    }
+                }
+            }
+            TeamStrip(Names.display(awayName), lineups.away.formation, AWAY_KIT)
+        }
+    }
+}
+
+@Composable
+private fun TeamStrip(team: String, formation: String?, kit: Color) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(12.dp).background(kit, CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Text(team, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        formation?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+    }
+}
+
+@Composable
+private fun PitchCanvas(modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        // çim şeritleri
+        val stripes = 12
+        for (i in 0 until stripes) {
+            drawRect(
+                if (i % 2 == 0) PITCH_GREEN else PITCH_STRIPE,
+                topLeft = androidx.compose.ui.geometry.Offset(0f, h * i / stripes),
+                size = androidx.compose.ui.geometry.Size(w, h / stripes + 1f),
+            )
+        }
+        val line = Color.White.copy(alpha = 0.55f)
+        val sw = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+        val m = 6.dp.toPx()
+        drawRect(line, topLeft = androidx.compose.ui.geometry.Offset(m, m), size = androidx.compose.ui.geometry.Size(w - 2 * m, h - 2 * m), style = sw)
+        drawLine(line, androidx.compose.ui.geometry.Offset(m, h / 2), androidx.compose.ui.geometry.Offset(w - m, h / 2), strokeWidth = 2.dp.toPx())
+        drawCircle(line, radius = w * 0.13f, center = androidx.compose.ui.geometry.Offset(w / 2, h / 2), style = sw)
+        drawCircle(line, radius = 3.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w / 2, h / 2))
+        // ceza ve kale alanları
+        for (top in listOf(true, false)) {
+            val pbW = w * 0.58f; val pbH = h * 0.13f
+            val gbW = w * 0.28f; val gbH = h * 0.05f
+            val yPb = if (top) m else h - m - pbH
+            val yGb = if (top) m else h - m - gbH
+            drawRect(line, topLeft = androidx.compose.ui.geometry.Offset((w - pbW) / 2, yPb), size = androidx.compose.ui.geometry.Size(pbW, pbH), style = sw)
+            drawRect(line, topLeft = androidx.compose.ui.geometry.Offset((w - gbW) / 2, yGb), size = androidx.compose.ui.geometry.Size(gbW, gbH), style = sw)
+        }
+    }
+}
+
+/** Sahadaki oyuncu: forma numaralı daire, altında kısa ad; gol / kart / çıkış işaretleri */
+@Composable
+private fun PlayerMarker(p: LineupPlayer, events: List<MatchEvent>, kit: Color, x: androidx.compose.ui.unit.Dp, y: androidx.compose.ui.unit.Dp) {
+    val mine = events.filter { it.player != null && it.player == p.name }
+    val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
+    val yellow = mine.any { it.kind == EventKind.YELLOW }
+    val red = mine.any { it.kind == EventKind.RED }
+    val boxW = 84.dp
+    Column(
+        Modifier
+            .offset(x = x - boxW / 2, y = y - 16.dp)
+            .width(boxW),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            Box(
+                Modifier.size(30.dp).background(kit, CircleShape).padding(1.dp).background(kit, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(p.jersey.ifBlank { "–" }, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+            when {
+                red -> Box(Modifier.align(Alignment.TopEnd).padding(start = 22.dp).width(8.dp).height(11.dp).background(ResultColors.loss, RoundedCornerShape(1.dp)))
+                yellow -> Box(Modifier.align(Alignment.TopEnd).padding(start = 22.dp).width(8.dp).height(11.dp).background(ResultColors.value, RoundedCornerShape(1.dp)))
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Box(Modifier.background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp)) {
+            Text(
+                buildString {
+                    append(p.shortName)
+                    if (goals > 0) append(" " + "⚽".repeat(goals.coerceAtMost(3)))
+                    if (p.subbedOut) append(" ▼")
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Yedekler (oyuna girenler ▲ önce) */
+@Composable
+private fun SubsCard(team: String, l: TeamLineup, events: List<MatchEvent>) {
+    if (l.subs.isEmpty()) return
+    SectionCard("$team · Yedekler") {
+        l.subs.sortedByDescending { it.subbedIn }.forEach { PlayerRow(it, events) }
+    }
+}

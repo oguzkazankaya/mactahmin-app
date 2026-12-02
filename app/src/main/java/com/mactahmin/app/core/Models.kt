@@ -65,6 +65,8 @@ data class Match(
     val cup: CupInfo? = null,
     /** Doğrulamada yapılan düzeltmenin açıklaması (ör. "Skor düzeltildi ...") */
     val note: String? = null,
+    /** Saat (ve tarih) henüz kesinleşmedi (ESPN fikstürü) */
+    val timeTbd: Boolean = false,
 ) {
     val played: Boolean get() = homeGoals != null && awayGoals != null
 

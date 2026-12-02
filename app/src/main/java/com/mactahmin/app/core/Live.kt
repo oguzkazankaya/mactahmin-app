@@ -196,11 +196,62 @@ data class LineupPlayer(
     val subbedIn: Boolean,
     val subbedOut: Boolean,
     val formationPlace: Int,
+    /** Kısa ad (ör. "J. Pickford") */
+    val shortName: String = name,
 )
 
 data class TeamLineup(val formation: String?, val players: List<LineupPlayer>) {
     val starters get() = players.filter { it.starter }.sortedBy { it.formationPlace }
     val subs get() = players.filter { !it.starter }
+
+    /**
+     * Saha dizilimi: ilk satır kaleci, sonra savunmadan hücuma dizilişteki çizgiler (ör. 4-2-3-1 -> 4, 2, 3, 1).
+     * Her çizgide oyuncular soldan sağa (oyuncunun kendi solu). Diziliş / mevki bilgisi yetersizse null.
+     */
+    fun pitchRows(): List<List<LineupPlayer>>? {
+        val st = starters
+        if (st.size != 11) return null
+        val lines = formation?.split('-')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.isNotEmpty() && it.sum() == 10 } ?: return null
+        val gk = st.firstOrNull { depth(it.position) == 0 } ?: st.minByOrNull { it.formationPlace } ?: return null
+        val outfield = (st - gk).sortedWith(compareBy<LineupPlayer> { depth(it.position) }.thenBy { it.formationPlace })
+        val rows = ArrayList<List<LineupPlayer>>()
+        rows += listOf(gk)
+        var i = 0
+        for (n in lines) {
+            rows += outfield.subList(i, i + n).sortedWith(compareBy<LineupPlayer> { side(it.position) }.thenBy { it.formationPlace })
+            i += n
+        }
+        return rows
+    }
+
+    companion object {
+        /** Mevki derinliği: 0 kaleci, 1 savunma, 2 ön libero, 3 orta saha, 4 ofansif orta saha / kanat, 5 forvet */
+        fun depth(pos: String): Int {
+            val p = pos.uppercase()
+            return when {
+                p.startsWith("G") -> 0
+                // kanat bekleri: 3'lü savunmada orta saha, 5'li savunmada savunma hattına düşer
+                p.endsWith("WB") -> 2
+                p.startsWith("CD") || p == "D" || p.startsWith("SW") || p.endsWith("B") -> 1
+                p.startsWith("DM") -> 2
+                p.startsWith("AM") || p == "LW" || p == "RW" || p.startsWith("LW") || p.startsWith("RW") -> 4
+                p.startsWith("F") || p.startsWith("CF") || p.startsWith("S") -> 5
+                else -> 3
+            }
+        }
+
+        /** Yatay konum (oyuncunun kendi gözünden): 0 sol kanat, 1 sol iç, 2 orta, 3 sağ iç, 4 sağ kanat */
+        fun side(pos: String): Int {
+            val p = pos.uppercase()
+            return when {
+                p.startsWith("L") && !p.contains('-') && p.length > 1 -> 0
+                p.endsWith("-L") -> 1
+                p.startsWith("R") && !p.contains('-') && p.length > 1 -> 4
+                p.endsWith("-R") -> 3
+                else -> 2
+            }
+        }
+    }
 }
 
 /** İki takımın kadroları; açıklanmadıysa takım listeleri boştur. */

@@ -204,3 +204,6 @@ fun PenaltyBadge() {
         Text(" Penaltı", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = WHISTLE_COLOR)
     }
 }
+
+/** Maç saati; kesinleşmemişse "Saat ?" */
+fun kickoffTime(m: com.mactahmin.app.core.Match): String = if (m.timeTbd) "Saat ?" else m.kickoff.format(HOUR_MIN)

@@ -398,7 +398,7 @@ fun MatchRow(
                 when {
                     isLive -> Text(live!!.clock, style = MaterialTheme.typography.labelMedium, color = LIVE_RED, fontWeight = FontWeight.Bold, maxLines = 1)
                     played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else -> Text(m?.kickoff?.format(HOUR_MIN).orEmpty(), style = MaterialTheme.typography.labelMedium)
+                    else -> Text(m?.let { kickoffTime(it) }.orEmpty(), style = MaterialTheme.typography.labelMedium)
                 }
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {

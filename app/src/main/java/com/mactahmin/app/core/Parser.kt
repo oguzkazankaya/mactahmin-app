@@ -151,6 +151,7 @@ object Parser {
                 home = Names.canonical(home, knownDomestic), away = Names.canonical(away, knownDomestic),
                 homeGoals = null, awayGoals = null,
                 note = if (status == "postponed") "Ertelendi (ESPN)" else null,
+                timeTbd = r["TimeValid"]?.trim() == "0",
             )
         }
 
