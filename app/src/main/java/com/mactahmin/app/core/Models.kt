@@ -34,22 +34,11 @@ data class Odds(
     val away: Double,
     val over25: Double?,
     val under25: Double?,
-    /** Şirket şirket oranlar (Oranlar sekmesindeki tablolar için) */
-    val book: OddsBook? = null,
+    /** Asya handikapı: ev sahibine göre çizgi ve (1, 2) ortalama oranları */
+    val ahLine: Double? = null,
+    val ahHome: Double? = null,
+    val ahAway: Double? = null,
 )
-
-/** Bir bahis şirketinin oranları: maç sonucu (1-X-2), 2,5 alt/üst (alt, üst), Asya handikapı (1, 2) */
-data class BookPrices(
-    val name: String,
-    val ms: Triple<Double, Double, Double>?,
-    val ou25: Pair<Double, Double>?,
-    val ah: Pair<Double, Double>?,
-    /** ortalama / en yüksek gibi özet satırı */
-    val summary: Boolean = false,
-)
-
-/** Maçın oran tablosu; closing = maç başlamadan hemen önceki (kapanış) oranlar */
-data class OddsBook(val closing: Boolean, val ahLine: Double?, val books: List<BookPrices>)
 
 data class MatchStats(
     val homeShots: Int?, val awayShots: Int?,

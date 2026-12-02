@@ -17,7 +17,7 @@ object Parser {
     private fun Map<String, String>.int(k: String): Int? = this[k]?.trim()?.let { it.toIntOrNull() ?: it.toDoubleOrNull()?.toInt() }
     private fun Map<String, String>.dbl(k: String): Double? = this[k]?.trim()?.toDoubleOrNull()
 
-    private fun odds(r: Map<String, String>, withBook: Boolean = false): Odds? {
+    private fun odds(r: Map<String, String>): Odds? {
         val h = r.dbl("AvgH") ?: r.dbl("B365H") ?: return null
         val d = r.dbl("AvgD") ?: r.dbl("B365D") ?: return null
         val a = r.dbl("AvgA") ?: r.dbl("B365A") ?: return null
@@ -26,39 +26,10 @@ object Parser {
             h, d, a,
             (r.dbl("Avg>2.5") ?: r.dbl("B365>2.5"))?.takeIf { it > 1.0 },
             (r.dbl("Avg<2.5") ?: r.dbl("B365<2.5"))?.takeIf { it > 1.0 },
-            if (withBook) book(r) else null,
+            r.dbl("AHh"),
+            (r.dbl("AvgAHH") ?: r.dbl("B365AHH"))?.takeIf { it > 1.0 },
+            (r.dbl("AvgAHA") ?: r.dbl("B365AHA"))?.takeIf { it > 1.0 },
         )
-    }
-
-    /** football-data sütun önekleri ve şirket adları */
-    private val BOOKS = listOf(
-        "B365" to "Bet365", "BW" to "bwin", "BFD" to "Betfair", "BV" to "BetVictor",
-        "PP" to "Paddy Power", "SKB" to "Sky Bet", "BFE" to "Betfair Borsa",
-    )
-    private val SUMMARY = listOf("Avg" to "Ortalama", "Max" to "En yüksek")
-
-    private fun book(r: Map<String, String>): OddsBook? {
-        fun ok(v: Double?) = v?.takeIf { it > 1.0 }
-        fun prices(code: String, name: String, c: String, summary: Boolean): BookPrices? {
-            val h = ok(r.dbl("$code${c}H")); val d = ok(r.dbl("$code${c}D")); val a = ok(r.dbl("$code${c}A"))
-            val o = ok(r.dbl("$code$c>2.5")); val u = ok(r.dbl("$code$c<2.5"))
-            val ah = ok(r.dbl("$code${c}AHH")); val aa = ok(r.dbl("$code${c}AHA"))
-            val ms = if (h != null && d != null && a != null) Triple(h, d, a) else null
-            val ou = if (o != null && u != null) u to o else null
-            val hh = if (ah != null && aa != null) ah to aa else null
-            if (ms == null && ou == null && hh == null) return null
-            return BookPrices(name, ms, ou, hh, summary)
-        }
-        fun build(c: String): OddsBook? {
-            val list = (BOOKS.map { it to false } + SUMMARY.map { it to true })
-                .mapNotNull { (b, sum) -> prices(b.first, b.second, c, sum) }
-            if (list.isEmpty()) return null
-            val line = if (c.isEmpty()) r.dbl("AHh") else r.dbl("AHCh")
-            return OddsBook(closing = c.isNotEmpty(), ahLine = line, books = list)
-        }
-        // maç oynandıysa kapanış oranları, yoksa açılış oranları
-        val played = r["FTHG"]?.trim().isNullOrEmpty().not()
-        return (if (played) build("C") else null) ?: build("")
     }
 
     private fun stats(r: Map<String, String>): MatchStats? {
@@ -70,10 +41,8 @@ object Parser {
     }
 
     /** football-data.co.uk biçimindeki lig ya da fikstür dosyası. */
-    fun league(text: String, season: String): List<Match> {
-        // şirket şirket oran tabloları yalnızca tahmin yapılan sezonlar için (bellek tasarrufu)
-        val withBook = season >= Seasons.previous(LocalDate.now())
-        return Csv.parse(text).mapNotNull { r ->
+    fun league(text: String, season: String): List<Match> =
+        Csv.parse(text).mapNotNull { r ->
             val comp = Competition.of(r["Div"])?.takeIf { it.domestic } ?: return@mapNotNull null
             val date = date(r["Date"]) ?: return@mapNotNull null
             val home = r["HomeTeam"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -86,10 +55,9 @@ object Parser {
                 homeGoals = if (hg != null && ag != null) hg else null,
                 awayGoals = if (hg != null && ag != null) ag else null,
                 homeXg = r.dbl("HxG"), awayXg = r.dbl("AxG"),
-                stats = stats(r), odds = odds(r, withBook),
+                stats = stats(r), odds = odds(r),
             )
         }
-    }
 
     /** Avrupa kupası dosyası (ESPN'den üretilen). Takım adları lig adlarına eşlenir. */
     fun euro(text: String, season: String, knownDomestic: Set<String>): List<Match> =
