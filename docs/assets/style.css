@@ -263,3 +263,8 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .card.pcard b, .card.pcard .note { position: relative; }
 .card.pcard .note { white-space: nowrap; font-size: 12px; }
 @media (max-width: 480px) { .card.pcard { padding: 8px 2px; } .card.pcard b { font-size: 14px; } }
+/* ince sayfa başlığı (bülten) */
+.page-head.slim { padding: 18px 0 14px; }
+.page-head.slim h1 { font-size: 26px; margin: 0 0 2px; }
+.page-head.slim p { font-size: 14px; }
+.page-head.slim .wrap { max-width: 820px; }
