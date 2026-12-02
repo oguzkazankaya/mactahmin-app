@@ -152,7 +152,20 @@ object Forum {
         markPendingConfirm()
     }
 
-    fun signOut() = save(null)
+    fun signOut() {
+        Push.unregister()
+        save(null)
+    }
+
+    /** Bu cihazı oturumdaki üyenin bildirim cihazı yapar */
+    suspend fun registerPushToken(t: String) {
+        call("POST", "/rest/v1/rpc/register_push_token", JSONObject().put("t", t).put("platform", "android").toString(), token())
+    }
+
+    /** Cihaz anahtarını siler (oturum gerekmez: anahtarı bilen cihazdır) */
+    suspend fun dropPushToken(t: String) {
+        call("POST", "/rest/v1/rpc/drop_push_token", JSONObject().put("t", t).toString())
+    }
 
     /** Şifre sıfırlama bağlantısı gönderir (bağlantı santralive.com'daki sayfada yeni şifre sorar). */
     suspend fun recoverPassword(email: String) {
@@ -230,9 +243,18 @@ object Forum {
     }
 
     /** Favori maçların anahtarları */
-    suspend fun favoriteKeys(): Set<String> {
-        val arr = JSONArray(call("GET", "/rest/v1/favorites?select=match_key&limit=2000", null, token()))
-        return (0 until arr.length()).map { arr.getJSONObject(it).getString("match_key") }.toSet()
+    /** favori maç anahtarı -> ESPN maç kimliği (bilinmiyorsa null) */
+    suspend fun favoriteKeys(): Map<String, String?> {
+        val arr = JSONArray(call("GET", "/rest/v1/favorites?select=match_key,espn_id&limit=2000", null, token()))
+        return (0 until arr.length()).associate {
+            val o = arr.getJSONObject(it)
+            o.getString("match_key") to (if (o.isNull("espn_id")) null else o.optString("espn_id"))
+        }
+    }
+
+    /** Sonradan bulunan ESPN kimliğini favoriye yazar (bildirimler bununla eşleşir) */
+    suspend fun setFavoriteEspn(key: String, espnId: String) {
+        call("PATCH", "/rest/v1/favorites?match_key=eq.${enc(key)}", JSONObject().put("espn_id", espnId).toString(), token(), prefer = "return=minimal")
     }
 
     /** Maçı favorile / favoriden çıkar (espnId: bildirimlerin maçı tanıması için) */
@@ -373,6 +395,7 @@ object Forum {
         } catch (e: ForumException) {
             // yalnızca sunucu yenileme anahtarını reddederse çıkış yapılır; bağlantı hatasında oturum korunur
             if (e.code in 400..401) {
+                Push.unregister()
                 save(null)
                 throw ForumException("Oturumun süresi doldu, yeniden giriş yap", e.code)
             }

@@ -113,6 +113,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     LaunchedEffect(com.mactahmin.app.data.Forum.session?.userId) {
         com.mactahmin.app.data.Forum.refreshAdmin()
         vm.loadFavorites()
+        // üye girişi varsa bu telefon favori maç bildirimlerini alır
+        com.mactahmin.app.data.Push.register()
+    }
+    // Android 13+: favori eklenince bildirim izni istenir
+    val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { ok ->
+        if (!ok) appScope.launch { snackbar.showSnackbar("Bildirim izni verilmedi; favori maç bildirimleri gelmeyecek.") }
     }
 
     val msg = vm.message
@@ -296,6 +304,18 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 }
                 is UiState.Ready -> {
                     val engine = st.engine
+                    // bildirime dokunulduysa o maçın analizini aç
+                    val openKey = com.mactahmin.app.data.Push.pendingOpen
+                    LaunchedEffect(openKey, engine) {
+                        val k = openKey ?: return@LaunchedEffect
+                        com.mactahmin.app.data.Push.pendingOpen = null
+                        val m = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            engine.calendar.values.asSequence().flatten().firstOrNull { it.key == k }
+                        } ?: return@LaunchedEffect
+                        if (!engine.predictable(m)) return@LaunchedEffect
+                        val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
+                        stack.add(Page.Detail(an))
+                    }
                     // Canlı skorlar: hangi sayfada olursa olsun, uygulama ekrandayken 10 saniyede bir
                     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
                     LaunchedEffect(engine) {
@@ -307,6 +327,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)
                                 if (today != engine.today) vm.load(force = false)
                                 vm.refreshLive(engine, today)
+                                vm.fixFavoriteEspn(engine)
                                 kotlinx.coroutines.delay(10_000)
                             }
                         }
@@ -379,7 +400,15 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         null -> {
                         val favState = FavState(
                             vm.favorites,
-                            if (com.mactahmin.app.data.Forum.session != null) { a -> vm.toggleFavorite(engine, a) } else null,
+                            if (com.mactahmin.app.data.Forum.session != null) { a ->
+                                if (a.key !in vm.favorites) {
+                                    if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
+                                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    com.mactahmin.app.data.Push.register()
+                                }
+                                vm.toggleFavorite(engine, a)
+                            } else null,
                         )
                         androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState) {
                         MatchesScreen(

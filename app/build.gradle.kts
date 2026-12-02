@@ -66,4 +66,7 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     // açılış ekranı (Android 12+ ve öncesi için uyumlu)
     implementation("androidx.core:core-splashscreen:1.0.1")
+    // favori maç bildirimleri (google-services eklentisi olmadan, Push.kt içinde elle başlatılır)
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }

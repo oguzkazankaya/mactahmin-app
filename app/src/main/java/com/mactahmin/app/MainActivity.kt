@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         com.mactahmin.app.data.Forum.init(applicationContext)
+        com.mactahmin.app.data.Push.init(applicationContext)
         handleLink(intent)
         enableEdgeToEdge()
         setContent {
@@ -32,6 +33,11 @@ class MainActivity : ComponentActivity() {
 
     /** E-posta onay bağlantısından gelindiyse oturumu açar. */
     private fun handleLink(intent: Intent?) {
+        // favori maç bildirimine dokunuldu: o maçı aç
+        intent?.getStringExtra(com.mactahmin.app.data.Push.EXTRA_MATCH)?.let {
+            com.mactahmin.app.data.Push.pendingOpen = it
+            intent.removeExtra(com.mactahmin.app.data.Push.EXTRA_MATCH)
+        }
         val uri = intent?.data ?: return
         if (uri.scheme != "santralive" && uri.scheme != "mactahmin") return
         lifecycleScope.launch { com.mactahmin.app.data.Forum.handleLink(uri) }

@@ -48,7 +48,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadFavorites() {
         if (com.mactahmin.app.data.Forum.session == null) { favorites = emptySet(); return }
         viewModelScope.launch {
-            runCatching { com.mactahmin.app.data.Forum.favoriteKeys() }.getOrNull()?.let { favorites = it }
+            runCatching { com.mactahmin.app.data.Forum.favoriteKeys() }.getOrNull()?.let { map ->
+                favorites = map.keys
+                favNoEspn = map.filterValues { it == null }.keys
+            }
+        }
+    }
+
+    /** ESPN kimliği henüz bilinmeyen favoriler (bildirim için gerekli) */
+    private var favNoEspn: Set<String> = emptySet()
+    private var lastEspnFix = 0L
+
+    /** ESPN kimliği eksik favorileri ESPN fikstüründen bulup tamamlar (en fazla 10 dakikada bir). */
+    fun fixFavoriteEspn(engine: Engine) {
+        val miss = favNoEspn.filter { it in favorites }
+        val nowMs = System.currentTimeMillis()
+        if (miss.isEmpty() || com.mactahmin.app.data.Forum.session == null || nowMs - lastEspnFix < 600_000) return
+        lastEspnFix = nowMs
+        viewModelScope.launch {
+            val ms = withContext(Dispatchers.Default) { engine.calendar.values.flatten().filter { it.key in miss && !it.played } }
+            for ((date, list) in ms.groupBy { it.date }) {
+                val events = runCatching { liveService.fetch(list.map { it.comp }.toSet(), date) }.getOrDefault(emptyList())
+                if (events.isEmpty()) continue
+                val found = withContext(Dispatchers.Default) { LiveMatcher.match(events, list, engine.knownTeams) }
+                for ((k, ls) in found) {
+                    val id = ls.espnId ?: continue
+                    if (runCatching { com.mactahmin.app.data.Forum.setFavoriteEspn(k, id) }.isSuccess) favNoEspn = favNoEspn - k
+                }
+            }
         }
     }
 
@@ -65,6 +92,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }.getOrNull()
                 val ko = java.time.ZonedDateTime.of(m.kickoff, ISTANBUL).toOffsetDateTime().toString()
                 com.mactahmin.app.data.Forum.setFavorite(a.key, on, espn, m.home, m.away, ko)
+                if (on && espn == null) { favNoEspn = favNoEspn + a.key; lastEspnFix = 0L }
             } catch (e: com.mactahmin.app.data.ForumException) {
                 favorites = if (on) favorites - a.key else favorites + a.key
                 message = e.message
