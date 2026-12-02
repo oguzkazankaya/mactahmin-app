@@ -267,7 +267,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         message = null
     }
 
-    fun load(force: Boolean) {
+    /**
+     * Veri deposu güncellendiyse (site bülteni de o anda yenilenir) veriler sessizce yeniden yüklenir;
+     * böylece uygulama ve site aynı veriyle çalışır.
+     */
+    suspend fun checkDataUpdate(engine: Engine) {
+        val remote = repo.remoteUpdated() ?: return
+        if (remote != engine.data.updated?.trim()) load(force = true, silent = true)
+    }
+
+    fun load(force: Boolean, silent: Boolean = false) {
         if (refreshing) return
         refreshing = true
         viewModelScope.launch {
@@ -281,7 +290,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (logos.isEmpty() || force) {
                     launch { runCatching { logoService.load(engine.knownTeams) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it } }
                 }
-                if (force) {
+                if (force && !silent) {
                     message = if (data.offline) "İnternete ulaşılamadı, kayıtlı veriler gösteriliyor" else "Veriler güncellendi"
                 }
             } catch (e: Exception) {
@@ -294,7 +303,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 refreshing = false
             }
         }
-        if (force) checkUpdate(manual = false)
+        if (force && !silent) checkUpdate(manual = false)
     }
 
     fun checkUpdate(manual: Boolean) {

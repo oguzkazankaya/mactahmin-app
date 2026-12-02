@@ -37,6 +37,11 @@ class DataRepository(context: Context) {
         DataAssembler.build(plan, { p -> results[p]?.text }, offline = results.values.any { it.failed })
     }
 
+    /** Veri deposundaki son güncelleme zamanı (küçük dosya; yeni veri var mı diye bakmak için) */
+    suspend fun remoteUpdated(): String? = withContext(Dispatchers.IO) {
+        runCatching { download(BASE + "updated.txt")?.trim() }.getOrNull()
+    }
+
     private fun fetch(r: Req, force: Boolean): Res {
         val file = File(dir, r.path)
         val age = System.currentTimeMillis() - file.lastModified()

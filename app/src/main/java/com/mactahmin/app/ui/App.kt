@@ -279,7 +279,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
                     LaunchedEffect(engine) {
                         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                            var lastDataCheck = 0L
                             while (true) {
+                                // 5 dakikada bir: veri deposu (ve site bülteni) güncellendiyse veriler yenilenir
+                                if (System.currentTimeMillis() - lastDataCheck > 5 * 60_000) {
+                                    lastDataCheck = System.currentTimeMillis()
+                                    vm.checkDataUpdate(engine)
+                                }
                                 // gün değiştiyse (uygulama gece yarısını geçtiyse) veriler yeni güne göre yeniden hazırlanır
                                 val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)
                                 if (today != engine.today) vm.load(force = false)
