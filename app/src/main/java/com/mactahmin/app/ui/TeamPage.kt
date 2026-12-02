@@ -82,8 +82,8 @@ fun TeamPage(
     ) {
         item(key = "summary") {
             Card(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(Names.display(team), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Column(Modifier.padding(12.dp)) {
+                    Text(Names.display(team), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (isCurrent) {
                         val rank = league?.let { c -> engine.standings(c).indexOfFirst { it.team == team }.takeIf { it >= 0 }?.plus(1) }
                         Text(
@@ -97,7 +97,7 @@ fun TeamPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
                     var w = 0; var d = 0; var l = 0; var gf = 0; var ga = 0
                     for ((m, sc) in done) {
                         val home = m.home == team
@@ -135,7 +135,7 @@ fun TeamPage(
         }
         item(key = "title") {
             Text(
-                "${seasonLabel(season)} · ${matches.size} maç",
+                "${seasonLabel(season)} · ${matches.size} maç (${done.size} oynandı, ${matches.size - done.size} kaldı)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
@@ -178,7 +178,9 @@ private fun TeamStat(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/** Sezon listesindeki maç satırı: tarih + turnuva, ev - deplasman, skor (canlıda kırmızı) ya da saat, G/B/M */
+private val SHORT_DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM", TR)
+
+/** Sezon listesindeki kompakt maç satırı: tarih + turnuva, ev - deplasman, skor (canlıda kırmızı) ya da saat, G/B/M */
 @Composable
 private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> Unit) {
     val isLive = !m.played && live?.state == "in"
@@ -192,17 +194,16 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(54.dp)) {
-            Text(m.kickoff.format(DAY_MONTH), style = MaterialTheme.typography.labelSmall)
+        Column(Modifier.width(40.dp)) {
+            Text(m.kickoff.format(SHORT_DATE), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                if (m.comp.domestic) m.comp.short else (m.cup?.stage?.let { "${m.comp.short} ${Stages.label(it)}" } ?: m.comp.short),
+                m.comp.short,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         Text(
@@ -211,34 +212,35 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (m.home == team) FontWeight.Bold else FontWeight.Normal,
             textAlign = TextAlign.End,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Column(Modifier.width(58.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width(50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 when {
-                    sc != null -> "${sc.first} - ${sc.second}"
+                    sc != null -> "${sc.first}-${sc.second}"
                     else -> m.kickoff.format(HOUR_MIN)
                 },
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (isLive) LIVE_RED_T else Color.Unspecified,
+                style = if (sc != null) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                fontWeight = if (sc != null) FontWeight.Bold else FontWeight.Normal,
+                color = when {
+                    isLive -> LIVE_RED_T
+                    sc == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> Color.Unspecified
+                },
             )
-            when {
-                isLive -> Text(live!!.clock, style = MaterialTheme.typography.labelSmall, color = LIVE_RED_T, fontWeight = FontWeight.Bold)
-                sc != null -> Text("MS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (isLive) Text(live!!.clock, style = MaterialTheme.typography.labelSmall, color = LIVE_RED_T, fontWeight = FontWeight.Bold)
         }
         Text(
             Names.display(m.away),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (m.away == team) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterEnd) {
-            if (sc != null && !isLive) FormBadge(resultOf(m, team, sc), 20.dp)
+        Box(Modifier.width(22.dp), contentAlignment = Alignment.CenterEnd) {
+            if (sc != null && !isLive) FormBadge(resultOf(m, team, sc), 17.dp)
         }
     }
 }

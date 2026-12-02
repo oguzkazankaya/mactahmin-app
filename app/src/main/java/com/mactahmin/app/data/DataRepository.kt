@@ -46,6 +46,8 @@ class DataRepository(context: Context) {
             add(Req("corrections.csv", FRESH_MS))
             add(Req("verify.txt", FRESH_MS))
             for (c in Competition.DOMESTIC) add(Req("standings/$cur/${c.code}.csv", FRESH_MS))
+            // sezonun bütün lig fikstürü (ESPN)
+            for (c in Competition.DOMESTIC) add(Req("schedule/$cur/${c.code}.csv", FRESH_MS))
         }
         val results: Map<String, Res> = coroutineScope {
             reqs.map { r -> async { r.path to fetch(r, force) } }.awaitAll().toMap()
@@ -70,6 +72,12 @@ class DataRepository(context: Context) {
             ms + fixturesAll.filter { it.played && it.comp == c && "${it.home}|${it.away}|${it.date}" !in keys }
         }
         val known = league.values.flatten().flatMap { listOf(it.home, it.away) }.toSet()
+        // sezon fikstürü: veri kaynağında henüz olmayan oynanmamış maçlar (her eşleşme sezonda bir kez)
+        val haveKeys = (league.values.flatten().filter { it.season == cur } + fixtures)
+            .map { "${it.comp.code}|${it.home}|${it.away}" }.toHashSet()
+        val scheduled = Competition.DOMESTIC.flatMap { c ->
+            text("schedule/$cur/${c.code}.csv")?.let { Parser.schedule(it, c, cur, known) }.orEmpty()
+        }.filter { "${it.comp.code}|${it.home}|${it.away}" !in haveKeys }
         val euro = euroSeasons.flatMap { s ->
             Competition.EURO.flatMap { c -> text("euro/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
         }
@@ -78,7 +86,7 @@ class DataRepository(context: Context) {
         }
         DataSet(
             league = league,
-            fixtures = fixtures,
+            fixtures = fixtures + scheduled,
             euro = euro,
             updated = text("updated.txt")?.trim(),
             offline = results.values.any { it.failed },

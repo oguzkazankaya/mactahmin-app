@@ -137,4 +137,20 @@ object Parser {
             val d = r.int("Deductions") ?: 0
             if (d == 0) null else Names.canonical(team, knownDomestic) to d
         }.toMap()
+
+    /** ESPN sezon fikstürü (data/schedule/<sezon>/<KOD>.csv): yalnızca oynanmamış maçlar */
+    fun schedule(text: String, comp: Competition, season: String, knownDomestic: Set<String>): List<Match> =
+        Csv.parse(text).mapNotNull { r ->
+            val status = r["Status"].orEmpty()
+            if (status == "post") return@mapNotNull null
+            val date = date(r["Date"]) ?: return@mapNotNull null
+            val home = r["HomeTeam"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val away = r["AwayTeam"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            Match(
+                comp = comp, season = season, date = date, time = r["Time"].orEmpty(),
+                home = Names.canonical(home, knownDomestic), away = Names.canonical(away, knownDomestic),
+                homeGoals = null, awayGoals = null,
+                note = if (status == "postponed") "Ertelendi (ESPN)" else null,
+            )
+        }
 }
