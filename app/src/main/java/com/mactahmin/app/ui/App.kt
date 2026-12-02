@@ -248,7 +248,6 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onDay = { matchDay = it.toString() },
                             collapsed = vm.collapsedLeagues,
                             onToggle = { vm.toggleLeague(it) },
-                            onSetAll = { closed, codes -> vm.setAllLeagues(closed, codes) },
                             listState = matchesList,
                             onOpen = { stack.add(Page.Detail(it)) },
                             live = vm.live,

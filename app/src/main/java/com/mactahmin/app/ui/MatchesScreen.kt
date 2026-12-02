@@ -86,7 +86,6 @@ fun MatchesScreen(
     onDay: (LocalDate) -> Unit,
     collapsed: Set<String>,
     onToggle: (String) -> Unit,
-    onSetAll: (Boolean, Collection<String>) -> Unit,
     listState: LazyListState,
     onOpen: (Analysis) -> Unit,
     live: Map<String, LiveScore>,
@@ -123,31 +122,6 @@ fun MatchesScreen(
             } else if (groups.isEmpty()) {
                 item(key = "empty") { InfoCard("Bu tarihte listelenmiş maç yok.") }
             } else {
-                item(key = "summary") {
-                    val codes = groups.keys.map { it.code }
-                    val allClosed = codes.all { it in collapsed }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val judged = analyses.mapNotNull { it.sim.best }.filter { it.hit != null }
-                        if (judged.isNotEmpty()) {
-                            val hits = judged.count { it.hit == true }
-                            HitIcon(true, 16.dp)
-                            Text(
-                                " $hits/${judged.size} öneri tuttu  ",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        Text(
-                            "${analyses.size} maç • ${groups.size} turnuva",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f).padding(start = 4.dp),
-                        )
-                        TextButton(onClick = { onSetAll(!allClosed, codes) }) {
-                            Text(if (allClosed) "Tümünü aç" else "Tümünü kapat")
-                        }
-                    }
-                }
                 groups.forEach { (comp, list) ->
                     val closed = comp.code in collapsed
                     item(key = "g${comp.code}") {
