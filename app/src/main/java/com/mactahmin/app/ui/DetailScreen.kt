@@ -124,6 +124,10 @@ fun DetailScreen(
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val footNotes = listOfNotNull(
+                    a.match?.note?.let { "Doğrulandı: $it" },
+                    if (a.preMatch) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
+                )
                 when (tabs[page]) {
                     "Maç Olayları" -> {
                         item { EventsCard(a.home, a.away, a.match, info, live) }
@@ -201,6 +205,17 @@ fun DetailScreen(
                     }
                     "Oranlar" -> {
                         item { OddsCard(a) }
+                    }
+                }
+                if (footNotes.isNotEmpty()) {
+                    item(key = "foot") {
+                        Text(
+                            footNotes.joinToString("\n"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                        )
                     }
 
                 }
@@ -289,27 +304,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
                 }
                 TeamHead(a.away, a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) }, penalty == false && live?.state == "in", a.awayElo)
             }
-            if (played) {
-                a.sim.best?.let { r ->
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Önerimiz: ${r.label} ${pct(r.prob)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        r.hit?.let {
-                            Spacer(Modifier.width(3.dp))
-                            HitIcon(it, 13.dp)
-                        }
-                    }
-                }
-            }
-            val notes = listOfNotNull(
-                a.match?.note?.let { "✓ Doğrulandı: $it" },
-                a.cupNote,
-                if (played) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
-            )
+            val notes = listOfNotNull(a.cupNote)
             if (notes.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
