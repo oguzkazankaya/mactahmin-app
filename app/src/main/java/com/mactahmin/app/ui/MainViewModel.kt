@@ -74,7 +74,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, active, engine.knownTeams) }
         if (res.isEmpty()) return
         // gol yakala: skor bir önceki yoklamaya göre arttıysa
-        val now = System.currentTimeMillis()
+        val nowMs = System.currentTimeMillis()
         val newGoals = HashMap<String, GoalEvent>()
         for ((k, v) in res) {
             val old = live[k] ?: continue
@@ -82,8 +82,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val oa = old.away ?: continue
             val nh = v.home ?: continue
             val na = v.away ?: continue
-            if (nh > oh) newGoals[k] = GoalEvent(now, true)
-            else if (na > oa) newGoals[k] = GoalEvent(now, false)
+            if (nh > oh) newGoals[k] = GoalEvent(nowMs, true)
+            else if (na > oa) newGoals[k] = GoalEvent(nowMs, false)
         }
         live = live + res
         if (newGoals.isNotEmpty()) goals = goals + newGoals
