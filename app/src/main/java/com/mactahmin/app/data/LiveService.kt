@@ -70,7 +70,11 @@ class LiveService {
             if (home == null || away == null) continue
             val status = ev.optJSONObject("status") ?: comp0.optJSONObject("status")
             val type = status?.optJSONObject("type")
-            val state = type?.optString("state") ?: "pre"
+            val statusName = type?.optString("name").orEmpty()
+            // ertelenen / iptal edilen maçlar ESPN'de "post" görünür ama oynanmamıştır (0-0 sayılmamalı)
+            val notPlayed = type?.optString("state") == "post" &&
+                (type.optBoolean("completed", true).not() || listOf("POSTPONED", "CANCEL", "ABANDON", "SUSPEND", "FORFEIT").any { it in statusName })
+            val state = if (notPlayed) "pre" else type?.optString("state")?.takeIf { it.isNotEmpty() } ?: "pre"
             val short = type?.optString("shortDetail").orEmpty()
             val clock = when {
                 state == "post" -> "MS"
@@ -129,8 +133,8 @@ class LiveService {
                 kickoff = kickoff,
                 live = LiveScore(
                     state = state,
-                    home = home.optString("score").toIntOrNull(),
-                    away = away.optString("score").toIntOrNull(),
+                    home = if (notPlayed) null else home.optString("score").toIntOrNull(),
+                    away = if (notPlayed) null else away.optString("score").toIntOrNull(),
                     clock = clock,
                     events = list,
                     stats = stats,

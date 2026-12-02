@@ -97,14 +97,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun refreshLive(engine: Engine, day: LocalDate) {
         val now = java.time.LocalDateTime.now(ISTANBUL)
-        val active = engine.calendar[day].orEmpty().filter { m ->
+        // dünün geç başlayan maçları gece yarısından sonra da sürebilir (ör. 23:00'teki Avrupa maçları)
+        val active = (engine.calendar[day.minusDays(1)].orEmpty() + engine.calendar[day].orEmpty()).filter { m ->
             !m.played && !m.kickoff.isAfter(now.plusMinutes(10)) && m.kickoff.isAfter(now.minusHours(4))
         }
         if (active.isNotEmpty()) {
-            val events = runCatching { liveService.fetch(active.map { it.comp }.toSet(), day) }.getOrDefault(emptyList())
-            if (events.isNotEmpty()) {
-                val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, active, engine.knownTeams) }
-                if (res.isNotEmpty()) applyLive(engine, day, res)
+            for ((date, ms) in active.groupBy { it.date }) {
+                val events = runCatching { liveService.fetch(ms.map { it.comp }.toSet(), date) }.getOrDefault(emptyList())
+                if (events.isNotEmpty()) {
+                    val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, ms, engine.knownTeams) }
+                    if (res.isNotEmpty()) applyLive(engine, date, res)
+                }
             }
             refreshPenalties(active)
         }

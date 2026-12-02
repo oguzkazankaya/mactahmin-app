@@ -37,7 +37,10 @@ class DataRepository(context: Context) {
         val cur = seasons[0]
 
         val reqs = buildList {
-            for (s in seasons) for (c in Competition.DOMESTIC) add(Req("$s/${c.code}.csv", if (s == cur) FRESH_MS else null))
+            // geçen sezon: sezon sonu maçları ve sonradan gelen düzeltmeler kaçmasın diye günde bir yenilenir
+            for (s in seasons) for (c in Competition.DOMESTIC) add(
+                Req("$s/${c.code}.csv", when (s) { cur -> FRESH_MS; seasons[1] -> DAY_MS; else -> null }),
+            )
             for (s in euroSeasons) for (c in Competition.EURO) add(Req("euro/$s/${c.code}.csv", if (s == cur) FRESH_MS else DAY_MS))
             for (c in Competition.EURO) add(Req("euro/$cur/${c.code}_table.csv", FRESH_MS))
             add(Req("fixtures.csv", FRESH_MS))

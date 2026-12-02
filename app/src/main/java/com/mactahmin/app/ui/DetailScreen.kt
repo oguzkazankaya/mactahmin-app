@@ -56,6 +56,9 @@ import com.mactahmin.app.core.Match
 import com.mactahmin.app.core.MatchEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.mactahmin.app.core.Simulator
 import com.mactahmin.app.core.RateModel
 import com.mactahmin.app.core.FormItem
@@ -107,6 +110,16 @@ fun DetailScreen(
     }
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
+    // seçili sekme adıyla tutulur: maç başlayınca öne sekme eklendiğinde kullanıcı bulunduğu sekmede kalır
+    var selectedTab by rememberSaveable(a.key) { mutableStateOf<String?>(null) }
+    val tabsNow by rememberUpdatedState(tabs)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { i -> tabsNow.getOrNull(i)?.let { selectedTab = it } }
+    }
+    LaunchedEffect(tabs) {
+        val i = selectedTab?.let { tabs.indexOf(it) } ?: -1
+        if (i >= 0 && i != pager.currentPage) pager.scrollToPage(i)
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, goal, penalty, onTeam) }
         ScrollableTabRow(

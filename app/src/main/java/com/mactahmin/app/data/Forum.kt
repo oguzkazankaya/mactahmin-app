@@ -213,8 +213,12 @@ object Forum {
             save(n)
             n.accessToken
         } catch (e: ForumException) {
-            save(null)
-            throw ForumException("Oturumun süresi doldu, yeniden giriş yap")
+            // yalnızca sunucu yenileme anahtarını reddederse çıkış yapılır; bağlantı hatasında oturum korunur
+            if (e.code in 400..401) {
+                save(null)
+                throw ForumException("Oturumun süresi doldu, yeniden giriş yap", e.code)
+            }
+            throw e
         }
     }
 

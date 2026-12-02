@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +77,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     val stack = remember { mutableStateListOf<Page>() }
     var matchDay by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    val appScope = androidx.compose.runtime.rememberCoroutineScope()
     val matchesList = rememberLazyListState()
     val snackbar = remember { SnackbarHostState() }
 
@@ -245,7 +247,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     LaunchedEffect(engine) {
                         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                             while (true) {
-                                vm.refreshLive(engine, engine.today)
+                                // gün değiştiyse (uygulama gece yarısını geçtiyse) veriler yeni güne göre yeniden hazırlanır
+                                val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)
+                                if (today != engine.today) vm.load(force = false)
+                                vm.refreshLive(engine, today)
                                 kotlinx.coroutines.delay(10_000)
                             }
                         }
@@ -271,7 +276,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             team = page.name,
                             season = page.season ?: engine.currentSeason,
                             live = vm.live,
-                        ) { m -> stack.add(if (engine.predictable(m)) Page.Detail(engine.analyze(m)) else Page.Info(m)) }
+                        ) { m ->
+                            if (!engine.predictable(m)) stack.add(Page.Info(m))
+                            // analiz (model + 10.000 simülasyon) ana iş parçacığını kilitlemesin
+                            else appScope.launch {
+                                val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
+                                stack.add(Page.Detail(an))
+                            }
+                        }
                         is Page.Info -> MatchInfoScreen(
                             engine = engine,
                             m = page.match,
