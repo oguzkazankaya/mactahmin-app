@@ -1,8 +1,34 @@
 -- v15: bildirim düzeltmeleri
 -- * VAR'la iptal edilen skora sonradan gerçek gol gelirse yine bildirilir; iptal tekrar ederse yine bildirilir
 -- * kart bildirimleri takım + kart türüne göre sayılır (oyuncu adı sonradan gelince ikinci bildirim gitmez)
--- * kuyrukta kalan bildirimler (fonksiyon çağrısı başarısız olduysa) 10 saniyelik canlı skor görevinde yeniden gönderilir
+-- * kuyrukta kalan bildirimler (fonksiyon çağrısı başarısız olduysa) bir sonraki canlı skor güncellemesinde yeniden gönderilir
+--   (canlı ve yeni biten maçların satırları her turda güncellenir; zamanlanmış görev değişmez)
 -- * purge_deleted_accounts yalnızca sunucu tarafından çağrılabilir
+
+-- kuyrukta 20 saniyeden uzun bekleyen bildirim varsa gönderim fonksiyonunu yeniden çağırır
+create table if not exists public.push_state (id int primary key default 1 check (id = 1), last_kick timestamptz not null default now());
+alter table public.push_state enable row level security;
+revoke all on public.push_state from anon, authenticated;
+insert into public.push_state (id) values (1) on conflict do nothing;
+
+create or replace function public.push_kick() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- en fazla 20 saniyede bir (aynı turda güncellenen maç satırlarının hepsi tekrar çağırmasın)
+  update public.push_state set last_kick = now() where id = 1 and last_kick < now() - interval '20 seconds';
+  if not found then return; end if;
+  delete from public.push_outbox o where o.created_at < now() - interval '15 minutes';
+  if exists (select 1 from public.push_outbox o where o.created_at < now() - interval '20 seconds') then
+    perform net.http_post(
+      url := 'https://pvthsrzrurautohnwhnn.supabase.co/functions/v1/favori-bildirim',
+      body := '{}'::jsonb,
+      headers := jsonb_build_object('Content-Type', 'application/json'),
+      timeout_milliseconds := 20000);
+  end if;
+exception when others then
+  return;
+end; $$;
+revoke all on function public.push_kick() from public, anon, authenticated;
 
 create or replace function public.live_events_push() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -10,6 +36,8 @@ declare
   score text; teams text; sent boolean := false; ev record; who text; nh int; na int; oh int; oa int;
   scorer text;
 begin
+  -- kuyrukta bekleyen (gönderimi başarısız olmuş) bildirim varsa yeniden dene (en fazla 20 sn'de bir)
+  perform public.push_kick();
   -- bu maçı favorileyen yoksa bir şey yapma
   if not exists (select 1 from public.favorites f where f.espn_id = new.espn_id) then return new; end if;
   teams := coalesce(new.home_name, '?') || ' - ' || coalesce(new.away_name, '?');
@@ -90,23 +118,5 @@ exception when others then
 end; $$;
 revoke all on function public.live_events_push() from public, anon, authenticated;
 
--- kuyrukta 20 saniyeden uzun bekleyen bildirim varsa gönderim fonksiyonunu yeniden çağırır
-create or replace function public.push_kick() returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  delete from public.push_outbox o where o.created_at < now() - interval '15 minutes';
-  if exists (select 1 from public.push_outbox o where o.created_at < now() - interval '20 seconds') then
-    perform net.http_post(
-      url := 'https://pvthsrzrurautohnwhnn.supabase.co/functions/v1/favori-bildirim',
-      body := '{}'::jsonb,
-      headers := jsonb_build_object('Content-Type', 'application/json'),
-      timeout_milliseconds := 20000);
-  end if;
-exception when others then
-  return;
-end; $$;
-revoke all on function public.push_kick() from public, anon, authenticated;
-
-select cron.schedule('canli-skor', '10 seconds', 'select public.live_tick(); select public.push_kick();');
 
 revoke execute on function public.purge_deleted_accounts() from public, anon, authenticated;
