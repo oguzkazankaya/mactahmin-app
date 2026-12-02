@@ -184,6 +184,33 @@ class Engine(val data: DataSet, val today: LocalDate) {
      */
     fun predictable(m: Match): Boolean = m.season >= previousSeason
 
+    /** Lig ve sezon bazında her takımın maç tarihleri (oynanmış + fikstür), hafta numarası için */
+    private val seasonDates: Map<String, Map<String, List<LocalDate>>> by lazy {
+        (allDomestic + data.fixtures.filter { it.comp.domestic })
+            .distinctBy { "${it.comp.code}|${it.season}|${it.home}|${it.away}|${it.date}" }
+            .groupBy { "${it.comp.code}|${it.season}" }
+            .mapValues { (_, ms) ->
+                val byTeam = HashMap<String, MutableList<LocalDate>>()
+                for (m in ms) {
+                    byTeam.getOrPut(m.home) { ArrayList() } += m.date
+                    byTeam.getOrPut(m.away) { ArrayList() } += m.date
+                }
+                byTeam.mapValues { it.value.sorted() }
+            }
+    }
+
+    /**
+     * Lig maçının haftası: iki takımın da o sezon bu maçtan önce oynadığı (ya da oynayacağı) lig maçı sayısının
+     * büyüğü + 1. Ertelenen maçı olan takım geride kalsa da rakibinin sayısı haftayı doğru verir.
+     */
+    fun matchweek(m: Match): Int? {
+        if (!m.comp.domestic) return null
+        val teams = seasonDates["${m.comp.code}|${m.season}"] ?: return null
+        val h = teams[m.home]?.count { it < m.date } ?: return null
+        val a = teams[m.away]?.count { it < m.date } ?: return null
+        return maxOf(h, a) + 1
+    }
+
     /** Takımın maçı olan sezonlar, en yeniden eskiye (ör. "2627", "2526") */
     fun teamSeasons(team: String): List<String> =
         (allDomestic.asSequence() + data.euro.asSequence() + data.fixtures.asSequence())
@@ -297,6 +324,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
             )
             homeRating = model.rating(home)
             awayRating = model.rating(away)
+            if (match != null) matchweek(match)?.let { stageLabel = "$it. hafta" }
             val table = standings(comp)
             homeRank = table.indexOfFirst { it.team == home }.takeIf { it >= 0 }?.plus(1)
             awayRank = table.indexOfFirst { it.team == away }.takeIf { it >= 0 }?.plus(1)

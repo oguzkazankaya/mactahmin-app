@@ -159,8 +159,11 @@ SANTRA_NAV();
       var ms = by[c];
       var ln = ms.filter(function (m) { var L = m.espnId && live[m.espnId]; return L && L.state === 'in'; }).length;
       liveN += ln;
-      var stages = ms.map(function (m) { return m.stage || ''; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
-      var stage = stages.length === 1 && stages[0] ? ' <small style="font-size:11px">(' + esc(stages[0]) + ')</small>' : '';
+      // başlıkta parantez içinde: Avrupa'da ortak tur, ligde günün haftası (en sık görülen)
+      var cnt = {}, best = '', bestN = 0;
+      ms.forEach(function (m) { if (m.stage) { cnt[m.stage] = (cnt[m.stage] || 0) + 1; if (cnt[m.stage] > bestN) { bestN = cnt[m.stage]; best = m.stage; } } });
+      var single = ms.every(function (m) { return (m.stage || '') === best; });
+      var stage = best && (ms[0].domestic || single) ? ' <small style="font-size:11px">(' + esc(best) + ')</small>' : '';
       html += '<div class="league-card"><h3 data-c="' + c + '"><span>' + esc(ms[0].compTitle) + stage + '</span><small>' +
         (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
         (closed[c] ? '' : ms.map(row).join('')) + '</div>';

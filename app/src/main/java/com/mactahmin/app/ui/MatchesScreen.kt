@@ -247,7 +247,12 @@ private fun LeagueSection(
     onTable: () -> Unit,
     onOpen: (Analysis) -> Unit,
 ) {
-    val sharedStage = list.map { it.stageLabel }.distinct().singleOrNull()
+    // başlıkta parantez içinde: Avrupa'da ortak tur, ligde günün haftası (ertelenen maç varsa en sık görülen hafta)
+    val sharedStage = if (comp.domestic) {
+        list.mapNotNull { it.stageLabel }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    } else {
+        list.map { it.stageLabel }.distinct().singleOrNull()
+    }
     val headerColor = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer
     val headerText = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
     Card(Modifier.fillMaxWidth()) {
