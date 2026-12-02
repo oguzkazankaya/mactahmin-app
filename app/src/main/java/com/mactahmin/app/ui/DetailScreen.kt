@@ -70,7 +70,7 @@ fun DetailScreen(
     a: Analysis,
     liveAll: Map<String, LiveScore> = emptyMap(),
     loadEvents: suspend (Match) -> LiveScore? = { null },
-    loadLineups: suspend (Match) -> com.mactahmin.app.core.Lineups? = { null },
+    loadSummary: suspend (Match) -> com.mactahmin.app.core.MatchSummary? = { null },
     liveSim: SimResult? = null,
     goal: GoalEvent? = null,
     penalty: Boolean? = null,
@@ -84,16 +84,17 @@ fun DetailScreen(
         if (m0 != null && m0.played) value = loadEvents(m0)
     }
     val info: LiveScore? = if (live != null && live.state != "pre") live else past
-    // kadrolar: sekme açılınca yüklenir; canlı maçta 10 dakikada bir yenilenir
-    var lineupsLoaded by remember(a.key) { mutableStateOf(false) }
-    var lineups by remember(a.key) { mutableStateOf<com.mactahmin.app.core.Lineups?>(null) }
+    // maç özeti (kadrolar + ayrıntılı istatistikler): ilgili sekme açılınca yüklenir, canlı maçta yenilenir
+    var summaryLoaded by remember(a.key) { mutableStateOf(false) }
+    var summary by remember(a.key) { mutableStateOf<com.mactahmin.app.core.MatchSummary?>(null) }
+    val currentSeason = m0 != null && m0.season == engine.currentSeason
     val p = a.prediction
     val tabs = remember(a, started) {
         buildList {
             if (started) add("Maç Olayları")
+            if (started) add("İstatistikler")
             add(RECS_TAB)
-            if (m0 != null) add("Kadrolar")
-            add("Sonuç & Gol")
+            if (currentSeason) add("Kadrolar")
             if (a.corners != null) add("Korner")
             if (a.cards != null) add("Kart")
             add("Canlı Puan Durumu")
@@ -128,19 +129,17 @@ fun DetailScreen(
                 when (tabs[page]) {
                     "Maç Olayları" -> {
                         item { EventsCard(a.home, a.away, a.match, info, live) }
-                        item { MatchStatsCard(a.match, info) }
+                    }
+                    "İstatistikler" -> {
+                        item(key = "stats") {
+                            SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
+                            StatsCard(a.home, a.away, a.match, info, summary, !summaryLoaded)
+                        }
                     }
                     "Kadrolar" -> {
                         item(key = "lineups") {
-                            LaunchedEffect(a.key, live?.state) {
-                                while (true) {
-                                    lineups = loadLineups(m0!!)
-                                    lineupsLoaded = true
-                                    if (m0.played || live?.state == "post") break
-                                    kotlinx.coroutines.delay(5 * 60_000)
-                                }
-                            }
-                            LineupsSection(a.home, a.away, !lineupsLoaded, lineups, info?.events.orEmpty())
+                            SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
+                            LineupsSection(a.home, a.away, !summaryLoaded, summary?.lineups, info?.events.orEmpty())
                         }
                     }
                     RECS_TAB -> {
@@ -154,6 +153,7 @@ fun DetailScreen(
                             RecMode.PAST -> if (a.preMatch) a.sim.recs else LiveSim.judge(a.sim.recs, info!!)
                             RecMode.UPCOMING -> a.sim.recs
                         }
+                        item(key = "summary") { PredictionSummary(a, mode) }
                         item(key = "rh") {
                             RecsHeader(
                                 mode, recs,
@@ -178,69 +178,6 @@ fun DetailScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 4.dp),
                             )
-                        }
-                    }
-                    "Sonuç & Gol" -> {
-                        item {
-                            SectionCard("Beklenen Gol") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Stat(Names.display(a.home), null, Modifier.weight(1f), dec(p.lambdaHome))
-                                    Stat("Toplam", null, Modifier.weight(1f), dec(p.lambdaHome + p.lambdaAway))
-                                    Stat(Names.display(a.away), null, Modifier.weight(1f), dec(p.lambdaAway))
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    "Olası skor: ${p.likelyScore.home} - ${p.likelyScore.away}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        item {
-                            SectionCard("Maç Sonucu") {
-                                ProbBar(p.home, p.draw, p.away, height = 12.dp)
-                                Spacer(Modifier.height(10.dp))
-                                Row {
-                                    Outcome("1", Names.display(a.home), p.home, Modifier.weight(1f))
-                                    Outcome("X", "Beraberlik", p.draw, Modifier.weight(1f))
-                                    Outcome("2", Names.display(a.away), p.away, Modifier.weight(1f))
-                                }
-                            }
-                        }
-                        item {
-                            SectionCard("En Olası Skorlar") {
-                                p.topScores(6).chunked(3).forEach { row ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                                        row.forEach { s ->
-                                            Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                                modifier = Modifier.weight(1f),
-                                            ) {
-                                                Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("${s.home} - ${s.away}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                                    Text(pct(s.p), style = MaterialTheme.typography.labelMedium)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        item {
-                            SectionCard("Gol Tahminleri") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Stat("1,5 Üst", p.over(1.5), Modifier.weight(1f))
-                                    Stat("2,5 Üst", p.over(2.5), Modifier.weight(1f))
-                                    Stat("3,5 Üst", p.over(3.5), Modifier.weight(1f))
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Stat("KG Var", p.btts, Modifier.weight(1f))
-                                    Stat("KG Yok", 1 - p.btts, Modifier.weight(1f))
-                                    Stat("4,5 Üst", p.over(4.5), Modifier.weight(1f))
-                                }
-                            }
                         }
                     }
                     "Korner" -> a.corners?.let { c ->
@@ -725,31 +662,69 @@ private fun PeriodRow(text: String, live: Boolean = false) {
     }
 }
 
-/** Maç istatistikleri: canlı / ESPN verisi varsa o, yoksa veri deposundaki istatistikler */
+
+/** Maç özetini (kadro + istatistik) yükler; canlı maçta 30 saniyede bir, oynanmamışta 5 dakikada bir yeniler. */
 @Composable
-fun MatchStatsCard(m0: Match?, info: LiveScore?) {
-    val rows = ArrayList<Triple<String, String, String>>()
-    if (info != null && info.stats.isNotEmpty()) rows += info.stats
-    else {
-        val s = m0?.stats
-        if (s != null) {
-            fun add(label: String, h: Int?, aw: Int?) { if (h != null && aw != null) rows += Triple(label, "$h", "$aw") }
-            add("Şut", s.homeShots, s.awayShots)
-            add("İsabetli şut", s.homeOnTarget, s.awayOnTarget)
-            add("Korner", s.homeCorners, s.awayCorners)
+private fun SummaryPoller(
+    m: Match,
+    state: String?,
+    load: suspend (Match) -> com.mactahmin.app.core.MatchSummary?,
+    onResult: (com.mactahmin.app.core.MatchSummary?) -> Unit,
+) {
+    LaunchedEffect(m.key, state) {
+        while (true) {
+            onResult(load(m))
+            if (m.played || state == "post") break
+            kotlinx.coroutines.delay(if (state == "in") 30_000 else 5 * 60_000)
         }
     }
-    // kartlar: olaylardan ya da veriden
-    val ev = info?.events
-    val m = m0
-    val yh = ev?.count { it.home && it.kind == EventKind.YELLOW } ?: m?.stats?.homeYellow
-    val ya = ev?.count { !it.home && it.kind == EventKind.YELLOW } ?: m?.stats?.awayYellow
-    val rh = ev?.count { it.home && it.kind == EventKind.RED } ?: m?.stats?.homeRed
-    val ra = ev?.count { !it.home && it.kind == EventKind.RED } ?: m?.stats?.awayRed
-    if (yh != null && ya != null) rows += Triple("Sarı kart", "$yh", "$ya")
-    if (rh != null && ra != null) rows += Triple("Kırmızı kart", "$rh", "$ra")
-    if (rows.isEmpty()) return
+}
+
+/** Öneriler sayfasının başındaki sade tahmin özeti: 1/X/2, beklenen gol, olası skor, 2,5 Üst, KG */
+@Composable
+private fun PredictionSummary(a: Analysis, mode: RecMode) {
+    val p = a.prediction
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                if (mode == RecMode.UPCOMING) "MAÇ TAHMİNİ" else "MAÇ ÖNCESİ TAHMİN",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            ProbBar(p.home, p.draw, p.away, height = 10.dp)
+            Spacer(Modifier.height(4.dp))
+            Row {
+                Text("1  ${pct(p.home)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("X  ${pct(p.draw)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text("2  ${pct(p.away)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Stat("Beklenen gol", null, Modifier.weight(1.2f), "${dec1(p.lambdaHome)} - ${dec1(p.lambdaAway)}")
+                Stat("Olası skor", null, Modifier.weight(1f), "${p.likelyScore.home}-${p.likelyScore.away}")
+                Stat("2,5 Üst", p.over(2.5), Modifier.weight(1f))
+                Stat("KG Var", p.btts, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Ayrıntılı maç istatistikleri: ESPN özeti varsa o, yoksa skor tablosu / veri deposu */
+@Composable
+private fun StatsCard(home: String, away: String, m: Match?, info: LiveScore?, summary: com.mactahmin.app.core.MatchSummary?, loading: Boolean) {
+    val rows = summary?.stats?.takeIf { it.isNotEmpty() } ?: fallbackStats(m, info)
+    if (rows.isEmpty()) {
+        if (loading) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+        else InfoCard("Bu maç için istatistik bulunamadı.")
+        return
+    }
     SectionCard("Maç İstatistikleri") {
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            Text(Names.display(home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Names.display(away), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         rows.forEach { (label, h, aw) ->
             val hv = h.replace(',', '.').toDoubleOrNull() ?: 0.0
             val av = aw.replace(',', '.').toDoubleOrNull() ?: 0.0
@@ -763,5 +738,32 @@ fun MatchStatsCard(m0: Match?, info: LiveScore?) {
                 ProbBar((hv / total), 0.0, (av / total), height = 5.dp)
             }
         }
+        if (summary?.stats.isNullOrEmpty()) {
+            Text(
+                "Ayrıntılı istatistik (ofsayt, kurtarış, pas vb.) bu maç için bulunamadı; eldeki temel istatistikler gösteriliyor.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
     }
 }
+
+/** ESPN özeti yoksa: canlı skor tablosu istatistikleri ya da veri deposu (şut, korner, kartlar) */
+private fun fallbackStats(m: Match?, info: LiveScore?): List<Triple<String, String, String>> {
+    val rows = ArrayList<Triple<String, String, String>>()
+    if (info != null && info.stats.isNotEmpty()) rows += info.stats
+    else m?.stats?.let { s ->
+        fun add(label: String, h: Int?, aw: Int?) { if (h != null && aw != null) rows += Triple(label, "$h", "$aw") }
+        add("Toplam şut", s.homeShots, s.awayShots)
+        add("İsabetli şut", s.homeOnTarget, s.awayOnTarget)
+        add("Korner", s.homeCorners, s.awayCorners)
+        add("Sarı kart", s.homeYellow, s.awayYellow)
+        add("Kırmızı kart", s.homeRed, s.awayRed)
+    }
+    return rows
+}
+
+@Composable
+fun StatsCardPublic(home: String, away: String, m: Match?, info: LiveScore?, summary: com.mactahmin.app.core.MatchSummary?, loading: Boolean) =
+    StatsCard(home, away, m, info, summary, loading)

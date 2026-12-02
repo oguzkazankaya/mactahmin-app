@@ -42,14 +42,14 @@ fun MatchInfoScreen(
     engine: Engine,
     m: Match,
     loadEvents: suspend (Match) -> LiveScore?,
-    loadLineups: suspend (Match) -> com.mactahmin.app.core.Lineups?,
+    loadSummary: suspend (Match) -> com.mactahmin.app.core.MatchSummary?,
     onTeam: (String) -> Unit,
 ) {
     val info by produceState<LiveScore?>(null, m.key) { value = loadEvents(m) }
-    var lineupsLoaded by remember(m.key) { mutableStateOf(false) }
-    val lineups by produceState<com.mactahmin.app.core.Lineups?>(null, m.key) {
-        value = loadLineups(m)
-        lineupsLoaded = true
+    var summaryLoaded by remember(m.key) { mutableStateOf(false) }
+    val summary by produceState<com.mactahmin.app.core.MatchSummary?>(null, m.key) {
+        value = loadSummary(m)
+        summaryLoaded = true
     }
     val h2h = remember(engine, m.key) { Stats.headToHead(m.home, m.away, engine.playedDesc, n = 8, before = m.kickoff) }
     LazyColumn(
@@ -97,8 +97,7 @@ fun MatchInfoScreen(
             }
         }
         item { EventsCard(m.home, m.away, m, info, null) }
-        item { MatchStatsCard(m, info) }
-        item { LineupsSection(m.home, m.away, !lineupsLoaded, lineups, info?.events.orEmpty()) }
+        item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }
         item {
             SectionCard("O Tarihe Kadarki Karşılaşmalar") {
                 if (h2h.isEmpty()) {

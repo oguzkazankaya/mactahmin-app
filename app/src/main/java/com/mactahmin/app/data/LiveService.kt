@@ -159,11 +159,12 @@ class LiveService {
         return JSONObject(text)
     }
 
-    /** Maç kadroları (açıklanmadıysa boş listeler); hata olursa null. */
-    suspend fun lineups(comp: Competition, espnId: String): com.mactahmin.app.core.Lineups? = withContext(Dispatchers.IO) {
+    /** Maç özeti: kadrolar (açıklanmadıysa boş) ve ayrıntılı istatistikler; hata olursa null. */
+    suspend fun summaryOf(comp: Competition, espnId: String): com.mactahmin.app.core.MatchSummary? = withContext(Dispatchers.IO) {
         val slug = slugs[comp] ?: return@withContext null
         runCatching {
             val js = summary(slug, espnId) ?: return@runCatching null
+            // kadrolar
             val rosters = js.optJSONArray("rosters")
             var home = com.mactahmin.app.core.TeamLineup(null, emptyList())
             var away = com.mactahmin.app.core.TeamLineup(null, emptyList())
@@ -188,7 +189,34 @@ class LiveService {
                 val tl = com.mactahmin.app.core.TeamLineup(r.optString("formation").takeIf { it.isNotBlank() && it != "null" }, list)
                 if (r.optString("homeAway") == "home") home = tl else away = tl
             }
-            com.mactahmin.app.core.Lineups(home, away)
+            // istatistikler (boxscore)
+            val teams = js.optJSONObject("boxscore")?.optJSONArray("teams")
+            val byTeam = HashMap<String, Map<String, String>>()
+            if (teams != null) for (i in 0 until teams.length()) {
+                val t = teams.getJSONObject(i)
+                val m = HashMap<String, String>()
+                val st = t.optJSONArray("statistics")
+                if (st != null) for (j in 0 until st.length()) {
+                    val x = st.getJSONObject(j)
+                    m[x.optString("name")] = x.optString("displayValue")
+                }
+                byTeam[t.optString("homeAway")] = m
+            }
+            val stats = ArrayList<Triple<String, String, String>>()
+            val hs = byTeam["home"]
+            val aws = byTeam["away"]
+            if (hs != null && aws != null) {
+                for ((name, label, pct) in STAT_LABELS) {
+                    var h = hs[name] ?: continue
+                    var a = aws[name] ?: continue
+                    if (pct) {
+                        h = ((h.toDoubleOrNull() ?: continue) * 100).toInt().toString()
+                        a = ((a.toDoubleOrNull() ?: continue) * 100).toInt().toString()
+                    }
+                    stats += Triple(label, h, a)
+                }
+            }
+            com.mactahmin.app.core.MatchSummary(com.mactahmin.app.core.Lineups(home, away), stats)
         }.getOrNull()
     }
 
@@ -208,6 +236,28 @@ class LiveService {
                 .sortedBy { it.optInt("sequence", 0) }
             com.mactahmin.app.core.PenaltyWatch.pending(items.map { it.optString("text") }, home, away)
         }.getOrNull()
+    }
+
+    companion object {
+        /** ESPN istatistik adı -> Türkçe ad, oran mı (0..1 -> %) */
+        private val STAT_LABELS = listOf(
+            Triple("possessionPct", "Topa sahip olma %", false),
+            Triple("totalShots", "Toplam şut", false),
+            Triple("shotsOnTarget", "İsabetli şut", false),
+            Triple("blockedShots", "Engellenen şut", false),
+            Triple("wonCorners", "Korner", false),
+            Triple("offsides", "Ofsayt", false),
+            Triple("foulsCommitted", "Faul", false),
+            Triple("yellowCards", "Sarı kart", false),
+            Triple("redCards", "Kırmızı kart", false),
+            Triple("saves", "Kurtarış", false),
+            Triple("totalPasses", "Pas", false),
+            Triple("passPct", "Pas isabeti %", true),
+            Triple("totalCrosses", "Orta", false),
+            Triple("totalTackles", "Müdahale", false),
+            Triple("interceptions", "Top kapma", false),
+            Triple("totalClearance", "Uzaklaştırma", false),
+        )
     }
 
     private fun parseInstant(s: String): Instant? =

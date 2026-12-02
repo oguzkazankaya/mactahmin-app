@@ -206,30 +206,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return res
     }
 
-    /** Kadrolar: anahtar Match.key -> (çekilme zamanı, kadro) */
-    private val lineupCache = HashMap<String, Pair<Long, com.mactahmin.app.core.Lineups?>>()
+    /** Maç özetleri (kadro + istatistik): anahtar Match.key -> (çekilme zamanı, özet) */
+    private val summaryCache = HashMap<String, Pair<Long, com.mactahmin.app.core.MatchSummary?>>()
 
     /**
-     * Maç kadrolarını ESPN'den çeker. Açıklanmamışsa 5 dakika sonra yeniden dener;
-     * açıklanmış kadro maç bitene kadar 10 dakikada bir yenilenir (oyuna girenler / çıkanlar).
+     * Maç özetini (kadrolar, ayrıntılı istatistikler) ESPN'den çeker.
+     * Biten maçta bir kez; canlı maçta en fazla 30 saniyede bir; oynanmamış maçta 5 dakikada bir.
      */
-    suspend fun loadLineups(engine: Engine, m: com.mactahmin.app.core.Match): com.mactahmin.app.core.Lineups? {
+    suspend fun loadSummary(engine: Engine, m: com.mactahmin.app.core.Match): com.mactahmin.app.core.MatchSummary? {
         val nowMs = System.currentTimeMillis()
-        lineupCache[m.key]?.let { (at, l) ->
+        val state = live[m.key]?.state
+        summaryCache[m.key]?.let { (at, sm) ->
             val ttl = when {
-                l == null || !l.announced -> 5 * 60_000L
-                m.played || live[m.key]?.state == "post" -> Long.MAX_VALUE
-                else -> 10 * 60_000L
+                sm == null -> 60_000L
+                m.played || state == "post" -> Long.MAX_VALUE
+                state == "in" -> 30_000L
+                else -> 5 * 60_000L
             }
-            if (nowMs - at < ttl) return l
+            if (nowMs - at < ttl) return sm
         }
-        val id = live[m.key]?.espnId ?: run {
+        val id = live[m.key]?.espnId ?: pastInfo[m.key]?.espnId ?: run {
             val events = runCatching { liveService.fetch(listOf(m.comp), m.date) }.getOrDefault(emptyList())
             withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams) }[m.key]?.espnId
-        } ?: return null
-        val l = liveService.lineups(m.comp, id)
-        lineupCache[m.key] = nowMs to l
-        return l
+        } ?: return summaryCache[m.key]?.second
+        val sm = liveService.summaryOf(m.comp, id)
+        summaryCache[m.key] = nowMs to (sm ?: summaryCache[m.key]?.second)
+        return sm ?: summaryCache[m.key]?.second
     }
 
     private val prefs = app.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)

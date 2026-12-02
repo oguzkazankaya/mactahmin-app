@@ -91,7 +91,7 @@ class ChangelogService(context: Context) {
         private val CURATED: Map<Int, Pair<String, List<String>>> = mapOf(
             2 to ("İlk sürüm" to listOf(
                 "Süper Lig, Premier League, La Liga, Bundesliga, Serie A, Ligue 1 ve Avrupa kupaları için maç tahminleri",
-                "Lig ve Avrupa Elo puanları birbirinden ayrı hesaplanır",
+                "Lig ve Avrupa reytingleri birbirinden ayrı hesaplanır",
                 "Avrupa kupalarında resmi puan tablosu, eleme turları ve kalan maçlar",
                 "Uygulama içinden güncelleme",
             )),
@@ -108,10 +108,10 @@ class ChangelogService(context: Context) {
                 "Belirgin tahmin kutusu ve olasılıklarıyla beklenen olaylar",
                 "Geçmiş maçlarda tutan tahminlere yeşil tik, tutmayanlara kırmızı çarpı",
                 "Geçmiş maç tahminleri yalnızca maç öncesi verilerle hesaplanır",
-                "Puan durumunda takım adının yanında Elo puanı",
+                "Puan durumunda takım adının yanında reyting",
             )),
             7 to ("10.000 maçlık simülasyon" to listOf(
-                "Her maç 10.000 kez simüle edilir (Elo + maç istatistikleri)",
+                "Her maç 10.000 kez simüle edilir (reyting + maç istatistikleri)",
                 "Her bahis türünden en olası durum önerilir; oranı 1,35'in altında kalan kesin durumlar önerilmez",
                 "Tek sayfa tasarım; maç analizinde o ligin puan durumu",
                 "Bütün takım adları düzeltildi (ör. Hull City, Leeds United, Bayern Münih)",

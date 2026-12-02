@@ -63,7 +63,7 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
             Text("#", Modifier.width(30.dp), style = MaterialTheme.typography.labelMedium)
-            Text("Takım (Elo)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Text("Takım (Reyting)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
             Text("O", Modifier.width(26.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
             Text("AV", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
             Text("P", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
@@ -102,9 +102,6 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    l.liveText?.let {
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = if (l.playing) LIVE_TEXT else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     if (l.deduction != 0) {
                         Text("−${l.deduction} puan ceza", style = MaterialTheme.typography.labelSmall, color = ResultColors.loss, fontWeight = FontWeight.SemiBold)
                     }
@@ -117,10 +114,10 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
         Spacer(Modifier.height(6.dp))
         Text(
             buildString {
-                if (anyLive) append("Canlı: oynanmakta olan maçlar anlık skoruyla, \"şu an bitse\" gibi işlendi. Kırmızı takımlar şu an sahada; ▲/▼ sıra değişimi. ")
+                if (anyLive) append("Canlı: oynanmakta olan maçlar \"şu an bitse\" gibi işlendi. Kırmızı takımlar şu an sahada; ▲/▼ sıra değişimi. ")
                 append(
-                    if (comp.domestic) "Parantez içindeki sayı lig Elo puanıdır."
-                    else "Yeşil: doğrudan Son 16, mavi: play-off. Parantez içi Avrupa Elo puanıdır."
+                    if (comp.domestic) "Parantez içindeki sayı lig reytingidir."
+                    else "Yeşil: doğrudan Son 16, mavi: play-off. Parantez içi Avrupa reytingidir."
                 )
             },
             style = MaterialTheme.typography.labelSmall,

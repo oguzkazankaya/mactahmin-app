@@ -94,6 +94,9 @@ class DataRepository(context: Context) {
             deductions = Competition.DOMESTIC.associateWith { c ->
                 text("standings/$cur/${c.code}.csv")?.let { Parser.deductions(it, known) }.orEmpty()
             },
+            officialRanks = Competition.DOMESTIC.associateWith { c ->
+                text("standings/$cur/${c.code}.csv")?.let { Parser.officialRanks(it, known) }.orEmpty()
+            },
             verifySummary = text("verify.txt")?.lineSequence()?.firstOrNull()?.trim(),
             correctionCount = corrections.size,
         )

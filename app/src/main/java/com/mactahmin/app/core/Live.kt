@@ -208,3 +208,6 @@ data class TeamLineup(val formation: String?, val players: List<LineupPlayer>) {
 data class Lineups(val home: TeamLineup, val away: TeamLineup) {
     val announced get() = home.players.isNotEmpty() || away.players.isNotEmpty()
 }
+
+/** ESPN maç özetinden: kadrolar ve ayrıntılı istatistikler (ad, ev, deplasman) */
+data class MatchSummary(val lineups: Lineups?, val stats: List<Triple<String, String, String>>)

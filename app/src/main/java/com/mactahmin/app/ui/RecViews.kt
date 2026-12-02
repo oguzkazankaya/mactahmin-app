@@ -96,9 +96,9 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
         }
         Text(
             when (mode) {
-                RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve Elo ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
+                RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve reytingler ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
                 RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan öneriler ve sonuçları."
-                RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi (Elo + maç istatistikleri). Oranı en az 1,35 olan en olası durumlar."
+                RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi (reyting + maç istatistikleri). Oranı en az 1,35 olan en olası durumlar."
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -15,6 +15,8 @@ class DataSet(
     val euroTables: Map<Competition, List<EuroTableRow>> = emptyMap(),
     /** Lig puan silme cezaları: lig -> (takım -> ceza) */
     val deductions: Map<Competition, Map<String, Int>> = emptyMap(),
+    /** Resmi puan tablosundaki sıralar (puan eşitliğinde ikili averaj vb. için): lig -> (takım -> sıra) */
+    val officialRanks: Map<Competition, Map<String, Int>> = emptyMap(),
     /** Son veri doğrulamasının özeti (ör. "725 maç ESPN ile karşılaştırıldı | 1 düzeltme") */
     val verifySummary: String? = null,
     /** Doğrulamada düzeltilen maç sayısı */
@@ -47,7 +49,7 @@ class Analysis(
     val awayRank: Int?,
     val homeElo: Double,
     val awayElo: Double,
-    /** "Lig Elo" ya da "Avrupa Elo" */
+    /** "Lig reytingi" ya da "Avrupa reytingi" */
     val eloLabel: String,
     /** Avrupa maçlarında tur etiketi (ör. "Son 16 · Rövanş") */
     val stageLabel: String?,
@@ -113,7 +115,16 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     @Synchronized
     fun standings(comp: Competition): List<StandingRow> = standingsCache.getOrPut(comp) {
-        Stats.standings(data.league[comp].orEmpty().filter { it.season == currentSeason }, data.deductions[comp].orEmpty())
+        val rows = Stats.standings(data.league[comp].orEmpty().filter { it.season == currentSeason }, data.deductions[comp].orEmpty())
+        // puan eşitliğinde resmi sıra (ikili averaj gibi kurallar ligden lige değişir)
+        val off = data.officialRanks[comp].orEmpty()
+        if (off.isEmpty()) rows
+        else rows.sortedWith(
+            compareByDescending<StandingRow> { it.points }
+                .thenBy { off[it.team] ?: 999 }
+                .thenByDescending { it.goalDiff }
+                .thenByDescending { it.goalsFor }
+        )
     }
 
     fun teams(comp: Competition): List<String> =
@@ -289,7 +300,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
             val table = standings(comp)
             homeRank = table.indexOfFirst { it.team == home }.takeIf { it >= 0 }?.plus(1)
             awayRank = table.indexOfFirst { it.team == away }.takeIf { it >= 0 }?.plus(1)
-            method = "Lig Elo puanı %50 + maç istatistikleri %50 (son 3 sezon, yakın maçlar daha ağırlıklı" +
+            method = "Lig reytingi %50 + maç istatistikleri %50 (son 3 sezon, yakın maçlar daha ağırlıklı" +
                 (if (data.league[comp].orEmpty().any { it.homeXg != null }) ", xG destekli)" else ")")
         } else {
             val (eh, ea) = (if (pre) euroElo.lambdasBefore(match!!, euroBaseGoals) else null)
@@ -299,7 +310,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
                 Blend.mix(stat.first, eh, Blend.EURO_STATS_WEIGHT),
                 Blend.mix(stat.second, ea, Blend.EURO_STATS_WEIGHT),
             ) else Prediction.of(eh, ea)
-            method = "Avrupa Elo puanı %60 + Avrupa maç istatistikleri %40 (lig maçları kullanılmaz)"
+            method = "Avrupa reytingi %60 + Avrupa maç istatistikleri %40 (lig maçları kullanılmaz)"
             val cup = cups[comp]
             if (match != null && cup != null) {
                 stageLabel = cup.stageLabel(match)
@@ -323,7 +334,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
             homeRank = homeRank, awayRank = awayRank,
             homeElo = eloBefore?.first ?: elo[home],
             awayElo = eloBefore?.second ?: elo[away],
-            eloLabel = if (comp.domestic) "Lig Elo" else "Avrupa Elo",
+            eloLabel = if (comp.domestic) "Lig reytingi" else "Avrupa reytingi",
             stageLabel = stageLabel,
             cupNote = cupNote,
             homeRating = homeRating, awayRating = awayRating,

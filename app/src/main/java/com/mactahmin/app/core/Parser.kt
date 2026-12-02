@@ -153,4 +153,10 @@ object Parser {
                 note = if (status == "postponed") "Ertelendi (ESPN)" else null,
             )
         }
+
+    /** Resmi puan tablosundaki sıra: takım -> sıra (1'den) */
+    fun officialRanks(text: String, knownDomestic: Set<String>): Map<String, Int> =
+        Csv.parse(text).mapIndexedNotNull { i, r ->
+            r["Team"]?.takeIf { it.isNotBlank() }?.let { Names.canonical(it, knownDomestic) to i + 1 }
+        }.toMap()
 }
