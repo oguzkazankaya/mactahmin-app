@@ -412,6 +412,8 @@ fun MatchRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.width(5.dp))
+                    TeamLogo(a.home, 18.dp)
                 }
                 if (isLive && penalty == true) PenaltyBadge()
             }
@@ -430,6 +432,8 @@ fun MatchRow(
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    TeamLogo(a.away, 18.dp)
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         Names.display(a.away),
                         style = MaterialTheme.typography.bodyMedium,

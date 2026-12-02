@@ -93,6 +93,8 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
                         rank > l.baseRank -> Text("▼", style = MaterialTheme.typography.labelSmall, color = ResultColors.loss)
                     }
                 }
+                TeamLogo(l.team, 16.dp)
+                Spacer(Modifier.width(6.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         teamWithRating(Names.display(l.team), elo(l.team)),

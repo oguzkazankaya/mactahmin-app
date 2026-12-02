@@ -97,7 +97,11 @@ fun TeamPage(
         item(key = "summary") {
             Card(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                 Column(Modifier.padding(12.dp)) {
-                    Text(Names.display(team), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TeamLogo(team, 40.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(Names.display(team), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
                     if (isCurrent) {
                         val rank = league?.let { c -> engine.standings(c).indexOfFirst { it.team == team }.takeIf { it >= 0 }?.plus(1) }
                         Text(
@@ -262,6 +266,8 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        Spacer(Modifier.width(4.dp))
+        TeamLogo(m.home, 14.dp)
         Column(Modifier.width(50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 when {
@@ -278,6 +284,8 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
             )
             if (isLive) Text(live!!.clock, style = MaterialTheme.typography.labelSmall, color = LIVE_RED_T, fontWeight = FontWeight.Bold)
         }
+        TeamLogo(m.away, 14.dp)
+        Spacer(Modifier.width(4.dp))
         Text(
             Names.display(m.away),
             Modifier.weight(1f),

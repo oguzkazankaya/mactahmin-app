@@ -1,0 +1,201 @@
+package com.mactahmin.app.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import kotlin.math.cos
+import kotlin.math.sin
+
+private val BRAND_GREEN = Color(0xFF13804A)
+private val BRAND_DARK = Color(0xFF0B4D2C)
+private val RING = Color(0xFFB7F0CB)
+private val SPARK = Color(0xFFFFD54F)
+private val SEAM = Color(0xFF1B2A21)
+
+/** Takım adı -> logo adresi (bütün ekranlarda kullanılır) */
+val LocalLogos = compositionLocalOf<Map<String, String>> { emptyMap() }
+
+@Composable
+fun ProvideLogos(logos: Map<String, String>, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalLogos provides logos, content = content)
+
+/** Takım logosu; logo yoksa aynı boyutta boşluk (hizalama bozulmasın) */
+@Composable
+fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
+    val url = LocalLogos.current[team]
+    if (url == null) {
+        Spacer(modifier.size(size))
+        return
+    }
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size),
+    )
+}
+
+/**
+ * Logo: futbol topu ve etrafında dönen simülasyon yörüngesi.
+ * [ring] 0..1 yörüngenin ne kadarının çizildiği, [spin] derece cinsinden dönüş.
+ */
+@Composable
+fun LogoMark(size: Dp, ring: Float = 1f, spin: Float = 0f, ballScale: Float = 1f) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val c = Offset(w / 2, w / 2)
+        val rRing = w * 0.40f
+        val stroke = w * 0.045f
+        // yörünge
+        rotate(spin, c) {
+            drawArc(
+                color = RING,
+                startAngle = -90f,
+                sweepAngle = 300f * ring,
+                useCenter = false,
+                topLeft = Offset(c.x - rRing, c.y - rRing),
+                size = Size(rRing * 2, rRing * 2),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            if (ring > 0.05f) {
+                val a = Math.toRadians((-90.0 + 300.0 * ring))
+                drawCircle(SPARK, radius = stroke * 1.25f, center = Offset(c.x + rRing * cos(a).toFloat(), c.y + rRing * sin(a).toFloat()))
+            }
+        }
+        // top
+        scale(ballScale, c) {
+            val rBall = w * 0.26f
+            drawCircle(Color.White, radius = rBall, center = c)
+            // beşgen
+            val pr = rBall * 0.40f
+            val pts = (0 until 5).map { i ->
+                val a = Math.toRadians(-90.0 + i * 72.0)
+                Offset(c.x + pr * cos(a).toFloat(), c.y + pr * sin(a).toFloat())
+            }
+            val path = Path().apply {
+                moveTo(pts[0].x, pts[0].y)
+                for (i in 1 until 5) lineTo(pts[i].x, pts[i].y)
+                close()
+            }
+            drawPath(path, SEAM)
+            // dikişler
+            pts.forEach { p ->
+                val dx = p.x - c.x
+                val dy = p.y - c.y
+                drawLine(SEAM, p, Offset(c.x + dx * 2.35f, c.y + dy * 2.35f), strokeWidth = w * 0.018f, cap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/** Yükleme ekranı: dönen yörüngeli logo (veriler gelene kadar) */
+@Composable
+fun LoadingLogo() {
+    val t = rememberInfiniteTransition(label = "load")
+    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
+    val pulse by t.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            LogoMark(132.dp, ring = 1f, spin = spin, ballScale = pulse)
+            Spacer(Modifier.height(18.dp))
+            Text("Maç Tahmin", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Spacer(Modifier.height(6.dp))
+            Text("Veriler hazırlanıyor…", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        }
+    }
+}
+
+/**
+ * Açılış animasyonu: uygulama arkada yüklenmeye devam ederken en fazla ~1 saniye oynar,
+ * dokununca hemen kapanır; uygulamayı bekletmez.
+ */
+@Composable
+fun IntroOverlay(onDone: () -> Unit) {
+    val ring = remember { Animatable(0f) }
+    val ball = remember { Animatable(0.4f) }
+    val text = remember { Animatable(0f) }
+    val fade = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.coroutineScope {
+            launch { ball.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
+            launch { ring.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
+            launch { kotlinx.coroutines.delay(250); text.animateTo(1f, tween(400)) }
+        }
+        kotlinx.coroutines.delay(150)
+        fade.animateTo(0f, tween(250))
+        onDone()
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .alpha(fade.value)
+            .background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK)))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            LogoMark(150.dp, ring = ring.value, spin = 0f, ballScale = ball.value)
+            Spacer(Modifier.height(20.dp))
+            Column(Modifier.alpha(text.value), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Maç Tahmin", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Reyting · İstatistik · 10.000 simülasyon",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
+        }
+    }
+}
+
+@Suppress("unused")
+private fun Modifier.roundClip() = this.clip(androidx.compose.foundation.shape.CircleShape)

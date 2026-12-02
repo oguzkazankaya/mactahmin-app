@@ -57,6 +57,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private val liveService = LiveService()
+    private val logoService = com.mactahmin.app.data.LogoService(app)
+
+    /** Takım logoları: takım adı -> logo adresi */
+    var logos by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
     private val changelog = com.mactahmin.app.data.ChangelogService(app)
 
     /** Sürüm geçmişi (en yeniden eskiye) */
@@ -267,6 +272,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val data = repo.load(force)
                 val engine = withContext(Dispatchers.Default) { Engine(data, LocalDate.now(ISTANBUL)) }
                 state = UiState.Ready(engine)
+                if (logos.isEmpty() || force) {
+                    launch { runCatching { logoService.load(engine.knownTeams) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it } }
+                }
                 if (force) {
                     message = if (data.offline) "İnternete ulaşılamadı, kayıtlı veriler gösteriliyor" else "Veriler güncellendi"
                 }

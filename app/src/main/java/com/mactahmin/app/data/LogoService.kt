@@ -1,0 +1,76 @@
+package com.mactahmin.app.data
+
+import android.content.Context
+import com.mactahmin.app.core.Names
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Takım logoları (ESPN). Lig ve kupa takım listeleri haftada bir indirilip telefonda saklanır;
+ * logo görsellerini Coil bir kez indirir ve önbellekte tutar.
+ * Dönüş: uygulamadaki takım adı -> logo adresi.
+ */
+class LogoService(context: Context) {
+    private val cache = File(context.filesDir, "logos.json")
+    private val slugs = listOf("tur.1", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "uefa.europa", "uefa.europa.conf")
+
+    suspend fun load(known: Set<String>): Map<String, String> = withContext(Dispatchers.IO) {
+        val fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < 7L * 24 * 60 * 60 * 1000
+        var pairs: List<Pair<String, String>> = if (fresh) readCache() else emptyList()
+        if (pairs.isEmpty()) {
+            val fetched = coroutineScope {
+                slugs.map { slug -> async { runCatching { fetch(slug) }.getOrDefault(emptyList()) } }.awaitAll().flatten()
+            }
+            if (fetched.isNotEmpty()) {
+                pairs = fetched
+                runCatching {
+                    val arr = JSONArray()
+                    fetched.forEach { (n, u) -> arr.put(JSONObject().put("n", n).put("u", u)) }
+                    cache.writeText(arr.toString())
+                }
+            } else {
+                pairs = readCache() // internet yoksa eski kopya
+            }
+        }
+        val out = HashMap<String, String>()
+        for ((espnName, url) in pairs) {
+            out.putIfAbsent(Names.canonical(espnName, known), url)
+        }
+        out
+    }
+
+    private fun readCache(): List<Pair<String, String>> = runCatching {
+        val arr = JSONArray(cache.readText())
+        (0 until arr.length()).map { arr.getJSONObject(it).let { o -> o.getString("n") to o.getString("u") } }
+    }.getOrDefault(emptyList())
+
+    private fun fetch(slug: String): List<Pair<String, String>> {
+        val c = URL("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams").openConnection() as HttpURLConnection
+        val text = try {
+            c.connectTimeout = 10_000
+            c.readTimeout = 20_000
+            if (c.responseCode != 200) return emptyList()
+            c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        } finally {
+            c.disconnect()
+        }
+        val teams = JSONObject(text).optJSONArray("sports")?.optJSONObject(0)
+            ?.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("teams") ?: return emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        for (i in 0 until teams.length()) {
+            val t = teams.getJSONObject(i).optJSONObject("team") ?: continue
+            val name = t.optString("displayName").takeIf { it.isNotBlank() } ?: continue
+            val logo = t.optJSONArray("logos")?.optJSONObject(0)?.optString("href")?.takeIf { it.startsWith("http") } ?: continue
+            out += name to logo
+        }
+        return out
+    }
+}

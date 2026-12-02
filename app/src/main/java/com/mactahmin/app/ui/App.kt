@@ -88,6 +88,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
 
     val page = stack.lastOrNull()
     val sub = page != null
+    var intro by rememberSaveable { mutableStateOf(true) }
+    ProvideLogos(vm.logos) {
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -192,10 +195,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 .padding(pad)
         ) {
             when (val st = vm.state) {
-                is UiState.Loading -> Centered {
-                    CircularProgressIndicator()
-                    Text("Veriler yükleniyor…", style = MaterialTheme.typography.bodyMedium)
-                }
+                is UiState.Loading -> LoadingLogo()
                 is UiState.Error -> Centered {
                     Text(st.message, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
                     Button(onClick = { vm.load(force = true) }) { Text("Tekrar dene") }
@@ -264,6 +264,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 }
             }
         }
+    }
+    if (intro) IntroOverlay { intro = false }
+    }
     }
 }
 

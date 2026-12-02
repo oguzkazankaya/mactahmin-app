@@ -171,7 +171,7 @@ private fun PitchView(
 ) {
     androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
         Column {
-            TeamStrip(Names.display(homeName), lineups.home.formation, HOME_KIT)
+            TeamStrip(homeName, lineups.home.formation, HOME_KIT)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val w = maxWidth
                 val h = w * 1.55f
@@ -195,7 +195,7 @@ private fun PitchView(
                     }
                 }
             }
-            TeamStrip(Names.display(awayName), lineups.away.formation, AWAY_KIT)
+            TeamStrip(awayName, lineups.away.formation, AWAY_KIT)
         }
     }
 }
@@ -208,7 +208,9 @@ private fun TeamStrip(team: String, formation: String?, kit: Color) {
     ) {
         Box(Modifier.size(12.dp).background(kit, CircleShape))
         Spacer(Modifier.width(8.dp))
-        Text(team, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TeamLogo(team, 20.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(Names.display(team), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         formation?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
     }
 }

@@ -248,7 +248,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamHead(Names.display(a.home), a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) }, penalty == true && live?.state == "in", a.homeElo)
+                TeamHead(a.home, a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) }, penalty == true && live?.state == "in", a.homeElo)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
                     when {
                         played -> {
@@ -286,7 +286,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
                         }
                     }
                 }
-                TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) }, penalty == false && live?.state == "in", a.awayElo)
+                TeamHead(a.away, a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) }, penalty == false && live?.state == "in", a.awayElo)
             }
             if (played) {
                 a.sim.best?.let { r ->
@@ -323,9 +323,11 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
 }
 
 @Composable
-private fun TeamHead(name: String, rank: Int?, modifier: Modifier, penalty: Boolean = false, rating: Double? = null) {
+private fun TeamHead(team: String, rank: Int?, modifier: Modifier, penalty: Boolean = false, rating: Double? = null) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        TeamLogo(team, 44.dp)
+        Spacer(Modifier.height(4.dp))
+        Text(Names.display(team), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         if (penalty) PenaltyBadge()
         val info = listOfNotNull(rank?.let { "$it. sırada" }, rating?.let { "Reyting ${it.roundToInt()}" })
         if (info.isNotEmpty()) {
