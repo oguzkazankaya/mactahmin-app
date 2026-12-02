@@ -157,13 +157,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Veri deposuna henüz girmemiş geçmiş maçların son yoklama zamanı */
     private var lastPastFetch = 0L
 
+    /** maç bitişinin ilk görüldüğü an ve son canlı sorgu (bitmiş maçlar seyrek sorgulanır) */
+    private val endSeen = HashMap<String, Long>()
+    private val lastLiveFetch = HashMap<String, Long>()
+
+    /**
+     * Bu turda sorgulanmalı mı: canlı / başlamak üzere olan maç her turda (10 sn);
+     * biten maç bitişten sonraki 10 dk her turda, 2 saate kadar 30 dk'da bir, sonra 4 saatte bir;
+     * 2 günden eski maçlar hiç (olduğu gibi kalır).
+     */
+    private fun due(m: com.mactahmin.app.core.Match, now: java.time.LocalDateTime, nowMs: Long): Boolean {
+        if (m.played || m.kickoff.isAfter(now.plusMinutes(10)) || !m.kickoff.isAfter(now.minusHours(48))) return false
+        val l = live[m.key]
+        if (l?.state != "post") return m.kickoff.isAfter(now.minusHours(4))
+        val koMs = java.time.ZonedDateTime.of(m.kickoff, ISTANBUL).toInstant().toEpochMilli()
+        // bitiş anı: yaklaşık (başlama + 115 dk); maç daha geç bittiyse bitişin görüldüğü an
+        val end = endSeen.getOrPut(m.key) { minOf(nowMs, koMs + 115 * 60_000L) }
+        val age = nowMs - end
+        if (age < 10 * 60_000L) return true
+        val last = lastLiveFetch[m.key] ?: 0L
+        return nowMs - last >= if (age < 2 * 3_600_000L) 30 * 60_000L else 4 * 3_600_000L
+    }
+
     suspend fun refreshLive(engine: Engine, day: LocalDate) {
         val now = java.time.LocalDateTime.now(ISTANBUL)
+        val nowMs = System.currentTimeMillis()
         // dünün geç başlayan maçları gece yarısından sonra da sürebilir (ör. 23:00'teki Avrupa maçları)
-        val active = (engine.calendar[day.minusDays(1)].orEmpty() + engine.calendar[day].orEmpty()).filter { m ->
-            !m.played && !m.kickoff.isAfter(now.plusMinutes(10)) && m.kickoff.isAfter(now.minusHours(4))
-        }
+        val active = (engine.calendar[day.minusDays(1)].orEmpty() + engine.calendar[day].orEmpty()).filter { m -> due(m, now, nowMs) }
         if (active.isNotEmpty()) {
+            active.forEach { lastLiveFetch[it.key] = nowMs }
             for ((date, ms) in active.groupBy { it.date }) {
                 val events = runCatching { liveService.fetch(ms.map { it.comp }.toSet(), date) }.getOrDefault(emptyList())
                 if (events.isNotEmpty()) {
@@ -183,8 +205,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun refreshPast(engine: Engine, day: LocalDate, now: java.time.LocalDateTime) {
         val nowMs = System.currentTimeMillis()
         if (nowMs - lastPastFetch < 5 * 60_000) return
-        val pending = (0..4).flatMap { engine.calendar[day.minusDays(it.toLong())].orEmpty() }.filter { m ->
-            !m.played && m.kickoff.isBefore(now.minusMinutes(110)) && live[m.key]?.state != "post"
+        // 2 günden eski maçlar için veri alınmaz
+        val pending = (0..2).flatMap { engine.calendar[day.minusDays(it.toLong())].orEmpty() }.filter { m ->
+            !m.played && m.kickoff.isBefore(now.minusMinutes(110)) && m.kickoff.isAfter(now.minusHours(48)) && live[m.key]?.state != "post"
         }
         lastPastFetch = nowMs
         if (pending.isEmpty()) return

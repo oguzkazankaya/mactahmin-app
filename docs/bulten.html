@@ -98,10 +98,11 @@ SANTRA_NAV();
   // canlı skor: önce Santra Live sunucusundaki tablo (Supabase, ESPN'i sunucu tarafında yoklar);
   // canlı maç satırı güncel değilse (2 dakikadan eski) doğrudan ESPN de denenir
   var SB_URL = 'https://pvthsrzrurautohnwhnn.supabase.co', SB_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
-  function setLive(id, stt, name, completed, clock, shortD, hs, as, hl, al, hst, ast, evs) {
+  function setLive(id, stt, name, completed, clock, shortD, hs, as, hl, al, hst, ast, evs, endedS) {
+    lastFetch[id] = Date.now();
     var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
     live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al,
-      hst: hst || null, ast: ast || null, evs: evs || [] };
+      hst: hst || null, ast: ast || null, evs: evs || [], endedAt: endedS != null ? Date.now() - endedS * 1000 : (live[id] && live[id].endedAt) || null };
   }
   // ESPN yanıtından istatistik ve olaylar (yedek yol)
   function espnStats(t) { var o = {}; (t.statistics || []).forEach(function (x) { if (x.name) o[x.name] = x.displayValue; }); return o; }
@@ -115,26 +116,39 @@ SANTRA_NAV();
   async function liveFromServer(ids) {
     var got = {};
     try {
-      var r = await fetch(SB_URL + '/rest/v1/live_events_v?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,home_stats,away_stats,events,age_s&espn_id=in.(' + ids.join(',') + ')',
+      var r = await fetch(SB_URL + '/rest/v1/live_events_v?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,home_stats,away_stats,events,age_s,ended_s&espn_id=in.(' + ids.join(',') + ')',
         { headers: { apikey: SB_KEY }, cache: 'no-store' });
       if (!r.ok) return got;
       (await r.json()).forEach(function (x) {
         // biten maçın skoru değişmez: yaşı önemsiz. Canlı maç 2 dk'dan, başlamamış maç 15 dk'dan eskiyse ESPN de denenir
         // (ESPN tarayıcıda engellenirse sunucudaki son bilgi yine gösterilir)
-        setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo, x.home_stats, x.away_stats, x.events);
+        setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo, x.home_stats, x.away_stats, x.events, x.ended_s);
         var age = x.age_s == null ? 1e9 : x.age_s;
         if (x.state === 'post' || (x.state === 'in' && age <= 120) || (x.state !== 'in' && x.state !== 'post' && age <= 900)) got[x.espn_id] = 1;
       });
     } catch (e) {}
     return got;
   }
+  // ne sıklıkla: biten maç bitişten sonraki 10 dk her turda, 2 saate kadar 30 dk'da bir, sonra 4 saatte bir;
+  // 2 günden eski maçlar için hiç veri alınmaz (olduğu gibi kalır)
+  var lastFetch = {};
+  function due(m, now) {
+    if (m.played) return false;
+    var ko = new Date(m.kickoff).getTime(), L = live[m.espnId];
+    if (now - ko > 48 * 3600e3) return false;
+    if (!L || L.state !== 'post') return true;
+    var age = now - (L.endedAt || ko + 115 * 60e3), last = lastFetch[m.espnId] || 0;
+    if (age < 10 * 60e3) return true;
+    return now - last >= (age < 2 * 3600e3 ? 30 * 60e3 : 4 * 3600e3);
+  }
   async function refreshLive(gen) {
-    var ms = day.matches.concat(carry).filter(function (m) { return m.espnId; });
+    var now = Date.now();
+    var ms = day.matches.concat(carry).filter(function (m) { return m.espnId && due(m, now); });
     if (!ms.length) return;
     var got = await liveFromServer(ms.map(function (m) { return m.espnId; }));
     var ok = Object.keys(got).length > 0;
     var comps = {};
-    day.matches.forEach(function (m) { if (m.espnId && !got[m.espnId]) comps[m.comp] = 1; });
+    ms.forEach(function (m) { if (day.matches.indexOf(m) >= 0 && !got[m.espnId]) comps[m.comp] = 1; });
     if (Object.keys(comps).length) {
       var res = await Promise.all(Object.keys(comps).map(function (c) {
         return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
@@ -147,7 +161,7 @@ SANTRA_NAV();
           var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
           var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
           setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, h.team.logo, a.team.logo,
-            espnStats(h), espnStats(a), espnEvents(c, h.team.id));
+            espnStats(h), espnStats(a), espnEvents(c, h.team.id), null);
         });
       });
     }
