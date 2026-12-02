@@ -65,6 +65,8 @@ import kotlin.math.roundToInt
 private const val RECS_TAB = "Öneriler"
 
 @OptIn(ExperimentalFoundationApi::class)
+private const val FORUM_TAB = "Forum"
+
 @Composable
 fun DetailScreen(
     engine: Engine,
@@ -76,6 +78,7 @@ fun DetailScreen(
     goal: GoalEvent? = null,
     penalty: Boolean? = null,
     onTeam: (String) -> Unit = {},
+    onLogin: () -> Unit = {},
 ) {
     val live = liveAll[a.key]
     val m0 = a.match
@@ -99,6 +102,7 @@ fun DetailScreen(
             add("Canlı Puan Durumu")
             add("Form")
             add("Oranlar")
+            add(FORUM_TAB)
         }
     }
     val pager = rememberPagerState(pageCount = { tabs.size })
@@ -119,6 +123,11 @@ fun DetailScreen(
             }
         }
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
+            // her maçın kendi forumu: yorum listesi ve altta yazma kutusu
+            if (tabs[page] == FORUM_TAB) {
+                ForumPane(a, onLogin)
+                return@HorizontalPager
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(12.dp),

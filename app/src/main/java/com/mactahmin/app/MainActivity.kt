@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        com.mactahmin.app.data.Forum.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             MacTahminTheme {

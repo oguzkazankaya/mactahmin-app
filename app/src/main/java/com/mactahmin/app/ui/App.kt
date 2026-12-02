@@ -61,6 +61,8 @@ sealed interface Page {
     /** [season] null ise güncel sezon */
     data class Team(val name: String, val season: String? = null) : Page
     data object Changelog : Page
+    /** Üye girişi / kayıt */
+    data object Auth : Page
     /** Eski sezon maçı: tahminsiz maç bilgisi */
     data class Info(val match: com.mactahmin.app.core.Match) : Page
 }
@@ -101,6 +103,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.Table -> page.comp.title
                             is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
                             is Page.Changelog -> "Sürüm Geçmişi"
+                            is Page.Auth -> "Üyelik"
                             is Page.Info -> "Maç Bilgisi"
                             null -> "Maç Tahmin"
                         }
@@ -162,6 +165,24 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "Menü")
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            val account = com.mactahmin.app.data.Forum.session
+                            DropdownMenuItem(
+                                text = {
+                                    if (account == null) Text("Giriş yap / Kayıt ol")
+                                    else Column {
+                                        Text(account.username)
+                                        Text(
+                                            "Hesabım",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    menu = false
+                                    if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text("Güncellemeleri denetle") },
                                 onClick = { menu = false; vm.checkUpdate(manual = true) },
@@ -225,6 +246,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             goal = vm.goals[page.analysis.key],
                             penalty = vm.penalties[page.analysis.key],
                             onTeam = { team -> stack.add(Page.Team(team)) },
+                            onLogin = { stack.add(Page.Auth) },
                         )
                         is Page.Table -> StandingsPage(engine, page.comp, vm.live)
                         is Page.Team -> TeamPage(
@@ -241,6 +263,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
                         )
                         is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }
+                        is Page.Auth -> AuthPage { if (stack.lastOrNull() == Page.Auth) stack.removeAt(stack.lastIndex) }
                         null -> {
                         MatchesScreen(
                             engine = engine,
