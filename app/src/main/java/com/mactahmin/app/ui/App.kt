@@ -68,7 +68,7 @@ private val TABS = listOf(
 fun MacTahminApp(vm: MainViewModel = viewModel()) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Analysis?>(null) }
-    var matchFilter by rememberSaveable { mutableStateOf("ALL") }
+    var matchDay by rememberSaveable { mutableStateOf<String?>(null) }
     var standingsComp by rememberSaveable { mutableStateOf(Competition.T1) }
     var standingsMode by rememberSaveable { mutableIntStateOf(0) }
     var predictComp by rememberSaveable { mutableStateOf(Competition.T1) }
@@ -158,8 +158,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         when (tab) {
                             0 -> MatchesScreen(
                                 engine = engine,
-                                filter = matchFilter,
-                                onFilter = { matchFilter = it },
+                                day = matchDay?.let { java.time.LocalDate.parse(it) } ?: engine.defaultDay(),
+                                onDay = { matchDay = it.toString() },
+                                collapsed = vm.collapsedLeagues,
+                                onToggle = { vm.toggleLeague(it) },
+                                onSetAll = { closed, codes -> vm.setAllLeagues(closed, codes) },
                                 listState = matchesList,
                                 onOpen = { detail = it },
                             )

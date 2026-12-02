@@ -105,6 +105,33 @@ class Engine(val data: DataSet, val today: LocalDate) {
             .sortedByDescending { it.second.attack / it.second.defence }
     }
 
+    /**
+     * Bu sezonun bütün maçları (oynanmış + fikstür), Türkiye saatine göre gün gün.
+     * Aynı maç hem sonuç hem fikstür dosyasında varsa oynanmış olan tutulur.
+     */
+    val calendar: java.util.TreeMap<LocalDate, List<Match>> by lazy {
+        val all = data.league.values.flatten().filter { it.season == currentSeason } +
+            data.fixtures.filter { it.comp.domestic } +
+            data.euro.filter { it.season == currentSeason }
+        val unique = all.groupBy { "${it.comp.code}|${it.home}|${it.away}|${it.date}" }
+            .values.map { same -> same.firstOrNull { it.played } ?: same.first() }
+        val map = java.util.TreeMap<LocalDate, List<Match>>()
+        unique.groupBy { it.kickoff.toLocalDate() }.forEach { (d, list) ->
+            map[d] = list.sortedWith(compareBy<Match> { it.comp.ordinal }.thenBy { it.kickoff }.thenBy { it.home })
+        }
+        map
+    }
+
+    /** Lig fikstürlerinin bilinen son günü (sonrasında yalnızca Avrupa maçları listelenir). */
+    val lastDomesticFixtureDay: LocalDate? by lazy {
+        data.fixtures.filter { it.comp.domestic }.maxOfOrNull { it.kickoff.toLocalDate() }
+    }
+
+    /** Açılışta gösterilecek gün: bugün, bugün maç yoksa sonraki maçlı gün. */
+    fun defaultDay(): LocalDate =
+        if (calendar.containsKey(today)) today
+        else calendar.ceilingKey(today) ?: calendar.floorKey(today) ?: today
+
     /** Yaklaşan maçlar (bugün ve sonrası), Türkiye saatine göre sıralı. */
     fun upcoming(): List<Match> {
         val playedKeys = playedDesc.asSequence().map { "${it.home}|${it.away}|${it.date}" }.toHashSet()

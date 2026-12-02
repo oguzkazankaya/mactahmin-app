@@ -143,7 +143,7 @@ fun CupScreen(
                             )
                         }
                         items(list, key = { it.key }) { a ->
-                            MatchCard(a) { onOpen(a) }
+                            MatchCard(a, showLeague = false) { onOpen(a) }
                             Spacer(Modifier.height(8.dp))
                         }
                     }

@@ -43,6 +43,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var downloadProgress by mutableStateOf<Float?>(null)
         private set
 
+    private val prefs = app.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)
+
+    /** Ana sayfada kapalı (gizli) lig kodları; uygulama kapansa da hatırlanır. */
+    var collapsedLeagues by mutableStateOf(prefs.getStringSet("kapali_ligler", emptySet())!!.toSet())
+        private set
+
+    fun toggleLeague(code: String) {
+        collapsedLeagues = if (code in collapsedLeagues) collapsedLeagues - code else collapsedLeagues + code
+        prefs.edit().putStringSet("kapali_ligler", collapsedLeagues).apply()
+    }
+
+    fun setAllLeagues(collapsed: Boolean, codes: Collection<String>) {
+        collapsedLeagues = if (collapsed) collapsedLeagues + codes else collapsedLeagues - codes.toSet()
+        prefs.edit().putStringSet("kapali_ligler", collapsedLeagues).apply()
+    }
+
     init {
         load(force = false)
         checkUpdate(manual = false)

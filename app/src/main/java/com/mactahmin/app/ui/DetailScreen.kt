@@ -176,6 +176,20 @@ private fun Header(a: Analysis) {
                 }
                 TeamHead(Names.display(a.away), a.awayRank, Modifier.weight(1f))
             }
+            a.match?.takeIf { it.played }?.let { m ->
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Maç sonucu: ${m.homeGoals} - ${m.awayGoals}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Bu maç oynandı. Aşağıdaki olasılıklar bugünkü modelle hesaplanmıştır (bu maçın sonucu da modele dahildir).",
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             a.cupNote?.let {
                 Spacer(Modifier.height(10.dp))
                 Text(
