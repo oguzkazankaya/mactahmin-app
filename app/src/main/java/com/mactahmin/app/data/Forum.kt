@@ -81,6 +81,7 @@ object Forum {
 
     private fun save(s: Session?) {
         session = s
+        if (s == null) isAdmin = false
         prefs?.edit()?.apply {
             if (s == null || !rememberMe) SESSION_KEYS.forEach { remove(it) } else {
                 putString("at", s.accessToken); putString("rt", s.refreshToken)
@@ -171,6 +172,38 @@ object Forum {
         val fresh = sessionOf(js, s.username)
         save(fresh)
         call("PUT", "/auth/v1/user", JSONObject().put("password", new).toString(), fresh.accessToken)
+    }
+
+    /** Hesabı ve bütün yorum / beğeni / şikâyetleri kalıcı olarak siler; önce şifre doğrulanır. */
+    suspend fun deleteAccount(password: String) {
+        val s = session ?: throw ForumException("Önce giriş yapmalısın")
+        val email = s.email.ifEmpty { JSONObject(call("GET", "/auth/v1/user", null, token())).optString("email") }
+        val js = try {
+            JSONObject(call("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password).toString()))
+        } catch (e: ForumException) {
+            throw if (e.code == 400) ForumException("Şifre yanlış") else e
+        }
+        call("POST", "/rest/v1/rpc/delete_my_account", "{}", js.getString("access_token"))
+        prefs?.edit()?.remove("last_email")?.apply()
+        save(null)
+    }
+
+    /** Hata bildirimi (üye olmadan da gönderilebilir) */
+    suspend fun reportBug(body: String, contact: String?, appVersion: String, device: String) {
+        val t = body.trim()
+        if (t.length < 5) throw ForumException("Lütfen sorunu biraz daha ayrıntılı yaz")
+        val js = JSONObject().put("body", t.take(3000)).put("source", "app")
+            .put("app_version", appVersion.take(40)).put("device", device.take(120))
+        contact?.trim()?.takeIf { it.isNotEmpty() }?.let { js.put("contact", it.take(200)) }
+        call("POST", "/rest/v1/bug_reports", js.toString(), tokenOrNull(), prefer = "return=minimal")
+    }
+
+    /** Giriş yapan üye yönetici mi (yönetim paneli bağlantısı için) */
+    var isAdmin by mutableStateOf(false)
+        private set
+
+    suspend fun refreshAdmin() {
+        isAdmin = session != null && runCatching { call("POST", "/rest/v1/rpc/is_admin", "{}", token()).trim() == "true" }.getOrDefault(false)
     }
 
     /** Uygulama içinde gösterilecek tek seferlik bilgi (ör. "E-postan onaylandı") */
@@ -354,7 +387,8 @@ object Forum {
             "sending confirmation" in raw || "error sending" in raw -> "Onay e-postası gönderilemedi, biraz sonra tekrar dene"
             "password" in raw && ("6" in raw || "weak" in raw) -> "Şifre en az 6 karakter olmalı"
             "adult_required" in raw -> "Üye olmak için 18 yaşından büyük olmalısın"
-            "too_fast" in raw -> "Çok hızlı yazıyorsun, birkaç saniye bekle"
+            "too_fast" in raw -> "Çok sık gönderiyorsun, biraz bekleyip tekrar dene"
+            "banned" in raw -> "Hesabın kural ihlali nedeniyle yorum yazmaya kapatıldı"
             "rate limit" in raw || code == 429 -> "Çok fazla deneme yapıldı, biraz sonra tekrar dene"
             code == 401 || code == 403 -> "Bu işlem için yetkin yok, yeniden giriş yap"
             else -> "Bir hata oluştu ($code)"

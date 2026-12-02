@@ -583,6 +583,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
+    var askDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -666,10 +667,124 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
             }
         }
         OutlinedButtonCompat("Çıkış yap") { Forum.signOut() }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { askDelete = true }) {
+            Text("Hesabımı sil", color = MaterialTheme.colorScheme.error)
+        }
+    }
+    if (askDelete) {
+        var pw by remember { mutableStateOf("") }
+        var delErr by remember { mutableStateOf<String?>(null) }
+        var deleting by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!deleting) askDelete = false },
+            title = { Text("Hesabın silinsin mi?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Hesabın, bütün yorumların, beğenilerin ve şikâyetlerin kalıcı olarak silinir. Bu işlem geri alınamaz.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlinedTextField(
+                        value = pw,
+                        onValueChange = { pw = it },
+                        label = { Text("Onaylamak için şifren") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    delErr?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = pw.isNotEmpty() && !deleting,
+                    onClick = {
+                        deleting = true
+                        delErr = null
+                        scope.launch {
+                            try {
+                                Forum.deleteAccount(pw)
+                                Forum.notice = "Hesabın silindi."
+                            } catch (e: ForumException) {
+                                delErr = e.message
+                            } finally {
+                                deleting = false
+                            }
+                        }
+                    },
+                ) {
+                    if (deleting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Kalıcı olarak sil", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(enabled = !deleting, onClick = { askDelete = false }) { Text("Vazgeç") } },
+        )
     }
 }
 
 @Composable
 private fun OutlinedButtonCompat(text: String, onClick: () -> Unit) {
     androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(text) }
+}
+
+/** Hata bildir penceresi (üye olmadan da kullanılabilir) */
+@Composable
+fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
+    var body by rememberSaveable { mutableStateOf("") }
+    var contact by rememberSaveable { mutableStateOf(Forum.session?.email.orEmpty()) }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { if (!sending) onDismiss() },
+        title = { Text("Hata bildir") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Sorunu, hangi ekranda ve hangi maçta gördüğünü yaz. Uygulama sürümü ve telefon modeli otomatik eklenir.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { if (it.length <= 3000) body = it },
+                    label = { Text("Sorun") },
+                    minLines = 4,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = contact,
+                    onValueChange = { contact = it.take(200) },
+                    label = { Text("E-posta (isteğe bağlı, dönüş için)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = body.trim().length >= 5 && !sending,
+                onClick = {
+                    sending = true
+                    error = null
+                    scope.launch {
+                        try {
+                            val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}"
+                            Forum.reportBug(body, contact, com.mactahmin.app.BuildConfig.VERSION_NAME, device)
+                            onSent()
+                        } catch (e: ForumException) {
+                            error = e.message
+                        } finally {
+                            sending = false
+                        }
+                    }
+                },
+            ) { if (sending) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Gönder") }
+        },
+        dismissButton = { TextButton(enabled = !sending, onClick = onDismiss) { Text("Vazgeç") } },
+    )
 }

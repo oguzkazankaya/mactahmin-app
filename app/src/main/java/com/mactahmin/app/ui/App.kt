@@ -81,6 +81,19 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
     val matchesList = rememberLazyListState()
     val snackbar = remember { SnackbarHostState() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var bugDialog by remember { mutableStateOf(false) }
+    if (bugDialog) {
+        BugReportDialog(
+            onDismiss = { bugDialog = false },
+            onSent = {
+                bugDialog = false
+                appScope.launch { snackbar.showSnackbar("Bildirimin alındı, teşekkürler!") }
+            },
+        )
+    }
+    // yönetici mi? (menüde Yönetim paneli için)
+    LaunchedEffect(com.mactahmin.app.data.Forum.session?.userId) { com.mactahmin.app.data.Forum.refreshAdmin() }
 
     val msg = vm.message
     LaunchedEffect(msg) {
@@ -203,6 +216,23 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                     if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
                                 },
                             )
+                            DropdownMenuItem(
+                                text = { Text("Hata bildir") },
+                                onClick = { menu = false; bugDialog = true },
+                            )
+                            if (com.mactahmin.app.data.Forum.isAdmin) {
+                                DropdownMenuItem(
+                                    text = { Text("Yönetim paneli") },
+                                    onClick = {
+                                        menu = false
+                                        runCatching {
+                                            ctx.startActivity(
+                                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://santralive.com/admin.html"))
+                                            )
+                                        }
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Güncellemeleri denetle") },
                                 onClick = { menu = false; vm.checkUpdate(manual = true) },
