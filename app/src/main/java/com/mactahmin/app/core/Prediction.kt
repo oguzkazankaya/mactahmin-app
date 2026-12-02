@@ -51,6 +51,29 @@ class Prediction private constructor(
 
     val mostLikely: ScoreProb get() = topScores(1).first()
 
+    /**
+     * Kartta gösterilen olası skor: önce en olası sonuç (1, X, 2) seçilir,
+     * sonra o sonucu veren skorlar içinden en olası olanı alınır.
+     * (Tek başına en olası skor çoğu maçta 1-1 çıktığı için favoriyi yansıtmaz.)
+     */
+    val likelyScore: ScoreProb by lazy {
+        val outcome = when {
+            home >= draw && home >= away -> 1
+            away >= draw && away > home -> 2
+            else -> 0
+        }
+        var best = ScoreProb(0, 0, -1.0)
+        for (i in 0..MAX) for (j in 0..MAX) {
+            val ok = when (outcome) {
+                1 -> i > j
+                2 -> i < j
+                else -> i == j
+            }
+            if (ok && m[i][j] > best.p) best = ScoreProb(i, j, m[i][j])
+        }
+        best
+    }
+
     companion object {
         const val MAX = 10
         const val RHO = -0.06

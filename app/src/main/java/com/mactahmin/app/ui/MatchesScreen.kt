@@ -235,7 +235,7 @@ fun MatchCard(a: Analysis, showLeague: Boolean = true, onClick: () -> Unit) {
     val p = a.prediction
     val m = a.match
     val played = m?.played == true
-    val top = p.mostLikely
+    val top = p.likelyScore
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
