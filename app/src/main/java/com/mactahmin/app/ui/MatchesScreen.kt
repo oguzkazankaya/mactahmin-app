@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -75,7 +76,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private val FULL_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE", TR)
 private val CHIP_WEEKDAY = DateTimeFormatter.ofPattern("EEE", TR)
 private val CHIP_DATE = DateTimeFormatter.ofPattern("d MMM", TR)
 
@@ -185,61 +185,46 @@ private fun DateBar(engine: Engine, day: LocalDate, onDay: (LocalDate) -> Unit) 
     val strip = rememberLazyListState()
     LaunchedEffect(day, days) {
         val i = days.indexOf(day).takeIf { it >= 0 } ?: days.indexOfFirst { it.isAfter(day) }.coerceAtLeast(0)
-        strip.animateScrollToItem((i - 2).coerceAtLeast(0))
+        strip.animateScrollToItem((i - 3).coerceAtLeast(0))
     }
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-            IconButton(enabled = prev != null, onClick = { prev?.let(onDay) }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Önceki gün")
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clickable { onDay(engine.defaultDay()) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(dayLabel(day, engine.today), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    if (day == engine.today) day.format(FULL_DATE) else "Bugüne dönmek için dokun",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            IconButton(enabled = next != null, onClick = { next?.let(onDay) }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Sonraki gün")
-            }
+    // tek satırlık kompakt tarih seçici: ‹ [gün şeridi] ›
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(enabled = prev != null, onClick = { prev?.let(onDay) }, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Önceki gün")
         }
         LazyRow(
             state = strip,
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(days, key = { it.toString() }) { d -> DayChip(d, d == day, d == engine.today, engine.calendar[d]?.size ?: 0) { onDay(d) } }
+            items(days, key = { it.toString() }) { d -> DayChip(d, d == day, d == engine.today) { onDay(d) } }
+        }
+        IconButton(enabled = next != null, onClick = { next?.let(onDay) }, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Sonraki gün")
         }
     }
 }
 
 @Composable
-private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, count: Int, onClick: () -> Unit) {
+private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(8.dp),
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        border = if (isToday && !selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        border = if (isToday && !selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(
-            Modifier.padding(horizontal = 8.dp, vertical = 4.dp).width(44.dp),
+            Modifier.padding(horizontal = 4.dp, vertical = 2.dp).width(38.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 if (isToday) "Bugün" else d.format(CHIP_WEEKDAY),
-                style = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
                 maxLines = 1,
             )
-            Text(d.format(CHIP_DATE), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text("$count maç", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            Text(d.format(CHIP_DATE), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
