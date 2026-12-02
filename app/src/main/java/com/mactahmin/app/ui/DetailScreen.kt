@@ -270,17 +270,6 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
                         played -> {
                             Text("${m!!.homeGoals} - ${m.awayGoals}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Text("MS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            val ls = p.likelyScore
-                            val scoreHit = ls.home == m.homeGoals && ls.away == m.awayGoals
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "Tahminimiz ${ls.home}-${ls.away}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(Modifier.width(3.dp))
-                                HitIcon(scoreHit, 13.dp)
-                            }
                         }
                         liveOn -> {
                             Text(
