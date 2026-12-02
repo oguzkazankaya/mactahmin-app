@@ -97,3 +97,4 @@ revoke all on function public.live_tick() from public, anon, authenticated;
 create or replace view public.live_events_v with (security_invoker = true) as
   select e.*, extract(epoch from (now() - e.updated_at))::int as age_s from public.live_events e;
 grant select on public.live_events_v to anon, authenticated;
+-- zamanlanmış görev (kurulu): select cron.schedule('canli-skor', '10 seconds', 'select public.live_tick()');
