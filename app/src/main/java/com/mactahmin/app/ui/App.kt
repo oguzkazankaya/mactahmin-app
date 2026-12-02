@@ -60,13 +60,15 @@ import com.mactahmin.app.core.Competition
 
 /** Ana sayfanın üstüne açılan sayfalar (geri tuşuyla sırayla kapanır). */
 sealed interface Page {
-    data class Detail(val analysis: Analysis) : Page
+    data class Detail(val analysis: Analysis, val focusComment: Long? = null) : Page
     data class Table(val comp: Competition) : Page
     /** [season] null ise güncel sezon */
     data class Team(val name: String, val season: String? = null) : Page
     data object Changelog : Page
     /** Üye girişi / kayıt */
     data object Auth : Page
+    /** Üyenin kendi yorumları */
+    data object MyComments : Page
     /** Eski sezon maçı: tahminsiz maç bilgisi */
     data class Info(val match: com.mactahmin.app.core.Match) : Page
 }
@@ -155,6 +157,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
                             is Page.Changelog -> "Sürüm Geçmişi"
                             is Page.Auth -> "Üyelik"
+                            is Page.MyComments -> "Yorumlarım"
                             is Page.Info -> "Maç Bilgisi"
                             null -> APP_NAME
                         }
@@ -322,6 +325,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             penalty = vm.penalties[page.analysis.key],
                             onTeam = { team -> stack.add(Page.Team(team)) },
                             onLogin = { stack.add(Page.Auth) },
+                            focusComment = page.focusComment,
                         )
                         is Page.Table -> StandingsPage(engine, page.comp, vm.live)
                         is Page.Team -> TeamPage(
@@ -354,7 +358,24 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
                         )
                         is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }
-                        is Page.Auth -> AuthPage { if (stack.lastOrNull() == Page.Auth) stack.removeAt(stack.lastIndex) }
+                        is Page.Auth -> AuthPage(onMyComments = { if (stack.lastOrNull() == Page.Auth) stack.add(Page.MyComments) }) {
+                            if (stack.lastOrNull() == Page.Auth) stack.removeAt(stack.lastIndex)
+                        }
+                        is Page.MyComments -> MyCommentsPage(engine) { m, id ->
+                            if (!engine.predictable(m)) appScope.launch { snackbar.showSnackbar("Bu maçın forumu artık açık değil.") }
+                            else if (!analyzing) {
+                                analyzing = true
+                                val from = stack.lastOrNull()
+                                appScope.launch {
+                                    try {
+                                        val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
+                                        if (stack.lastOrNull() == from) stack.add(Page.Detail(an, focusComment = id))
+                                    } finally {
+                                        analyzing = false
+                                    }
+                                }
+                            }
+                        }
                         null -> {
                         val favState = FavState(
                             vm.favorites,

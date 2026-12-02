@@ -78,20 +78,24 @@ import java.time.format.DateTimeFormatter
  */
 fun forumKey(a: Analysis): String {
     val m = a.match ?: return "${a.comp.code}|${a.home}|${a.away}"
+    return forumKeyOf(m)
+}
+
+fun forumKeyOf(m: com.mactahmin.app.core.Match): String {
     val stage = m.cup?.let { "|${it.stage}|${it.leg ?: ""}" }.orEmpty()
     return "${m.comp.code}|${m.season}|${m.home}|${m.away}$stage"
 }
 
 private val TIME_FMT = DateTimeFormatter.ofPattern("d MMM HH:mm", TR)
 
-private fun timeText(iso: String): String =
+internal fun timeText(iso: String): String =
     runCatching { OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault()).format(TIME_FMT) }.getOrDefault("")
 
 private val REPORT_REASONS = listOf("Hakaret / küfür", "Spam / reklam", "Yanıltıcı ya da zararlı", "Diğer")
 
 /** Detay sayfasındaki Forum sekmesi: yorumlar (yanıtlarıyla), beğeni, şikâyet ve en altta yazma kutusu */
 @Composable
-fun ForumPane(a: Analysis, onLogin: () -> Unit) {
+fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
     val key = remember(a) { forumKey(a) }
     val scope = rememberCoroutineScope()
     var comments by remember(key) { mutableStateOf<List<Comment>?>(null) }
@@ -128,6 +132,22 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit) {
         }
     }
     LaunchedEffect(info) { if (info != null) { delay(3_000); info = null } }
+    // Yorumlarım'dan "Yerinde gör": yorum yüklenince ona kaydır ve bir süre vurgula
+    var highlight by remember(key) { mutableStateOf(focus) }
+    var scrolled by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(comments != null) {
+        val c = comments ?: return@LaunchedEffect
+        if (focus == null || scrolled) return@LaunchedEffect
+        scrolled = true
+        val roots0 = c.filter { it.parentId == null }
+        val rep0 = c.filter { it.parentId != null }.groupBy { it.parentId }
+        val order = roots0.flatMap { listOf(it) + rep0[it.id].orEmpty() }
+        val i = order.indexOfFirst { it.id == focus }
+        if (i < 0) { info = "Bu yorum artık forumda yok."; return@LaunchedEffect }
+        list.scrollToItem(i)
+        delay(4_000)
+        highlight = null
+    }
 
     fun act(block: suspend () -> Unit) {
         scope.launch {
@@ -168,6 +188,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit) {
                             c = cm,
                             mine = session?.userId == cm.userId,
                             reply = cm.parentId != null,
+                            highlight = cm.id == highlight,
                             onLike = {
                                 if (!requireLogin()) {
                                     val like = !cm.likedByMe
@@ -283,14 +304,18 @@ private fun CommentBubble(
     onReply: () -> Unit,
     onReport: (String) -> Unit,
     onDelete: () -> Unit,
+    highlight: Boolean = false,
 ) {
     var askDelete by remember { mutableStateOf(false) }
     var askReport by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     Card(
         Modifier.fillMaxWidth().padding(start = if (reply) 28.dp else 0.dp),
-        colors = if (reply) androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        else androidx.compose.material3.CardDefaults.cardColors(),
+        colors = when {
+            highlight -> androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+            reply -> androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            else -> androidx.compose.material3.CardDefaults.cardColors()
+        },
     ) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -399,7 +424,7 @@ private fun CommentBubble(
  * ardından e-postaya onay bağlantısı gider. Giriş: e-posta ve şifre.
  */
 @Composable
-fun AuthPage(onDone: () -> Unit) {
+fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var username by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf(Forum.lastEmail) }
@@ -428,7 +453,7 @@ fun AuthPage(onDone: () -> Unit) {
     }
 
     if (session != null) {
-        AccountView(session)
+        AccountView(session, onMyComments)
         return
     }
 
@@ -587,7 +612,7 @@ fun AuthPage(onDone: () -> Unit) {
 
 /** Hesabım: kullanıcı adı, e-posta, şifre değiştirme ve çıkış */
 @Composable
-private fun AccountView(session: com.mactahmin.app.data.Session) {
+private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: () -> Unit) {
     var current by remember { mutableStateOf("") }
     var new1 by remember { mutableStateOf("") }
     var new2 by remember { mutableStateOf("") }
@@ -625,6 +650,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session) {
             }
         }
         Spacer(Modifier.height(6.dp))
+        OutlinedButtonCompat("Yorumlarım") { onMyComments() }
         if (!open) {
             OutlinedButtonCompat("Şifremi değiştir") { open = true; info = null }
         } else {

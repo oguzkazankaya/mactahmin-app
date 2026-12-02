@@ -83,6 +83,8 @@ fun DetailScreen(
     penalty: Boolean? = null,
     onTeam: (String) -> Unit = {},
     onLogin: () -> Unit = {},
+    /** Yorumlarım'dan gelindiyse Forum sekmesinde bu yoruma gidilir */
+    focusComment: Long? = null,
 ) {
     val live = liveAll[a.key]
     val m0 = a.match
@@ -112,7 +114,7 @@ fun DetailScreen(
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     // seçili sekme adıyla tutulur: maç başlayınca öne sekme eklendiğinde kullanıcı bulunduğu sekmede kalır
-    var selectedTab by rememberSaveable(a.key) { mutableStateOf<String?>(null) }
+    var selectedTab by rememberSaveable(a.key) { mutableStateOf<String?>(if (focusComment != null) FORUM_TAB else null) }
     val tabsNow by rememberUpdatedState(tabs)
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { i -> tabsNow.getOrNull(i)?.let { selectedTab = it } }
@@ -139,7 +141,7 @@ fun DetailScreen(
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
             // her maçın kendi forumu: yorum listesi ve altta yazma kutusu
             if (tabs[page] == FORUM_TAB) {
-                ForumPane(a, onLogin)
+                ForumPane(a, onLogin, focusComment)
                 return@HorizontalPager
             }
             LazyColumn(

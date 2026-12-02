@@ -413,6 +413,37 @@ object Forum {
         return list.map { if (it.id in mine) it.copy(likedByMe = true) else it }
     }
 
+    /** Üyenin kendi yorumu (Yorumlarım sayfası) */
+    data class MyComment(
+        val id: Long,
+        val matchKey: String,
+        val body: String,
+        val createdAt: String,
+        val parentId: Long?,
+        val hidden: Boolean,
+        val likes: Int,
+    )
+
+    /** Oturumdaki üyenin bütün yorumları, en yeniden eskiye */
+    suspend fun myComments(): List<MyComment> {
+        val me = session?.userId ?: return emptyList()
+        val q = "/rest/v1/comments?select=id,match_key,body,created_at,parent_id,hidden,comment_likes(count)" +
+            "&user_id=eq.$me&order=created_at.desc&limit=1000"
+        val arr = JSONArray(call("GET", q, null, token()))
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            MyComment(
+                id = o.getLong("id"),
+                matchKey = o.optString("match_key"),
+                body = o.optString("body"),
+                createdAt = o.optString("created_at"),
+                parentId = if (o.isNull("parent_id")) null else o.optLong("parent_id"),
+                hidden = o.optBoolean("hidden"),
+                likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0,
+            )
+        }
+    }
+
     suspend fun post(matchKey: String, text: String, parentId: Long? = null) {
         val t = text.trim()
         if (t.isEmpty()) return

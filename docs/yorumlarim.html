@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<script>(function(){var p=location.pathname,n=p.replace(/\/index\.html$/,'/').replace(/\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yorumlarım — Santra Live</title>
+<meta name="description" content="Santra Live maç forumlarına yazdığın yorumlar.">
+<meta name="theme-color" content="#13804A">
+<meta property="og:title" content="Yorumlarım — Santra Live">
+<meta property="og:description" content="Santra Live maç forumlarına yazdığın yorumlar.">
+<meta property="og:image" content="https://santralive.com/assets/logo.svg">
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css?v=8e008ed2">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="center">
+      <a class="brand" href="/"><img src="/assets/logo.svg" alt="">Santra Live</a>
+      <input type="checkbox" id="menu" aria-hidden="true">
+      <nav class="nav"><a href="/">Ana sayfa</a><a href="/bulten">Bülten</a><a href="/nasil-calisir">Nasıl çalışır</a><a href="/iletisim">İletişim</a><a class="cta" href="/indir">İndir</a></nav>
+    </div>
+    <div class="auth"><a id="nav-login" href="/hesap#giris">Giriş yap</a><a id="nav-signup" class="cta" href="/hesap#kayit">Kayıt ol</a><a id="nav-admin" class="hidden" href="/admin">Yönetim</a><a id="nav-acc" class="hidden on" href="/hesap">Hesabım</a></div>
+    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+  </div>
+</header>
+<script>
+// giriş yapılmışsa "Hesabım", yapılmamışsa "Giriş yap" ve "Kayıt ol" (oturum bilgisi tarayıcıda)
+window.SANTRA_NAV = function () {
+  var on = false;
+  try { var a = JSON.parse(localStorage.getItem('santra-auth') || 'null'); on = !!(a && a.user); } catch (e) {}
+  var adm = false;
+  try { adm = on && localStorage.getItem('santra-admin') === '1'; } catch (e) {}
+  document.getElementById('nav-admin').classList.toggle('hidden', !adm);
+  document.getElementById('nav-acc').classList.toggle('hidden', !on);
+  document.getElementById('nav-login').classList.toggle('hidden', on);
+  document.getElementById('nav-signup').classList.toggle('hidden', on);
+};
+SANTRA_NAV();
+</script>
+
+<div class="page-head"><div class="wrap"><h1>Yorumlarım</h1><p>Maç forumlarına yazdığın bütün yorumlar. "Yerinde gör" ile yorumu maçın forumundaki yerinde görebilir, istemediğini silebilirsin.</p></div></div>
+<div class="prose">
+  <p><a href="/hesap">← Hesabım</a></p>
+  <p id="loading" class="muted">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+  <p id="need" class="hidden">Bu sayfa için önce <a href="/hesap#giris">giriş yap</a>.</p>
+  <p id="count" class="muted hidden"></p>
+  <div id="mine"></div>
+</div>
+<style>
+.myc{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px;background:var(--surface)}
+.myc h3{margin:0;font-size:16px}.myc .meta{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.myc small{color:var(--muted)}
+.myc .body{white-space:pre-wrap;word-break:break-word;margin:6px 0 10px}
+.myc .tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:6px}
+.myc .tag.r{background:color-mix(in srgb,var(--g1) 20%,transparent);color:var(--accent)}.myc .tag.h{background:color-mix(in srgb,var(--red) 22%,transparent);color:var(--red)}
+.myc .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.myc .acts .btn:not(.danger){background:var(--surface2);color:var(--text)}
+.thread{margin:4px 0 12px;padding:10px 12px;border-radius:12px;background:var(--surface2)}
+.thread .c{padding:8px 10px;border-radius:10px;margin:6px 0;background:var(--surface)}
+.thread .c.rep{margin-left:22px}.thread .c.me{outline:2px solid var(--spark);background:color-mix(in srgb,var(--spark) 12%,var(--surface))}
+.thread .c b{font-size:13px}.thread .c small{color:var(--muted);margin-left:6px}.thread .c p{margin:4px 0 0;white-space:pre-wrap;word-break:break-word}
+</style>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
+    </div>
+    <nav>
+      <a href="/indir">İndir</a><a href="/nasil-calisir">Nasıl çalışır</a><a href="/forum-kurallari">Forum kuralları</a>
+      <a href="/bulten">Bülten</a><a href="/hesap">Hesap</a><a href="/gizlilik">Gizlilik</a><a href="/iletisim">İletişim</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/supabase.min.js?v=2.45.4"></script><script src="/assets/sb.js?v=955d55e9"></script>
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc;
+  var COMP = { T1: 'Süper Lig', E0: 'Premier League', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  var list = [], me = null;
+  function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
+  function title(key) {
+    var p = key.split('|');
+    return { teams: (p[2] || '?') + ' – ' + (p[3] || '?'), comp: (COMP[p[0]] || p[0]) + (p[1] ? ' • ' + p[1] + ' sezonu' : '') };
+  }
+  function render() {
+    el('count').textContent = list.length ? list.length + ' yorum' : '';
+    show('count', list.length > 0);
+    if (!list.length) { el('mine').innerHTML = '<p class="note">Henüz yorum yazmadın. Maçların forumuna uygulamadan yorum yazabilirsin.</p>'; return; }
+    el('mine').innerHTML = list.map(function (c) {
+      var t = title(c.match_key), likes = (c.comment_likes && c.comment_likes[0] && c.comment_likes[0].count) || 0;
+      return '<div class="myc" id="c' + c.id + '"><h3>' + esc(t.teams) + '</h3><div class="meta">' + esc(t.comp) + '</div>' +
+        '<div>' + (c.parent_id ? '<span class="tag r">↪ Yanıt</span>' : '') + (c.hidden ? '<span class="tag h">Şikâyetler nedeniyle gizlendi</span>' : '') +
+        '<small class="muted">' + esc(S.when(c.created_at)) + (likes ? ' • ♥ ' + likes : '') + '</small></div>' +
+        '<p class="body">' + esc(c.body) + '</p><div class="th"></div>' +
+        '<div class="acts"><button class="btn small" data-v="' + c.id + '" type="button">Yerinde gör</button>' +
+        '<button class="btn small danger" data-d="' + c.id + '" type="button">Sil</button></div></div>';
+    }).join('');
+  }
+  async function load() {
+    var r = await sb.from('comments').select('id,match_key,body,created_at,parent_id,hidden,comment_likes(count)')
+      .eq('user_id', me).order('created_at', { ascending: false }).limit(1000);
+    show('loading', false);
+    if (r.error) return msg(S.tr(r.error));
+    list = r.data || []; render();
+  }
+  // yorumu forumdaki yerinde göster: ait olduğu konu (ana yorum + yanıtlar), yorum vurgulu
+  async function thread(c, box, btn) {
+    if (box.innerHTML) { box.innerHTML = ''; btn.textContent = 'Yerinde gör'; return; }
+    btn.disabled = true;
+    var r = await sb.from('comments').select('id,username,body,created_at,parent_id,hidden')
+      .eq('match_key', c.match_key).order('created_at', { ascending: true }).limit(500);
+    btn.disabled = false;
+    if (r.error) return msg(S.tr(r.error));
+    var all = r.data || [], rootId = c.parent_id || c.id;
+    var th = all.filter(function (x) { return x.id === rootId || x.parent_id === rootId; });
+    if (!th.length) th = [c];
+    box.innerHTML = '<div class="thread"><div class="note" style="margin:0 0 4px">Maç forumunda (' + all.length + ' yorum) bu konu:</div>' + th.map(function (x) {
+      return '<div class="c' + (x.parent_id ? ' rep' : '') + (x.id === c.id ? ' me' : '') + '"><b>' + esc(x.username || 'Ben') + '</b><small>' + esc(S.when(x.created_at)) + '</small><p>' + esc(x.body) + '</p></div>';
+    }).join('') + '<div class="note" style="margin-top:6px">Forumun tamamı uygulamada maçın Forum sekmesinde.</div></div>';
+    btn.textContent = 'Gizle';
+  }
+  el('mine').onclick = async function (e) {
+    var v = e.target.closest('[data-v]'), d = e.target.closest('[data-d]');
+    if (v) {
+      var c = list.find(function (x) { return String(x.id) === v.dataset.v; });
+      if (c) thread(c, el('c' + c.id).querySelector('.th'), v);
+    }
+    if (d) {
+      var c2 = list.find(function (x) { return String(x.id) === d.dataset.d; });
+      if (!c2) return;
+      if (!confirm(c2.parent_id ? 'Bu yanıt kalıcı olarak silinecek.' : 'Bu yorum ve altındaki yanıtlar kalıcı olarak silinecek.')) return;
+      d.disabled = true;
+      var r = await sb.from('comments').delete().eq('id', c2.id);
+      if (r.error) { d.disabled = false; return msg(S.tr(r.error)); }
+      list = list.filter(function (x) { return x.id !== c2.id && x.parent_id !== c2.id; });
+      msg('Yorum silindi.', true); render();
+    }
+  };
+  sb.auth.getSession().then(function (r) {
+    var s = r.data.session;
+    if (!s) { show('loading', false); show('need', true); return; }
+    me = s.user.id; load();
+  });
+})();
+</script>
+</body>
+</html>
