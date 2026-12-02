@@ -3,6 +3,7 @@
 -- * kart bildirimleri takım + kart türüne göre sayılır (oyuncu adı sonradan gelince ikinci bildirim gitmez)
 -- * kuyrukta kalan bildirimler (fonksiyon çağrısı başarısız olduysa) bir sonraki canlı skor güncellemesinde yeniden gönderilir
 --   (canlı ve yeni biten maçların satırları her turda güncellenir; zamanlanmış görev değişmez)
+-- * ESPN skoru boş gönderirse yanlış "Gol iptal" / "GOL" bildirimi gitmez
 -- * purge_deleted_accounts yalnızca sunucu tarafından çağrılabilir
 
 -- kuyrukta 20 saniyeden uzun bekleyen bildirim varsa gönderim fonksiyonunu yeniden çağırır
@@ -49,9 +50,13 @@ begin
   end if;
 
   -- gol: skora göre (atan oyuncu olay listesinden)
-  nh := coalesce(nullif(new.home_score, '')::int, 0); na := coalesce(nullif(new.away_score, '')::int, 0);
-  oh := coalesce(nullif(old.home_score, '')::int, 0); oa := coalesce(nullif(old.away_score, '')::int, 0);
-  if new.state in ('in', 'post') and nh + na > oh + oa then
+  nh := coalesce(substring(new.home_score from '^[0-9]+$')::int, 0); na := coalesce(substring(new.away_score from '^[0-9]+$')::int, 0);
+  oh := coalesce(substring(old.home_score from '^[0-9]+$')::int, 0); oa := coalesce(substring(old.away_score from '^[0-9]+$')::int, 0);
+  -- skor boş geldiyse (ESPN'in anlık eksik yanıtı) gol / iptal değerlendirilmez: 0 sayılırsa yanlış iptal ve gol bildirilirdi
+  if coalesce(new.home_score, '') !~ '^[0-9]+$' or coalesce(new.away_score, '') !~ '^[0-9]+$'
+     or coalesce(old.home_score, '') !~ '^[0-9]+$' or coalesce(old.away_score, '') !~ '^[0-9]+$' then
+    null;
+  elsif new.state in ('in', 'post') and nh + na > oh + oa then
     -- yeni eklenen gol olayı (aynı oyuncunun gol sayısı arttıysa)
     select x->>'m' || ' ' || coalesce(x->>'p', '') ||
            case x->>'k' when 'pen' then ' (penaltı)' when 'kk' then ' (kendi kalesine)' else '' end ||
