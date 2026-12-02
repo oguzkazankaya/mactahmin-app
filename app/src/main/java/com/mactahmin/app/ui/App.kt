@@ -58,7 +58,8 @@ import com.mactahmin.app.core.Competition
 sealed interface Page {
     data class Detail(val analysis: Analysis) : Page
     data class Table(val comp: Competition) : Page
-    data class Team(val name: String) : Page
+    /** [season] null ise güncel sezon */
+    data class Team(val name: String, val season: String? = null) : Page
     data object Changelog : Page
 }
 
@@ -107,6 +108,33 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     }
                 },
                 actions = {
+                    val readyEngine = (vm.state as? UiState.Ready)?.engine
+                    if (page is Page.Team && readyEngine != null) {
+                        val seasons = remember(readyEngine, page.name) { readyEngine.teamSeasons(page.name) }
+                        val current = page.season ?: readyEngine.currentSeason
+                        var seasonMenu by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick = { seasonMenu = true }) {
+                                Text("${seasonLabel(current)} ▾", fontWeight = FontWeight.Bold)
+                            }
+                            DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
+                                seasons.forEach { code ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                "${seasonLabel(code)} sezonu",
+                                                fontWeight = if (code == current) FontWeight.Bold else FontWeight.Normal,
+                                            )
+                                        },
+                                        onClick = {
+                                            seasonMenu = false
+                                            if (stack.isNotEmpty()) stack[stack.lastIndex] = Page.Team(page.name, code)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (vm.update != null) {
                         IconButton(onClick = { vm.showUpdateDialog = true }) {
                             Icon(
@@ -195,7 +223,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onTeam = { team -> stack.add(Page.Team(team)) },
                         )
                         is Page.Table -> StandingsPage(engine, page.comp, vm.live)
-                        is Page.Team -> TeamPage(engine, page.name) { m -> stack.add(Page.Detail(engine.analyze(m))) }
+                        is Page.Team -> TeamPage(
+                            engine = engine,
+                            team = page.name,
+                            season = page.season ?: engine.currentSeason,
+                            live = vm.live,
+                        ) { m -> stack.add(Page.Detail(engine.analyze(m))) }
                         is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }
                         null -> {
                         MatchesScreen(

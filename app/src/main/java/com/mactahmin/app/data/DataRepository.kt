@@ -31,12 +31,14 @@ class DataRepository(context: Context) {
     suspend fun load(force: Boolean): DataSet = withContext(Dispatchers.IO) {
         val today = LocalDate.now(ISTANBUL)
         val start = Seasons.startYear(today)
-        val seasons = (0 until 3).map { Seasons.code(start - it) }
+        // lig: son 4 sezon, Avrupa kupaları: son 3 sezon (veri deposunda olan)
+        val seasons = (0 until 4).map { Seasons.code(start - it) }
+        val euroSeasons = seasons.take(3)
         val cur = seasons[0]
 
         val reqs = buildList {
             for (s in seasons) for (c in Competition.DOMESTIC) add(Req("$s/${c.code}.csv", if (s == cur) FRESH_MS else null))
-            for (s in seasons) for (c in Competition.EURO) add(Req("euro/$s/${c.code}.csv", if (s == cur) FRESH_MS else DAY_MS))
+            for (s in euroSeasons) for (c in Competition.EURO) add(Req("euro/$s/${c.code}.csv", if (s == cur) FRESH_MS else DAY_MS))
             for (c in Competition.EURO) add(Req("euro/$cur/${c.code}_table.csv", FRESH_MS))
             add(Req("fixtures.csv", FRESH_MS))
             add(Req("updated.txt", FRESH_MS))
@@ -54,7 +56,7 @@ class DataRepository(context: Context) {
         }
         val known = league.values.flatten().flatMap { listOf(it.home, it.away) }.toSet()
         val fixtures = text("fixtures.csv")?.let { Parser.league(it, cur) }.orEmpty()
-        val euro = seasons.flatMap { s ->
+        val euro = euroSeasons.flatMap { s ->
             Competition.EURO.flatMap { c -> text("euro/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
         }
         val tables = Competition.EURO.associateWith { c ->

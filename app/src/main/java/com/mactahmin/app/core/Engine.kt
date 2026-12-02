@@ -161,6 +161,19 @@ class Engine(val data: DataSet, val today: LocalDate) {
         return if (todays.isEmpty()) base else LiveTable.apply(base, todays)
     }
 
+    /** Takımın maçı olan sezonlar, en yeniden eskiye (ör. "2627", "2526") */
+    fun teamSeasons(team: String): List<String> =
+        (allDomestic.asSequence() + data.euro.asSequence() + data.fixtures.asSequence())
+            .filter { it.involves(team) }.map { it.season }.distinct().sortedDescending().toList()
+
+    /** Takımın bir sezondaki bütün maçları (oynanmış + oynanacak, lig + Avrupa), tarih sırasıyla */
+    fun teamSeasonMatches(team: String, season: String): List<Match> =
+        (allDomestic + data.fixtures.filter { it.comp.domestic } + data.euro)
+            .filter { it.season == season && it.involves(team) }
+            .groupBy { "${it.comp.code}|${it.home}|${it.away}|${it.date}" }
+            .values.map { same -> same.firstOrNull { it.played } ?: same.first() }
+            .sortedBy { it.kickoff }
+
     /** Takımın oynanmış bütün maçları (lig + Avrupa, eldeki bütün sezonlar), en yeniden eskiye. */
     fun teamHistory(team: String): List<Match> = playedDesc.filter { it.involves(team) }
 
