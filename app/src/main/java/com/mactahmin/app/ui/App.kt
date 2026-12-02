@@ -400,7 +400,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         null -> {
                         val favState = FavState(
                             vm.favorites,
-                            if (com.mactahmin.app.data.Forum.session != null) { a ->
+                            { a ->
+                                if (com.mactahmin.app.data.Forum.session == null) {
+                                    // üye değilse yıldız giriş sayfasını açar
+                                    if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
+                                    appScope.launch { snackbar.showSnackbar("Maçları favorilemek için giriş yap.") }
+                                } else {
                                 if (a.key !in vm.favorites) {
                                     if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
                                         notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -408,7 +413,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                     com.mactahmin.app.data.Push.register()
                                 }
                                 vm.toggleFavorite(engine, a)
-                            } else null,
+                                }
+                            },
                         )
                         androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState) {
                         MatchesScreen(
