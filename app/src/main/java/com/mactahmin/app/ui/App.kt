@@ -171,20 +171,26 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 }
                 is UiState.Ready -> {
                     val engine = st.engine
-                    // Canlı skorlar: hangi sayfada olursa olsun, uygulama ekrandayken 30 saniyede bir
+                    // Canlı skorlar: hangi sayfada olursa olsun, uygulama ekrandayken 10 saniyede bir
                     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
                     LaunchedEffect(engine) {
                         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                             while (true) {
                                 vm.refreshLive(engine, engine.today)
-                                kotlinx.coroutines.delay(30_000)
+                                kotlinx.coroutines.delay(10_000)
                             }
                         }
                     }
                     // her sayfanın kendi durumu olsun (ör. sekme seçimi)
                     key(page) {
                     when (page) {
-                        is Page.Detail -> DetailScreen(engine, page.analysis, vm.live) { team -> stack.add(Page.Team(team)) }
+                        is Page.Detail -> DetailScreen(
+                            engine = engine,
+                            a = page.analysis,
+                            liveAll = vm.live,
+                            loadEvents = { m -> vm.loadEvents(engine, m) },
+                            onTeam = { team -> stack.add(Page.Team(team)) },
+                        )
                         is Page.Table -> StandingsPage(engine, page.comp, vm.live)
                         is Page.Team -> TeamPage(engine, page.name) { m -> stack.add(Page.Detail(engine.analyze(m))) }
                         is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }

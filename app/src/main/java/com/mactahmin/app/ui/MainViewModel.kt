@@ -93,6 +93,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (newGoals.isNotEmpty()) goals = goals + newGoals
     }
 
+    /** Geçmiş maçların olayları (gol / kart), maç açıldığında ESPN'den bir kez çekilir. */
+    private val pastInfo = HashMap<String, LiveScore?>()
+
+    suspend fun loadEvents(engine: Engine, m: com.mactahmin.app.core.Match): LiveScore? {
+        live[m.key]?.let { if (it.events.isNotEmpty() || it.state == "post") return it }
+        if (pastInfo.containsKey(m.key)) return pastInfo[m.key]
+        val events = runCatching { liveService.fetch(listOf(m.comp), m.date) }.getOrDefault(emptyList())
+        val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams) }[m.key]
+        if (events.isNotEmpty()) pastInfo[m.key] = res
+        return res
+    }
+
     private val prefs = app.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)
 
     /** Ana sayfada kapalı (gizli) lig kodları; uygulama kapansa da hatırlanır. */

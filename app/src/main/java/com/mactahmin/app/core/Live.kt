@@ -5,6 +5,20 @@ import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.min
 
+enum class EventKind { GOAL, PENALTY, OWN_GOAL, YELLOW, RED }
+
+/**
+ * Maç olayı (ESPN). [home]: olayın yazıldığı taraf (kendi kalesine golde golün lehine olduğu takım).
+ * [seconds]: maç saati (uzatmalarda 45' / 90' değerinde kalır), [minute]: "45'+2'" gibi gösterim.
+ */
+data class MatchEvent(
+    val kind: EventKind,
+    val home: Boolean,
+    val minute: String,
+    val seconds: Int,
+    val player: String?,
+)
+
 /** Canlı skor (ESPN). state: "pre" başlamadı, "in" oynanıyor, "post" bitti. */
 data class LiveScore(
     val state: String,
@@ -12,6 +26,10 @@ data class LiveScore(
     val away: Int?,
     /** Dakika ya da durum: "67'", "İY", "MS" ... */
     val clock: String,
+    /** Goller ve kartlar, maçtaki sırasıyla */
+    val events: List<MatchEvent> = emptyList(),
+    /** İstatistikler: ad -> (ev, deplasman) */
+    val stats: List<Triple<String, String, String>> = emptyList(),
 )
 
 /** ESPN skor tablosundaki bir maç. */

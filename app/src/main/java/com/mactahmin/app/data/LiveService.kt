@@ -2,7 +2,9 @@ package com.mactahmin.app.data
 
 import com.mactahmin.app.core.Competition
 import com.mactahmin.app.core.EspnEvent
+import com.mactahmin.app.core.EventKind
 import com.mactahmin.app.core.LiveScore
+import com.mactahmin.app.core.MatchEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -45,6 +47,8 @@ class LiveService {
         val text = try {
             c.connectTimeout = 10_000
             c.readTimeout = 15_000
+            c.useCaches = false
+            c.setRequestProperty("Cache-Control", "no-cache")
             if (c.responseCode != 200) return emptyList()
             c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
         } finally {
@@ -74,6 +78,50 @@ class LiveService {
                 state == "in" -> status?.optString("displayClock")?.takeIf { it.isNotBlank() } ?: short
                 else -> ""
             }
+            val homeId = home.optJSONObject("team")?.optString("id") ?: home.optString("id")
+            val list = ArrayList<MatchEvent>()
+            val details = comp0.optJSONArray("details")
+            if (details != null) for (j in 0 until details.length()) {
+                val d = details.getJSONObject(j)
+                if (d.optBoolean("shootout")) continue
+                val kind = when {
+                    d.optBoolean("scoringPlay") && d.optBoolean("ownGoal") -> EventKind.OWN_GOAL
+                    d.optBoolean("scoringPlay") && d.optBoolean("penaltyKick") -> EventKind.PENALTY
+                    d.optBoolean("scoringPlay") -> EventKind.GOAL
+                    d.optBoolean("redCard") -> EventKind.RED
+                    d.optBoolean("yellowCard") -> EventKind.YELLOW
+                    else -> null
+                } ?: continue
+                val clockObj = d.optJSONObject("clock")
+                val athletes = d.optJSONArray("athletesInvolved")
+                list += MatchEvent(
+                    kind = kind,
+                    home = d.optJSONObject("team")?.optString("id") == homeId,
+                    minute = clockObj?.optString("displayValue").orEmpty(),
+                    seconds = clockObj?.optDouble("value", 0.0)?.toInt() ?: 0,
+                    player = athletes?.optJSONObject(0)?.optString("displayName")?.takeIf { it.isNotBlank() },
+                )
+            }
+            val stats = ArrayList<Triple<String, String, String>>()
+            fun stat(x: JSONObject, name: String): String? {
+                val arr = x.optJSONArray("statistics") ?: return null
+                for (k in 0 until arr.length()) {
+                    val st = arr.getJSONObject(k)
+                    if (st.optString("name") == name) return st.optString("displayValue").takeIf { it.isNotBlank() }
+                }
+                return null
+            }
+            for ((name, label) in listOf(
+                "possessionPct" to "Topa sahip olma %",
+                "totalShots" to "Şut",
+                "shotsOnTarget" to "İsabetli şut",
+                "wonCorners" to "Korner",
+                "foulsCommitted" to "Faul",
+            )) {
+                val hv = stat(home, name)
+                val av = stat(away, name)
+                if (hv != null && av != null) stats += Triple(label, hv, av)
+            }
             out += EspnEvent(
                 comp = comp,
                 home = home.optJSONObject("team")?.optString("displayName").orEmpty(),
@@ -84,6 +132,8 @@ class LiveService {
                     home = home.optString("score").toIntOrNull(),
                     away = away.optString("score").toIntOrNull(),
                     clock = clock,
+                    events = list,
+                    stats = stats,
                 ),
             )
         }
