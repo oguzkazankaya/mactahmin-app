@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,10 +71,21 @@ fun TeamPage(
     val done = matches.mapNotNull { m -> scoreOf(m)?.let { m to it } }
 
     val listState = rememberLazyListState()
-    // sıradaki maça kaydır (özet kartı + başlık = 2 öğe)
+    // turnuvalara göre bölümler (ana sayfadaki gibi): önce lig, sonra Avrupa kupaları
+    val groups = remember(matches) { matches.groupBy { it.comp }.toSortedMap(compareBy { it.ordinal }) }
+    var closed by remember(team, season) { mutableStateOf(emptySet<com.mactahmin.app.core.Competition>()) }
+    // sıradaki maça kaydır: özet + başlık + (bölüm başlıkları ve maçlar)
     LaunchedEffect(team, season) {
-        val next = matches.indexOfFirst { scoreOf(it) == null }
-        if (next > 3) listState.scrollToItem(next + 2 - 2)
+        var idx = 2
+        for ((_, list) in groups) {
+            idx++ // bölüm başlığı
+            val next = list.indexOfFirst { scoreOf(it) == null }
+            if (next >= 0) {
+                if (next > 3) listState.scrollToItem(idx + next - 2)
+                return@LaunchedEffect
+            }
+            idx += list.size
+        }
     }
 
     LazyColumn(
@@ -144,17 +158,36 @@ fun TeamPage(
         if (matches.isEmpty()) {
             item(key = "empty") { InfoCard("Bu sezon için kayıtlı maç yok.") }
         }
-        itemsIndexed(matches, key = { _, m -> m.key }) { i, m ->
-            val shape = when {
-                matches.size == 1 -> RoundedCornerShape(12.dp)
-                i == 0 -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-                i == matches.lastIndex -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
-                else -> RoundedCornerShape(0.dp)
+        groups.forEach { (comp, list) ->
+            val isClosed = comp in closed
+            val played = list.count { scoreOf(it) != null }
+            item(key = "h${comp.code}") {
+                Surface(
+                    onClick = { closed = if (isClosed) closed - comp else closed + comp },
+                    shape = if (isClosed) RoundedCornerShape(12.dp) else RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                    color = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(comp.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(
+                            "${list.size} maç · $played oynandı",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Text(if (isClosed) "  ▾" else "  ▴", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
-            Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
-                Column {
-                    if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                    SeasonRow(m, team, live[m.key]) { onMatch(m) }
+            if (!isClosed) {
+                itemsIndexed(list, key = { _, m -> m.key }) { i, m ->
+                    val shape = if (i == list.lastIndex) RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp) else RoundedCornerShape(0.dp)
+                    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column {
+                            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                            SeasonRow(m, team, live[m.key]) { onMatch(m) }
+                        }
+                    }
                 }
             }
         }
@@ -178,6 +211,18 @@ private fun TeamStat(label: String, value: String, modifier: Modifier) {
     }
 }
 
+/** Avrupa maçlarında kısa tur adı (lig maçlarında null; turnuva bölüm başlığında yazar) */
+private fun shortStage(m: Match): String? = when (m.cup?.stage) {
+    null, "" -> null
+    "league-phase" -> "Lig A."
+    "knockout-round-playoffs" -> "PO"
+    "round-of-16" -> "Son 16"
+    "quarterfinals" -> "ÇF"
+    "semifinals" -> "YF"
+    "final" -> "Final"
+    else -> null
+}
+
 private val SHORT_DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM", TR)
 
 /** Sezon listesindeki kompakt maç satırı: tarih + turnuva, ev - deplasman, skor (canlıda kırmızı) ya da saat, G/B/M */
@@ -199,12 +244,14 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
     ) {
         Column(Modifier.width(40.dp)) {
             Text(m.kickoff.format(SHORT_DATE), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-            Text(
-                m.comp.short,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+            shortStage(m)?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
         }
         Text(
             Names.display(m.home),
