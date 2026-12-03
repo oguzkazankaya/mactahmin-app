@@ -1188,13 +1188,15 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (index) dates();
   }, 60000);
 
-  // takım logoları puan durumu verisinden (canlı skor verisi olmayan ileri tarihli maçlar için); gelince liste yenilenir
+  // takım logoları: uygulamayla aynı tek kaynak (logos.json); yoksa puan durumu verisindeki logolar. Gelince liste yenilenir
   var TLOGO = {};
-  getJson(BASE + 'tables.json').then(function (t) {
-    Object.keys(t.comps || {}).forEach(function (k) {
-      var c = t.comps[k]; (c.rows || c.table || []).forEach(function (r) { if (r.logo && r.raw) TLOGO[r.raw] = r.logo; });
+  getJson(BASE + 'logos.json').then(function (l) { TLOGO = l || {}; if (day) render(); }).catch(function () {
+    return getJson(BASE + 'tables.json').then(function (t) {
+      Object.keys(t.comps || {}).forEach(function (k) {
+        var c = t.comps[k]; (c.rows || c.table || []).forEach(function (r) { if (r.logo && r.raw) TLOGO[r.raw] = r.logo; });
+      });
+      if (day) render();
     });
-    if (day) render();
   }).catch(function () {});
 
   (async function start() {

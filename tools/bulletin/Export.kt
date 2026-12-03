@@ -58,6 +58,13 @@ fun main(args: Array<String>) {
     }
     // puan durumları ve kupa eşleşmeleri (sitede lig başlığına dokununca açılan sayfa)
     File(outDir, "tables.json").writeText(Json.write(tablesJson(engine, logos)))
+    // takım logoları tek kaynak: uygulama ve site aynı dosyayı okur (motorun takım adı -> logo adresi)
+    File(outDir, "logos.json").writeText(Json.write(logos.toSortedMap()))
+    // denetim: bültendeki ya da puan durumundaki bir takımın logosu yoksa veri güncellemesinin kaydında görünsün
+    val shown = days.flatMap { engine.calendar[it].orEmpty() }.flatMap { listOf(it.home, it.away) }.toSet() +
+        Competition.entries.flatMap { c -> if (c.domestic) engine.liveTable(c, emptyMap()).map { it.team } else engine.cups[c]?.table.orEmpty().map { it.team } }
+    val missing = shown.filter { it !in logos }.sorted()
+    if (missing.isNotEmpty()) System.err.println("UYARI logosu olmayan takımlar (${missing.size}): ${missing.joinToString()}")
     File(outDir, "index.json").writeText(
         Json.write(mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "updated" to data.updated, "days" to index)),
     )
