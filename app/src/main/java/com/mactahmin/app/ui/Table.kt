@@ -150,13 +150,6 @@ private fun ProjectedTree(at: Map<Int, String>) {
         },
         "Final" to listOf(Slot("Galip", "1. yarı", true) to Slot("Galip", "2. yarı", true)),
     )
-    Text(
-        "Lig aşaması şu an bitse oluşacak ağaç. \"/\" ile ayrılan takımlar kurada birbirinin yerine gelebilir " +
-            "(ör. 9./10. – 23./24.). Eleme turları başlayınca gerçek eşleşmeler gösterilir. Yana kaydırabilirsin.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(10.dp))
     Row(
         Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -178,6 +171,13 @@ private fun ProjectedTree(at: Map<Int, String>) {
             }
         }
     }
+    Spacer(Modifier.height(10.dp))
+    Text(
+        "Lig aşaması şu an bitse oluşacak ağaç. \"/\" ile ayrılan takımlar kurada birbirinin yerine gelebilir " +
+            "(ör. 9./10. – 23./24.). Eleme turları başlayınca gerçek eşleşmeler gösterilir. Yana kaydırabilirsin.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

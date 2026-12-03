@@ -211,13 +211,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var rows = c.table || [];
     if (!rows.length) return '<p class="note">Bu sezon için lig aşaması tablosu henüz yok.</p>';
     var sim = rows.some(function (r) { return r.top8 != null; });
-    var h = '<p class="leg-note"><span style="color:var(--g1)">▌</span> 1–8: doğrudan Son 16 · <span style="color:#3F88C5">▌</span> 9–24: play-off' +
-      (sim ? ' · İlk 8 / İlk 24: kalan maçların simülasyonuna göre olasılık' : '') + '</p>' + head(sim ? '<th>İlk 8</th><th>İlk 24</th>' : '');
+    var note = '<p class="leg-note" style="margin-top:8px"><span style="color:var(--g1)">▌</span> 1–8: doğrudan Son 16 · <span style="color:#3F88C5">▌</span> 9–24: play-off' +
+      (sim ? ' · İlk 8 / İlk 24: kalan maçların simülasyonuna göre olasılık' : '') + '</p>';
+    var h = head(sim ? '<th>İlk 8</th><th>İlk 24</th>' : '');
     rows.forEach(function (r) {
       var z = r.rank <= 8 ? ' z1' : r.rank <= 24 ? ' z2' : '';
       h += '<tr>' + cells(r, z) + (sim ? '<td>' + (r.top8 == null ? '' : '%' + pc(r.top8)) + '</td><td>' + (r.top24 == null ? '' : '%' + pc(r.top24)) + '</td>' : '') + '</tr>';
     });
-    return '<div class="cup">' + h + '</table></div>';
+    return '<div class="cup">' + h + '</table>' + note + '</div>';
   }
   function bracket(c) {
     var by = [], idx = {};
@@ -259,9 +260,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var sf = [0, 4].map(function (i) { return box(slot('Galip', pair(HALF[i]).lab + ' – ' + pair(HALF[i + 1]).lab, 'tbd'), slot('Galip', pair(HALF[i + 2]).lab + ' – ' + pair(HALF[i + 3]).lab, 'tbd')); });
     var fin = [box(slot('Galip', '1. yarı', 'tbd'), slot('Galip', '2. yarı', 'tbd'))];
     function col(title, list) { return '<div class="col"><h4>' + title + '</h4><div class="ms">' + list.join('') + '</div></div>'; }
-    return '<p class="leg-note">Lig aşaması şu an bitse oluşacak ağaç (UEFA eşleşme düzeni). "/" ile ayrılan takımlar kurada birbirinin yerine gelebilir (ör. 9./10. – 23./24.: 9. ya da 10., 23. ya da 24. ile eşleşir); ' +
-      'eleme turları başlayınca gerçek eşleşmeler gösterilir. Yana kaydırabilirsin.</p>' +
-      '<div class="tree">' + col('Play-off', po) + col('Son 16', r16) + col('Çeyrek Final', qf) + col('Yarı Final', sf) + col('Final', fin) + '</div>';
+    return '<div class="tree">' + col('Play-off', po) + col('Son 16', r16) + col('Çeyrek Final', qf) + col('Yarı Final', sf) + col('Final', fin) + '</div>' +
+      '<p class="leg-note" style="margin-top:10px">Lig aşaması şu an bitse oluşacak ağaç (UEFA eşleşme düzeni). "/" ile ayrılan takımlar kurada birbirinin yerine gelebilir (ör. 9./10. – 23./24.: 9. ya da 10., 23. ya da 24. ile eşleşir); ' +
+      'eleme turları başlayınca gerçek eşleşmeler gösterilir. Yana kaydırabilirsin.</p>';
   }
 
   // oynanan en fazla maç sayısı = geldiğimiz hafta
