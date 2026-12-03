@@ -33,6 +33,8 @@ fun main(args: Array<String>) {
     val data = DataAssembler.build(plan, { p -> File(dataDir, p).takeIf { it.isFile }?.readText() }, offline = false)
     val engine = Engine(data, today)
 
+    // takım logoları (bülten ve puan durumu): ESPN takım listeleri, alınamazsa önceki puan durumundaki logolar
+    val logos = teamLogos(engine.knownTeams, { slug -> Espn.get("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams") }, File(dataDir, "bulletin/tables.json"))
     val days = (-2L..7L).map { today.plusDays(it) }
     val index = ArrayList<Map<String, Any?>>()
     for (day in days) {
@@ -49,13 +51,12 @@ fun main(args: Array<String>) {
         // ESPN o an yanıt vermezse önceki bültenin kimlikleri korunur (yoksa sitede canlı skor bir sonraki tura kadar kaybolur)
         val oldIds = previousIds(File(dataDir, "bulletin/$day.json"))
         val matches = analyses.sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a ->
-            matchJson(engine, a, espn[a.key]?.espnId ?: oldIds[a.key])
+            matchJson(engine, a, espn[a.key]?.espnId ?: oldIds[a.key], logos)
         }
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
     }
     // puan durumları ve kupa eşleşmeleri (sitede lig başlığına dokununca açılan sayfa)
-    val logos = teamLogos(engine.knownTeams, { slug -> Espn.get("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams") }, File(dataDir, "bulletin/tables.json"))
     File(outDir, "tables.json").writeText(Json.write(tablesJson(engine, logos)))
     File(outDir, "index.json").writeText(
         Json.write(mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "updated" to data.updated, "days" to index)),
@@ -169,7 +170,7 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
 private fun pct(x: Double) = Math.round(x * 1000) / 10.0
 private fun r2(x: Double) = Math.round(x * 100) / 100.0
 
-private fun matchJson(engine: Engine, a: Analysis, espnId: String?): Map<String, Any?> {
+private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<String, String>): Map<String, Any?> {
     val m = a.match
     val p = a.prediction
     val ls = p.likelyScore
@@ -182,6 +183,8 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?): Map<String,
         "away" to Names.display(a.away),
         "homeRaw" to a.home,
         "awayRaw" to a.away,
+        "homeLogo" to logos[a.home],
+        "awayLogo" to logos[a.away],
         "kickoff" to m?.let { ZonedDateTime.of(it.kickoff, ISTANBUL).toOffsetDateTime().toString() },
         "timeTbd" to (m?.timeTbd == true),
         "stage" to a.stageLabel,

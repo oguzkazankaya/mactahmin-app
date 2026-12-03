@@ -978,8 +978,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       return home ? nm + img : img + nm;
     }
     var html = '<div class="fx' + (isLive ? ' live' : '') + '" data-k="' + esc(m.key) + '" style="cursor:pointer"><span class="t">' + esc(t) + '</span>' +
-      '<span class="h">' + team(m.home, L && L.hl, true, hs != null && hs > as) + '</span><span class="s">' + esc(score) + '</span>' +
-      '<span class="a">' + team(m.away, L && L.al, false, hs != null && as > hs) + '</span></div>';
+      '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as) + '</span><span class="s">' + esc(score) + '</span>' +
+      '<span class="a">' + team(m.away, (L && L.al) || m.awayLogo || TLOGO[m.awayRaw], false, hs != null && as > hs) + '</span></div>';
     if (open[m.key]) html += detail(m, hs, as);
     return html;
   }
@@ -1187,6 +1187,15 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
     if (index) dates();
   }, 60000);
+
+  // takım logoları puan durumu verisinden (canlı skor verisi olmayan ileri tarihli maçlar için); gelince liste yenilenir
+  var TLOGO = {};
+  getJson(BASE + 'tables.json').then(function (t) {
+    Object.keys(t.comps || {}).forEach(function (k) {
+      var c = t.comps[k]; (c.rows || c.table || []).forEach(function (r) { if (r.logo && r.raw) TLOGO[r.raw] = r.logo; });
+    });
+    if (day) render();
+  }).catch(function () {});
 
   (async function start() {
     try { index = await getIndex(); }
