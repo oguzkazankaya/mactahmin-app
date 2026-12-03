@@ -7,11 +7,12 @@
 <title>Santra Live — Canlı Sonuçlar ve Öngörü</title>
 <meta name="description" content="Canlı skor, gol anında bildirim ve maç simülasyonuyla tahminler. Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları tek uygulamada. Ücretsiz ve reklamsız.">
 <meta name="theme-color" content="#13804A">
+<script>try{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <meta property="og:title" content="Santra Live — Canlı Sonuçlar ve Öngörü">
 <meta property="og:description" content="Canlı skor, gol anında bildirim ve maç simülasyonuyla tahminler. Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları tek uygulamada. Ücretsiz ve reklamsız.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=a6b75103">
+<link rel="stylesheet" href="/assets/style.css?v=1666eae0">
 </head>
 <body>
 <header class="top">
@@ -21,7 +22,15 @@
       <input type="checkbox" id="menu" aria-hidden="true">
       <nav class="nav"><a href="/" class=on>Ana sayfa</a><a href="/bulten">Bülten</a><a href="/nasil-calisir">Nasıl çalışır</a><a href="/iletisim">İletişim</a><a class="cta" href="/indir">İndir</a></nav>
     </div>
-    <div class="auth"><a id="nav-login" href="/hesap#giris">Giriş yap</a><a id="nav-signup" class="cta" href="/hesap#kayit">Kayıt ol</a><a id="nav-admin" class="hidden" href="/admin">Yönetim</a><a id="nav-acc" class="hidden" href="/hesap">Hesabım</a></div>
+    <div class="auth"><a id="nav-login" href="/hesap#giris">Giriş yap</a><a id="nav-signup" class="cta" href="/hesap#kayit">Kayıt ol</a><a id="nav-admin" class="hidden" href="/admin">Yönetim</a><a id="nav-acc" class="hidden" href="/hesap">Hesabım</a>
+    <div class="theme"><button type="button" id="theme-btn" aria-haspopup="true" aria-expanded="false" title="Tema" aria-label="Tema"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+        <div class="theme-menu hidden" id="theme-menu" role="menu">
+          <button type="button" data-t="auto" role="menuitemradio"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg> Cihaz varsayılanı</button>
+          <button type="button" data-t="light" role="menuitemradio"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg> Açık</button>
+          <button type="button" data-t="dark" role="menuitemradio"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 0 1 9.4 4a8.5 8.5 0 1 0 10.6 10.6z" fill="currentColor"/></svg> Koyu</button>
+        </div>
+      </div>
+    </div>
     <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
   </div>
 </header>
@@ -38,6 +47,31 @@ window.SANTRA_NAV = function () {
   document.getElementById('nav-signup').classList.toggle('hidden', on);
 };
 SANTRA_NAV();
+// tema: cihaz varsayılanı (seçim yok) / açık / koyu; seçim bu tarayıcıda hatırlanır
+(function () {
+  var btn = document.getElementById('theme-btn'), menu = document.getElementById('theme-menu'), ICON = {};
+  menu.querySelectorAll('button').forEach(function (b) { ICON[b.getAttribute('data-t')] = b.querySelector('svg').outerHTML; });
+  function cur() { try { var t = localStorage.getItem('santra-tema'); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } }
+  function apply(t) {
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+    btn.innerHTML = ICON[t];
+    menu.querySelectorAll('button').forEach(function (b) { var on = b.getAttribute('data-t') === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  }
+  function close() { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }
+  btn.onclick = function (e) { e.stopPropagation(); var o = menu.classList.toggle('hidden'); btn.setAttribute('aria-expanded', String(!o)); };
+  menu.querySelectorAll('button').forEach(function (b) {
+    b.onclick = function () {
+      var t = b.getAttribute('data-t');
+      try { if (t === 'auto') localStorage.removeItem('santra-tema'); else localStorage.setItem('santra-tema', t); } catch (e) {}
+      apply(t); close();
+    };
+  });
+  document.addEventListener('click', function (e) { if (!menu.contains(e.target)) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  // başka sekmede değiştirilirse bu sekme de uyar
+  window.addEventListener('storage', function (e) { if (e.key === 'santra-tema') apply(cur()); });
+  apply(cur());
+})();
 </script>
 
 <section class="hero" style="padding:0">

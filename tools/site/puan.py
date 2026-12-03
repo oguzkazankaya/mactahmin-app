@@ -137,7 +137,8 @@ SCRIPT = r"""
   async function load(tries) {
     try {
       var r = await fetch(URL_T + '?t=' + Math.floor(Date.now() / 60000));
-      if (r.status === 404) { document.getElementById('body').innerHTML = '<p class="note">Puan durumu hazırlanıyor; bir sonraki veri güncellemesinde burada olacak.</p>'; return; }
+      // veri deposunda henüz yoksa sitedeki son kopya gösterilir
+      if (r.status === 404) r = await fetch('/assets/tables.json?t=' + Math.floor(Date.now() / 60000));
       if (!r.ok) throw new Error(r.status);
       data = await r.json();
     } catch (e) {

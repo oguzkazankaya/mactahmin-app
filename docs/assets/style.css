@@ -5,12 +5,30 @@
   --text: #E8F0EA; --muted: #9DB0A4; --accent: #7BE0A5;
   --radius: 18px; --max: 1120px;
 }
+/* tema: kullanıcı seçimi (data-theme="light" / "dark") ya da cihazın modu (data-theme yok) */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     --bg: #F4F8F5; --surface: #FFFFFF; --surface2: #EAF2EC; --line: #D5E3D9;
     --text: #13201A; --muted: #55685C; --accent: #13804A;
   }
 }
+:root[data-theme="light"] {
+  --bg: #F4F8F5; --surface: #FFFFFF; --surface2: #EAF2EC; --line: #D5E3D9;
+  --text: #13201A; --muted: #55685C; --accent: #13804A;
+}
+:root { color-scheme: dark; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { color-scheme: light; } }
+:root[data-theme="light"] { color-scheme: light; }
+/* tema seçici (üst çubuk) */
+.theme { position: relative; margin-left: 4px; }
+.theme > button { background: none; border: 1px solid var(--line); color: var(--text); width: 36px; height: 36px; border-radius: 10px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.theme > button:hover { background: var(--surface2); }
+.theme-menu { position: absolute; right: 0; top: 42px; white-space: nowrap; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; min-width: 200px; box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 20; }
+.theme-menu button { display: flex; width: 100%; gap: 10px; align-items: center; background: none; border: 0; color: var(--text); padding: 9px 10px; border-radius: 8px; font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
+.theme-menu button:hover { background: var(--surface2); }
+.theme-menu button.on { color: var(--accent); font-weight: 700; }
+.theme-menu button.on::after { content: "✓"; margin-left: auto; padding-left: 12px; }
+.theme-menu svg { flex: 0 0 auto; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; overflow-y: scroll; scrollbar-gutter: stable; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
