@@ -224,12 +224,14 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<S
         "predictable" to (m == null || engine.predictable(m)),
         // yerel kupada lig verisi olmayan takım: olasılıklar gösterilmez ("yeterli veri yok")
         "limited" to a.limited,
-        "pred" to mapOf(
-            "h" to pct(p.home), "d" to pct(p.draw), "a" to pct(p.away),
+        // oranlar tahmin listesiyle aynı simülasyondan (uygulamadaki maç kartı gibi)
+        "pred" to (a.sim.outcomes.let { o -> mapOf(
+            "h" to pct(o?.home ?: p.home), "d" to pct(o?.draw ?: p.draw), "a" to pct(o?.away ?: p.away),
             "score" to "${ls.home}-${ls.away}",
             "xgH" to r2(p.lambdaHome), "xgA" to r2(p.lambdaAway),
-            "over15" to pct(p.over(1.5)), "over25" to pct(p.over(2.5)), "over35" to pct(p.over(3.5)), "btts" to pct(p.btts),
-        ),
+            "over15" to pct(o?.over15 ?: p.over(1.5)), "over25" to pct(o?.over25 ?: p.over(2.5)),
+            "over35" to pct(o?.over35 ?: p.over(3.5)), "btts" to pct(o?.btts ?: p.btts),
+        ) }),
         // karşılaştırma (uygulamadaki gibi): son 5 maç [sonuç, tarih, rakip, skor (takımın golü önce), evinde mi]
         // ve aralarındaki son maçlar [tarih, ev sahibi, skor, deplasman]; maçtan önceki maçlar
         "form" to mapOf("h" to formJson(a.homeForm), "a" to formJson(a.awayForm)),

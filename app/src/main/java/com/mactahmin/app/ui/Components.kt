@@ -56,6 +56,18 @@ private val DAY_LONG = DateTimeFormatter.ofPattern("d MMMM EEEE", TR)
 private val UPDATED = DateTimeFormatter.ofPattern("d MMMM HH:mm", TR)
 
 fun pct(p: Double): String = "%" + (p * 100).roundToInt()
+
+/** Toplamı tam 100 olan yuvarlama (en büyük kalan yöntemi): 1 / X / 2 yüzdeleri %101 ya da %99 etmesin */
+fun pcts100(vararg p: Double): List<Int> {
+    val raw = p.map { it * 100 }
+    val total = raw.sum()
+    if (total <= 0) return raw.map { it.roundToInt() }
+    val scaled = raw.map { it * 100 / total }
+    val base = scaled.map { kotlin.math.floor(it).toInt() }.toMutableList()
+    var left = 100 - base.sum()
+    scaled.indices.sortedByDescending { scaled[it] - base[it] }.forEach { if (left > 0) { base[it]++; left-- } }
+    return base
+}
 fun dec(x: Double): String = String.format(TR, "%.2f", x)
 fun dec1(x: Double): String = String.format(TR, "%.1f", x)
 

@@ -43,12 +43,20 @@ data class Rec(
     }
 }
 
+/** Simülasyonda gol sonuçlarının oranları (maç kartı da bunları gösterir: ekrandaki her sayı simülasyondan) */
+class Outcomes(
+    val home: Double, val draw: Double, val away: Double,
+    val over15: Double, val over25: Double, val over35: Double, val btts: Double,
+)
+
 class SimResult(
     val runs: Int,
     /** Önerilecek durumlar: her türden en olası olan (oranı en az [Simulator.MIN_ODDS]), olasılığa göre sıralı */
     val recs: List<Rec>,
     val goalHome: Double,
     val goalAway: Double,
+    /** simülasyonun maç sonucu / gol oranları (simülasyon yapılmadıysa null) */
+    val outcomes: Outcomes? = null,
 ) {
     val best: Rec? get() = recs.firstOrNull()
 }
@@ -221,11 +229,25 @@ object Simulator {
             val cur = best[e.family]
             if (cur == null || rec.prob > cur.prob) best[e.family] = rec
         }
+        // maç kartındaki oranlar da aynı simülasyondan (kart ile tahmin listesi birebir aynı sayıyı gösterir)
+        var oh = 0; var od = 0; var oa = 0; var o15 = 0; var o25 = 0; var o35 = 0; var bt = 0
+        for (i in 0 until G) for (j in 0 until G) {
+            val c = goalHist[i * G + j]
+            if (c == 0) continue
+            when { i > j -> oh += c; i == j -> od += c; else -> oa += c }
+            val t = i + j
+            if (t >= 2) o15 += c
+            if (t >= 3) o25 += c
+            if (t >= 4) o35 += c
+            if (i > 0 && j > 0) bt += c
+        }
+        val n = N.toDouble()
         return SimResult(
             N,
             best.values.sortedWith(compareByDescending<Rec> { it.prob }.thenByDescending { it.odds }).take(MAX_RECS),
             sumH.toDouble() / N,
             sumA.toDouble() / N,
+            Outcomes(oh / n, od / n, oa / n, o15 / n, o25 / n, o35 / n, bt / n),
         )
     }
 

@@ -2,6 +2,8 @@ package com.mactahmin.app.ui
 
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,15 +79,18 @@ private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
         val best = a.sim.best?.hit
         r.best.add(best)
         if (best != null) r.byComp.getOrPut(a.comp) { Tally() }.add(best)
+        // maç kartında gösterilen (simülasyon) oranlarla değerlendirilir
         val p = a.prediction
+        val o = a.sim.outcomes
+        val ph = o?.home ?: p.home; val pd = o?.draw ?: p.draw; val pa = o?.away ?: p.away
         val pick = when {
-            p.home >= p.draw && p.home >= p.away -> 1
-            p.away > p.draw -> 2
+            ph >= pd && ph >= pa -> 1
+            pa > pd -> 2
             else -> 0
         }
         val actual = when { hg > ag -> 1; hg < ag -> 2; else -> 0 }
         r.result.add(pick == actual)
-        r.goals.add((p.over(2.5) >= 0.5) == (hg + ag >= 3))
+        r.goals.add(((o?.over25 ?: p.over(2.5)) >= 0.5) == (hg + ag >= 3))
     }
     return r
 }
@@ -142,16 +147,47 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         if (!done) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         item(key = "sum") {
             SoftCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Maç öncesi tahminler nasıl çıktı", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    TallyRow("En güçlü tahmin", "Her maçın en olası bulduğumuz tahmini", best, big = true)
-                    TallyRow("Maç sonucu", "En olası 1 / X / 2 (normal süre)", result)
-                    TallyRow("2,5 gol Üst / Alt", "Olasılığı yüksek olan taraf", goals)
+                Column(Modifier.padding(16.dp)) {
+                    // ana ölçü: her maçın en güçlü tahmini
+                    Text("En güçlü tahmin", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            share(best),
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            if (best.total == 0) "Henüz sonuç yok" else "${best.total} maçın ${best.hit}'${suffix(best.hit)} tuttu",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    HitBar(best, 10.dp)
+                    // sayılmayan maçlar açıkça (paydalar farklı görünüp hata sanılmasın)
+                    val skipped = result.total - best.total
+                    if (skipped > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "$skipped maç sayılmadı: korner / kart verisi henüz gelmedi ya da yeterince güçlü tahmin çıkmadı.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
+        item(key = "pair") {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MiniTally("Maç sonucu", "En olası 1 / X / 2", result, Modifier.weight(1f))
+                MiniTally("2,5 gol", "Üst mü alt mı", goals, Modifier.weight(1f))
+            }
+        }
         if (comps.isNotEmpty()) item(key = "comps") {
-            SectionCard("Liglere göre (en güçlü tahmin)") {
+            SectionCard("Liglere göre en güçlü tahmin") {
                 comps.entries.sortedByDescending { it.value.total }.forEachIndexed { i, (c, t) ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -178,7 +214,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(dayTitle(engine, r.day), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Maç sonucu ${r.result.hit}/${r.result.total} · 2,5 gol ${r.goals.hit}/${r.goals.total}",
+                            "${r.result.total} maç",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -199,8 +235,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         }
         item(key = "note") {
             Text(
-                "Tahminler yalnızca maç öncesi verilerle yeniden hesaplanır; sonradan gelen sonuçlar tahmini etkilemez. " +
-                    "Korner ve kart tahminleri, maçın korner / kart verisi geldiğinde sayılır. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.",
+                "Her maç yalnızca maç öncesi verilerle değerlendirilir. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -217,28 +252,51 @@ private fun dayTitle(engine: Engine, d: LocalDate): String = when (d) {
     else -> d.format(REC_DAY).replaceFirstChar { it.titlecase(Locale.forLanguageTag("tr")) }
 }
 
+/** "77'si" / "64'ü": Türkçe iyelik eki (sayının okunuşuna göre) */
+private fun suffix(n: Int): String {
+    val last = when {
+        n == 0 -> "sıfır"
+        n % 10 != 0 -> listOf("", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")[n % 10]
+        n % 100 != 0 -> listOf("", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan")[(n / 10) % 10]
+        n % 1000 != 0 -> "yüz"
+        else -> "bin"
+    }
+    val v = last.last { it in "aeıioöuü" }
+    val i = when (v) { 'a', 'ı' -> "ı"; 'e', 'i' -> "i"; 'o', 'u' -> "u"; else -> "ü" }
+    // ünlüyle biten sayıda araya "s" girer (yedi → 7'sinde, altı → 6'sında); bulunma eki de uyar
+    return (if (last.last() in "aeıioöuü") "s" else "") + i + (if (i == "ı" || i == "u") "nda" else "nde")
+}
+
+/** Tutma çubuğu: yeşil kısım tutan, gri kısım tutmayan */
 @Composable
-private fun TallyRow(title: String, sub: String, t: Tally, big: Boolean = false) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    share(t),
-                    style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text("${t.hit}/${t.total} tuttu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        val f = if (t.total == 0) 0f else t.hit.toFloat() / t.total
-        Box(Modifier.fillMaxWidth()) {
-            ProbBar(f.toDouble(), 0.0, (1 - f).toDouble(), height = if (big) 8.dp else 6.dp)
+private fun HitBar(t: Tally, height: androidx.compose.ui.unit.Dp) {
+    val f = if (t.total == 0) 0f else t.hit.toFloat() / t.total
+    val anim by androidx.compose.animation.core.animateFloatAsState(f, androidx.compose.animation.core.tween(Motion.PAGE_IN), label = "karne")
+    Box(
+        Modifier.fillMaxWidth().height(height)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Box(
+            Modifier.fillMaxWidth(anim).height(height)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+}
+
+/** Küçük karne kutusu: başlık, yüzde, "x/y tuttu" ve çubuk */
+@Composable
+private fun MiniTally(title: String, sub: String, t: Tally, modifier: Modifier = Modifier) {
+    SoftCard(modifier) {
+        Column(Modifier.padding(14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            Text(share(t), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("${t.hit}/${t.total} tuttu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            HitBar(t, 6.dp)
         }
     }
 }

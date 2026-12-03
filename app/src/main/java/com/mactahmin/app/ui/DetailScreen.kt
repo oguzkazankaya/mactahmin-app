@@ -851,14 +851,16 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(10.dp))
-            LabeledProbBar(p.home, p.draw, p.away)
+            // sayılar tahmin listesiyle aynı simülasyondan (yoksa doğrudan model)
+            val o = a.sim.outcomes
+            LabeledProbBar(o?.home ?: p.home, o?.draw ?: p.draw, o?.away ?: p.away)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // olası skor ve beklenen gol yerine diğer durumların olasılıkları
-                Stat("1,5 Üst", p.over(1.5), Modifier.weight(1f))
-                Stat("2,5 Üst", p.over(2.5), Modifier.weight(1f))
-                Stat("3,5 Üst", p.over(3.5), Modifier.weight(1f))
-                Stat("KG Var", p.btts, Modifier.weight(1f))
+                Stat("1,5 Üst", o?.over15 ?: p.over(1.5), Modifier.weight(1f))
+                Stat("2,5 Üst", o?.over25 ?: p.over(2.5), Modifier.weight(1f))
+                Stat("3,5 Üst", o?.over35 ?: p.over(3.5), Modifier.weight(1f))
+                Stat("KG Var", o?.btts ?: p.btts, Modifier.weight(1f))
             }
         }
     }
@@ -871,6 +873,7 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
 @Composable
 private fun LabeledProbBar(home: Double, draw: Double, away: Double) {
     val cs = MaterialTheme.colorScheme
+    val shown = pcts100(home, draw, away)
     val parts = listOf(
         Triple("1", home, cs.primary to cs.onPrimary),
         Triple("X", draw, cs.outlineVariant to cs.onSurface),
@@ -882,7 +885,7 @@ private fun LabeledProbBar(home: Double, draw: Double, away: Double) {
             .height(28.dp)
             .clip(RoundedCornerShape(50)),
     ) {
-        parts.forEach { (label, v, colors) ->
+        parts.forEachIndexed { idx, (label, v, colors) ->
             // çubuk açılışta eşit bölümlerden gerçek oranlara akar
             val w = animatedShare(v.toFloat().coerceAtLeast(0.16f), start = 1f / 3)
             Box(
@@ -893,7 +896,7 @@ private fun LabeledProbBar(home: Double, draw: Double, away: Double) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "$label  ${pct(v)}",
+                    "$label  %${shown[idx]}",
                     color = colors.second,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,

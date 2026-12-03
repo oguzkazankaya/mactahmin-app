@@ -835,7 +835,9 @@ private fun shareMatch(ctx: android.content.Context, a: com.mactahmin.app.core.A
         }
         if (!a.limited && m?.played != true) {
             val p = a.prediction
-            append("\nSantra Live tahmini: 1 ${pct(p.home)} · X ${pct(p.draw)} · 2 ${pct(p.away)}")
+            val o = a.sim.outcomes
+            val (ph, pd, pa) = pcts100(o?.home ?: p.home, o?.draw ?: p.draw, o?.away ?: p.away)
+            append("\nSantra Live tahmini: 1 %$ph · X %$pd · 2 %$pa")
         }
         // sitedeki bülten bugünden 2 gün öncesini ve 7 gün sonrasını kapsar (tools/bulletin/Export.kt): bağlantı yalnızca o aralıkta açılır
         val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)

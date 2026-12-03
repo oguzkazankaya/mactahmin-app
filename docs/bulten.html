@@ -146,6 +146,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pct(x) { return '%' + Math.round(x); }
+  // toplamı tam 100 olan yuvarlama (en büyük kalan): 1 / X / 2 yüzdeleri %101 etmesin
+  function pcts100(xs) {
+    var t = xs.reduce(function (s, x) { return s + x; }, 0) || 1;
+    var sc = xs.map(function (x) { return x * 100 / t; }), b = sc.map(Math.floor);
+    var left = 100 - b.reduce(function (s, x) { return s + x; }, 0);
+    sc.map(function (x, i) { return i; }).sort(function (i, j) { return (sc[j] - b[j]) - (sc[i] - b[i]); }).forEach(function (i) { if (left > 0) { b[i]++; left--; } });
+    return b;
+  }
   function odd(x) { return x.toFixed(2).replace('.', ','); }
 
   async function getJson(u) { var r = await fetch(u + '?t=' + Math.floor(Date.now() / 60000)); if (!r.ok) throw new Error(r.status); return r.json(); }
@@ -381,8 +389,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
       var tot = (p.h + p.d + p.a) || 1;
       // uygulamadaki kalın çubuk: her parça olasılığı kadar geniş, yazısı içinde
-      out += '<div class="pbar2" role="img" aria-label="Ev sahibi ' + esc(pct(p.h)) + ', beraberlik ' + esc(pct(p.d)) + ', deplasman ' + esc(pct(p.a)) + '">' +
-        [['1', p.h], ['X', p.d], ['2', p.a]].map(function (x) { return '<i style="flex-grow:' + (100 * x[1] / tot).toFixed(1) + '">' + x[0] + ' ' + esc(pct(x[1])) + '</i>'; }).join('') + '</div>';
+      var sh = pcts100([p.h, p.d, p.a]);
+      out += '<div class="pbar2" role="img" aria-label="Ev sahibi %' + sh[0] + ', beraberlik %' + sh[1] + ', deplasman %' + sh[2] + '">' +
+        [['1', p.h, sh[0]], ['X', p.d, sh[1]], ['2', p.a, sh[2]]].map(function (x) { return '<i style="flex-grow:' + (100 * x[1] / tot).toFixed(1) + '">' + x[0] + ' %' + x[2] + '</i>'; }).join('') + '</div>';
       out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' +
         [['1,5 Üst', p.over15 != null ? p.over15 : overXg(p, 1)], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35 != null ? p.over35 : overXg(p, 3)], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
           // kart, olasılık kadar alttan dolar
