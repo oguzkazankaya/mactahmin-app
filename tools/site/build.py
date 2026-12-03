@@ -833,7 +833,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   var ODDS = false; // oranlar şimdilik gizli (tekrar göstermek için true)
   var closed = {}, open = {};
   // maç bağlantısı (#YYYY-MM-DD/<anahtar>): açılacak maç, kısa vurgu ve "Bağlantı kopyalandı" notu
-  var pendingK = null, scrollK = null, flashK = null, flashUntil = 0, copiedK = null;
+  var pendingK = null, scrollK = null, flashK = null, flashUntil = 0, copiedK = null, missK = false;
   var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   try { closed = JSON.parse(localStorage.getItem('bulten-kapali') || '{}'); } catch (e) {}
   function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
@@ -857,7 +857,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       if (d.date === sel) b.setAttribute('aria-current', 'date');
       var wd = d.date === today ? 'Bugün' : dt.toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'UTC' });
       b.innerHTML = esc(wd) + '<b>' + esc(dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })) + '</b>';
-      b.onclick = function () { sel = d.date; pendingK = null; location.hash = sel; dates(); loadDay(); };
+      b.onclick = function () { sel = d.date; pendingK = null; missK = false; location.hash = sel; dates(); loadDay(); };
       box.appendChild(b);
       if (d.date === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
     });
@@ -1115,7 +1115,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (pendingK && !fallback) {
       var pm = carried.concat(day.matches).filter(function (m) { return m.key === pendingK; })[0];
       if (pm) {
-        open[pm.key] = true; closed[pm.comp] = false; scrollK = flashK = pm.key; flashUntil = Date.now() + 2200; pendingK = null;
+        open[pm.key] = true; closed[pm.comp] = false; scrollK = flashK = pm.key; flashUntil = Date.now() + 2200; pendingK = null; missK = false;
         setTimeout(function () { document.querySelectorAll('#list .fx.flash').forEach(function (r) { r.classList.remove('flash'); }); }, 2250);
       }
     }
@@ -1142,7 +1142,9 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
         rowsHtml + '</div>';
     });
     var list = document.getElementById('list');
-    list.innerHTML = html || '<p class="note">Bu tarihte listelenmiş maç yok.</p>';
+    // paylaşılan maç bültende yoksa (eski bağlantı) sessizce başka gün gösterilmesin
+    list.innerHTML = (missK ? '<p class="note" role="status" style="margin:0 0 12px">Paylaşılan maç bültende bulunamadı. Bülten son iki günün ve önümüzdeki haftanın maçlarını gösterir.</p>' : '') +
+      (html || '<p class="note">Bu tarihte listelenmiş maç yok.</p>');
     // tahmin rozeti olan günde masaüstü satırlarına dar bir 5. sütun eklenir (bütün satırlar hizalı kalır)
     list.classList.toggle('pk', anyPk);
     // Enter / Boşluk tıklama gibi çalışır (iç bağlantıda değil)
@@ -1200,7 +1202,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     day = d; render();
     var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
     if (near) { try { await refreshLive(gen); } catch (e) {} if (gen !== G) return; ln = render(); }
-    pendingK = null;
+    if (pendingK) { pendingK = null; missK = true; render(); }
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
     clearTimeout(timer);
     if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
@@ -1301,12 +1303,12 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     updated = index.updated;
     var want = parseHash(), ds = index.days.map(function (d) { return d.date; });
     sel = ds.indexOf(want.d) >= 0 ? want.d : ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]);
-    if (want.d === sel) pendingK = want.k;
+    if (want.d === sel) pendingK = want.k; else if (want.k) missK = true;
     dates(); loadDay();
     // tarayıcının geri / ileri tuşu ya da yapıştırılan maç bağlantısı: adresteki güne geçilir, maç varsa açılır
     window.addEventListener('hashchange', function () {
       var w = parseHash();
-      if (!w.d || !index.days.some(function (d) { return d.date === w.d; })) return;
+      if (!w.d || !index.days.some(function (d) { return d.date === w.d; })) { if (w.k && day) { missK = true; render(); } return; }
       if (w.d !== sel) { sel = w.d; pendingK = w.k; dates(); loadDay(); }
       else if (w.k && day) { pendingK = w.k; render(); }
     });
