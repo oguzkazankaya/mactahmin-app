@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -141,19 +142,7 @@ fun DetailScreen(
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, goal, penalty, onTeam) }
-        ScrollableTabRow(
-            selectedTabIndex = pager.currentPage,
-            edgePadding = 12.dp,
-            containerColor = MaterialTheme.colorScheme.surface,
-        ) {
-            tabs.forEachIndexed { i, t ->
-                Tab(
-                    selected = pager.currentPage == i,
-                    onClick = { scope.launch { pager.animateScrollToPage(i) } },
-                    text = { Text(t, maxLines = 1) },
-                )
-            }
-        }
+        PillTabRow(pager.currentPage, tabs, { i -> scope.launch { pager.animateScrollToPage(i) } })
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
             // her maçın kendi forumu: yorum listesi ve altta yazma kutusu
             if (tabs[page] == FORUM_TAB) {
@@ -201,7 +190,8 @@ fun DetailScreen(
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> a.sim.recs
                         }
-                        item(key = "summary") { PredictionSummary(a, mode) }
+                        // başlamamış maçta olasılık kartı; oynanan / canlı maçta tahmin listesi tek başına yeterli
+                        if (mode == RecMode.UPCOMING || a.limited) item(key = "summary") { PredictionSummary(a, mode) }
                         if (!a.limited) item(key = "rh") {
                             RecsHeader(
                                 mode, recs,
@@ -492,8 +482,12 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
     val played = m?.played == true
     val liveOn = !played && live != null && live.state != "pre" && live.home != null && live.away != null
     val red = Color(0xFFE53935)
+    // maç kartı: üstten marka renginin çok açık tonuyla başlayan yumuşak degrade (sayfanın odak noktası)
+    val heroTint = Brush.verticalGradient(
+        listOf(MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme()) 0.16f else 0.09f), Color.Transparent),
+    )
     SoftCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.background(heroTint).padding(horizontal = 14.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LeagueTag(a.comp)
                 Spacer(Modifier.width(8.dp))

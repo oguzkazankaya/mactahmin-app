@@ -22,6 +22,9 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -160,4 +163,59 @@ fun animatedShare(target: Float, start: Float = 0f, delayMillis: Int = 0): Float
         a.animateTo(target, tween(700, easing = Motion.Emphasized))
     }
     return a.value
+}
+
+/**
+ * Hap şeklinde sekmeler: seçili sekmenin arkasında yumuşak renkli bir hap kayarak yer değiştirir (alt çizgi yok).
+ * [scrollable] false ise sekmeler genişliği eşit paylaşır.
+ */
+@Composable
+fun PillTabRow(selected: Int, titles: List<String>, onSelect: (Int) -> Unit, scrollable: Boolean = true) {
+    val cs = MaterialTheme.colorScheme
+    val indicator: @Composable (List<androidx.compose.material3.TabPosition>) -> Unit = { positions ->
+        if (selected in positions.indices) {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.material3.TabRowDefaults.run { Modifier.tabIndicatorOffset(positions[selected]) }
+                    .fillMaxHeight()
+                    .padding(horizontal = 4.dp, vertical = 7.dp)
+                    .background(cs.primary.copy(alpha = 0.13f), androidx.compose.foundation.shape.CircleShape),
+            )
+        }
+    }
+    val tabs: @Composable () -> Unit = {
+        titles.forEachIndexed { i, t ->
+            val on = i == selected
+            androidx.compose.material3.Tab(
+                selected = on,
+                onClick = { onSelect(i) },
+                selectedContentColor = cs.primary,
+                unselectedContentColor = cs.onSurfaceVariant,
+                text = {
+                    androidx.compose.material3.Text(
+                        t,
+                        maxLines = 1,
+                        fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                    )
+                },
+            )
+        }
+    }
+    if (scrollable) {
+        androidx.compose.material3.ScrollableTabRow(
+            selectedTabIndex = selected,
+            edgePadding = 12.dp,
+            containerColor = Color.Transparent,
+            indicator = indicator,
+            divider = {},
+            tabs = tabs,
+        )
+    } else {
+        androidx.compose.material3.TabRow(
+            selectedTabIndex = selected,
+            containerColor = Color.Transparent,
+            indicator = indicator,
+            divider = {},
+            tabs = tabs,
+        )
+    }
 }

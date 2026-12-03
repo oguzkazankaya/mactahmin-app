@@ -88,14 +88,14 @@ fun ProbBar(home: Double, draw: Double, away: Double, modifier: Modifier = Modif
 @Composable
 fun LeagueTag(comp: Competition) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(50),
         color = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
     ) {
         Text(
             comp.title,
             style = MaterialTheme.typography.labelSmall,
             color = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
         )
     }
 }

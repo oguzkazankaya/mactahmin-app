@@ -178,6 +178,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Açık sayfalar (ana liste hariç) */
     val stack = androidx.compose.runtime.mutableStateListOf<Page>()
 
+    /** alt çubuktaki "Puan" sekmesi en son bakılan yarışmayla açılır */
+    var lastTableComp: com.mactahmin.app.core.Competition? = null
+
     var state by mutableStateOf<UiState>(UiState.Loading)
         private set
     var refreshing by mutableStateOf(false)

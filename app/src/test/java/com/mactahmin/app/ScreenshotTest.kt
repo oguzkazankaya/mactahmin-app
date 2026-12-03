@@ -104,5 +104,10 @@ class ScreenshotTest {
         }
         shot("karne") { com.mactahmin.app.ui.RecordPage(e) {} }
         shot("auth") { com.mactahmin.app.ui.AuthPage {} }
+        for (dark in listOf(false, true)) shot("altcubuk" + if (dark) "_koyu" else "", dark) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
+                com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Favorites) {}
+            }
+        }
     }
 }

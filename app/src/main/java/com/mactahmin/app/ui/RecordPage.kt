@@ -59,7 +59,6 @@ private class DayRecord(val day: LocalDate) {
     val best = Tally()
     val result = Tally()
     val goals = Tally()
-    val quick = Tally()
     val byComp = LinkedHashMap<Competition, Tally>()
 }
 
@@ -86,16 +85,6 @@ private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
         val actual = when { hg > ag -> 1; hg < ag -> 2; else -> 0 }
         r.result.add(pick == actual)
         r.goals.add((p.over(2.5) >= 0.5) == (hg + ag >= 3))
-        // maç listesinde "v" altında gösterilen kısa öneri
-        r.quick.add(
-            when (quickPick(p).first) {
-                "MS 1" -> hg > ag
-                "MS X" -> hg == ag
-                "MS 2" -> hg < ag
-                "2,5 Üst" -> hg + ag >= 3
-                else -> hg + ag <= 2
-            },
-        )
     }
     return r
 }
@@ -133,10 +122,10 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
     }
     val list = days.orEmpty()
     val done = doneSpan == span && days != null
-    val best = Tally(); val result = Tally(); val goals = Tally(); val quick = Tally()
+    val best = Tally(); val result = Tally(); val goals = Tally()
     val comps = LinkedHashMap<Competition, Tally>()
     list.forEach { r ->
-        best += r.best; result += r.result; goals += r.goals; quick += r.quick
+        best += r.best; result += r.result; goals += r.goals
         r.byComp.forEach { (c, t) -> comps.getOrPut(c) { Tally() } += t }
     }
     LazyColumn(
@@ -157,7 +146,6 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Maç öncesi tahminler nasıl çıktı", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     TallyRow("En güçlü tahmin", "Her maçın en olası bulduğumuz tahmini", best, big = true)
-                    TallyRow("Listedeki kısa öneri", "Maç listesinde \"v\" altında gösterilen", quick)
                     TallyRow("Maç sonucu", "En olası 1 / X / 2 (normal süre)", result)
                     TallyRow("2,5 gol Üst / Alt", "Olasılığı yüksek olan taraf", goals)
                 }

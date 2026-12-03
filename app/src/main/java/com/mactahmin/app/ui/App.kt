@@ -243,6 +243,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     ) }
     val page = stack.lastOrNull()
     val sub = page != null
+    LaunchedEffect(page) { if (page is Page.Table) vm.lastTableComp = page.comp }
     var intro by rememberSaveable { mutableStateOf(true) }
     ProvideLogos(vm.logos) {
     androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState) {
@@ -297,7 +298,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     }
                 },
                 navigationIcon = {
-                    if (sub) {
+                    // ana bölümlerin ilk sayfasında geri oku yok (alt çubuk var; geri tuşu maç listesine döner)
+                    if (sub && mainTab(stack) == null) {
                         IconButton(onClick = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
                         }
@@ -396,29 +398,6 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                     if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
                                 },
                             )
-                            if (readyEngine != null) {
-                                DropdownMenuItem(
-                                    text = { Text("Favori maçlarım") },
-                                    onClick = {
-                                        menu = false
-                                        if (stack.lastOrNull() != Page.Favorites) stack.add(Page.Favorites)
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Tahmin karnesi") },
-                                    onClick = {
-                                        menu = false
-                                        if (stack.lastOrNull() != Page.Record) stack.add(Page.Record)
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Puan durumları") },
-                                    onClick = {
-                                        menu = false
-                                        if (stack.lastOrNull() !is Page.Table) stack.add(Page.Table(com.mactahmin.app.core.Competition.T1))
-                                    },
-                                )
-                            }
                             DropdownMenuItem(
                                 text = {
                                     Column {
@@ -501,6 +480,34 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        // ana bölümler (maçlar, favoriler, puan durumu, karne) alt çubukta: bölümün ilk sayfasındayken görünür
+        bottomBar = {
+            val tab = mainTab(stack)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = vm.state is UiState.Ready && tab != null,
+                enter = androidx.compose.animation.expandVertically(Motion.softSpring(), expandFrom = Alignment.Top) +
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.SHORT)),
+                exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.SHORT, easing = Motion.Emphasized), shrinkTowards = Alignment.Top) +
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+            ) {
+                MainNavBar(tab ?: MainTab.Matches) { t ->
+                    val now = mainTab(stack)
+                    if (t == now) {
+                        // aynı sekmeye tekrar dokununca maç listesi başa döner
+                        if (t == MainTab.Matches) appScope.launch { matchesList.animateScrollToItem(0) }
+                        return@MainNavBar
+                    }
+                    val lastTable = (stack.lastOrNull() as? Page.Table)?.comp ?: vm.lastTableComp
+                    stack.clear()
+                    when (t) {
+                        MainTab.Matches -> Unit
+                        MainTab.Favorites -> stack.add(Page.Favorites)
+                        MainTab.Table -> stack.add(Page.Table(lastTable ?: com.mactahmin.app.core.Competition.T1))
+                        MainTab.Record -> stack.add(Page.Record)
+                    }
+                }
+            }
+        },
     ) { pad ->
         Box(
             Modifier
@@ -561,8 +568,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     // sayfa geçişi: ileri giderken yeni sayfa sağdan kayarak, geri dönerken eski sayfa soldan belirir;
                     // her sayfanın kendi durumu olur (ör. sekme seçimi)
                     androidx.compose.animation.AnimatedContent(
-                        targetState = NavTarget(page, stack.size),
-                        transitionSpec = { pageTransition(initialState.depth, targetState.depth) },
+                        targetState = NavTarget(page, stack.size, mainTab(stack) != null),
+                        transitionSpec = {
+                            if (initialState.tab && targetState.tab) tabTransition()
+                            else pageTransition(initialState.depth, targetState.depth)
+                        },
                         contentKey = { it.page },
                         label = "sayfa",
                     ) { nav ->
@@ -773,7 +783,7 @@ internal fun PullRefresh(enabled: Boolean, refreshing: Boolean, onRefresh: () ->
 }
 
 /** Sayfa geçişinin yönü için: gösterilen sayfa ve yığın derinliği */
-private data class NavTarget(val page: Page?, val depth: Int)
+private data class NavTarget(val page: Page?, val depth: Int, val tab: Boolean = false)
 
 /** Başlık değişmeyen sayfa değişikliklerinde (ör. aynı takımın başka sezonu) başlık geçişi olmasın */
 private fun titleKey(p: Page?): Any? = when (p) {

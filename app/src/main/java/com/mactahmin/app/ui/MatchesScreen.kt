@@ -78,6 +78,8 @@ import com.mactahmin.app.core.SimResult
 import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.text.withStyle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mactahmin.app.core.Rec
@@ -629,11 +631,11 @@ fun MatchRow(
         // sütun genişlikleri telefonun yazı boyutu ayarına göre ölçeklenir; takım adları sığmazsa küçülür
         val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(0.85f, 1.4f)
         val timeW = (40f * fs).dp
-        val scoreW = (60f * fs).dp
+        val scoreW = (52f * fs).dp
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(timeW), contentAlignment = Alignment.CenterStart) {
                 when {
-                    isLive -> Text(live!!.clock, style = MaterialTheme.typography.labelMedium, color = LIVE_RED, fontWeight = FontWeight.Bold, maxLines = 1)
+                    isLive -> LiveClock(live!!.clock)
                     played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     postponed -> Text("Ert.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1)
                     // saati belli değilse boş (ortada zaten "v" var)
@@ -655,34 +657,25 @@ fun MatchRow(
             }
             Box(Modifier.width(scoreW), contentAlignment = Alignment.Center) {
                 if (hs != null && aws != null) {
-                    Text(
-                        "$hs - $aws",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isLive) LIVE_RED else Color.Unspecified,
-                        maxLines = 1,
-                        softWrap = false,
+                    // skor yumuşak bir hap içinde: canlıda kırmızımsı, bitmiş maçta nötr
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (isLive) LIVE_RED.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.alpha(1f - golAlpha.value),
-                    )
-                } else {
-                    // başlamamış maç: takımlar arasında "v", altında olasılığı en yüksek tahmin (ör. "MS 1 %62", "2,5 Üst %58"; sitedeki rozet gibi)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        // başlama saati geçmişse (canlı veri gelmemiş olsa da) maç öncesi tahmin gösterilmez
-                        val notStarted = m == null || m.timeTbd || m.kickoff.isAfter(java.time.LocalDateTime.now(com.mactahmin.app.core.ISTANBUL))
-                        if (!a.limited && !postponed && !isLive && !liveDone && notStarted) {
-                            val (sym, pr) = quickPick(a.prediction)
-                            Text(
-                                "$sym %${(pr * 100).roundToInt()}",
-                                fontSize = 10.sp,
-                                lineHeight = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
+                    ) {
+                        Text(
+                            "$hs - $aws",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isLive) LIVE_RED else Color.Unspecified,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
                     }
+                } else {
+                    // başlamamış maç: takımlar arasında "v"
+                    Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (golAlpha.value > 0f) {
                     Surface(
@@ -944,11 +937,27 @@ private fun FavoritesSection(
     }
 }
 
-/**
- * Maç listesindeki kısa öneri: maç sonucu (MS 1 / X / 2) ile 2,5 gol Üst / Alt arasından olasılığı en yüksek olan.
- * (Sitedeki bültenin rozeti de aynı kuralla seçer.)
- */
-internal fun quickPick(p: com.mactahmin.app.core.Prediction): Pair<String, Double> {
-    val o = p.over(2.5)
-    return listOf("MS 1" to p.home, "MS X" to p.draw, "MS 2" to p.away, "2,5 Üst" to o, "2,5 Alt" to 1 - o).maxBy { it.second }
+/** Canlı maç dakikası: sondaki ' işareti yavaşça yanıp söner (maçın sürdüğünü hissettirir) */
+@Composable
+private fun LiveClock(clock: String) {
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "canlı").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.15f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "dakika",
+    )
+    val tick = clock.endsWith("'")
+    Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(if (tick) clock.dropLast(1) else clock)
+            if (tick) withStyle(androidx.compose.ui.text.SpanStyle(color = LIVE_RED.copy(alpha = pulse))) { append("'") }
+        },
+        style = MaterialTheme.typography.labelMedium,
+        color = LIVE_RED,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+    )
 }

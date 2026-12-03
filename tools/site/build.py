@@ -989,8 +989,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
       return home ? nm + img : img + nm;
     }
-    // başlamamış maçta olasılığı en yüksek tahmin (maç sonucu ya da 2,5 gol Üst / Alt; ör. "MS 1 · %62") satırın sağında
-    var pk = !isLive && !done && !(L && L.state === 'off') && hs == null ? pick(m) : '';
+    var pk = '';
     var fl = flashK === m.key && Date.now() < flashUntil ? ' flash' : '';
     var attrs = fallback ? '' : ' role="button" tabindex="0" aria-expanded="' + (open[m.key] ? 'true' : 'false') + '"' +
       (fl ? ' style="cursor:pointer;animation-delay:-' + (2200 - (flashUntil - Date.now())) + 'ms"' : ' style="cursor:pointer"');
@@ -1001,15 +1000,6 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     return html;
   }
 
-  function pick(m) {
-    var p = m.pred;
-    if (!m.predictable || m.limited || !p || p.h == null || p.d == null || p.a == null) return '';
-    // uygulamadaki gibi: maç sonucu (MS 1 / X / 2) ve 2,5 gol Üst / Alt içinden olasılığı en yüksek olan
-    var c = [['MS 1', p.h, 'maç sonucu: ev sahibi kazanır'], ['MS X', p.d, 'maç sonucu: beraberlik'], ['MS 2', p.a, 'maç sonucu: deplasman kazanır']];
-    if (p.over25 != null) c.push(['2,5 Üst', p.over25, 'maçta 3 ya da daha fazla gol'], ['2,5 Alt', 100 - p.over25, 'maçta en fazla 2 gol']);
-    var o = c.reduce(function (b, x) { return x[1] > b[1] ? x : b; });
-    return '<span class="pk" title="En olası tahmin: ' + o[2] + ' (' + pct(o[1]) + ')">' + o[0] + ' · ' + pct(o[1]) + '</span>';
-  }
 
   var STATS = [['possessionPct', 'Topa sahip olma', '%'], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
     ['foulsCommitted', 'Faul'], ['offsides', 'Ofsayt'], ['yellowCards', 'Sarı kart'], ['redCards', 'Kırmızı kart'], ['saves', 'Kurtarış']];
@@ -1081,17 +1071,20 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (!m.predictable || !p) return out + cmpBlock(m) + '</div>';
     // yerel kupada lig verisi olmayan (alt lig) takım: olasılık ve öneri gösterilmez
     if (m.limited) return out + '<p class="note" style="margin:10px 0 0">Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor.</p>' + cmpBlock(m) + '</div>';
-    out += '<div class="note" style="margin:14px 0 0">' + (liveBlock(m) || m.played ? 'Maç öncesi tahmin' : 'Maç tahmini') + '</div>';
-    // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
-    var tot = (p.h + p.d + p.a) || 1;
-    out += '<div class="pbar"><i style="width:' + (100 * p.h / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.d / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.a / tot).toFixed(1) + '%"></i></div>' +
-      '<div class="plabels"><b>1 &nbsp;' + esc(pct(p.h)) + '</b><b>X &nbsp;' + esc(pct(p.d)) + '</b><b>2 &nbsp;' + esc(pct(p.a)) + '</b></div>';
-    out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' +
-      [['1,5 Üst', p.over15 != null ? p.over15 : overXg(p, 1)], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35 != null ? p.over35 : overXg(p, 3)], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
-        // kart, olasılık kadar alttan dolar
-        var v = Math.max(0, Math.min(100, x[1]));
-        return '<div class="card pcard" style="--fill:' + v.toFixed(1) + '%"><div class="note">' + x[0] + '</div><b>' + esc(pct(x[1])) + '</b></div>';
-      }).join('') + '</div>';
+    // başlamamış maçta olasılık çubuğu ve kartlar; oynanan / canlı maçta tahmin listesi tek başına yeterli (uygulamadaki gibi)
+    if (!(liveBlock(m) || m.played)) {
+      out += '<div class="note" style="margin:14px 0 0">' + 'Maç tahmini' + '</div>';
+      // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
+      var tot = (p.h + p.d + p.a) || 1;
+      out += '<div class="pbar"><i style="width:' + (100 * p.h / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.d / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.a / tot).toFixed(1) + '%"></i></div>' +
+        '<div class="plabels"><b>1 &nbsp;' + esc(pct(p.h)) + '</b><b>X &nbsp;' + esc(pct(p.d)) + '</b><b>2 &nbsp;' + esc(pct(p.a)) + '</b></div>';
+      out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' +
+        [['1,5 Üst', p.over15 != null ? p.over15 : overXg(p, 1)], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35 != null ? p.over35 : overXg(p, 3)], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
+          // kart, olasılık kadar alttan dolar
+          var v = Math.max(0, Math.min(100, x[1]));
+          return '<div class="card pcard" style="--fill:' + v.toFixed(1) + '%"><div class="note">' + x[0] + '</div><b>' + esc(pct(x[1])) + '</b></div>';
+        }).join('') + '</div>';
+    }
     if (m.recs.length) {
       var Lr = m.espnId && live[m.espnId], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
       out += '<div class="note" style="margin:8px 0 4px">' + (ended || running ? 'Maç öncesi tahminler' : 'Tahminler') + '</div>';

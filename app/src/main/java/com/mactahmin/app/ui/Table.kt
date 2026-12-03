@@ -130,10 +130,7 @@ fun StandingsPage(
         }
         if (comp.euro) {
             item {
-                TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
-                    Tab(selected = tab == 0, onClick = { chosen = 0 }, text = { Text("Lig aşaması") })
-                    Tab(selected = tab == 1, onClick = { chosen = 1 }, text = { Text("Turnuva ağacı") })
-                }
+                PillTabRow(tab, listOf("Lig aşaması", "Turnuva ağacı"), { chosen = it }, scrollable = false)
             }
         }
         item {
