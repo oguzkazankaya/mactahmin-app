@@ -225,7 +225,7 @@ class LiveService {
                             subbedOut = starter && sm != null,
                             formationPlace = if (starter) j + 1 else 99,
                             shortName = name,
-                            id = "",
+                            id = pid?.toString().orEmpty(),
                             photo = pid?.let { com.mactahmin.app.core.Media.player(it) },
                             subMinute = sm,
                             line = grid?.getOrNull(0),

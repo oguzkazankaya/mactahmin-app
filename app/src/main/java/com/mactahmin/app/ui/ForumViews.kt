@@ -141,8 +141,10 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
         val c = comments ?: return@LaunchedEffect
         if (focus == null || scrolled) return@LaunchedEffect
         scrolled = true
-        val roots0 = c.filter { it.parentId == null }
-        val rep0 = c.filter { it.parentId != null }.groupBy { it.parentId }
+        // listede görünenlerle aynı süzgeç (engellenen üyeler ve şikâyet edilen yorumlar gösterilmez)
+        val shown = c.filter { it.id !in reported && it.userId !in com.mactahmin.app.data.Forum.blocked }
+        val roots0 = shown.filter { it.parentId == null }
+        val rep0 = shown.filter { it.parentId != null }.groupBy { it.parentId }
         val order = roots0.flatMap { listOf(it) + rep0[it.id].orEmpty() }
         val i = order.indexOfFirst { it.id == focus }
         if (i < 0) { info = "Bu yorum artık forumda yok."; return@LaunchedEffect }

@@ -154,6 +154,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
                     // bu arada geri çıkıldıysa açma
                     if (stack.lastOrNull() == from) stack.add(Page.Detail(an, focusComment = focus))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // beklenmedik veri: uygulama kapanmasın, maç bilgisi sayfası açılsın
+                    if (stack.lastOrNull() == from) stack.add(Page.Info(m))
                 } finally {
                     analyzing = false
                 }
@@ -387,7 +392,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         val older by androidx.compose.runtime.produceState(emptyList<String>(), readyEngine, page.name) {
                             value = vm.archiveSeasons(readyEngine, page.name)
                         }
-                        val seasons = remember(loaded, older) { (loaded + older).distinct().sortedByDescending { it.take(2).toInt() } }
+                        val seasons = remember(loaded, older) { (loaded + older).distinct().sortedByDescending { it.take(2).toIntOrNull() ?: -1 } }
                         val current = page.season ?: readyEngine.currentSeason
                         var seasonMenu by remember { mutableStateOf(false) }
                         Box {
@@ -615,9 +620,15 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     LaunchedEffect(openKey, engine) {
                         val k = openKey ?: return@LaunchedEffect
                         // anahtar iş bitince temizlenir: önce temizlenirse efekt kendi kendini iptal eder
-                        val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            engine.calendar.values.asSequence().flatten().firstOrNull { it.key == k }
-                                ?.takeIf { engine.predictable(it) }?.let { engine.analyze(it) }
+                        val an = try {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                engine.calendar.values.asSequence().flatten().firstOrNull { it.key == k }
+                                    ?.takeIf { engine.predictable(it) }?.let { engine.analyze(it) }
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            null
                         }
                         if (an != null) stack.add(Page.Detail(an))
                         if (com.mactahmin.app.data.Push.pendingOpen == k) com.mactahmin.app.data.Push.pendingOpen = null
@@ -628,15 +639,23 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                             while (true) {
                                 // gün değiştiyse (uygulama gece yarısını geçtiyse) veriler yeni güne göre yeniden hazırlanır
-                                val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)
-                                if (today != engine.today) vm.load(force = false)
-                                // önce canlı skorlar (açılışta veri kontrolünün ağ isteğini beklemesin)
-                                vm.refreshLive(engine, today)
-                                // veri deposu (ve site bülteni) güncellendiyse veriler sessizce yenilenir (5 dakikada bir bakılır)
-                                vm.checkDataUpdate(engine)
-                                vm.fixFavoriteIds(engine)
-                                vm.fixFavoriteKeys(engine)
-                                vm.syncFollowed(engine)
+                                // bir adımdaki beklenmedik hata (sunucudan gelen bozuk veri) uygulamayı kapatmaz,
+                                // döngü de durmaz: 10 saniye sonra yeniden denenir
+                                try {
+                                    val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)
+                                    if (today != engine.today) vm.load(force = false)
+                                    // önce canlı skorlar (açılışta veri kontrolünün ağ isteğini beklemesin)
+                                    vm.refreshLive(engine, today)
+                                    // veri deposu (ve site bülteni) güncellendiyse veriler sessizce yenilenir (5 dakikada bir bakılır)
+                                    vm.checkDataUpdate(engine)
+                                    vm.fixFavoriteIds(engine)
+                                    vm.fixFavoriteKeys(engine)
+                                    vm.syncFollowed(engine)
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    android.util.Log.w("SantraLive", "canlı yenileme", e)
+                                }
                                 kotlinx.coroutines.delay(10_000)
                             }
                         }

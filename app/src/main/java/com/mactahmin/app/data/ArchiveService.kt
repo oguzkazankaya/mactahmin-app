@@ -35,6 +35,8 @@ class ArchiveService(context: Context) {
     private var archiveKnown: Set<String>? = null
     private val parsed = HashMap<String, List<Match>>()
     private val eventFiles = HashMap<String, JSONArray>()
+    /** süren sezonun olay dosyasının alındığı an (uzun açık kalan uygulamada da 3 saatte bir yenilenir) */
+    private val eventLoaded = HashMap<String, Long>()
 
     /**
      * Dosya: telefondaki kopya [maxAgeMs] süresince (null: hiç eskimez) kullanılır, sonra yeniden indirilir.
@@ -85,7 +87,7 @@ class ArchiveService(context: Context) {
                 val name = r["Team"]?.takeIf { it.isNotBlank() } ?: continue
                 val team = Names.canonical(name, k)
                 for (part in r["Seasons"].orEmpty().split(';')) {
-                    val season = part.substringBefore(':').takeIf { it.length == 4 } ?: continue
+                    val season = part.substringBefore(':').takeIf { it.length == 4 && it.all(Char::isDigit) } ?: continue
                     val comps = part.substringAfter(':').split('|').mapNotNull { Competition.of(it) }
                     m.getOrPut(team) { HashMap() }.getOrPut(season) { LinkedHashSet() }.addAll(comps)
                 }
@@ -99,7 +101,7 @@ class ArchiveService(context: Context) {
 
     /** Takımın arşiv sezonları (en yeniden eskiye); dizin alınamazsa boş */
     suspend fun teamSeasons(team: String, known: Set<String>): List<String> =
-        index(known)?.get(team)?.keys?.sortedByDescending { it.take(2).toInt() }.orEmpty()
+        index(known)?.get(team)?.keys?.sortedByDescending { it.take(2).toIntOrNull() ?: -1 }.orEmpty()
 
     /** Takımın bir arşiv sezonundaki maçları (tarih sırasıyla); dosyalar alınamazsa null */
     suspend fun teamMatches(team: String, season: String, known: Set<String>): List<Match>? {
@@ -122,17 +124,25 @@ class ArchiveService(context: Context) {
             }
             out += list.filter { it.involves(team) }
         }
-        return out.sortedBy { it.kickoff }
+        // aynı maç iki kez gelirse liste anahtarı çakışmasın
+        return out.distinctBy { it.key }.sortedBy { it.kickoff }
     }
 
     /** Maçın olayları (gol, kart, oyuncu değişikliği): sezonun olay dosyasından; yoksa null */
     suspend fun events(m: Match, known: Set<String>, current: String): LiveScore? {
         if (!m.played) return null
         val path = "events/${m.season}/${m.comp.code}.json"
+        if (m.season == current && System.currentTimeMillis() - (eventLoaded[path] ?: 0L) > FRESH_MS) {
+            eventFiles.remove(path)
+            lock.withLock { texts.remove(path) }
+        }
         val arr = eventFiles[path] ?: run {
             // süren sezonun dosyası veri güncellemesiyle büyür
             val t = text(path, if (m.season == current) FRESH_MS else null) ?: return null
-            withContext(Dispatchers.Default) { runCatching { JSONArray(t) }.getOrNull() }?.also { eventFiles[path] = it } ?: return null
+            withContext(Dispatchers.Default) { runCatching { JSONArray(t) }.getOrNull() }?.also {
+                eventFiles[path] = it
+                eventLoaded[path] = System.currentTimeMillis()
+            } ?: return null
         }
         if (index == null) index(known)
         val k = archiveKnown ?: known

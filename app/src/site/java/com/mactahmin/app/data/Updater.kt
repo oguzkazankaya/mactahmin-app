@@ -43,6 +43,8 @@ class Updater(private val context: Context) {
                     break
                 }
             }
+            // yalnızca uygulamanın kendi GitHub sürümlerinden indirilir
+            if (url != null && !url.startsWith("https://github.com/oguzkazankaya/mactahmin-app/releases/download/")) url = null
             if (url.isNullOrEmpty() || order <= (Versions.order(BuildConfig.VERSION_NAME) ?: 0L)) return@withContext null
             UpdateInfo(order, tag.removePrefix("v"), url, json.optString("body").trim())
         } finally {

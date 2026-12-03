@@ -133,7 +133,7 @@ fun PlayerAvatar(
                 onSuccess = { loaded = true; onShown() },
                 onError = { st ->
                     val code = (st.result.throwable as? coil.network.HttpException)?.response?.code
-                    if (code != null && code in 400..499) {
+                    if (code == 404 || code == 403 || code == 410) {
                         PhotoMisses.add(u)
                         url = null // fotoğraf yok: küçültülmüş adres de asıl dosya da aynı yanıtı verir
                     } else {
