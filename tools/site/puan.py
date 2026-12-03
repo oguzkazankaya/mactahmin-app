@@ -55,7 +55,8 @@ BODY = """
 .tree .tbd span { color: var(--muted); font-style: italic; }
 .tree .two span { white-space: normal; line-height: 1.3; }
 .tree .two { align-items: center; }
-#ttl img.cl { width: 30px; height: 30px; margin-right: 8px; vertical-align: -5px; }
+#ttl img.cl { width: 64px; height: 64px; margin-right: 14px; vertical-align: middle; }
+@media (max-width: 640px) { #ttl img.cl { width: 44px; height: 44px; margin-right: 10px; } }
 #ttl img.cl-l { display: none !important; } #ttl img.cl-d { display: inline !important; }
 </style>
 """
@@ -65,7 +66,7 @@ SCRIPT = r"""
 (function () {
   var URL_T = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/tables.json';
   var ORDER = ['T1', 'E0', 'SP1', 'D1', 'I1', 'F1', 'UCL', 'UEL', 'UECL'];
-  var NAMES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  var NAMES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'UEFA Şampiyonlar Ligi', UEL: 'UEFA Avrupa Ligi', UECL: 'UEFA Konferans Ligi' };
   var LAND = { T1: ['\u{1F1F9}\u{1F1F7}', 'Türkiye'], E0: ['\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}', 'İngiltere'],
     SP1: ['\u{1F1EA}\u{1F1F8}', 'İspanya'], D1: ['\u{1F1E9}\u{1F1EA}', 'Almanya'], I1: ['\u{1F1EE}\u{1F1F9}', 'İtalya'], F1: ['\u{1F1EB}\u{1F1F7}', 'Fransa'] };
   var CUPLOGO = { UCL: 2, UEL: 2310, UECL: 20296 };
@@ -159,7 +160,7 @@ SCRIPT = r"""
       if (!data.comps[k]) return;
       var b = document.createElement('button');
       b.className = k === sel ? 'on' : '';
-      b.innerHTML = (LAND[k] ? '<span class="flag">' + LAND[k][0] + '</span>' : cupLogo(k)) + '<b>' + esc(NAMES[k]) + '</b>';
+      b.innerHTML = (LAND[k] ? '<span class="flag">' + LAND[k][0] + '</span>' : cupLogo(k)) + '<b>' + esc(NAMES[k].replace(/^UEFA /, '')) + '</b>';
       b.onclick = function () { location.hash = k; };
       box.appendChild(b);
       if (k === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);

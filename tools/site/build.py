@@ -157,7 +157,7 @@ phone = f"""
     <div class="list">
     {league("Süper Lig", 2, match("", "Fenerbahçe", "Trabzonspor", "2 - 1", ms=True, hc=FB, ac=TS) + match("20'", "Galatasaray", "Beşiktaş", "1 - 0", live=True, hc=GS, ac=BJK), live=1, stage="14. hafta")}
     {league("Premier Lig", 3, match("İY", "Arsenal", "Chelsea", "1 - 1", live=True, hc=ARS, ac=CHE) + match("22:00", "Liverpool", "Manchester City", hc=LIV, ac=MCI) + match("22:00", "Aston Villa", "Everton", hc=AVL, ac=EVE), live=1, stage="13. hafta")}
-    {league("Şampiyonlar Ligi", 2, match("23:00", "Real Madrid", "Bayern Münih", hc=RMA, ac=BAY) + match("23:00", "Inter", "Barcelona", hc=INT, ac=BAR), stage="Lig Aşaması · 6. hafta")}
+    {league("UEFA Şampiyonlar Ligi", 2, match("23:00", "Real Madrid", "Bayern Münih", hc=RMA, ac=BAY) + match("23:00", "Inter", "Barcelona", hc=INT, ac=BAR), stage="Lig Aşaması · 6. hafta")}
     <div class="foot">Bu günün bülteninde 7 maç var</div>
     </div>
     <div class="nb"><span>|||</span><span>○</span><span>‹</span></div>
@@ -229,7 +229,7 @@ f'''
   <div class="wrap">
     <div class="kicker">Neden Santra Live</div>
     <h2>Maçı sadece izleme, önceden oku</h2>
-    <p class="sub">Sıradan canlı skor uygulamaları ne olduğunu söyler. Santra Live ne olabileceğini de söyler: Süper Lig'den Şampiyonlar Ligi'ne, takip ettiğin her maç için.</p>
+    <p class="sub">Sıradan canlı skor uygulamaları ne olduğunu söyler. Santra Live ne olabileceğini de söyler: Süper Lig'den UEFA Şampiyonlar Ligi'ne, takip ettiğin her maç için.</p>
     <div class="grid">{feat}</div>
   </div>
 </section>
@@ -680,7 +680,7 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
 <script>
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc;
-  var COMP = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  var COMP = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'UEFA Şampiyonlar Ligi', UEL: 'UEFA Avrupa Ligi', UECL: 'UEFA Konferans Ligi' };
   var list = [], me = null;
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
   function title(key) {
@@ -1141,7 +1141,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   }
   var LAND = { T1: ['\\u{1F1F9}\\u{1F1F7}', 'Türkiye'], E0: ['\\u{1F3F4}\\u{E0067}\\u{E0062}\\u{E0065}\\u{E006E}\\u{E0067}\\u{E007F}', 'İngiltere'],
     SP1: ['\\u{1F1EA}\\u{1F1F8}', 'İspanya'], D1: ['\\u{1F1E9}\\u{1F1EA}', 'Almanya'], I1: ['\\u{1F1EE}\\u{1F1F9}', 'İtalya'], F1: ['\\u{1F1EB}\\u{1F1F7}', 'Fransa'] };
-  var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'UEFA Şampiyonlar Ligi', UEL: 'UEFA Avrupa Ligi', UECL: 'UEFA Konferans Ligi' };
   async function espnDay() {
     var codes = Object.keys(SLUG), matches = [];
     var res = await Promise.all(codes.map(function (c) {

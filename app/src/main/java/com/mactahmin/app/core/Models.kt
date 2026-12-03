@@ -24,9 +24,9 @@ enum class Competition(
     D1("D1", "Bundesliga", "GER", true, "Almanya", "\uD83C\uDDE9\uD83C\uDDEA"),
     I1("I1", "Serie A", "ITA", true, "İtalya", "\uD83C\uDDEE\uD83C\uDDF9"),
     F1("F1", "Ligue 1", "FRA", true, "Fransa", "\uD83C\uDDEB\uD83C\uDDF7"),
-    UCL("UCL", "Şampiyonlar Ligi", "ŞL", false),
-    UEL("UEL", "Avrupa Ligi", "AL", false),
-    UECL("UECL", "Konferans Ligi", "KL", false);
+    UCL("UCL", "UEFA Şampiyonlar Ligi", "ŞL", false),
+    UEL("UEL", "UEFA Avrupa Ligi", "AL", false),
+    UECL("UECL", "UEFA Konferans Ligi", "KL", false);
 
     /** Başlıklarda kullanılan tam ad: "🏴 İngiltere - Premier Lig" (kupalarda yalnızca kupa adı) */
     val label: String get() = if (country != null) "$flag $country - $title" else title
