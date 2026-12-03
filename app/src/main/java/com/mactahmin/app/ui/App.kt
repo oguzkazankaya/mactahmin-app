@@ -382,7 +382,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         }
                     }
                     if (page is Page.Team && readyEngine != null) {
-                        val seasons = remember(readyEngine, page.name) { readyEngine.teamSeasons(page.name) }
+                        val loaded = remember(readyEngine, page.name) { readyEngine.teamSeasons(page.name) }
+                        // arşiv sezonları (2010-11'den bu yana; dizin bir kez indirilir)
+                        val older by androidx.compose.runtime.produceState(emptyList<String>(), readyEngine, page.name) {
+                            value = vm.archiveSeasons(readyEngine, page.name)
+                        }
+                        val seasons = remember(loaded, older) { (loaded + older).distinct().sortedByDescending { it.take(2).toInt() } }
                         val current = page.season ?: readyEngine.currentSeason
                         var seasonMenu by remember { mutableStateOf(false) }
                         Box {
@@ -742,6 +747,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 stack.add(Page.Player(p.id, teamId, p.name))
                             },
                             initialTab = page.tab,
+                            loadArchive = { season -> vm.archiveMatches(engine, page.name, season) },
                         ) { m -> openMatch(engine, m, null) }
                         is Page.Info -> MatchInfoScreen(
                             engine = engine,

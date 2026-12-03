@@ -182,6 +182,23 @@ class ScreenshotTest {
     }
 
     @Test
+    fun archiveEvents() {
+        // arşiv olay dosyası (data/events/<sezon>/<KOD>.json, SANTRA_EVENTS): ilk maçın olay kartı (goller, kartlar, değişiklikler)
+        val f = System.getenv("SANTRA_EVENTS")?.let { java.io.File(it) }?.takeIf { it.isFile } ?: return
+        val row = org.json.JSONArray(f.readText()).getJSONArray(0)
+        val info = com.mactahmin.app.data.ArchiveService.scoreOf(row, null, null)
+        for (dark in listOf(false, true)) {
+            org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1200dp-xxhdpi")
+            shot("arsiv_olaylar" + if (dark) "_koyu" else "", dark) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
+                    com.mactahmin.app.ui.EventsCard(row.getString(1), row.getString(2), null, info, null)
+                }
+            }
+        }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+    }
+
+    @Test
     fun lineups() {
         val e = engine
         // maç kadroları: kaydedilmiş gerçek canlı veri satırları (live_fx, SANTRA_LINEUPS klasörü), uzun ekranda

@@ -59,6 +59,8 @@ fun MatchInfoScreen(
         summaryLoaded = true
     }
     val h2h = remember(engine, m.key) { Stats.headToHead(m.home, m.away, engine.playedDesc, n = 8, before = m.kickoff) }
+    // arşiv sezonu (modelin kullanmadığı eski sezonlar): önceki karşılaşmalar elde yok
+    val archived = remember(engine, m.season) { m.season !in com.mactahmin.app.core.DataAssembler.plan(engine.today).seasons }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -95,7 +97,7 @@ fun MatchInfoScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Eski sezon maçı: tahmin yapılmaz, yalnızca modele veri olarak kullanılır.",
+                        if (archived) "Arşiv maçı: tahmin yapılmaz." else "Eski sezon maçı: tahmin yapılmaz, yalnızca modele veri olarak kullanılır.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -105,7 +107,7 @@ fun MatchInfoScreen(
         }
         item { EventsCard(m.home, m.away, m, info, null, loading = infoLoading, assists = summary?.assists.orEmpty()) }
         item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }
-        item {
+        if (!archived || h2h.isNotEmpty()) item {
             SectionCard("O tarihe kadarki karşılaşmalar") {
                 if (h2h.isEmpty()) {
                     Text("Kayıtlı maç yok.", style = MaterialTheme.typography.bodyMedium)

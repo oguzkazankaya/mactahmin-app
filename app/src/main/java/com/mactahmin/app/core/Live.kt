@@ -5,7 +5,9 @@ import java.time.ZonedDateTime
 import kotlin.math.abs
 import kotlin.math.min
 
-enum class EventKind { GOAL, PENALTY, OWN_GOAL, YELLOW, RED }
+enum class EventKind { GOAL, PENALTY, OWN_GOAL, YELLOW, RED,
+    /** oyuncu değişikliği ([MatchEvent.player] çıkan, [MatchEvent.assist] giren); yalnızca [LiveScore.subs] listesinde */
+    SUB }
 
 /**
  * Maç olayı. [home]: olayın yazıldığı taraf (kendi kalesine golde golün lehine olduğu takım).
@@ -52,6 +54,8 @@ data class LiveScore(
     val extraTime: Boolean = false,
     /** Maç ertelendi / iptal edildi (oynanmayacak): canlı sorgu seyrekleşir */
     val postponed: Boolean = false,
+    /** Oyuncu değişiklikleri ([EventKind.SUB]); [events] gol ve kartlardan ayrı tutulur (hesaplar onları sayar) */
+    val subs: List<MatchEvent> = emptyList(),
 )
 
 /** Canlı veri kaynağındaki bir maç ([homeId] / [awayId]: kaynağın takım kimlikleri). */
@@ -324,6 +328,13 @@ data class MatchSummary(
     /** Golü hazırlayan oyuncu: [assistKey] (dakika + golcü) -> asist yapan (asist yoksa kayıt yok) */
     val assists: Map<String, String> = emptyMap(),
 )
+
+/** "45'+2'" -> maç saati saniye (uzatmada 45' değerinde kalır; sıralama için) */
+fun eventSeconds(m: String): Int {
+    val base = m.substringBefore('\'').substringBefore('+').trim().toIntOrNull() ?: return 0
+    val plus = m.substringAfter('+', "").filter { it.isDigit() }.toIntOrNull() ?: 0
+    return base * 60 + plus
+}
 
 /** Gol ile asistini eşleştiren anahtar: dakikanın rakamları ("45'+2'" -> "452") ve golcünün adı */
 fun assistKey(minute: String, scorer: String): String = minute.filter { it.isDigit() } + "|" + scorer.trim()

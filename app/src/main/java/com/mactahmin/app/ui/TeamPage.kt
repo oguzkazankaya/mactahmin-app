@@ -65,9 +65,17 @@ fun TeamPage(
     onPlayer: (com.mactahmin.app.data.PlayerInfo, String) -> Unit = { _, _ -> },
     /** açılışta gösterilen sekme (0 maçlar, 1 kadro) */
     initialTab: Int = 0,
+    /** arşiv sezonunun maçları (uygulamanın açılışta okumadığı eski sezonlar; indirilemezse null) */
+    loadArchive: suspend (String) -> List<Match>? = { null },
     onMatch: (Match) -> Unit,
 ) {
-    val matches = remember(engine, team, season) { engine.teamSeasonMatches(team, season) }
+    val archived = remember(engine, season) { season !in com.mactahmin.app.core.DataAssembler.plan(engine.today).seasons }
+    // arşiv sezonu istenince indirilir: null yükleniyor, boş liste alınamadı ya da maç yok
+    var archiveFailed by remember(team, season) { mutableStateOf(false) }
+    val archiveMatches by androidx.compose.runtime.produceState<List<Match>?>(null, team, season) {
+        if (archived) value = loadArchive(season) ?: emptyList<Match>().also { archiveFailed = true }
+    }
+    val matches = if (archived) archiveMatches.orEmpty() else remember(engine, team, season) { engine.teamSeasonMatches(team, season) }
     val isCurrent = season == engine.currentSeason
     val league = remember(engine, team) { engine.teamLeague(team) }
     // kadro sekmesi: oyuncu verisi yalnızca güncel sezon için var
@@ -209,8 +217,12 @@ fun TeamPage(
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
             )
         }
-        if (matches.isEmpty()) {
-            item(key = "empty") { InfoCard("Bu sezon için kayıtlı maç yok.") }
+        if (archived && archiveMatches == null) {
+            item(key = "loading") { InfoCard("Arşivden yükleniyor…") }
+        } else if (matches.isEmpty()) {
+            item(key = "empty") {
+                InfoCard(if (archiveFailed) "Arşiv indirilemedi (internet bağlantısını kontrol et)." else "Bu sezon için kayıtlı maç yok.")
+            }
         }
         groups.forEach { (comp, list) ->
             val isClosed = comp in closed

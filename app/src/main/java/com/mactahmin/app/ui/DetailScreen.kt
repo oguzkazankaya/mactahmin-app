@@ -538,7 +538,7 @@ private fun ResultLine(m: Match, result: Char? = null) {
 
 
 
-/** Skor tabelasıyla birlikte çalışan olay tablosu: goller ve kartlar, dakikalarıyla, iki taraflı. */
+/** Skor tabelasıyla birlikte çalışan olay tablosu: goller, kartlar ve oyuncu değişiklikleri, dakikalarıyla, iki taraflı. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EventsCard(
@@ -554,7 +554,8 @@ fun EventsCard(
             TeamNameText(away, Modifier.weight(1f), fontWeight = TeamType.emphasis)
         }
         HorizontalDivider()
-        val events = info?.events.orEmpty()
+        // goller / kartlar ve oyuncu değişiklikleri maç saatine göre tek listede (aynı dakikada önce gol ve kart)
+        val events = (info?.events.orEmpty() + info?.subs.orEmpty()).sortedBy { it.seconds }
         if (info == null) {
             Text(
                 if (m?.played == true && !loading) "Gol ve kart bilgisi alınamadı (internet bağlantısını kontrol et)." else "Bilgi bekleniyor…",
@@ -593,6 +594,13 @@ fun EventsCard(
             Text("(K.K.) kendi kalesine", style = MaterialTheme.typography.labelSmall)
             Row(verticalAlignment = Alignment.CenterVertically) { CardIcon(ResultColors.value); Text(" sarı kart", style = MaterialTheme.typography.labelSmall) }
             Row(verticalAlignment = Alignment.CenterVertically) { CardIcon(ResultColors.loss); Text(" kırmızı kart", style = MaterialTheme.typography.labelSmall) }
+            if (info?.subs?.isNotEmpty() == true) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("↑", style = MaterialTheme.typography.labelSmall, color = ResultColors.win, fontWeight = FontWeight.Bold)
+                    Text("↓", style = MaterialTheme.typography.labelSmall, color = ResultColors.loss, fontWeight = FontWeight.Bold)
+                    Text(" oyuncu değişikliği (giren / çıkan)", style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
     }
 }
@@ -604,6 +612,14 @@ private fun CardIcon(color: Color) {
 
 @Composable
 private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>) {
+    if (e.kind == EventKind.SUB) {
+        // giren oyuncu üstte, çıkan altta (soluk)
+        Column(horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
+            e.assist?.let { SubLine("↑", it, ResultColors.win, MaterialTheme.colorScheme.onSurface, end) }
+            e.player?.let { SubLine("↓", it, ResultColors.loss, MaterialTheme.colorScheme.onSurfaceVariant, end) }
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (end) Arrangement.End else Arrangement.Start) {
         val icon: @Composable () -> Unit = {
             when (e.kind) {
@@ -618,7 +634,7 @@ private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>
             else -> ""
         }
         // golden sonra asist yapan oyuncu parantez içinde (asist yoksa hiçbir şey yazılmaz)
-        val assist = if (e.kind == EventKind.GOAL && e.player != null) assists[com.mactahmin.app.core.assistKey(e.minute, e.player)] else null
+        val assist = if (e.kind == EventKind.GOAL && e.player != null) assists[com.mactahmin.app.core.assistKey(e.minute, e.player)] ?: e.assist else null
         val name = (e.player ?: "–") + suffix + (assist?.let { " ($it)" } ?: "")
         val goal = e.kind == EventKind.GOAL || e.kind == EventKind.PENALTY || e.kind == EventKind.OWN_GOAL
         if (!end) { icon(); Spacer(Modifier.width(6.dp)) }
@@ -632,6 +648,15 @@ private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>
             modifier = Modifier.weight(1f, fill = false),
         )
         if (end) { Spacer(Modifier.width(6.dp)); icon() }
+    }
+}
+
+@Composable
+private fun SubLine(arrow: String, name: String, arrowColor: Color, color: Color, end: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!end) Text("$arrow ", style = MaterialTheme.typography.bodySmall, color = arrowColor, fontWeight = FontWeight.Bold)
+        Text(name, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (end) Text(" $arrow", style = MaterialTheme.typography.bodySmall, color = arrowColor, fontWeight = FontWeight.Bold)
     }
 }
 

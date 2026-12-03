@@ -29,6 +29,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Anahtar yalnızca sunucuda: Supabase Vault `apisports_key`, GitHub gizli anahtarı `APISPORTS_KEY` (veri deposu), bu ortamda proxy (`x-apisports-key: proxy-injected`). Uygulama ve site API'ye hiç istek atmaz.
 - Tüketiciler: canlı skor sunucusu (`supabase/live_v29.sql`, `api_usage` tablosu günlük sayaç ve kalan hak; kalan <1500 tasarruf, <300 yalnız canlı skor) ve veri güncellemesi (`fetch_apif.py --write`, çalışma başına ≤500, 2500 hak canlı skora bırakılır; kullanım gizli depodaki `usage.csv`).
 - Ham API kaydı lisans gereği gizli depoda (`oguzkazankaya/mactahmin-apif`, veri deposunda `apif/store`); açık depoya ham veri konmaz.
+- Arşiv (2010-11 .. 2022-23): bir kez indirildi, ham kayıt `mactahmin-apif` deposunun `arsiv` dalında; dosyalar `apif_archive.py --csv` ile yazıldı (`data/events/`, `data/archive/teams.csv`, eski sezon CSV'leri). Uygulama arşivi `data/ArchiveService.kt` ile istenince indirir; motor yalnızca son 4 sezonu okur.
 - Bitmiş maçın ayrıntısı bir kez alınır; geçmiş sezonlar yeniden istenmez. Elle deneme yaparken `status` sorgusu (kotadan düşmez) ile kalan hak kontrol edilir.
 
 ## Sezonluk güncelleme

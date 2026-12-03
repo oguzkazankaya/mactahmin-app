@@ -102,8 +102,19 @@ class LiveService {
         val homeId = o.optIntOrNull("home_id")
         val events = o.optJSONArray("events")
         val list = ArrayList<MatchEvent>()
+        val subs = ArrayList<MatchEvent>()
         if (events != null) for (j in 0 until events.length()) {
             val e = events.optJSONObject(j) ?: continue
+            if (e.optString("k") == "deg") {
+                // oyuncu değişikliği: p çıkan, a giren oyuncu
+                val m = e.optString("m")
+                subs += MatchEvent(
+                    kind = EventKind.SUB, home = e.optBoolean("h"), minute = m, seconds = minuteSeconds(m),
+                    player = e.optString("p").takeIf { it.isNotBlank() && !e.isNull("p") },
+                    assist = e.optString("a").takeIf { it.isNotBlank() && !e.isNull("a") },
+                )
+                continue
+            }
             val kind = when (e.optString("k")) {
                 "gol" -> EventKind.GOAL
                 "pen" -> EventKind.PENALTY
@@ -140,6 +151,7 @@ class LiveService {
             fxId = o.optLong("id").takeIf { it > 0 },
             postponed = notPlayed,
             penalty = if (state == "in") pendingPenalty(events, homeId) else null,
+            subs = subs,
         )
     }
 
@@ -256,11 +268,7 @@ class LiveService {
     private fun JSONObject.optIntOrNull(k: String): Int? = if (!has(k) || isNull(k)) null else optString(k).toIntOrNull()
 
     /** "45'+2'" -> maç saati saniye (uzatmada 45' değerinde kalır; sıralama için) */
-    private fun minuteSeconds(m: String): Int {
-        val base = m.substringBefore('\'').substringBefore('+').trim().toIntOrNull() ?: return 0
-        val plus = m.substringAfter('+', "").filter { it.isDigit() }.toIntOrNull() ?: 0
-        return base * 60 + plus
-    }
+    private fun minuteSeconds(m: String): Int = com.mactahmin.app.core.eventSeconds(m)
 
     private fun parseInstant(s: String): Instant? =
         runCatching { OffsetDateTime.parse(s).toInstant() }.getOrNull() ?: runCatching { Instant.parse(s) }.getOrNull()

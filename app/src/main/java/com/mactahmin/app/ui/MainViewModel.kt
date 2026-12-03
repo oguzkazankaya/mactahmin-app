@@ -200,6 +200,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private val liveService = LiveService()
+    private val archive = com.mactahmin.app.data.ArchiveService(app)
+
+    /** Takımın arşiv sezonları (uygulamanın açılışta okumadığı eski sezonlar; 2010-11'den bu yana) */
+    suspend fun archiveSeasons(engine: Engine, team: String): List<String> =
+        runCatching { archive.teamSeasons(team, engine.knownTeams) }.getOrDefault(emptyList())
+
+    /** Takımın bir arşiv sezonundaki maçları; indirilemezse null */
+    suspend fun archiveMatches(engine: Engine, team: String, season: String): List<com.mactahmin.app.core.Match>? =
+        runCatching { archive.teamMatches(team, season, engine.knownTeams) }.getOrNull()
     private val logoService = com.mactahmin.app.data.LogoService(app)
 
     /** Takım logoları: takım adı -> logo adresi */
@@ -367,9 +376,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadEvents(engine: Engine, m: com.mactahmin.app.core.Match): LiveScore? {
         live[m.key]?.let { if (it.events.isNotEmpty() || it.state == "post") return it }
         if (pastInfo.containsKey(m.key)) return pastInfo[m.key]
-        val events = liveService.fetchFor(listOf(m))
-        val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams, engine.apiTeams) }[m.key]
-        if (events.isNotEmpty()) pastInfo[m.key] = res
+        // canlı veri tablosu son 14 günü tutar; daha eski maçlar doğrudan sezonun olay dosyasından
+        val recent = !m.date.isBefore(engine.today.minusDays(13))
+        var res: LiveScore? = null
+        var known = false
+        if (recent) {
+            val events = liveService.fetchFor(listOf(m))
+            res = withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams, engine.apiTeams) }[m.key]
+            known = events.isNotEmpty()
+        }
+        if (m.played && (res == null || (res.events.isEmpty() && res.subs.isEmpty()))) {
+            runCatching { archive.events(m, engine.knownTeams, engine.currentSeason) }.getOrNull()?.let { res = it; known = true }
+        }
+        if (known) pastInfo[m.key] = res
         return res
     }
 
