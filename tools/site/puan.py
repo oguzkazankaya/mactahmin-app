@@ -16,7 +16,7 @@ BODY = """
 #ttl { display: flex; align-items: center; justify-content: center; height: 64px; margin: 0; overflow: hidden; }
 #ttl .flag { font-size: 34px; margin-right: 10px; }
 #ttl .tt { min-width: 0; line-height: 1.15; }
-.sec-h { margin: 4px 0 14px; font-size: 24px; font-weight: 800; letter-spacing: .4px; }
+.sec-h { margin: 4px 0 14px; font-size: 24px; font-weight: 800; letter-spacing: .4px; text-align: center; }
 @media (max-width: 640px) { .page-head.fixed { height: 96px; } #ttl { height: 56px; font-size: 21px; } #ttl .flag { font-size: 28px; margin-right: 8px; } .sec-h { font-size: 20px; } }
 .st { width: 100%; border-collapse: collapse; font-size: clamp(15px, 4.1vw, 17px); font-variant-numeric: tabular-nums; }
 .st td.tm { font-size: clamp(16px, 4.4vw, 18px); font-weight: 500; }
@@ -31,7 +31,21 @@ BODY = """
 .st .fm { white-space: nowrap; }
 .st .fm span { display: inline-block; width: 20px; height: 20px; line-height: 20px; border-radius: 5px; font-size: 12px; font-weight: 700; text-align: center; color: #fff; margin-left: 2px; }
 .fm .G { background: #2E9E5B; } .fm .B { background: #8A949B; } .fm .M { background: var(--red); }
-@media (max-width: 520px) { .st .opt { display: none; } }
+/* telefon: sıkı düzen — tüm sütunlar ve 20 takım tek ekrana sığsın (form sütunu yalnızca geniş ekranda) */
+@media (max-width: 640px) {
+  .st { font-size: 13px; }
+  .st td.tm { font-size: 13.5px; font-weight: 600; }
+  .st th { font-size: 11.5px; padding-top: 5px; padding-bottom: 5px; }
+  .st td { padding: 4px 4px; line-height: 1.25; }
+  .st th { padding-left: 4px; padding-right: 4px; }
+  .st td.rk { width: 22px; padding-left: 4px; font-size: 12px; color: var(--muted); }
+  .st .tl { width: 16px; height: 16px; vertical-align: -3px; margin-right: 5px; }
+  .st .fmcol { display: none; } .fmnote { display: none; }
+  .st .pts { font-size: 14px; padding-left: 4px; }
+  .cup .st td, .cup .st th { padding-left: 3px; padding-right: 3px; }
+  .cup .st td { font-size: 12px; } .cup .st td.tm { font-size: 13px; }
+}
+@media (max-width: 400px) { .cup .st .opt { display: none; } .st td, .st th { padding-left: 3px; padding-right: 3px; } }
 .rounds { display: grid; gap: 14px; }
 @media (min-width: 760px) { .rounds { grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; align-items: start; } }
 .round h4 { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
@@ -94,28 +108,28 @@ SCRIPT = r"""
   }
   function cells(r, z) {
     return '<td class="rk' + (z || '') + '">' + r.rank + '</td><td class="tm">' + logo(r.logo) + esc(r.team) + (r.ded ? ' <small style="color:var(--red)">(−' + r.ded + ')</small>' : '') +
-      '</td><td>' + r.p + '</td><td class="opt">' + r.w + '</td><td class="opt">' + r.d + '</td><td class="opt">' + r.l + '</td><td>' + gd(r) + '</td><td><b>' + r.pts + '</b></td>';
+      '</td><td>' + r.p + '</td><td class="opt">' + r.w + '</td><td class="opt">' + r.d + '</td><td class="opt">' + r.l + '</td><td>' + gd(r) + '</td><td class="pts"><b>' + r.pts + '</b></td>';
   }
 
   function league(c) {
-    var h = head('<th class="opt">Form</th>');
+    var h = head('<th class="fmcol">Form</th>');
     (c.rows || []).forEach(function (r) {
       var fm = (r.form || '').split('').map(function (x) { return '<span class="' + esc(x) + '">' + esc(x) + '</span>'; }).join('');
-      h += '<tr>' + cells(r) + '<td class="opt fm">' + fm + '</td></tr>';
+      h += '<tr>' + cells(r) + '<td class="fmcol fm">' + fm + '</td></tr>';
     });
-    return h + '</table><p class="leg-note" style="margin-top:8px">Form: son 5 maç (G galibiyet, B beraberlik, M mağlubiyet), en yenisi sağda.</p>';
+    return h + '</table><p class="leg-note fmnote" style="margin-top:8px">Form: son 5 maç (G galibiyet, B beraberlik, M mağlubiyet), en yenisi sağda.</p>';
   }
   function cupTable(c) {
     var rows = c.table || [];
     if (!rows.length) return '<p class="note">Bu sezon için lig aşaması tablosu henüz yok.</p>';
     var sim = rows.some(function (r) { return r.top8 != null; });
     var h = '<p class="leg-note"><span style="color:var(--g1)">▌</span> 1–8: doğrudan Son 16 · <span style="color:#3F88C5">▌</span> 9–24: play-off' +
-      (sim ? ' · İlk 8 / İlk 24: kalan maçların simülasyonuna göre olasılık' : '') + '</p>' + head(sim ? '<th>İlk 8</th><th class="opt">İlk 24</th>' : '');
+      (sim ? ' · İlk 8 / İlk 24: kalan maçların simülasyonuna göre olasılık' : '') + '</p>' + head(sim ? '<th>İlk 8</th><th>İlk 24</th>' : '');
     rows.forEach(function (r) {
       var z = r.rank <= 8 ? ' z1' : r.rank <= 24 ? ' z2' : '';
-      h += '<tr>' + cells(r, z) + (sim ? '<td>' + (r.top8 == null ? '' : '%' + pc(r.top8)) + '</td><td class="opt">' + (r.top24 == null ? '' : '%' + pc(r.top24)) + '</td>' : '') + '</tr>';
+      h += '<tr>' + cells(r, z) + (sim ? '<td>' + (r.top8 == null ? '' : '%' + pc(r.top8)) + '</td><td>' + (r.top24 == null ? '' : '%' + pc(r.top24)) + '</td>' : '') + '</tr>';
     });
-    return h + '</table>';
+    return '<div class="cup">' + h + '</table></div>';
   }
   function bracket(c) {
     var by = [], idx = {};
