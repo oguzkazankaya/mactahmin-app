@@ -3,12 +3,9 @@ package com.mactahmin.app.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -83,17 +80,6 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** Başlıklar daha kalın ve sıkı (sitedeki 800 ağırlıklı başlıklar gibi) */
-private val AppType = Typography().run {
-    copy(
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp),
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.Bold),
-        titleSmall = titleSmall.copy(fontWeight = FontWeight.Bold),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    )
-}
-
 /** Marka degradesi (üst çubuk, vurgulu alanlar): sitedeki yeşil bant */
 val BrandGradient: Brush = Brush.verticalGradient(listOf(Color(0xFF13804A), Color(0xFF0B4D2C)))
 
@@ -149,7 +135,6 @@ fun MacTahminTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isDarkTheme()) DarkColors else LightColors,
         shapes = AppShapes,
-        typography = AppType,
         content = content,
     )
 }

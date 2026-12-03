@@ -210,10 +210,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AppBarLogo()
                             Spacer(Modifier.width(10.dp))
-                            Text(APP_NAME, fontWeight = FontWeight.ExtraBold)
+                            Text(APP_NAME, fontWeight = FontWeight.Bold)
                         }
                     } else Text(
-                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         text = when (page) {
