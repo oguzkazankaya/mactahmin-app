@@ -611,7 +611,8 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 
 /* lig başlığı: ad üstte, hafta · maç sayısı altta (uygulamadaki gibi) */
 .league-card h3 > span { display: block; flex: 1 1 auto; }
-.league-card h3 > span > a.lglink { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* bağlantı yalnızca yazının kendisi: başlığın boş kısmına dokunmak puan durumunu açmasın, grubu açıp kapatsın */
+.league-card h3 > span > a.lglink { display: inline-block; vertical-align: top; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .league-card h3 > span > small.lgsub { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .league-card h3 small.lgsub .lv { color: var(--red); font-weight: 700; opacity: 1; }
 .league-card h3 > .chev { flex: 0 0 auto; opacity: .75; }
@@ -632,7 +633,8 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .bd-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding-top: 6px; min-width: 96px; }
 .bd-tm { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bd-sc { font-size: 42px; font-weight: 800; line-height: 1.1; letter-spacing: -.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bd-sc em { font-style: normal; color: var(--muted); font-weight: 500; margin: 0 8px; }
+.bd-sc { display: flex; align-items: center; justify-content: center; }
+.bd-sc em { font-style: normal; color: var(--muted); font-weight: 700; margin: 0 .22em; font-size: .8em; line-height: 1; position: relative; top: -.06em; }
 .bd-sc em:only-child { font-size: 22px; margin: 0; }
 .fx.live .bd-tm, .fx.live .bd-sc { color: var(--red); font-weight: 700; }
 .fx.live .bd-sc { animation: pulse 1.4s infinite; }
@@ -642,7 +644,6 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
   .bd-t img, .bd-t .crest { width: 34px; height: 34px; }
   .bd-t b { font-size: 14px; }
   .bd-sc { font-size: 34px; }
-  .bd-sc em { margin: 0 5px; }
   .bd-c { min-width: 72px; }
 }
 

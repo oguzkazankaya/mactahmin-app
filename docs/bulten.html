@@ -12,7 +12,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=8b98eb9c">
+<link rel="stylesheet" href="/assets/style.css?v=44264475">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -411,7 +411,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         '<small>' + (r ? esc(r) + '. sırada<br>' : '') + esc(m.eloLabel.replace('reytingi', 'reyting')) + ' ' + esc(e) + '</small></div>';
     };
     var mid = '<div class="bd-c"><span class="bd-tm">' + esc(t) + '</span><span class="bd-sc">' +
-      (hs != null ? esc(hs) + '<em>-</em>' + esc(as) : '<em>v</em>') + '</span></div>';
+      (hs != null ? '<b>' + esc(hs) + '</b><em>–</em><b>' + esc(as) + '</b>' : '<em>v</em>') + '</span></div>';
     return '<div class="board">' + side(m.home, hl, m.homeRaw, f.h, m.homeRank, m.homeElo, hs != null && hs > as) + mid +
       side(m.away, al, m.awayRaw, f.a, m.awayRank, m.awayElo, hs != null && as > hs) + '</div>';
   }

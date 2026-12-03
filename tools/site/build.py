@@ -1162,7 +1162,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
         '<small>' + (r ? esc(r) + '. sırada<br>' : '') + esc(m.eloLabel.replace('reytingi', 'reyting')) + ' ' + esc(e) + '</small></div>';
     };
     var mid = '<div class="bd-c"><span class="bd-tm">' + esc(t) + '</span><span class="bd-sc">' +
-      (hs != null ? esc(hs) + '<em>-</em>' + esc(as) : '<em>v</em>') + '</span></div>';
+      (hs != null ? '<b>' + esc(hs) + '</b><em>–</em><b>' + esc(as) + '</b>' : '<em>v</em>') + '</span></div>';
     return '<div class="board">' + side(m.home, hl, m.homeRaw, f.h, m.homeRank, m.homeElo, hs != null && hs > as) + mid +
       side(m.away, al, m.awayRaw, f.a, m.awayRank, m.awayElo, hs != null && as > hs) + '</div>';
   }
