@@ -815,7 +815,7 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
 # ---------------- Bülten (uygulamayla aynı veri: veri deposundaki bulletin/*.json + ESPN canlı skor) ----------------
 page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.", """
 <div class="page-head slim"><div class="wrap"><h1>Bülten</h1><p>Maçlar, canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
-<div class="wrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
+<div class="wrap bwrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
   <div id="dates" class="datebar"></div>
   <div id="list"><p class="note">Yükleniyor…</p></div>
   <p id="foot" class="note"></p>
@@ -1208,7 +1208,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     });
   })();
 })();
-</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}</style>\n')
+</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap{zoom:1.25}}@media (min-width:1400px){.bwrap{zoom:1.35}}</style>\n')
 
 # Puan durumu / turnuva ağacı (bülten lig başlığından açılır)
 import sys as _sys
