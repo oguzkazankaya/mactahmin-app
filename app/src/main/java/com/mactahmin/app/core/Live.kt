@@ -49,6 +49,8 @@ data class LiveScore(
     val espnAway: String? = null,
     /** Maç uzatmaya (ve penaltılara) gitti: skor 120 dakikanın skorudur */
     val extraTime: Boolean = false,
+    /** Maç ertelendi / iptal edildi (oynanmayacak): canlı sorgu seyrekleşir */
+    val postponed: Boolean = false,
 )
 
 /**

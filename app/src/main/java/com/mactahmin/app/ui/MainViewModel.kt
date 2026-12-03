@@ -66,11 +66,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val favLock = kotlinx.coroutines.sync.Mutex()
     private var favKeysChecked = false
 
+    /** Açılışta telefondaki kayıtlı veriden kurulan motor (yeni veri gelene ya da değişmediği anlaşılana kadar) */
+    private var cachedEngine: Engine? = null
+
     /**
      * Takvimde artık bulunmayan favori anahtarlarını (maç ertelendi ya da tarihi kesinleşti) aynı maçın
      * yeni anahtarına taşır; böylece yıldız ve Favoriler bölümü maçı kaybetmez.
      */
     fun fixFavoriteKeys(engine: Engine) {
+        // telefondaki eski kopyadan kurulmuş takvime göre favori taşınmaz (yeni veri gelince bakılır)
+        if (engine === cachedEngine) return
         if (favKeysChecked || favorites.isEmpty() || com.mactahmin.app.data.Forum.session == null) return
         favKeysChecked = true
         viewModelScope.launch {
@@ -224,6 +229,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun due(m: com.mactahmin.app.core.Match, now: java.time.LocalDateTime, nowMs: Long): Boolean {
         if (m.played || m.kickoff.isAfter(now.plusMinutes(10)) || !m.kickoff.isAfter(now.minusHours(48))) return false
         val l = live[m.key]
+        // ertelenen / iptal edilen maç: 10 sn'de bir değil, yarım saatte bir bakılır (yeniden programlanırsa görülsün)
+        if (l?.postponed == true) return nowMs - (lastLiveFetch[m.key] ?: 0L) >= 30 * 60_000L
         if (l?.state != "post") return m.kickoff.isAfter(now.minusHours(4))
         val koMs = java.time.ZonedDateTime.of(m.kickoff, ISTANBUL).toInstant().toEpochMilli()
         // bitiş anı: yaklaşık (başlama + 115 dk); maç daha geç bittiyse bitişin görüldüğü an
@@ -415,11 +422,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putStringSet("kapali_ligler", collapsedLeagues).apply()
     }
 
-    init {
-        load(force = false)
-        checkUpdate(manual = false)
-    }
-
     fun consumeMessage() {
         message = null
     }
@@ -437,17 +439,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (now - lastDataCheck < 5 * 60_000) return
         lastDataCheck = now
         val remote = repo.remoteUpdated() ?: return
-        if (remote != engine.data.updated?.trim() && remote != lastRemoteTried) {
+        // başka bir yükleme sürüyorsa "denendi" sayılmaz: 5 dakika sonra yeniden denenir
+        if (remote != engine.data.updated?.trim() && remote != lastRemoteTried && load(force = true, silent = true)) {
             lastRemoteTried = remote
-            load(force = true, silent = true)
         }
     }
 
     /** yükleme sürüyor mu (sessiz yüklemede üst çubuktaki gösterge dönmez) */
     private var loading = false
 
-    fun load(force: Boolean, silent: Boolean = false) {
-        if (loading) return
+    /** Yükleme başladıysa true; başka bir yükleme sürüyorsa hiçbir şey yapmaz ve false döner. */
+    fun load(force: Boolean, silent: Boolean = false): Boolean {
+        if (loading) return false
         loading = true
         if (!silent) refreshing = true
         viewModelScope.launch {
@@ -463,6 +466,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val engine = runCatching { buildEngine(cached) }.getOrNull()
                         if (engine != null && state !is UiState.Ready) {
                             state = UiState.Ready(engine)
+                            cachedEngine = engine
                             fromCache = true
                             noteStartup("kayıtlı veri", t1 - t0, android.os.SystemClock.elapsedRealtime() - t1)
                             loadLogos(engine)
@@ -482,9 +486,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         kotlinx.coroutines.delay(300)
                     }
                     state = UiState.Ready(engine)
+                    // yeni takvim: favori anahtarları yeniden kontrol edilir
+                    favKeysChecked = false
                     if (first && !fromCache) noteStartup("indirme", t1 - t0, android.os.SystemClock.elapsedRealtime() - t1)
                     if (logos.isEmpty() || force) loadLogos(engine)
                 }
+                // ağdan güncel veri alındı (değişmediyse kayıtlı kopya zaten günceldir)
+                if (!res.data.offline) cachedEngine = null
                 val data = res.data
                 if (force && !silent) {
                     message = if (data.offline) "İnternete ulaşılamadı, kayıtlı veriler gösteriliyor" else "Veriler güncellendi"
@@ -502,6 +510,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (force && !silent) checkUpdate(manual = false)
+        return true
     }
 
     /** Açılış animasyonu sürüyor mu (bitene kadar ağır ekran değişiklikleri ertelenir) */
@@ -601,5 +610,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 downloadProgress = null
             }
         }
+    }
+
+    // Bütün alanlar kurulduktan sonra en sonda: init alanlardan önce gelirse, ilk yüklemeden sonra çalışan
+    // alan başlatıcıları (ör. loading = false) yüklemenin durumunu sıfırlıyordu
+    init {
+        load(force = false)
+        checkUpdate(manual = false)
     }
 }

@@ -324,12 +324,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     LaunchedEffect(engine) {
                         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                             while (true) {
-                                // veri deposu (ve site bülteni) güncellendiyse veriler sessizce yenilenir (5 dakikada bir bakılır)
-                                vm.checkDataUpdate(engine)
                                 // gün değiştiyse (uygulama gece yarısını geçtiyse) veriler yeni güne göre yeniden hazırlanır
                                 val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)
                                 if (today != engine.today) vm.load(force = false)
+                                // önce canlı skorlar (açılışta veri kontrolünün ağ isteğini beklemesin)
                                 vm.refreshLive(engine, today)
+                                // veri deposu (ve site bülteni) güncellendiyse veriler sessizce yenilenir (5 dakikada bir bakılır)
+                                vm.checkDataUpdate(engine)
                                 vm.fixFavoriteEspn(engine)
                                 vm.fixFavoriteKeys(engine)
                                 kotlinx.coroutines.delay(10_000)

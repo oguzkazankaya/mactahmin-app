@@ -142,6 +142,7 @@ class LiveService {
                     espnId = ev.optString("id").takeIf { it.isNotBlank() },
                     espnHome = home.optJSONObject("team")?.optString("displayName"),
                     espnAway = away.optJSONObject("team")?.optString("displayName"),
+                    postponed = notPlayed || listOf("POSTPONED", "CANCEL").any { it in statusName },
                 ),
             )
         }
