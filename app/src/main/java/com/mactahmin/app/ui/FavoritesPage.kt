@@ -1,6 +1,11 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AssistChip
+import com.mactahmin.app.core.Names
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +45,9 @@ fun FavoritesPage(
     live: Map<String, LiveScore>,
     goals: Map<String, GoalEvent>,
     penalties: Map<String, Boolean>,
+    /** takip edilen takımlar (üstte; dokununca takım sayfası, oradan takip bırakılır) */
+    followed: Set<String> = emptySet(),
+    onTeam: (String) -> Unit = {},
     onOpen: (Analysis) -> Unit,
 ) {
     val keys = LocalFavorites.current.keys
@@ -53,13 +61,35 @@ fun FavoritesPage(
         }
     }
     val list = days
+    Column(Modifier.fillMaxSize()) {
+    if (followed.isNotEmpty()) {
+        Text(
+            "Takip ettiğin takımlar",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(followed.sortedBy { Names.display(it) }) { t ->
+                AssistChip(
+                    onClick = { onTeam(t) },
+                    label = { Text(Names.display(t)) },
+                    leadingIcon = { TeamLogo(t, 18.dp) },
+                )
+            }
+        }
+        HorizontalDivider()
+    }
     when {
         list == null -> androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
         list.isEmpty() -> Text(
-            "Favori maçın yok. Bir maçı favorilemek için maç sayfasındaki yıldıza dokun; " +
-                "favori maçların gol, kart ve sonuç bildirimleri telefonuna gelir.",
+            "Favori maçın yok. Bir maçı favorilemek için maç sayfasındaki yıldıza dokun ya da takım sayfasından " +
+                "takımı takip et; favori maçların gol, kart ve sonuç bildirimleri telefonuna gelir.",
             Modifier.padding(20.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -95,5 +125,6 @@ fun FavoritesPage(
                 }
             }
         }
+    }
     }
 }

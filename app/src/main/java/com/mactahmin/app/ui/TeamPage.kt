@@ -56,6 +56,9 @@ fun TeamPage(
     team: String,
     season: String,
     live: Map<String, LiveScore>,
+    /** takım takip ediliyor mu (maçları favorilere kendiliğinden eklenir); null ise düğme gösterilmez */
+    followed: Boolean? = null,
+    onFollow: () -> Unit = {},
     onMatch: (Match) -> Unit,
 ) {
     val matches = remember(engine, team, season) { engine.teamSeasonMatches(team, season) }
@@ -100,7 +103,33 @@ fun TeamPage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TeamLogo(team, 40.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text(Names.display(team), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            Names.display(team),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (followed != null) {
+                            if (followed) {
+                                androidx.compose.material3.FilledTonalButton(
+                                    onClick = onFollow,
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                ) { Text("Takipte ✓") }
+                            } else {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = onFollow,
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                ) { Text("Takip et") }
+                            }
+                        }
+                    }
+                    if (followed == true) {
+                        Text(
+                            "Önümüzdeki maçları favorilerine kendiliğinden eklenir; gol ve sonuç bildirimleri gelir.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
                     if (isCurrent) {
                         val rank = league?.let { c -> engine.standings(c).indexOfFirst { it.team == team }.takeIf { it >= 0 }?.plus(1) }

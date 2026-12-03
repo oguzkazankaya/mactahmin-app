@@ -524,6 +524,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 vm.checkDataUpdate(engine)
                                 vm.fixFavoriteEspn(engine)
                                 vm.fixFavoriteKeys(engine)
+                                vm.syncFollowed(engine)
                                 kotlinx.coroutines.delay(10_000)
                             }
                         }
@@ -552,13 +553,19 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             // seçiciden başka yarışma: aynı sayfa yerinde değişir (geri tuşu yığını büyümesin)
                             onComp = { c -> if (stack.isNotEmpty()) stack[stack.lastIndex] = Page.Table(c) },
                         )
-                        is Page.Favorites -> FavoritesPage(engine, vm.live, vm.goals, vm.penalties) { stack.add(Page.Detail(it)) }
+                        is Page.Favorites -> FavoritesPage(
+                            engine, vm.live, vm.goals, vm.penalties,
+                            followed = vm.followedTeams,
+                            onTeam = { stack.add(Page.Team(it)) },
+                        ) { stack.add(Page.Detail(it)) }
                         is Page.Search -> SearchPage(engine, searchQuery, { searchQuery = it }) { stack.add(Page.Team(it)) }
                         is Page.Team -> TeamPage(
                             engine = engine,
                             team = page.name,
                             season = page.season ?: engine.currentSeason,
                             live = vm.live,
+                            followed = page.name in vm.followedTeams,
+                            onFollow = { vm.toggleFollow(engine, page.name) },
                         ) { m -> openMatch(engine, m, null) }
                         is Page.Info -> MatchInfoScreen(
                             engine = engine,
