@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -192,11 +193,10 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
             }
         }
         if (done && list.isEmpty()) item(key = "empty") {
-            Text(
-                "Bu dönemde sonucu belli olan maç yok.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(8.dp),
+            EmptyState(
+                androidx.compose.material.icons.Icons.Filled.CheckCircle,
+                "Henüz sonuç yok",
+                "Bu dönemde sonucu belli olan maç yok. Maçlar oynandıkça tahminlerin tutup tutmadığı burada görünür.",
             )
         }
         item(key = "note") {

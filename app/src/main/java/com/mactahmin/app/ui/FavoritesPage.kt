@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyRow
@@ -90,12 +91,11 @@ fun FavoritesPage(
         list == null -> androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
-        list.isEmpty() -> Text(
-            "Favori maçın yok. Bir maçı favorilemek için maç sayfasındaki yıldıza dokun ya da takım sayfasından " +
-                "takımı takip et; favori maçların gol, kart ve sonuç bildirimleri telefonuna gelir.",
-            Modifier.padding(20.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        list.isEmpty() -> EmptyState(
+            androidx.compose.material.icons.Icons.Filled.Star,
+            "Henüz favori maçın yok",
+            "Maç sayfasındaki yıldıza dokun ya da takım sayfasından takımı takip et. " +
+                "Favori maçlarının gol, kart ve sonuç bildirimleri telefonuna gelir.",
         )
         else -> LazyColumn(
             Modifier.fillMaxSize(),

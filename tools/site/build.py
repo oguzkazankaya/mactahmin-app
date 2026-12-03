@@ -1200,7 +1200,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var list = document.getElementById('list');
     // paylaşılan maç bültende yoksa (eski bağlantı) sessizce başka gün gösterilmesin
     list.innerHTML = (missK ? '<p class="note" role="status" style="margin:0 0 12px">Paylaşılan maç bültende bulunamadı. Bülten son iki günün ve önümüzdeki haftanın maçlarını gösterir.</p>' : '') +
-      (html || '<p class="note">Bu tarihte listelenmiş maç yok.</p>');
+      (html || '<div class="empty"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zM7 11h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2z" fill="currentColor"/></svg></i>' +
+        '<b>Bu tarihte maç yok</b><p>Başka bir güne geçmek için üstteki günlere dokun.</p></div>');
     // tahmin rozeti olan günde masaüstü satırlarına dar bir 5. sütun eklenir (bütün satırlar hizalı kalır)
     list.classList.toggle('pk', anyPk);
     // açılış hareketi yalnızca bir kez: canlı skorla yeniden çizimde tekrar oynamaz

@@ -1,5 +1,6 @@
 package com.mactahmin.app
 
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -110,6 +111,14 @@ class ScreenshotTest {
                     com.mactahmin.app.ui.SoftChip("Bugüne dön") {}; com.mactahmin.app.ui.SoftChip("Tüm ligleri daralt") {}
                 }
             }
+        }
+        for (dark in listOf(false, true)) shot("bos" + if (dark) "_koyu" else "", dark) {
+            com.mactahmin.app.ui.EmptyState(
+                androidx.compose.material.icons.Icons.Filled.DateRange,
+                "Bu tarihte maç yok",
+                "Başka bir güne geçmek için üstteki günlere dokun ya da listeyi yana kaydır.",
+                action = "Bugüne dön" to {},
+            )
         }
         for (dark in listOf(false, true)) shot("altcubuk" + if (dark) "_koyu" else "", dark) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {

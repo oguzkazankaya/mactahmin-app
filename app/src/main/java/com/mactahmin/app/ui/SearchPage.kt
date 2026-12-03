@@ -76,7 +76,13 @@ fun SearchPage(engine: Engine, query: String, onQuery: (String) -> Unit, onTeam:
         )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
             if (q.length >= 2 && hits.isEmpty()) {
-                item { Text("Bu adla takım bulunamadı.", Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium) }
+                item {
+                    EmptyState(
+                        Icons.Filled.Search,
+                        "Takım bulunamadı",
+                        "Adın bir kısmını yazmayı dene (ör. \"Gala\" ya da \"United\").",
+                    )
+                }
             } else if (q.length < 2) {
                 item {
                     Text(

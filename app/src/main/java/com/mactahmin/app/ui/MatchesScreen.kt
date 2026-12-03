@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.material.icons.filled.DateRange
 import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.semantics
@@ -221,7 +222,15 @@ fun MatchesScreen(
                 // yüklenirken dönen simge yerine listenin silik bir taslağı
                 items(3, key = { "iskelet$it" }) { SkeletonCard(rows = 3 - it % 2) }
             } else if (groups.isEmpty() && favList.isEmpty()) {
-                item(key = "empty") { InfoCard("Bu tarihte listelenmiş maç yok.") }
+                item(key = "empty") {
+                    val today = engine.defaultDay()
+                    EmptyState(
+                        androidx.compose.material.icons.Icons.Filled.DateRange,
+                        "Bu tarihte maç yok",
+                        "Başka bir güne geçmek için üstteki günlere dokun ya da listeyi yana kaydır.",
+                        action = if (day != today) "Bugüne dön" to { onDay(today) } else null,
+                    )
+                }
             } else {
                 // küçük araç satırı: bugüne dön, yalnızca canlı maçlar, bütün ligleri daralt / aç
                 val notToday = day != engine.defaultDay()

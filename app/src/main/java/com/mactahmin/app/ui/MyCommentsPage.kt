@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,9 +92,16 @@ fun MyCommentsPage(engine: Engine, onOpen: (Match, Long) -> Unit) {
             list == null && error == null -> item {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
+            list.isNullOrEmpty() && error == null -> item {
+                EmptyState(
+                    androidx.compose.material.icons.Icons.Filled.Edit,
+                    "Henüz yorum yazmadın",
+                    "Maç sayfasının Forum sekmesinden yorum yazabilirsin; yazdıkların burada toplanır.",
+                )
+            }
             list.isNullOrEmpty() -> item {
                 Text(
-                    error ?: "Henüz yorum yazmadın. Maçların Forum sekmesinden yorum yazabilirsin.",
+                    error ?: "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
