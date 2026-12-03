@@ -127,8 +127,7 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composab
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(10.dp))
             content()

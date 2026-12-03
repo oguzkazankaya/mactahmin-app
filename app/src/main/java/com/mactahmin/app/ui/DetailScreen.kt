@@ -141,7 +141,7 @@ fun DetailScreen(
         if (i >= 0 && i != pager.currentPage) pager.scrollToPage(i)
     }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, goal, penalty, onTeam) }
+        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, goal, penalty, engine.today, onTeam) }
         PillTabRow(pager.currentPage, tabs, { i -> scope.launch { pager.animateScrollToPage(i) } })
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
             // her maçın kendi forumu: yorum listesi ve altta yazma kutusu
@@ -474,8 +474,11 @@ private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String?
     }
 }
 
+private val HEADER_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMMM EEEE", TR)
+private val SHORT_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMM", TR)
+
 @Composable
-private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boolean?, onTeam: (String) -> Unit) {
+private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boolean?, today: java.time.LocalDate, onTeam: (String) -> Unit) {
     val blink = rememberGoalBlink(goal, a.key)
     val p = a.prediction
     val m = a.match
@@ -494,16 +497,18 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
                 Text(
                     listOfNotNull(
                         a.stageLabel,
-                        m?.let { if (it.timeTbd) it.kickoff.format(DAY_MONTH) + " (tarih / saat kesinleşmedi)" else it.kickoff.format(DAY_MONTH) + " " + it.kickoff.format(HOUR_MIN) },
+                        // saat ortada büyük yazılır; burada okunaklı tarih
+                        m?.let { if (it.timeTbd) it.kickoff.format(DAY_MONTH) + " (tarih / saat kesinleşmedi)" else it.kickoff.format(HEADER_DAY).replaceFirstChar { c -> c.titlecase(TR) } },
                     ).joinToString("  ·  "),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // logolar aynı hizada kalsın (uzun ad iki satıra taşsa da); skor logoların hizasında
+            Row(verticalAlignment = Alignment.Top) {
                 TeamHead(a.home, a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) }, penalty == true && live?.state == "in", a.homeElo)
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
                     when {
                         played -> {
                             Text("${m!!.homeGoals} - ${m.awayGoals}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -524,8 +529,23 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
                                 fontWeight = FontWeight.Bold,
                             )
                         }
+                        m != null && !m.timeTbd -> {
+                            // başlamamış maç: ortada başlama saati, altında hangi gün
+                            Text(m.kickoff.format(HOUR_MIN), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            val d = m.kickoff.toLocalDate()
+                            Text(
+                                when (d) {
+                                    today -> "Bugün"
+                                    today.plusDays(1) -> "Yarın"
+                                    today.minusDays(1) -> "Dün"
+                                    else -> d.format(SHORT_DAY)
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         else -> {
-                            Text("-", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("v", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
