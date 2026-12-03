@@ -17,7 +17,7 @@ BODY = """
 #ttl { display: flex; align-items: center; justify-content: center; height: 64px; margin: 0; overflow: hidden; }
 #ttl .flag { font-size: 34px; margin-right: 10px; }
 #ttl .tt { min-width: 0; line-height: 1.15; }
-.sec-h { margin: 6px 0 16px; font-size: 32px; font-weight: 800; letter-spacing: .4px; text-align: center; }
+.sec-h { margin: 6px 0 16px; font-size: 22px; font-weight: 700; text-align: center; }
 @media (min-width: 900px) { .page-head.fixed { height: 200px; } #ttl { height: 84px; font-size: 46px; } #ttl .flag { font-size: 46px; margin-right: 14px; } #ttl img.cl { width: 76px; height: 76px; } }
 @media (max-width: 640px) { .page-head.fixed { height: 96px; } #ttl { height: 56px; font-size: 21px; } #ttl .flag { font-size: 28px; margin-right: 8px; } .sec-h { font-size: 20px; } }
 .st { width: 100%; border-collapse: collapse; font-size: clamp(15px, 4.1vw, 17px); font-variant-numeric: tabular-nums; }
@@ -105,15 +105,15 @@ SCRIPT = r"""
   // kupalarda kupa logosu, liglerde bayrak; ülkesi olanlarda (ligler, yerel kupalar) "Ülke - Ad"
   function mark(c) { return CUPLOGO[c] ? cupLogo(c) : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span>' : ''; }
   function label(c) { return mark(c) + '<span class="tt">' + (LAND[c] ? LAND[c][1] + ' - ' : '') + esc(NAMES[c]) + '</span>'; }
-  // takım logosu (ESPN); yoksa aynı genişlikte boşluk, adlar hizalı kalsın
-  function logo(u) { return u && /^https:\/\//.test(u) ? '<img class="tl" src="' + esc(u) + '" alt="" loading="lazy">' : '<span class="tl"></span>'; }
+  // takım logosu (ESPN); yoksa ya da yüklenemezse aynı boyutta takımın arması (adlar hizalı kalır)
+  function logo(u, name, key) { return CREST.img(u, name, key, 'tl'); }
   function gd(r) { var d = r.gf - r.ga; return d > 0 ? '+' + d : '' + d; }
   function pc(x) { return x >= 99.95 ? '100' : x < 0.05 ? '0' : x >= 10 ? '' + Math.round(x) : x.toFixed(1).replace('.', ','); }
   function head(extra) {
     return '<table class="st"><tr><th></th><th class="tm">Takım</th><th>O</th><th class="opt">G</th><th class="opt">B</th><th class="opt">M</th><th>AV</th><th>P</th>' + extra + '</tr>';
   }
   function cells(r, z, zc) {
-    return '<td class="rk' + (z || '') + '"' + (zc ? ' style="border-left-color:' + zc + '"' : '') + '>' + r.rank + '</td><td class="tm">' + logo(r.logo) + esc(r.team) + (r.ded ? ' <small style="color:var(--red)">(−' + r.ded + ')</small>' : '') +
+    return '<td class="rk' + (z || '') + '"' + (zc ? ' style="border-left-color:' + zc + '"' : '') + '>' + r.rank + '</td><td class="tm">' + logo(r.logo, r.team, r.raw) + esc(r.team) + (r.ded ? ' <small style="color:var(--red)">(−' + r.ded + ')</small>' : '') +
       '</td><td>' + r.p + '</td><td class="opt">' + r.w + '</td><td class="opt">' + r.d + '</td><td class="opt">' + r.l + '</td><td>' + gd(r) + '</td><td class="pts"><b>' + r.pts + '</b></td>';
   }
 
@@ -159,8 +159,8 @@ SCRIPT = r"""
         }).join('<br>');
         var prob = t.winner == null && t.probA != null
           ? '<br>Tur atlama: ' + esc(t.a) + ' %' + Math.round(t.probA) + ' – ' + esc(t.b) + ' %' + (100 - Math.round(t.probA)) : '';
-        return '<div class="tie"><div class="r ' + ca + '"><span>' + logo(t.logoA) + esc(t.a) + '</span><span>' + (t.ga != null ? t.ga : '') + '</span></div>' +
-          '<div class="r ' + cb + '"><span>' + logo(t.logoB) + esc(t.b) + '</span><span>' + (t.gb != null ? t.gb : '') + '</span></div><div class="legs">' + legs + prob + '</div></div>';
+        return '<div class="tie"><div class="r ' + ca + '"><span>' + logo(t.logoA, t.a, t.rawA) + esc(t.a) + '</span><span>' + (t.ga != null ? t.ga : '') + '</span></div>' +
+          '<div class="r ' + cb + '"><span>' + logo(t.logoB, t.b, t.rawB) + esc(t.b) + '</span><span>' + (t.gb != null ? t.gb : '') + '</span></div><div class="legs">' + legs + prob + '</div></div>';
       }).join('') + '</div>';
     }).join('') + '</div>';
   }
@@ -190,7 +190,7 @@ SCRIPT = r"""
   }
 
   // oynanan en fazla maç sayısı = geldiğimiz hafta
-  function week(rows) { var n = 0; (rows || []).forEach(function (r) { if (r.p > n) n = r.p; }); return n ? ' (' + n + '. HAFTA)' : ''; }
+  function week(rows) { var n = 0; (rows || []).forEach(function (r) { if (r.p > n) n = r.p; }); return n ? ' · ' + n + '. hafta' : ''; }
 
   function render() {
     var box = document.getElementById('comps'); box.innerHTML = '';
@@ -210,13 +210,13 @@ SCRIPT = r"""
     if (c.missing) {
       // bilinen yarışma ama verisi henüz üretilmedi (yeni eklenen lig / sezonu başlamamış kupa)
       tabs.style.display = 'none';
-      document.getElementById('sub').textContent = c.local ? 'TURNUVA AĞACI' : 'PUAN DURUMU';
+      document.getElementById('sub').textContent = c.local ? 'Turnuva ağacı' : 'Puan durumu';
       body.innerHTML = '<p class="note">' + (c.local ? 'Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.' : 'Bu ligin puan durumu henüz hazır değil; veri güncellenince burada gösterilir.') + '</p>';
       return;
     }
     if (c.kind === 'league') {
       tabs.style.display = 'none';
-      document.getElementById('sub').textContent = 'PUAN DURUMU' + week(c.rows);
+      document.getElementById('sub').textContent = 'Puan durumu' + week(c.rows);
       body.innerHTML = league(c);
       return;
     }
@@ -225,12 +225,12 @@ SCRIPT = r"""
     var hasKo = (c.ties || []).length > 0, hasTable = (c.table || []).length > 0, canTree = hasKo || (c.table || []).length >= 24;
     if (c.local && !hasKo) {
       tabs.style.display = 'none';
-      document.getElementById('sub').textContent = 'TURNUVA AĞACI';
+      document.getElementById('sub').textContent = 'Turnuva ağacı';
       body.innerHTML = '<p class="note">Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.</p>';
       return;
     }
     var t = tab && ((tab === 'ko' && canTree) || (tab === 'lp' && hasTable)) ? tab : (hasKo ? 'ko' : 'lp');
-    document.getElementById('sub').textContent = t === 'ko' ? 'TURNUVA AĞACI' : 'LİG AŞAMASI' + week(c.table);
+    document.getElementById('sub').textContent = t === 'ko' ? 'Turnuva ağacı' : 'Lig aşaması' + week(c.table);
     if (canTree && hasTable) {
       tabs.style.display = '';
       tabs.innerHTML = '<button data-t="lp"' + (t === 'lp' ? ' class="on"' : '') + '>Lig aşaması</button><button data-t="ko"' + (t === 'ko' ? ' class="on"' : '') + '>Turnuva ağacı</button>';

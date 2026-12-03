@@ -344,3 +344,11 @@ img.cl-l { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .fx.flash { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 }
+
+/* logosu olmayan takımın arması (bkz. tools/site/comps.py CREST_JS): kalkan biçimi, baş harfler */
+.crest { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20px; height: 20px; flex: 0 0 auto;
+  border-radius: 3px 3px 50% 50% / 3px 3px 45% 45%; border: 1px solid rgba(255,255,255,.35); color: #fff; font: 700 8px/1 system-ui, sans-serif;
+  letter-spacing: 0; padding-bottom: 1px; vertical-align: middle; }
+.fx .crest { width: 20px; height: 20px; }
+@media (max-width: 600px) { .fx .crest { width: 22px; height: 22px; font-size: 9px; } }
+.crest.tl { font-size: 9px; }

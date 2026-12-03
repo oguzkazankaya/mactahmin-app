@@ -41,6 +41,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css?v={_v('style.css')}">
+{_comps.CREST_JS}
 {head}</head>
 <body>
 <header class="top">
@@ -982,9 +983,9 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var t = L && L.state === 'off' ? 'Ertelendi' : isLive ? L.clock : done ? 'MS' : (m.timeTbd ? '' : new Date(m.kickoff).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }));
     // skor iki parça: masaüstünde "1 - 2", mobilde takımların hizasında alt alta
     var score = hs != null ? '<i>' + esc(hs) + '</i><em> - </em><i>' + esc(as) + '</i>' : '<em>v</em>';
-    function team(name, logo, home, win) {
-      // logo yüklenemezse gizlenir ama yeri kalır (adlar hizalı kalsın)
-      var img = logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy" onerror="this.style.visibility=\\'hidden\\'">' : '';
+    function team(name, logo, home, win, key) {
+      // logo yoksa ya da yüklenemezse takımın arması (baş harfler, takıma özgü renk): hiçbir takım logosuz kalmaz
+      var img = CREST.img(logo, name, key);
       var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
       return home ? nm + img : img + nm;
     }
@@ -994,8 +995,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var attrs = fallback ? '' : ' role="button" tabindex="0" aria-expanded="' + (open[m.key] ? 'true' : 'false') + '"' +
       (fl ? ' style="cursor:pointer;animation-delay:-' + (2200 - (flashUntil - Date.now())) + 'ms"' : ' style="cursor:pointer"');
     var html = '<div class="fx' + (isLive ? ' live' : '') + fl + '" data-k="' + esc(m.key) + '"' + attrs + '><span class="t">' + esc(t) + '</span>' +
-      '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as) + '</span><span class="s' + (hs != null ? ' sc' : '') + '">' + score + '</span>' +
-      '<span class="a">' + team(m.away, (L && L.al) || m.awayLogo || TLOGO[m.awayRaw], false, hs != null && as > hs) + '</span>' + pk + '</div>';
+      '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as, m.homeRaw) + '</span><span class="s' + (hs != null ? ' sc' : '') + '">' + score + '</span>' +
+      '<span class="a">' + team(m.away, (L && L.al) || m.awayLogo || TLOGO[m.awayRaw], false, hs != null && as > hs, m.awayRaw) + '</span>' + pk + '</div>';
     if (open[m.key]) html += detail(m, hs, as);
     return html;
   }

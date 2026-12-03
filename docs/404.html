@@ -12,7 +12,35 @@
 <meta property="og:description" content="Sayfa bulunamadı.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=b4d6e0b8">
+<link rel="stylesheet" href="/assets/style.css?v=7b213e68">
+<script>
+window.CREST = (function () {
+  var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
+  var SKIP = { fc: 1, cf: 1, cd: 1, ud: 1, sd: 1, ad: 1, sc: 1, ac: 1, afc: 1, sv: 1, fk: 1, sk: 1, club: 1, de: 1, la: 1, el: 1 };
+  function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+  function ini(n) {
+    var w = String(n || '').split(/[\s.\-]+/).filter(Boolean);
+    var m = w.filter(function (x) { return !SKIP[x.toLowerCase()] && x[0].toLowerCase() !== x[0].toUpperCase(); });
+    if (!m.length) m = w;
+    var s = m.length >= 2 ? m[0][0] + m[1][0] : (m[0] || '').slice(0, 2);
+    return s.toLocaleUpperCase('en');
+  }
+  function q(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  // name: ekrandaki ad (baş harfler), key: verideki ad (renk); cls: yerine geçtiği görselin sınıfı (boyut aynı kalsın)
+  function html(name, key, cls) {
+    var n = C.length, c = C[((hash(key || name || '') % n) + n) % n];
+    return '<span class="crest ' + q(cls || '') + '" style="background:' + c + '" aria-hidden="true">' + q(ini(name)) + '</span>';
+  }
+  // logo varsa görsel (yüklenemezse armaya döner), yoksa doğrudan arma
+  function img(url, name, key, cls) {
+    if (!url || !/^https:\/\//.test(url)) return html(name, key, cls);
+    return '<img' + (cls ? ' class="' + q(cls) + '"' : '') + ' src="' + q(url) + '" alt="" loading="lazy" data-n="' + q(name || '') +
+      '" data-k="' + q(key || '') + '" onerror="CREST.swap(this)">';
+  }
+  function swap(el) { el.outerHTML = html(el.getAttribute('data-n'), el.getAttribute('data-k'), el.className); }
+  return { html: html, img: img, swap: swap };
+})();
+</script>
 <base href="/">
 </head>
 <body>

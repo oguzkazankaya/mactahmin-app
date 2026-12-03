@@ -159,7 +159,7 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
             val ties = cup.ties.map { t ->
                 linkedMapOf(
                     "stage" to t.stage, "stageLabel" to com.mactahmin.app.core.Stages.label(t.stage),
-                    "a" to Names.display(t.teamA), "b" to Names.display(t.teamB), "logoA" to logos[t.teamA], "logoB" to logos[t.teamB],
+                    "a" to Names.display(t.teamA), "b" to Names.display(t.teamB), "logoA" to logos[t.teamA], "logoB" to logos[t.teamB], "rawA" to t.teamA, "rawB" to t.teamB,
                     "ga" to t.goalsA.takeIf { t.anyPlayed }, "gb" to t.goalsB.takeIf { t.anyPlayed },
                     "winner" to t.winner?.let { if (it == t.teamA) "a" else "b" },
                     "probA" to t.probA?.let { pct(it) },
