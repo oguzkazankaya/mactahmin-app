@@ -97,11 +97,11 @@ fun StandingsPage(
     }
     var chosen by rememberSaveable(comp) { mutableStateOf<Int?>(null) }
     val tab = if (comp.localCup) 1 else chosen ?: if (info?.second == true) 1 else 0
-    val week = info?.first?.let { " ($it. HAFTA)" }.orEmpty()
+    val week = info?.first?.let { " · $it. hafta" }.orEmpty()
     val heading = when {
-        comp.domestic -> "PUAN DURUMU$week"
-        tab == 1 -> "TURNUVA AĞACI"
-        else -> "LİG AŞAMASI$week"
+        comp.domestic -> "Puan durumu$week"
+        tab == 1 -> "Turnuva ağacı"
+        else -> "Lig aşaması$week"
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         if (onComp != null && comps.size > 1) {
@@ -139,10 +139,9 @@ fun StandingsPage(
         item {
             Text(
                 heading,
-                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
+                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp, start = 4.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
             )
         }
         item {

@@ -71,7 +71,7 @@ class ScreenshotTest {
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
-        shot("puan") { StandingsPage(e, Competition.T1, emptyMap()) }
+        shot("puan") { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
         shot("favoriler") {
             androidx.compose.runtime.CompositionLocalProvider(
