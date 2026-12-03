@@ -164,7 +164,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     } else Text(
                         when (page) {
                             is Page.Detail -> "Maç Analizi"
-                            is Page.Table -> page.comp.title
+                            is Page.Table -> page.comp.label
                             is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
                             is Page.Changelog -> "Sürüm Geçmişi"
                             is Page.Auth -> "Üyelik"

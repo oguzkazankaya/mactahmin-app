@@ -45,7 +45,7 @@ fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore
 
 fun tableTitle(comp: Competition, live: Boolean = false): String {
     val prefix = if (live) "Canlı " else ""
-    return if (comp.domestic) "${comp.title} · ${prefix}Puan Durumu" else "${comp.title} · ${prefix}Lig Aşaması"
+    return if (comp.domestic) "${comp.label} · ${prefix}Puan Durumu" else "${comp.title} · ${prefix}Lig Aşaması"
 }
 
 private val LIVE_TEXT = Color(0xFFE53935)

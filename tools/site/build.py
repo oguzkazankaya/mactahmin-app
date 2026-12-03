@@ -118,7 +118,7 @@ phone = f"""
       <span class="arr">›</span></div>
     <div class="list">
     {league("Süper Lig", 2, match("", "Fenerbahçe", "Trabzonspor", "2 - 1", ms=True, hc=FB, ac=TS) + match("20'", "Galatasaray", "Beşiktaş", "1 - 0", live=True, hc=GS, ac=BJK), live=1, stage="14. hafta")}
-    {league("Premier League", 3, match("İY", "Arsenal", "Chelsea", "1 - 1", live=True, hc=ARS, ac=CHE) + match("22:00", "Liverpool", "Manchester City", hc=LIV, ac=MCI) + match("22:00", "Aston Villa", "Everton", hc=AVL, ac=EVE), live=1, stage="13. hafta")}
+    {league("Premier Lig", 3, match("İY", "Arsenal", "Chelsea", "1 - 1", live=True, hc=ARS, ac=CHE) + match("22:00", "Liverpool", "Manchester City", hc=LIV, ac=MCI) + match("22:00", "Aston Villa", "Everton", hc=AVL, ac=EVE), live=1, stage="13. hafta")}
     {league("Şampiyonlar Ligi", 2, match("23:00", "Real Madrid", "Bayern Münih", hc=RMA, ac=BAY) + match("23:00", "Inter", "Barcelona", hc=INT, ac=BAR), stage="Lig Aşaması · 6. hafta")}
     <div class="foot">Bu günün bülteninde 7 maç var</div>
     </div>
@@ -165,7 +165,7 @@ feat = "".join(
     f'<div class="feat-tx"><h3>{t}</h3><p>{d}</p></div></div>'
     for k, t, d in FEATURES
 )
-LEAGUES = [("Süper Lig", "TR"), ("Premier League", "ENG"), ("La Liga", "ESP"), ("Bundesliga", "GER"), ("Serie A", "ITA"), ("Ligue 1", "FRA"),
+LEAGUES = [("Süper Lig", "TR"), ("Premier Lig", "ENG"), ("La Liga", "ESP"), ("Bundesliga", "GER"), ("Serie A", "ITA"), ("Ligue 1", "FRA"),
            ("Şampiyonlar Ligi", "UEFA"), ("Avrupa Ligi", "UEFA"), ("Konferans Ligi", "UEFA")]
 lg = "".join(f'<span class="league">{n}<small>{c}</small></span>' for n, c in LEAGUES)
 
@@ -642,7 +642,7 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
 <script>
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc;
-  var COMP = { T1: 'Süper Lig', E0: 'Premier League', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  var COMP = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
   var list = [], me = null;
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
   function title(key) {
@@ -1029,7 +1029,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       ms.forEach(function (m) { if (m.stage) { cnt[m.stage] = (cnt[m.stage] || 0) + 1; if (cnt[m.stage] > bestN) { bestN = cnt[m.stage]; best = m.stage; } } });
       var single = ms.every(function (m) { return (m.stage || '') === best; });
       var stage = best && (ms[0].domestic || single) ? ' <small style="font-size:11px">(' + esc(best) + ')</small>' : '';
-      html += '<div class="league-card"><h3 data-c="' + c + '"><span>' + esc(ms[0].compTitle) + stage + '</span><small>' +
+      var land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : '';
+      html += '<div class="league-card"><h3 data-c="' + c + '"><span>' + land + esc(TITLES[c] || ms[0].compTitle) + stage + '</span><small>' +
         (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
         (closed[c] ? '' : ms.map(row).join('')) + '</div>';
     });
@@ -1093,7 +1094,10 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   }
 
   // yedek mod: bülten dosyası alınamazsa maçlar doğrudan ESPN'den listelenir (tahminsiz)
-  var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier League', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  // lig başlığı: ülke bayrağı ve adı ("🏴 İngiltere - Premier Lig"); Avrupa kupalarında yok
+  var LAND = { T1: ['\\u{1F1F9}\\u{1F1F7}', 'Türkiye'], E0: ['\\u{1F3F4}\\u{E0067}\\u{E0062}\\u{E0065}\\u{E006E}\\u{E0067}\\u{E007F}', 'İngiltere'],
+    SP1: ['\\u{1F1EA}\\u{1F1F8}', 'İspanya'], D1: ['\\u{1F1E9}\\u{1F1EA}', 'Almanya'], I1: ['\\u{1F1EE}\\u{1F1F9}', 'İtalya'], F1: ['\\u{1F1EB}\\u{1F1F7}', 'Fransa'] };
+  var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
   async function espnDay() {
     var codes = Object.keys(SLUG), matches = [];
     var res = await Promise.all(codes.map(function (c) {
@@ -1160,7 +1164,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     });
   })();
 })();
-</script>""")
+</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}</style>\n')
 
 # ---------------- Yönetim paneli (yalnızca yönetici; yetkiyi veritabanı denetler) ----------------
 page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '''

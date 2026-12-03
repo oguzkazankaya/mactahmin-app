@@ -9,16 +9,27 @@ import java.time.ZonedDateTime
 val LONDON: ZoneId = ZoneId.of("Europe/London")
 val ISTANBUL: ZoneId = ZoneId.of("Europe/Istanbul")
 
-enum class Competition(val code: String, val title: String, val short: String, val domestic: Boolean) {
-    T1("T1", "Süper Lig", "TR", true),
-    E0("E0", "Premier League", "ENG", true),
-    SP1("SP1", "La Liga", "ESP", true),
-    D1("D1", "Bundesliga", "GER", true),
-    I1("I1", "Serie A", "ITA", true),
-    F1("F1", "Ligue 1", "FRA", true),
+enum class Competition(
+    val code: String,
+    val title: String,
+    val short: String,
+    val domestic: Boolean,
+    /** ligin ülkesi ve bayrağı (Avrupa kupalarında yok) */
+    val country: String? = null,
+    val flag: String? = null,
+) {
+    T1("T1", "Süper Lig", "TR", true, "Türkiye", "\uD83C\uDDF9\uD83C\uDDF7"),
+    E0("E0", "Premier Lig", "ENG", true, "İngiltere", "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F"),
+    SP1("SP1", "La Liga", "ESP", true, "İspanya", "\uD83C\uDDEA\uD83C\uDDF8"),
+    D1("D1", "Bundesliga", "GER", true, "Almanya", "\uD83C\uDDE9\uD83C\uDDEA"),
+    I1("I1", "Serie A", "ITA", true, "İtalya", "\uD83C\uDDEE\uD83C\uDDF9"),
+    F1("F1", "Ligue 1", "FRA", true, "Fransa", "\uD83C\uDDEB\uD83C\uDDF7"),
     UCL("UCL", "Şampiyonlar Ligi", "ŞL", false),
     UEL("UEL", "Avrupa Ligi", "AL", false),
     UECL("UECL", "Konferans Ligi", "KL", false);
+
+    /** Başlıklarda kullanılan tam ad: "🏴 İngiltere - Premier Lig" (kupalarda yalnızca kupa adı) */
+    val label: String get() = if (country != null) "$flag $country - $title" else title
 
     companion object {
         val DOMESTIC = entries.filter { it.domestic }
