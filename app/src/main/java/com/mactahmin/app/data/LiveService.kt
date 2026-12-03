@@ -165,6 +165,26 @@ class LiveService {
         }.getOrNull()
     }
 
+    /**
+     * Gollerin asistleri: maç anlatımındaki gol olaylarında ilk katılımcı golcü, ikincisi asist yapan oyuncu.
+     * Yalnızca anlatımda "Assisted by" geçen goller alınır (asistsiz gol, penaltı ve kendi kalesine gol hariç).
+     */
+    private fun parseAssists(js: JSONObject): Map<String, String> {
+        val out = HashMap<String, String>()
+        val ke = js.optJSONArray("keyEvents") ?: return out
+        for (k in 0 until ke.length()) {
+            val e = ke.optJSONObject(k) ?: continue
+            if (!e.optBoolean("scoringPlay") || "Assisted by" !in e.optString("text")) continue
+            val parts = e.optJSONArray("participants") ?: continue
+            fun name(x: Int) = parts.optJSONObject(x)?.optJSONObject("athlete")?.optString("displayName")?.takeIf { it.isNotBlank() }
+            val scorer = name(0) ?: continue
+            val assist = name(1)?.takeIf { it != scorer } ?: continue
+            val min = e.optJSONObject("clock")?.optString("displayValue").orEmpty()
+            out[com.mactahmin.app.core.assistKey(min, scorer)] = assist
+        }
+        return out
+    }
+
     /** ESPN maç özeti JSON'u -> kadrolar + istatistikler (ağdan bağımsız; ekran görüntüsü testleri de kullanır) */
     fun parseSummary(js: JSONObject): com.mactahmin.app.core.MatchSummary {
         run {
@@ -247,7 +267,7 @@ class LiveService {
                     stats += Triple(label, h, a)
                 }
             }
-            return com.mactahmin.app.core.MatchSummary(com.mactahmin.app.core.Lineups(home, away), stats)
+            return com.mactahmin.app.core.MatchSummary(com.mactahmin.app.core.Lineups(home, away), stats, parseAssists(js))
         }
     }
 

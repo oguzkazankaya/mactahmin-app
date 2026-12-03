@@ -361,8 +361,13 @@ page("forum-kurallari.html", "Forum kuralları ve kullanım koşulları — Sant
     <li>Her maçın forumu ayrıdır; yorumunu ilgili maçın forumuna yaz.</li>
   </ul>
 
-  <h2>Şikâyet ve moderasyon</h2>
-  <p>Uygunsuz bir yorumu, yorumun yanındaki <b>⋮</b> menüsünden <b>Şikâyet et</b> ile bildirebilirsin. Bir yorum <b>3 farklı üye</b> tarafından şikâyet edilirse otomatik olarak gizlenir. Kuralları tekrar tekrar ihlal eden hesaplar kapatılabilir.</p>
+  <h2>Şikâyet, engelleme ve moderasyon</h2>
+  <p>Santra Live'da hakaret, nefret söylemi, taciz, müstehcen ve yasa dışı içeriğe <b>hiçbir şekilde izin verilmez</b>.</p>
+  <ul>
+    <li><b>Şikâyet et:</b> uygunsuz bir yorumu, yorumun yanındaki <b>⋮</b> menüsünden bildirebilirsin. Şikâyetler yöneticiler tarafından incelenir; kurala aykırı yorumlar kaldırılır. Bir yorum <b>3 farklı üye</b> tarafından şikâyet edilirse inceleme beklenmeden otomatik olarak gizlenir.</li>
+    <li><b>Kullanıcıyı engelle:</b> aynı menüden bir üyeyi engellediğinde onun yorumlarını artık görmezsin. Engellenen kişiye bildirilmez; engeli <b>Hesabım → Engellenen kullanıcılar</b> bölümünden kaldırabilirsin.</li>
+    <li>Kuralları ihlal eden yorumlar kaldırılır; ağır ya da tekrarlanan ihlallerde hesap uyarı yapılmadan kapatılır.</li>
+  </ul>
 
   <h2>Sorumluluk</h2>
   <p>Santra Live'daki tahminler istatistiksel modellerden üretilir ve bilgi amaçlıdır; bahis tavsiyesi değildir. Uygulamadaki bilgilere dayanarak verdiğin kararların sorumluluğu sana aittir. Forum yorumları yazanların kendi görüşleridir.</p>
@@ -374,23 +379,43 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
 '''
 <div class="page-head"><div class="wrap"><h1>Gizlilik politikası</h1><p>Hangi bilgileri neden topladığımızı açıkça anlatıyoruz.</p></div></div>
 <div class="prose">
+  <p>Bu politika Santra Live Android uygulaması (Google Play'den ya da bu siteden indirilen) ve santralive.com için geçerlidir. Veri sorumlusu: Santra Live, <a href="mailto:info@santralive.com">info@santralive.com</a>.</p>
+
   <h2>Üye olmadan</h2>
-  <p>Uygulamayı üye olmadan kullanabilirsin. Bu durumda seni tanımlayan hiçbir bilgi toplanmaz. Uygulama yalnızca maç verilerini, canlı skorları ve takım logolarını indirir; reklam ya da izleme aracı kullanmaz.</p>
+  <p>Uygulamayı üye olmadan kullanabilirsin. Bu durumda seni tanımlayan hiçbir bilgi toplanmaz. Uygulama maç verilerini ve canlı skorları indirir; <b>reklam, analiz ya da izleme aracı kullanmaz</b>. Siteden indirilen sürüm takım logolarını ve oyuncu fotoğraflarını doğrudan görsel sunucularından (ESPN, TFF) indirir; bu sunucular, her internet isteğinde olduğu gibi, cihazının IP adresini görür.</p>
 
   <h2>Üye olursan</h2>
   <ul>
     <li><b>Kullanıcı adı:</b> yorumlarında herkese görünür.</li>
-    <li><b>E-posta adresi:</b> yalnızca giriş, hesap onayı ve şifre sıfırlama için kullanılır; diğer üyelere gösterilmez, kimseyle paylaşılmaz, pazarlama e-postası gönderilmez.</li>
+    <li><b>E-posta adresi:</b> yalnızca giriş, hesap onayı, şifre sıfırlama ve hesap silme onayı için kullanılır; diğer üyelere gösterilmez, kimseyle paylaşılmaz, pazarlama e-postası gönderilmez.</li>
     <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
-    <li><b>18 yaş onayı:</b> kayıt sırasında verdiğin onay saklanır.</li>
+    <li><b>Engellediğin kullanıcılar:</b> engel listen yalnızca sana gösterilir; engellenen kişiye bildirilmez.</li>
+    <li><b>Favori maçlar:</b> hangi cihazdan girersen gir aynı listeyi görmen ve bildirim alabilmen için saklanır.</li>
+    <li><b>Bildirim jetonu:</b> favori maçlarında gol ve sonuç bildirimi gönderebilmek için cihazına ait bildirim kimliği (Firebase Cloud Messaging) saklanır. Çıkış yaptığında sunucudan silinir.</li>
+    <li><b>Kullanım koşulları ve 18 yaş onayı:</b> kayıt sırasında verdiğin onay saklanır.</li>
   </ul>
 
-  <h2>Nerede saklanır?</h2>
-  <p>Üyelik ve forum verileri, Avrupa Birliği'ndeki (İrlanda) sunucularda çalışan <b>Supabase</b> altyapısında saklanır. E-postalar <b>Google Workspace</b> üzerinden gönderilir. Uygulama ayrıca hesap oturumunu telefonunda saklar; çıkış yaptığında silinir.</p>
+  <h2>İstek, öneri ve hata bildirimi</h2>
+  <p>Bize mesaj gönderirsen mesajın, isteğe bağlı olarak yazdığın e-posta adresi, eklediğin ekran görüntüleri (en fazla 3), uygulama sürümü ve cihaz modeli saklanır. Bunlar yalnızca sorunu anlamak ve sana dönmek için kullanılır; silinmesini istediğinde silinir.</p>
+
+  <h2>Nerede saklanır, kimlerle paylaşılır?</h2>
+  <ul>
+    <li><b>Supabase:</b> üyelik, forum, favori ve hata bildirimi verileri Avrupa Birliği'ndeki (İrlanda) sunucularda saklanır.</li>
+    <li><b>Google Firebase Cloud Messaging:</b> bildirimleri cihazına iletir.</li>
+    <li><b>Google Workspace:</b> hesap e-postalarını gönderir.</li>
+  </ul>
+  <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda saklar; çıkış yaptığında silinir.</p>
+
+  <h2>Hesabını ve verilerini silme</h2>
+  <p>Hesabını uygulamada <b>Hesabım → Hesabı sil</b> bölümünden ya da <a href="hesap-sil.html">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin ve bildirim jetonun kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
+
+  <h2>Çocuklar</h2>
+  <p>Santra Live 18 yaş ve üstü kullanıcılar içindir; 18 yaşından küçüklerin üye olmasına izin verilmez ve bilerek veri toplanmaz.</p>
 
   <h2>Hakların</h2>
-  <p>6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında verilerine erişme, düzeltilmesini ya da silinmesini isteme hakkın vardır. Hesabının ve bütün verilerinin silinmesi için kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
+  <p>6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) ve Avrupa Birliği Genel Veri Koruma Tüzüğü (GDPR) kapsamında verilerine erişme, düzeltilmesini, taşınmasını ya da silinmesini isteme hakkın vardır. Bunun için <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yaz; en geç 30 gün içinde yanıt veririz.</p>
+  <p>Bu politika değişirse güncel hâli bu sayfada yayınlanır.</p>
   <p class="muted">Son güncelleme: Aralık 2026.</p>
 </div>
 ''')

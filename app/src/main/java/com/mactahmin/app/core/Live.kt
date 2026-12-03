@@ -330,4 +330,12 @@ data class Lineups(val home: TeamLineup, val away: TeamLineup) {
 }
 
 /** ESPN maç özetinden: kadrolar ve ayrıntılı istatistikler (ad, ev, deplasman) */
-data class MatchSummary(val lineups: Lineups?, val stats: List<Triple<String, String, String>>)
+data class MatchSummary(
+    val lineups: Lineups?,
+    val stats: List<Triple<String, String, String>>,
+    /** Golü hazırlayan oyuncu: [assistKey] (dakika + golcü) -> asist yapan (asist yoksa kayıt yok) */
+    val assists: Map<String, String> = emptyMap(),
+)
+
+/** Gol ile asistini eşleştiren anahtar: dakikanın rakamları ("45'+2'" -> "452") ve golcünün adı */
+fun assistKey(minute: String, scorer: String): String = minute.filter { it.isDigit() } + "|" + scorer.trim()

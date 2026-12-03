@@ -41,10 +41,17 @@ android {
         create("site") {
             dimension = "dagitim"
             buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("boolean", "TEAM_LOGOS", "true")
+            buildConfigField("boolean", "PLAYER_PHOTOS", "true")
         }
         create("play") {
             dimension = "dagitim"
             buildConfigField("boolean", "SELF_UPDATE", "false")
+            // Google Play fikri mülkiyet politikası: kulüp/kupa logoları (marka) ve oyuncu fotoğrafları (telif) lisanssız
+            // gösterilmez; takımlar kendi renkli armamızla (baş harfler), oyuncular forma numarası / baş harfle görünür.
+            // Lisanslı bir kaynak (ör. ücretli spor verisi API'si) eklenirse true yapılır.
+            buildConfigField("boolean", "TEAM_LOGOS", "false")
+            buildConfigField("boolean", "PLAYER_PHOTOS", "false")
         }
     }
 

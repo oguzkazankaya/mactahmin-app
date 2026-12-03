@@ -82,7 +82,7 @@ private val failedLogos = java.util.Collections.newSetFromMap(java.util.concurre
  */
 @Composable
 fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
-    val url = LocalLogos.current[team]
+    val url = if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) LocalLogos.current[team] else null
     var failed by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(url == null || url in failedLogos) }
     if (failed) {
         MonogramCrest(team, size, modifier)
@@ -164,6 +164,7 @@ private val CUP_LOGO = mapOf(
 /** Kupa logosu; lig ise (ya da logo yoksa) hiçbir şey çizmez. */
 @Composable
 fun CupLogo(comp: com.mactahmin.app.core.Competition, size: Dp, modifier: Modifier = Modifier) {
+    if (!com.mactahmin.app.BuildConfig.TEAM_LOGOS) return
     val id = CUP_LOGO[comp] ?: return
     val dir = if (isDarkTheme()) "500-dark" else "500"
     AsyncImage(

@@ -103,7 +103,7 @@ fun MatchInfoScreen(
                 }
             }
         }
-        item { EventsCard(m.home, m.away, m, info, null, loading = infoLoading) }
+        item { EventsCard(m.home, m.away, m, info, null, loading = infoLoading, assists = summary?.assists.orEmpty()) }
         item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }
         item {
             SectionCard("O tarihe kadarki karşılaşmalar") {

@@ -97,6 +97,7 @@ fun PlayerAvatar(
     var url by remember(photo) {
         mutableStateOf(
             when {
+                !com.mactahmin.app.BuildConfig.PLAYER_PHOTOS -> null // Play sürümü: lisanssız fotoğraf yok
                 photo == null || photo in PhotoMisses -> null // sunucuda yok: asıl dosya da denenmez
                 !blocked(photo) -> photo
                 else -> PlayerPhotos.espnFull(photo)?.takeIf { !blocked(it) }

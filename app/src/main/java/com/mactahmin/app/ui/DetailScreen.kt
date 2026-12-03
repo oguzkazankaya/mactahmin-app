@@ -196,7 +196,11 @@ fun DetailScreen(
                 )
                 when (tabs[page]) {
                     "Maç olayları" -> {
-                        item { EventsCard(a.home, a.away, a.match, info, live, loading = pastLoading) }
+                        item {
+                            // asistler maç özetinden (skor tabelası verisinde yok)
+                            SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
+                            EventsCard(a.home, a.away, a.match, info, live, loading = pastLoading, assists = summary?.assists.orEmpty())
+                        }
                     }
                     "İstatistikler" -> {
                         item(key = "stats") {
@@ -716,7 +720,11 @@ private fun CompareRow(label: String, home: String, away: String) {
 /** Skor tabelasıyla birlikte çalışan olay tablosu: goller ve kartlar, dakikalarıyla, iki taraflı. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: LiveScore?, loading: Boolean = false) {
+fun EventsCard(
+    home: String, away: String, m: Match?, info: LiveScore?, live: LiveScore?, loading: Boolean = false,
+    /** golcü + dakika -> asist yapan oyuncu ([com.mactahmin.app.core.assistKey]) */
+    assists: Map<String, String> = emptyMap(),
+) {
     val isLive = live?.state == "in"
     SectionCard(if (isLive) "Maç olayları · canlı ${live!!.clock}" else "Maç olayları") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -745,12 +753,12 @@ fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: Li
             val firstHalf = events.filter { it.seconds <= 2700 }
             val secondHalf = events.filter { it.seconds > 2700 }
             fun goals(list: List<MatchEvent>, home: Boolean) = list.count { it.home == home && it.kind in setOf(EventKind.GOAL, EventKind.PENALTY, EventKind.OWN_GOAL) }
-            firstHalf.forEach { EventRow(it) }
+            firstHalf.forEach { EventRow(it, assists) }
             val halfDone = secondHalf.isNotEmpty() || m?.played == true || info.state == "post" || info.clock == "İY"
             if (halfDone) {
                 PeriodRow("İlk yarı  ${goals(firstHalf, true)} - ${goals(firstHalf, false)}")
             }
-            secondHalf.forEach { EventRow(it) }
+            secondHalf.forEach { EventRow(it, assists) }
         }
         val hs = if (m?.played == true) m.homeGoals else info?.home
         val aws = if (m?.played == true) m.awayGoals else info?.away
@@ -774,7 +782,7 @@ private fun CardIcon(color: Color) {
 }
 
 @Composable
-private fun EventLabel(e: MatchEvent, end: Boolean) {
+private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (end) Arrangement.End else Arrangement.Start) {
         val icon: @Composable () -> Unit = {
             when (e.kind) {
@@ -788,7 +796,9 @@ private fun EventLabel(e: MatchEvent, end: Boolean) {
             EventKind.OWN_GOAL -> " (K.K.)"
             else -> ""
         }
-        val name = (e.player ?: "–") + suffix
+        // golden sonra asist yapan oyuncu parantez içinde (asist yoksa hiçbir şey yazılmaz)
+        val assist = if (e.kind == EventKind.GOAL && e.player != null) assists[com.mactahmin.app.core.assistKey(e.minute, e.player)] else null
+        val name = (e.player ?: "–") + suffix + (assist?.let { " ($it)" } ?: "")
         val goal = e.kind == EventKind.GOAL || e.kind == EventKind.PENALTY || e.kind == EventKind.OWN_GOAL
         if (!end) { icon(); Spacer(Modifier.width(6.dp)) }
         Text(
@@ -805,9 +815,9 @@ private fun EventLabel(e: MatchEvent, end: Boolean) {
 }
 
 @Composable
-private fun EventRow(e: MatchEvent) {
+private fun EventRow(e: MatchEvent, assists: Map<String, String> = emptyMap()) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { if (e.home) EventLabel(e, end = true) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { if (e.home) EventLabel(e, end = true, assists) }
         Text(
             e.minute,
             Modifier.width(64.dp),
@@ -816,7 +826,7 @@ private fun EventRow(e: MatchEvent) {
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { if (!e.home) EventLabel(e, end = false) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { if (!e.home) EventLabel(e, end = false, assists) }
     }
 }
 

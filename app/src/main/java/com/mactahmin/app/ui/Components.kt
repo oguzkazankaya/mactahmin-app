@@ -50,6 +50,18 @@ val TR: Locale = Locale.forLanguageTag("tr-TR")
  * tekrar göstermek için true yapmak yeterli.
  */
 const val ODDS_VISIBLE = false
+
+/** Sitedeki yasal sayfalar (Google Play: gizlilik politikası ve kullanım koşulları uygulamanın içinden de açılabilmeli) */
+object Links {
+    const val PRIVACY = "https://santralive.com/gizlilik.html"
+    const val TERMS = "https://santralive.com/forum-kurallari.html"
+    const val DELETE_ACCOUNT = "https://santralive.com/hesap-sil.html"
+}
+
+/** Bağlantıyı tarayıcıda açar (tarayıcı yoksa sessizce geçer) */
+fun openUrl(ctx: android.content.Context, url: String) {
+    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+}
 val HOUR_MIN: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", TR)
 val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yy", TR)
 private val DAY_LONG = DateTimeFormatter.ofPattern("d MMMM EEEE", TR)

@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -465,6 +466,8 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
     var info by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var askAge by remember { mutableStateOf(false) }
+    // Google Play kullanıcı içeriği politikası: yorum yazabilmek için kullanım koşulları kayıtta kabul edilir
+    var acceptTerms by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val session = Forum.session
 
@@ -568,9 +571,19 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                     }
                 }
             }
+            if (tab == 1) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { acceptTerms = !acceptTerms },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = acceptTerms, onCheckedChange = { acceptTerms = it })
+                    Text(termsText(), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Button(
-                enabled = !busy && Forum.configured && email.isNotBlank() && password.isNotEmpty() && (tab == 0 || username.isNotBlank()),
+                enabled = !busy && Forum.configured && email.isNotBlank() && password.isNotEmpty() &&
+                    (tab == 0 || (username.isNotBlank() && acceptTerms)),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 onClick = {
                     if (tab == 0) {
@@ -1067,5 +1080,19 @@ private fun BlockedUsers() {
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
+    }
+}
+
+/** "Kullanım koşullarını ve gizlilik politikasını okudum, kabul ediyorum" (bağlantılar sitede açılır) */
+@Composable
+private fun termsText(): androidx.compose.ui.text.AnnotatedString {
+    val style = androidx.compose.ui.text.TextLinkStyles(
+        androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold),
+    )
+    return androidx.compose.ui.text.buildAnnotatedString {
+        withLink(androidx.compose.ui.text.LinkAnnotation.Url(Links.TERMS, style)) { append("Kullanım koşullarını") }
+        append(" ve ")
+        withLink(androidx.compose.ui.text.LinkAnnotation.Url(Links.PRIVACY, style)) { append("gizlilik politikasını") }
+        append(" okudum, kabul ediyorum. Hakaret, nefret söylemi ve uygunsuz içerik kabul edilmez.")
     }
 }

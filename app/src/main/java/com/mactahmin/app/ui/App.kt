@@ -1,6 +1,7 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -161,6 +162,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     }
     var bugDialog by remember { mutableStateOf(false) }
     var themeDialog by remember { mutableStateOf(false) }
+    var legalDialog by remember { mutableStateOf(false) }
+    if (legalDialog) LegalDialog { legalDialog = false }
     if (themeDialog) {
         AlertDialog(
             onDismissRequest = { themeDialog = false },
@@ -521,6 +524,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Build, contentDescription = null) },
                                 text = { Text("Güncellemeleri denetle") },
                                 onClick = { menu = false; vm.checkUpdate(manual = true) },
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = null) },
+                                text = { Text("Gizlilik ve koşullar") },
+                                onClick = { menu = false; legalDialog = true },
                             )
                             DropdownMenuItem(
                                 leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = null) },
@@ -925,4 +933,28 @@ private fun titleKey(p: Page?): Any? = when (p) {
     is Page.Team -> "takim:" + p.name
     is Page.Table -> "puan:" + p.comp
     else -> p
+}
+
+/** Gizlilik politikası, kullanım koşulları ve hesap silme bağlantıları (sitede açılır) */
+@Composable
+private fun LegalDialog(onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Gizlilik ve koşullar") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Hangi bilgileri neden topladığımızı ve uygulamanın kullanım kurallarını sitemizde okuyabilirsin.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { openUrl(ctx, Links.PRIVACY) }) { Text("Gizlilik politikası") }
+                TextButton(onClick = { openUrl(ctx, Links.TERMS) }) { Text("Kullanım koşulları ve forum kuralları") }
+                TextButton(onClick = { openUrl(ctx, Links.DELETE_ACCOUNT) }) { Text("Hesap ve veri silme") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } },
+    )
 }
