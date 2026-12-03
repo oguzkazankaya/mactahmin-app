@@ -127,7 +127,7 @@ object Forum {
             save(sessionOf(js, u))
             return false
         }
-        markPendingConfirm()
+        markPendingConfirm(e)
         return true
     }
 
@@ -149,7 +149,7 @@ object Forum {
         val e = email.trim().lowercase()
         emailError(e)?.let { throw ForumException(it) }
         call("POST", "/auth/v1/resend?$REDIRECT", JSONObject().put("type", "signup").put("email", e).toString())
-        markPendingConfirm()
+        markPendingConfirm(e)
     }
 
     fun signOut() {
@@ -338,12 +338,17 @@ object Forum {
     }
 
     /** Bu telefonda onay e-postası istendi mi (bağlantıyla gelen oturum yalnızca o zaman kabul edilir) */
-    private fun markPendingConfirm() { prefs?.edit()?.putLong("pending_confirm", System.currentTimeMillis())?.apply() }
+    /** Bu telefonda kaydolunan / onay bağlantısı yeniden istenen e-posta (yalnızca onun bağlantısı oturum açar) */
+    private fun markPendingConfirm(email: String) {
+        prefs?.edit()?.putLong("pending_confirm", System.currentTimeMillis())?.putString("pending_email", email)?.apply()
+    }
 
-    private fun takePendingConfirm(): Boolean {
+    /** Bekleyen onayın e-postası (3 gün içindeyse); bir kez kullanılır. */
+    private fun takePendingConfirm(): String? {
         val t = prefs?.getLong("pending_confirm", 0L) ?: 0L
-        prefs?.edit()?.remove("pending_confirm")?.apply()
-        return t > 0 && System.currentTimeMillis() - t < 3L * 24 * 3600 * 1000
+        val e = prefs?.getString("pending_email", null)
+        prefs?.edit()?.remove("pending_confirm")?.remove("pending_email")?.apply()
+        return e?.takeIf { t > 0 && System.currentTimeMillis() - t < 3L * 24 * 3600 * 1000 }
     }
 
     /** Uygulama içinde gösterilecek tek seferlik bilgi (ör. "E-postan onaylandı") */
@@ -359,19 +364,27 @@ object Forum {
             val i = it.indexOf('=')
             if (i <= 0) null else it.substring(0, i) to java.net.URLDecoder.decode(it.substring(i + 1), "UTF-8")
         }.toMap()
+        // bağlantıdaki metin gösterilmez (bir web sayfası buraya istediği yazıyı koyabilir)
         p["error_description"]?.let {
-            notice = if ("expired" in it.lowercase()) "Onay bağlantısının süresi dolmuş. Giriş ekranından yeni bağlantı iste." else "Onay başarısız: $it"
+            notice = if ("expired" in it.lowercase()) "Onay bağlantısının süresi dolmuş. Giriş ekranından yeni bağlantı iste."
+            else "Onay başarısız oldu. Giriş ekranından yeni bağlantı isteyebilirsin."
             return
         }
         val at = p["access_token"] ?: return
         val rt = p["refresh_token"] ?: return
         // başka birinin hazırladığı bir bağlantı telefonu onun hesabına sokamasın
-        if (!takePendingConfirm()) {
+        val pending = takePendingConfirm()
+        if (pending == null) {
             notice = "E-postan onaylandı. Şimdi e-posta ve şifrenle giriş yapabilirsin."
             return
         }
         try {
             val user = JSONObject(call("GET", "/auth/v1/user", null, at))
+            // bağlantının hesabı bu telefonda kaydolunan e-posta değilse oturum açılmaz
+            if (!user.optString("email").equals(pending, ignoreCase = true)) {
+                notice = "E-postan onaylandı. Şimdi e-posta ve şifrenle giriş yapabilirsin."
+                return
+            }
             val name = user.optJSONObject("user_metadata")?.optString("username")?.takeIf { it.isNotEmpty() }
                 ?: user.optString("email").substringBefore('@')
             val exp = p["expires_at"]?.toLongOrNull()
