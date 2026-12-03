@@ -10,10 +10,13 @@ mkdir -p "$OUT"
 
 shot() {
   adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true
-  # ekrandaki yazılar günlüğe de yazılır (görüntü indirilemese de ekran günlükten okunabilsin)
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml > "$OUT/$1.xml" 2>/dev/null
-  echo "== ekran $1:"
+  # ekran günlüğe de özetlenir (görüntü dosyası indirilemese de denetlenebilsin):
+  # açık pencere, görüntü boyutu (boş / tek renk ekran çok küçük olur) ve ekrandaki yazılar
+  echo "== ekran $1: $(stat -c %s "$OUT/$1.png" 2>/dev/null) bayt, $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r' | sed 's/^ *//')"
+  adb shell uiautomator dump --compressed /sdcard/ui.xml 2>&1 | tr -d '\r' | grep -v "UI hierchary dumped" | head -2
+  adb shell cat /sdcard/ui.xml > "$OUT/$1.xml" 2>/dev/null
   grep -o 'text="[^"]\+"\|content-desc="[^"]\+"' "$OUT/$1.xml" 2>/dev/null | sed 's/^[a-z-]*="//; s/"$//' | head -40 | tr '\n' '|' ; echo
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1
 }
 alive() { [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; }
 

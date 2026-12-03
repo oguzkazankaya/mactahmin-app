@@ -112,6 +112,7 @@ jobs:
       - name: Deneme sonucu
         if: steps.key.outputs.ok == 'true'
         run: |
+          ls -la smoke/ 2>/dev/null || true
           if [ -f smoke/CRASH ]; then
             echo "::error::Uygulama sanal telefonda çöktü: sürüm yayınlanmadı. Ayrıntı: telefon-denemesi/logcat.txt"
             exit 1
