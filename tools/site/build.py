@@ -11,7 +11,7 @@ SB = '<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets
 DL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>'
 
 import re
-PAGES = ["index", "bulten", "nasil-calisir", "indir", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
+PAGES = ["index", "bulten", "puan", "nasil-calisir", "indir", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
 # adres çubuğunda .html görünmesin (eski bağlantılar/e-postalar .html ile gelirse adres sessizce düzeltilir)
 STRIP = """<script>(function(){var p=location.pathname,n=p.replace(/\\/index\\.html$/,'/').replace(/\\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 """
@@ -1030,14 +1030,14 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var single = ms.every(function (m) { return (m.stage || '') === best; });
       var stage = best && (ms[0].domestic || single) ? ' <small style="font-size:11px">(' + esc(best) + ')</small>' : '';
       var land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : '';
-      html += '<div class="league-card"><h3 data-c="' + c + '"><span>' + land + esc(TITLES[c] || ms[0].compTitle) + stage + '</span><small>' +
+      html += '<div class="league-card"><h3 data-c="' + c + '"><span><a class="lg" href="/puan#' + c + '" title="Puan durumu">' + land + esc(TITLES[c] || ms[0].compTitle) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
         (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
         (closed[c] ? '' : ms.map(row).join('')) + '</div>';
     });
     var list = document.getElementById('list');
     list.innerHTML = html || '<p class="note">Bu tarihte listelenmiş maç yok.</p>';
     list.querySelectorAll('h3[data-c]').forEach(function (h) {
-      h.onclick = function () { var c = h.getAttribute('data-c'); closed[c] = !closed[c]; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} render(); };
+      h.onclick = function (ev) { if (ev.target.closest('a')) return; var c = h.getAttribute('data-c'); closed[c] = !closed[c]; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} render(); };
     });
     list.querySelectorAll('.fx[data-k]').forEach(function (r) {
       r.onclick = function () { if (fallback) return; var k = r.getAttribute('data-k'); open[k] = !open[k]; render(); };
@@ -1164,7 +1164,15 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     });
   })();
 })();
-</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}</style>\n')
+</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lg{color:inherit;text-decoration:none}.league-card h3 a.lg:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}</style>\n')
+
+# Puan durumu / turnuva ağacı (bülten lig başlığından açılır)
+import sys as _sys
+_sys.dont_write_bytecode = True
+_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import puan as _puan
+page("puan.html", "Puan Durumu — Santra Live", "Süper Lig ve Avrupa liglerinin puan durumları, UEFA kupalarının lig aşaması ve eleme turları.",
+     _puan.BODY, _puan.SCRIPT, head=_puan.HEAD)
 
 # ---------------- Yönetim paneli (yalnızca yönetici; yetkiyi veritabanı denetler) ----------------
 page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '''

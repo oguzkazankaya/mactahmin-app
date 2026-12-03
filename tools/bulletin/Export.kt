@@ -54,6 +54,8 @@ fun main(args: Array<String>) {
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
     }
+    // puan durumları ve kupa eşleşmeleri (sitede lig başlığına dokununca açılan sayfa)
+    File(outDir, "tables.json").writeText(Json.write(tablesJson(engine)))
     File(outDir, "index.json").writeText(
         Json.write(mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "updated" to data.updated, "days" to index)),
     )
@@ -71,6 +73,53 @@ private fun previousIds(f: File): Map<String, String> = runCatching {
         k to id
     }.toMap()
 }.getOrElse { System.err.println("eski bülten okunamadı ${f.name}: ${it.message}"); emptyMap() }
+
+/** Lig: puan durumu (son 5 maç formuyla). Kupa: lig aşaması tablosu + eleme turu eşleşmeleri. */
+private fun tablesJson(engine: Engine): Map<String, Any?> {
+    val comps = LinkedHashMap<String, Any?>()
+    for (c in Competition.entries) {
+        if (c.domestic) {
+            val form = engine.standings(c).associate { it.team to it.form.takeLast(5).joinToString("") }
+            val rows = engine.liveTable(c, emptyMap()).mapIndexed { i, r ->
+                linkedMapOf(
+                    "rank" to i + 1, "team" to Names.display(r.team), "raw" to r.team,
+                    "p" to r.played, "w" to r.won, "d" to r.drawn, "l" to r.lost,
+                    "gf" to r.goalsFor, "ga" to r.goalsAgainst, "pts" to r.points,
+                    "ded" to r.deduction.takeIf { it != 0 }, "form" to form[r.team],
+                )
+            }
+            if (rows.isNotEmpty()) comps[c.code] = linkedMapOf("title" to c.title, "country" to c.country, "kind" to "league", "rows" to rows)
+        } else {
+            val cup = engine.cups[c] ?: continue
+            val table = cup.table.map { r ->
+                linkedMapOf(
+                    "rank" to r.rank, "team" to Names.display(r.team), "raw" to r.team,
+                    "p" to r.played, "w" to r.won, "d" to r.drawn, "l" to r.lost,
+                    "gf" to r.goalsFor, "ga" to r.goalsAgainst, "pts" to r.points,
+                    "top8" to r.probTop8?.let { pct(it) }, "top24" to r.probTop24?.let { pct(it) },
+                )
+            }
+            val ties = cup.ties.map { t ->
+                linkedMapOf(
+                    "stage" to t.stage, "stageLabel" to com.mactahmin.app.core.Stages.label(t.stage),
+                    "a" to Names.display(t.teamA), "b" to Names.display(t.teamB),
+                    "ga" to t.goalsA.takeIf { t.anyPlayed }, "gb" to t.goalsB.takeIf { t.anyPlayed },
+                    "winner" to t.winner?.let { if (it == t.teamA) "a" else "b" },
+                    "probA" to t.probA?.let { pct(it) },
+                    "legs" to t.legs.map { m ->
+                        linkedMapOf(
+                            "kickoff" to ZonedDateTime.of(m.kickoff, ISTANBUL).toOffsetDateTime().toString(),
+                            "home" to Names.display(m.home), "away" to Names.display(m.away),
+                            "hg" to m.homeGoals.takeIf { m.played }, "ag" to m.awayGoals.takeIf { m.played },
+                        )
+                    },
+                )
+            }
+            if (table.isNotEmpty() || ties.isNotEmpty()) comps[c.code] = linkedMapOf("title" to c.title, "kind" to "cup", "table" to table, "ties" to ties)
+        }
+    }
+    return mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "comps" to comps)
+}
 
 private fun pct(x: Double) = Math.round(x * 1000) / 10.0
 private fun r2(x: Double) = Math.round(x * 100) / 100.0
