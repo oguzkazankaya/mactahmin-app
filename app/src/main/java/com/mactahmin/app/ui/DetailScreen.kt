@@ -121,7 +121,7 @@ fun DetailScreen(
             if (currentSeason) add("Kadrolar")
             // yerel kupada puan tablosu yok (yalnızca eleme turları)
             if (!a.comp.localCup) add("Canlı Puan Durumu")
-            add("Form")
+            add("Karşılaştırma")
             if (ODDS_VISIBLE) add("Oranlar")
             add(FORUM_TAB)
         }
@@ -232,7 +232,7 @@ fun DetailScreen(
                     "Canlı Puan Durumu" -> {
                         item { SectionCard(tableTitle(a.comp, live = true)) { LeagueTable(engine, a.comp, setOf(a.home, a.away), liveAll, onTeam) } }
                     }
-                    "Form" -> {
+                    "Karşılaştırma" -> {
                         item {
                             SectionCard("Son 5 Maç") {
                                 TeamForm(Names.display(a.home), a.homeForm)

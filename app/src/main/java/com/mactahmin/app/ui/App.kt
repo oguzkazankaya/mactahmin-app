@@ -344,7 +344,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             )
                         }
                     }
-                    if (vm.refreshing) {
+                    // çekerek yenilenen sayfalarda gösterge zaten listenin üstünde: ikisi birden dönmesin
+                    if (vm.refreshing && !(vm.state is UiState.Ready && pullable(stack.lastOrNull()))) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Color.White, strokeWidth = 2.dp)
                     }
                     // tema anahtarı: koyuda ay, açıkta güneş; dokununca diğerine geçer (cihaz varsayılanı menüde)
@@ -529,6 +530,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             }
                         }
                     }
+                    // sayfa en üstteyken aşağı çekince veriler yenilenir (menüdeki "Verileri yenile" ile aynı)
+                    PullRefresh(
+                        enabled = pullable(page),
+                        refreshing = vm.refreshing,
+                        onRefresh = { vm.load(force = true) },
+                    ) {
                     // her sayfanın kendi durumu olsun (ör. sekme seçimi)
                     key(page) {
                     when (page) {
@@ -612,6 +619,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onAllFavorites = { stack.add(Page.Favorites) },
                         )
                         }
+                    }
                     }
                     }
                 }
@@ -707,4 +715,23 @@ private fun shareMatch(ctx: android.content.Context, a: com.mactahmin.app.core.A
     }
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
     runCatching { ctx.startActivity(android.content.Intent.createChooser(send, "Maçı paylaş")) }
+}
+
+/** Aşağı çekerek yenilenebilen sayfalar (giriş, yorumlarım, arama ve sürüm geçmişi hariç) */
+private fun pullable(page: Page?): Boolean =
+    page == null || page is Page.Detail || page is Page.Table || page is Page.Favorites || page is Page.Team || page is Page.Info
+
+/** Sayfa en üstteyken aşağı çekince yenileme (iç içe kaydırma: liste, sekmeler, takvim hepsi altında çalışır). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun PullRefresh(enabled: Boolean, refreshing: Boolean, onRefresh: () -> Unit, content: @Composable () -> Unit) {
+    if (!enabled) {
+        Box(Modifier.fillMaxSize()) { content() }
+        return
+    }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+    ) { content() }
 }
