@@ -24,6 +24,9 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -100,6 +103,41 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     }
     var analyzing by remember { mutableStateOf(false) }
     var bugDialog by remember { mutableStateOf(false) }
+    var themeDialog by remember { mutableStateOf(false) }
+    if (themeDialog) {
+        AlertDialog(
+            onDismissRequest = { themeDialog = false },
+            title = { Text("Tema") },
+            text = {
+                Column {
+                    ThemeMode.entries.forEach { m ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(selected = ThemePrefs.mode == m, role = Role.RadioButton) {
+                                    ThemePrefs.set(m)
+                                    themeDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = ThemePrefs.mode == m, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(m.label)
+                                if (m == ThemeMode.SYSTEM) Text(
+                                    "Telefonun koyu / açık moduna uyar",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { themeDialog = false }) { Text("Kapat") } },
+        )
+    }
     if (bugDialog) {
         BugReportDialog(
             onDismiss = { bugDialog = false },
@@ -265,6 +303,19 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                     },
                                 )
                             }
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Tema")
+                                        Text(
+                                            ThemePrefs.mode.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                },
+                                onClick = { menu = false; themeDialog = true },
+                            )
                             DropdownMenuItem(
                                 text = { Text("Güncellemeleri denetle") },
                                 onClick = { menu = false; vm.checkUpdate(manual = true) },

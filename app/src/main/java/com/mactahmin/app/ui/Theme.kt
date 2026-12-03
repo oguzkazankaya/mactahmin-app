@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
 private val LightColors = lightColorScheme(
@@ -51,10 +54,45 @@ object ResultColors {
     val value = Color(0xFFE0A100)
 }
 
+/** Tema seçimi: cihazın moduna uy, her zaman açık ya da her zaman koyu. */
+enum class ThemeMode(val label: String) {
+    SYSTEM("Cihaz varsayılanı"),
+    LIGHT("Açık"),
+    DARK("Koyu"),
+}
+
+/** Kullanıcının tema seçimi (uygulama kapansa da hatırlanır). */
+object ThemePrefs {
+    private var prefs: android.content.SharedPreferences? = null
+
+    var mode by mutableStateOf(ThemeMode.SYSTEM)
+        private set
+
+    fun init(context: android.content.Context) {
+        if (prefs != null) return
+        val p = context.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)
+        prefs = p
+        mode = ThemeMode.entries.firstOrNull { it.name == p.getString("tema", null) } ?: ThemeMode.SYSTEM
+    }
+
+    fun set(m: ThemeMode) {
+        mode = m
+        prefs?.edit()?.putString("tema", m.name)?.apply()
+    }
+}
+
+/** Seçime göre koyu mu (cihaz varsayılanında cihazın modu) */
+@Composable
+fun isDarkTheme(): Boolean = when (ThemePrefs.mode) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
 @Composable
 fun MacTahminTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (isDarkTheme()) DarkColors else LightColors,
         content = content,
     )
 }

@@ -7,6 +7,9 @@ import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import android.graphics.Color
+import androidx.compose.runtime.DisposableEffect
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.mactahmin.app.ui.MacTahminApp
 import com.mactahmin.app.ui.MacTahminTheme
@@ -23,8 +26,18 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState != null || fromHistory) intent?.removeExtra(com.mactahmin.app.data.Push.EXTRA_MATCH)
         // son kullanılanlardan açılışta eski e-posta onay bağlantısı yeniden işlenmesin
         if (savedInstanceState == null && !fromHistory) handleLink(intent)
+        com.mactahmin.app.ui.ThemePrefs.init(applicationContext)
         enableEdgeToEdge()
         setContent {
+            // durum ve gezinme çubuğu simgeleri seçilen temaya uysun (cihaz koyu, uygulama açık olsa da)
+            val dark = com.mactahmin.app.ui.isDarkTheme()
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                )
+                onDispose {}
+            }
             MacTahminTheme {
                 MacTahminApp()
             }
@@ -48,3 +61,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { com.mactahmin.app.data.Forum.handleLink(uri) }
     }
 }
+
+// gezinme çubuğu perdesi (androidx.activity'nin varsayılanlarıyla aynı)
+private val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
