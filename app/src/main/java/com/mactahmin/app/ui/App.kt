@@ -725,6 +725,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onTeam = { stack.add(Page.Team(it)) },
                             // seçiciden başka yarışma: aynı sayfa yerinde değişir (geri tuşu yığını büyümesin)
                             onComp = { c -> if (stack.isNotEmpty()) stack[stack.lastIndex] = Page.Table(c) },
+                            onPlayer = { id, teamId, name -> openPlayer(id, teamId, name) },
                         )
                         is Page.Favorites -> FavoritesPage(
                             engine, vm.live, vm.goals, vm.penalties,

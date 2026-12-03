@@ -113,6 +113,9 @@ object PlayerPhotos {
 /** Oyuncu arama dizini satırı */
 class PlayerHit(val id: String, val name: String, val teamId: String, val pos: String, val key: String)
 
+/** Yarışmanın gol / asist krallığındaki oyuncu (data/players/<sezon>/leaders.csv) */
+class Leader(val comp: String, val id: String, val name: String, val teamId: String, val goals: Int, val assists: Int, val games: Int, val minutes: Int)
+
 /**
  * Oyuncu verisi: takım dosyaları isteğe bağlı indirilir (takım sayfasında kadro, oyuncu sayfası).
  * Önbellek üç katmanlı: bellekte son açılan takımlar (anında), telefonda dosya (internet yoksa da açılır),
@@ -121,6 +124,7 @@ class PlayerHit(val id: String, val name: String, val teamId: String, val pos: S
 object Players {
     private const val STALE_MS = 60L * 60 * 1000
     private const val INDEX_STALE_MS = 12L * 60 * 60 * 1000
+    private const val LEADERS_STALE_MS = 3L * 60 * 60 * 1000
     private val memory = LruCache<String, Squad>(16)
     private class IndexCache(val season: String, val at: Long, val list: List<PlayerHit>) {
         fun fresh(s: String) = season == s && System.currentTimeMillis() - at < INDEX_STALE_MS
@@ -219,6 +223,52 @@ object Players {
                 indexCache = IndexCache(season, at, list)
             }
             list.ifEmpty { indexCache?.takeIf { it.season == season }?.list.orEmpty() }
+        }
+    }
+
+    private class LeaderCache(val season: String, val at: Long, val list: List<Leader>)
+    @Volatile private var leaderCache: LeaderCache? = null
+
+    /** Hazır metinden (ekran görüntüsü testleri için) */
+    fun primeLeaders(season: String, text: String) {
+        leaderCache = LeaderCache(season, System.currentTimeMillis(), parseLeaders(text))
+    }
+
+    private fun parseLeaders(t: String): List<Leader> = com.mactahmin.app.core.Csv.parse(t).mapNotNull { r ->
+        val id = r["Player"].orEmpty()
+        val name = r["Name"].orEmpty()
+        if (id.isBlank() || name.isBlank()) null
+        else Leader(
+            r["Comp"].orEmpty(), id, name, r["Team"].orEmpty(),
+            r["Goals"]?.toIntOrNull() ?: 0, r["Assists"]?.toIntOrNull() ?: 0,
+            r["Games"]?.toIntOrNull() ?: 0, r["Minutes"]?.toIntOrNull() ?: 0,
+        )
+    }
+
+    /** Gol ve asist krallığı (bütün yarışmalar); veri güncellemesiyle birlikte 3 saatte bir tazelenir */
+    suspend fun leaders(ctx: Context, season: String): List<Leader> = withContext(Dispatchers.IO) {
+        leaderCache?.takeIf { it.season == season && System.currentTimeMillis() - it.at < LEADERS_STALE_MS }?.let { return@withContext it.list }
+        lock("leaders/$season").withLock {
+            leaderCache?.takeIf { it.season == season && System.currentTimeMillis() - it.at < LEADERS_STALE_MS }?.let { return@withLock it.list }
+            val file = File(dir(ctx), "$season/leaders.csv")
+            val fresh = file.isFile && System.currentTimeMillis() - file.lastModified() < LEADERS_STALE_MS
+            var text: String? = if (fresh) runCatching { file.readText() }.getOrNull() else null
+            var downloaded = false
+            if (text == null) {
+                text = runCatching { download(DataRepository.BASE + "players/$season/leaders.csv") }.getOrNull()
+                if (text != null) runCatching { file.parentFile?.mkdirs(); file.writeText(text) }
+                downloaded = text != null
+            }
+            if (text == null) text = runCatching { file.takeIf { it.isFile }?.readText() }.getOrNull()
+            val list = text?.let { t ->
+                runCatching { parseLeaders(t) }.getOrNull()
+            }.orEmpty()
+            // ağ yoksa eldeki dosyayla bir saat idare edilir
+            if (list.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                leaderCache = LeaderCache(season, when { downloaded -> now; fresh -> file.lastModified(); else -> now - LEADERS_STALE_MS + STALE_MS }, list)
+            }
+            list
         }
     }
 

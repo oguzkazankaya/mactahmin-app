@@ -76,7 +76,10 @@ fun StandingsPage(
     onTeam: ((String) -> Unit)? = null,
     /** üstteki yarışma seçicisinden başka lig / kupa seçildi */
     onComp: ((Competition) -> Unit)? = null,
+    /** gol krallığında oyuncuya dokunuldu (kimlik, takım kimliği, ad) */
+    onPlayer: ((String, String, String) -> Unit)? = null,
 ) {
+    val leaders = rememberLeaders(engine, comp)
     // verisi olan yarışmalar (seçici için). Veri başına bir kez hesaplanır: yarışma değişince sayfa yeniden
     // kurulduğunda çip satırı kaybolup sayfa zıplamasın
     val comps by produceState(compsCache[engine].orEmpty(), engine) {
@@ -150,6 +153,10 @@ fun StandingsPage(
                     if (tab == 1) CupTree(engine, comp) else LeagueTable(engine, comp, emptySet(), live, onTeam)
                 }
             }
+        }
+        if (!leaders.isNullOrEmpty()) {
+            item { Spacer(Modifier.height(12.dp)) }
+            item(key = "leaders") { LeadersCard(engine, leaders, onPlayer, onTeam) }
         }
     }
 }

@@ -74,7 +74,17 @@ class ScreenshotTest {
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
+        java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/leaders.csv").takeIf { it.isFile }
+            ?.let { com.mactahmin.app.data.Players.primeLeaders(e.currentSeason, it.readText()) }
         shot("puan") { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) }
+        shot("krallik") {
+            val l = com.mactahmin.app.ui.rememberLeaders(e, Competition.T1)
+            if (!l.isNullOrEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.LeadersCard(e, l, null, {}) }
+        }
+        shot("krallik_koyu", dark = true) {
+            val l = com.mactahmin.app.ui.rememberLeaders(e, Competition.E0)
+            if (!l.isNullOrEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.LeadersCard(e, l, null, {}) }
+        }
         if ("Man City" in e.knownTeams) shot("takim_ing") { TeamPage(e, "Man City", "2324", emptyMap(), followed = false, onMatch = {}) }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
         shot("favoriler") {
