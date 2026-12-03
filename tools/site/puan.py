@@ -3,7 +3,7 @@
 
 BODY = """
 <div class="page-head slim"><div class="wrap"><h1 id="ttl">Puan Durumu</h1><p id="sub">Ligi seç.</p></div></div>
-<div class="wrap" style="padding-top:16px;padding-bottom:56px;max-width:820px">
+<div class="wrap" style="padding-top:16px;padding-bottom:56px;max-width:1140px">
   <div id="comps" class="datebar"></div>
   <div id="tabs" class="tabs" style="display:none"></div>
   <div id="body"><p class="note">Yükleniyor…</p></div>
@@ -31,9 +31,23 @@ BODY = """
 .tie .legs { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .leg-note { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
 .flag { font-family: "Noto Color Emoji", sans-serif; font-weight: 400; }
-#comps button b { font-size: 12px; white-space: nowrap; }
-#comps img.cl { width: 16px; height: 16px; margin: 0 auto; }
-#comps button { display: flex; flex-direction: column; align-items: center; }
+#comps { gap: 8px; }
+#comps button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 104px; padding: 10px 14px; border-radius: 14px; }
+#comps button b { font-size: 14px; white-space: nowrap; }
+#comps .flag { font-size: 26px; line-height: 1.1; }
+#comps img.cl { width: 30px; height: 30px; margin: 0 auto; }
+.st th { white-space: nowrap; }
+.tree { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 14px; overflow-x: auto; padding-bottom: 8px; }
+.tree .col { display: flex; flex-direction: column; min-width: 170px; }
+.tree h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-align: center; }
+.tree .ms { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
+.tree .mt { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tree .col:not(:last-child) .mt::after { content: ""; position: absolute; right: -15px; top: 50%; width: 14px; border-top: 2px solid var(--line); }
+.tree .sl { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 6px 9px; font-size: 13px; }
+.tree .sl + .sl { border-top: 1px solid var(--line); }
+.tree .sl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree .sl small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.tree .tbd span { color: var(--muted); font-style: italic; }
 #ttl img.cl { width: 30px; height: 30px; margin-right: 8px; vertical-align: -5px; }
 #ttl img.cl-l { display: none !important; } #ttl img.cl-d { display: inline !important; }
 </style>
@@ -106,6 +120,27 @@ SCRIPT = r"""
     }).join('') + '</div>';
   }
 
+  // Olası turnuva ağacı (lig aşaması şu an bitse). UEFA'nın sabit düzeni: play-off 9–24 arası (ör. 16–17, 9–24),
+  // Son 16'da 1–8 ile play-off galipleri; 1 ve 2 ancak finalde karşılaşabilir. Eşleşmelerin bir kısmı kurayla belirlenir.
+  var HALF = [1, 8, 4, 5, 2, 7, 3, 6];
+  function tree(c) {
+    var rows = c.table || [], at = {};
+    rows.forEach(function (r) { at[r.rank] = r.team; });
+    if (!at[24]) return '<p class="note">Turnuva ağacı lig aşaması tablosu oluşunca gösterilir.</p>';
+    function slot(txt, sub, cls) { return '<div class="sl' + (cls ? ' ' + cls : '') + '"><span>' + txt + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+    function team(rk) { return slot(esc(at[rk]), rk + '.'); }
+    function box(a, b) { return '<div class="mt">' + a + b + '</div>'; }
+    var po = HALF.map(function (s) { var x = 17 - s, y = 16 + s; return box(team(x), team(y)); });
+    var r16 = HALF.map(function (s) { return box(team(s), slot('Play-off galibi', (17 - s) + '. / ' + (16 + s) + '.', 'tbd')); });
+    var qf = [0, 2, 4, 6].map(function (i) { return box(slot('Galip', HALF[i] + '. tarafı', 'tbd'), slot('Galip', HALF[i + 1] + '. tarafı', 'tbd')); });
+    var sf = [0, 4].map(function (i) { return box(slot('Galip', HALF[i] + '/' + HALF[i + 1] + ' tarafı', 'tbd'), slot('Galip', HALF[i + 2] + '/' + HALF[i + 3] + ' tarafı', 'tbd')); });
+    var fin = [box(slot('Galip', '1. yarı', 'tbd'), slot('Galip', '2. yarı', 'tbd'))];
+    function col(title, list) { return '<div class="col"><h4>' + title + '</h4><div class="ms">' + list.join('') + '</div></div>'; }
+    return '<p class="leg-note">Lig aşaması şu an bitse oluşacak ağaç (UEFA eşleşme düzeni). Aynı seri içindeki eşleşmeler (ör. 9./10. – 23./24.) kurayla belirlenir; ' +
+      'eleme turları başlayınca gerçek eşleşmeler gösterilir. Yana kaydırabilirsin.</p>' +
+      '<div class="tree">' + col('Play-off', po) + col('Son 16', r16) + col('Çeyrek Final', qf) + col('Yarı Final', sf) + col('Final', fin) + '</div>';
+  }
+
   function render() {
     var box = document.getElementById('comps'); box.innerHTML = '';
     ORDER.forEach(function (k) {
@@ -128,15 +163,16 @@ SCRIPT = r"""
       return;
     }
     // kupa: eleme turları başladıysa turnuva ağacı önce gösterilir, lig aşaması ikinci sekmede
-    var hasKo = (c.ties || []).length > 0, hasTable = (c.table || []).length > 0;
-    var t = tab && ((tab === 'ko' && hasKo) || (tab === 'lp' && hasTable)) ? tab : (hasKo ? 'ko' : 'lp');
-    document.getElementById('sub').textContent = t === 'ko' ? 'Eleme turları' : 'Lig aşaması';
-    if (hasKo && hasTable) {
+    // gerçek eleme eşleşmeleri varsa onlar, yoksa lig aşamasına göre olası ağaç gösterilir
+    var hasKo = (c.ties || []).length > 0, hasTable = (c.table || []).length > 0, canTree = hasKo || (c.table || []).length >= 24;
+    var t = tab && ((tab === 'ko' && canTree) || (tab === 'lp' && hasTable)) ? tab : (hasKo ? 'ko' : 'lp');
+    document.getElementById('sub').textContent = t === 'ko' ? 'Turnuva ağacı' : 'Lig aşaması';
+    if (canTree && hasTable) {
       tabs.style.display = '';
-      tabs.innerHTML = '<button data-t="ko"' + (t === 'ko' ? ' class="on"' : '') + '>Eleme turları</button><button data-t="lp"' + (t === 'lp' ? ' class="on"' : '') + '>Lig aşaması</button>';
+      tabs.innerHTML = '<button data-t="lp"' + (t === 'lp' ? ' class="on"' : '') + '>Lig aşaması</button><button data-t="ko"' + (t === 'ko' ? ' class="on"' : '') + '>Turnuva ağacı</button>';
       tabs.querySelectorAll('button').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); render(); }; });
     } else tabs.style.display = 'none';
-    body.innerHTML = t === 'ko' ? bracket(c) : cupTable(c);
+    body.innerHTML = t === 'ko' ? (hasKo ? bracket(c) : tree(c)) : cupTable(c);
   }
   function pick() {
     var w = (location.hash || '').slice(1).toUpperCase();
