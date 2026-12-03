@@ -6,7 +6,7 @@ def _v(name):
     except FileNotFoundError: return "0"
 OUT = os.path.join(REPO, "docs")
 APK = "https://github.com/oguzkazankaya/mactahmin-app/releases/latest/download/SantraLive.apk"
-NAV = [("index.html", "Ana sayfa"), ("bulten.html", "Bülten"), ("nasil-calisir.html", "Nasıl çalışır"), ("iletisim.html", "İletişim")]
+NAV = [("index.html", "Ana sayfa"), ("bulten.html", "Bülten"), ("puan.html", "Puan durumu"), ("nasil-calisir.html", "Nasıl çalışır"), ("iletisim.html", "İletişim")]
 SB = '<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets/sb.js?v=' + _v("sb.js") + '"></script>'
 DL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>'
 
@@ -26,7 +26,7 @@ def clean_urls(html):
     return html.replace("<head>\n", "<head>\n" + STRIP, 1)
 
 def page(fname, title, desc, body, scripts="", head=""):
-    links = "".join(f'<a href="{h}"{" class=on" if h == fname else ""}>{t}</a>' for h, t in NAV)
+    links = "".join(f'<a href="{h}"{' class="on" aria-current="page"' if h == fname else ""}>{t}</a>' for h, t in NAV)
     html = f'''<!doctype html>
 <html lang="tr">
 <head>
@@ -114,7 +114,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {{
     </div>
     <nav>
       <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
-      <a href="bulten.html">Bülten</a><a href="hesap.html">Hesap</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+      <a href="bulten.html">Bülten</a><a href="puan.html">Puan durumu</a><a href="hesap.html">Hesap</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
     </nav>
   </div>
 </footer>
@@ -832,6 +832,9 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   var TZ = 'Europe/Istanbul';
   var ODDS = false; // oranlar şimdilik gizli (tekrar göstermek için true)
   var closed = {}, open = {};
+  // maç bağlantısı (#YYYY-MM-DD/<anahtar>): açılacak maç, kısa vurgu ve "Bağlantı kopyalandı" notu
+  var pendingK = null, scrollK = null, flashK = null, flashUntil = 0, copiedK = null;
+  var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   try { closed = JSON.parse(localStorage.getItem('bulten-kapali') || '{}'); } catch (e) {}
   function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
   var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, updated = null;
@@ -849,10 +852,12 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     index.days.forEach(function (d) {
       var dt = new Date(d.date + 'T12:00:00Z');
       var b = document.createElement('button');
+      b.type = 'button';
       b.className = d.date === sel ? 'on' : '';
+      if (d.date === sel) b.setAttribute('aria-current', 'date');
       var wd = d.date === today ? 'Bugün' : dt.toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'UTC' });
       b.innerHTML = esc(wd) + '<b>' + esc(dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })) + '</b>';
-      b.onclick = function () { sel = d.date; location.hash = sel; dates(); loadDay(); };
+      b.onclick = function () { sel = d.date; pendingK = null; location.hash = sel; dates(); loadDay(); };
       box.appendChild(b);
       if (d.date === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
     });
@@ -978,15 +983,28 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     // skor iki parça: masaüstünde "1 - 2", mobilde takımların hizasında alt alta
     var score = hs != null ? '<i>' + esc(hs) + '</i><em> - </em><i>' + esc(as) + '</i>' : '<em>v</em>';
     function team(name, logo, home, win) {
-      var img = logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy">' : '';
+      // logo yüklenemezse gizlenir ama yeri kalır (adlar hizalı kalsın)
+      var img = logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy" onerror="this.style.visibility=\\'hidden\\'">' : '';
       var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
       return home ? nm + img : img + nm;
     }
-    var html = '<div class="fx' + (isLive ? ' live' : '') + '" data-k="' + esc(m.key) + '" style="cursor:pointer"><span class="t">' + esc(t) + '</span>' +
+    // başlamamış maçta en olası 1-X-2 sonucu (ör. "1 · %52") satırın sağında
+    var pk = !isLive && !done && !(L && L.state === 'off') && hs == null ? pick(m) : '';
+    var fl = flashK === m.key && Date.now() < flashUntil ? ' flash' : '';
+    var attrs = fallback ? '' : ' role="button" tabindex="0" aria-expanded="' + (open[m.key] ? 'true' : 'false') + '"' +
+      (fl ? ' style="cursor:pointer;animation-delay:-' + (2200 - (flashUntil - Date.now())) + 'ms"' : ' style="cursor:pointer"');
+    var html = '<div class="fx' + (isLive ? ' live' : '') + fl + '" data-k="' + esc(m.key) + '"' + attrs + '><span class="t">' + esc(t) + '</span>' +
       '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as) + '</span><span class="s' + (hs != null ? ' sc' : '') + '">' + score + '</span>' +
-      '<span class="a">' + team(m.away, (L && L.al) || m.awayLogo || TLOGO[m.awayRaw], false, hs != null && as > hs) + '</span></div>';
+      '<span class="a">' + team(m.away, (L && L.al) || m.awayLogo || TLOGO[m.awayRaw], false, hs != null && as > hs) + '</span>' + pk + '</div>';
     if (open[m.key]) html += detail(m, hs, as);
     return html;
+  }
+
+  function pick(m) {
+    var p = m.pred;
+    if (!m.predictable || m.limited || !p || p.h == null || p.d == null || p.a == null) return '';
+    var o = p.h >= p.d && p.h >= p.a ? ['1', p.h, 'ev sahibi kazanır'] : p.a > p.d ? ['2', p.a, 'deplasman kazanır'] : ['X', p.d, 'beraberlik'];
+    return '<span class="pk" title="En olası sonuç: ' + o[2] + ' (' + pct(o[1]) + ')">' + o[0] + ' · ' + pct(o[1]) + '</span>';
   }
 
   var STATS = [['possessionPct', 'Topa sahip olma', '%'], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
@@ -1027,6 +1045,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
 
   function detail(m, hs, as) {
     var p = m.pred, out = '<div style="padding:4px 14px 14px;border-top:1px dashed var(--line)">';
+    out += '<div class="dshare">' + (copiedK === m.key ? '<span class="note" role="status">Bağlantı kopyalandı</span>' : '') +
+      '<button type="button" class="share-btn" data-share="' + esc(m.key) + '">Paylaş</button></div>';
     out += liveBlock(m);
     if (m.cupNote) out += '<p class="note" style="margin:6px 0">' + esc(m.cupNote) + '</p>';
     var rk = function (r, e) { return (r ? r + '. · ' : '') + m.eloLabel.replace('reytingi', 'reyting') + ' ' + e; };
@@ -1058,12 +1078,51 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     return out + '<p class="note" style="margin-top:8px">Canlı tahminler, gol bildirimleri, istatistikler, kadrolar ve maç forumu uygulamada. <a href="/indir">Ücretsiz indir →</a></p></div>';
   }
 
+  // adres: #YYYY-MM-DD ya da #YYYY-MM-DD/<maç anahtarı>
+  function parseHash() {
+    var h = (location.hash || '').slice(1), i = h.indexOf('/'), k = null;
+    if (i >= 0) { try { k = decodeURIComponent(h.slice(i + 1)); } catch (e) {} }
+    return { d: i >= 0 ? h.slice(0, i) : h, k: k || null };
+  }
+  function hashKey() { var w = parseHash(); return w.d === sel ? w.k : null; }
+  function share(k) {
+    var m = carry.concat(day.matches).filter(function (x) { return x.key === k; })[0];
+    var url = location.origin + location.pathname + '#' + sel + '/' + encodeURIComponent(k);
+    var title = m ? m.home + ' - ' + m.away + ' · Santra Live' : 'Santra Live';
+    function copied() { copiedK = k; render(); setTimeout(function () { if (copiedK === k) { copiedK = null; render(); } }, 2500); }
+    function copy() {
+      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(url).then(copied, legacy);
+      legacy();
+    }
+    function legacy() {
+      var ta = document.createElement('textarea'); ta.value = url; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      if (ok) copied(); else window.prompt('Bağlantıyı kopyala:', url);
+    }
+    if (navigator.share) navigator.share({ title: title, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });
+    else copy();
+  }
+
   function render() {
     var groups = [], by = {};
     var carried = carry.filter(function (m) { var L = live[m.espnId]; return L && L.state === 'in'; });
     carried.concat(day.matches).forEach(function (m) { if (!by[m.comp]) { by[m.comp] = []; groups.push(m.comp); } by[m.comp].push(m); });
     var ORDER = __COMP_ORDER__;
     groups.sort(function (x, y) { return ORDER.indexOf(x) - ORDER.indexOf(y); });
+    // adresteki maç: açılır, ligi kapalıysa açılır, görünür yere kaydırılır ve kısa süre vurgulanır
+    if (pendingK && !fallback) {
+      var pm = carried.concat(day.matches).filter(function (m) { return m.key === pendingK; })[0];
+      if (pm) {
+        open[pm.key] = true; closed[pm.comp] = false; scrollK = flashK = pm.key; flashUntil = Date.now() + 2200; pendingK = null;
+        setTimeout(function () { document.querySelectorAll('#list .fx.flash').forEach(function (r) { r.classList.remove('flash'); }); }, 2250);
+      }
+    }
+    // liste yeniden çizilince klavye odağı aynı maçta / lig başlığında kalsın
+    var ae = document.activeElement, fk = null, fc = null, fs = null;
+    if (ae && ae.closest && ae.closest('#list')) { fk = ae.getAttribute('data-k'); fc = ae.getAttribute('data-c'); fs = ae.getAttribute('data-share'); }
+    var anyPk = false;
     var html = '', liveN = 0;
     groups.forEach(function (c) {
       var ms = by[c];
@@ -1076,17 +1135,40 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var stage = best && (ms[0].domestic || single) ? ' <small style="font-size:11px">(' + esc(best) + ')</small>' : '';
       // kupalarda kupa logosu, liglerde bayrak; ülkesi olanlarda (ligler, yerel kupalar) "Ülke - Ad"
       var land = (CUPLOGO[c] ? cupLogo(c) + ' ' : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' : '') + (LAND[c] ? LAND[c][1] + ' - ' : '');
-      html += '<div class="league-card"><h3 data-c="' + c + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(TITLES[c] || ms[0].compTitle) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
+      var rowsHtml = closed[c] ? '' : ms.map(row).join('');
+      if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
+      html += '<div class="league-card"><h3 data-c="' + c + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(TITLES[c] || ms[0].compTitle) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
         (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
-        (closed[c] ? '' : ms.map(row).join('')) + '</div>';
+        rowsHtml + '</div>';
     });
     var list = document.getElementById('list');
     list.innerHTML = html || '<p class="note">Bu tarihte listelenmiş maç yok.</p>';
+    // tahmin rozeti olan günde masaüstü satırlarına dar bir 5. sütun eklenir (bütün satırlar hizalı kalır)
+    list.classList.toggle('pk', anyPk);
+    // Enter / Boşluk tıklama gibi çalışır (iç bağlantıda değil)
+    function keys(el) { el.onkeydown = function (ev) { if (ev.target !== el || (ev.key !== 'Enter' && ev.key !== ' ')) return; ev.preventDefault(); el.click(); }; }
     list.querySelectorAll('h3[data-c]').forEach(function (h) {
       h.onclick = function (ev) { if (ev.target.closest("a")) return; var c = h.getAttribute('data-c'); closed[c] = !closed[c]; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} render(); };
+      keys(h);
+      if (fc && h.getAttribute('data-c') === fc) h.focus({ preventScroll: true });
     });
     list.querySelectorAll('.fx[data-k]').forEach(function (r) {
-      r.onclick = function () { if (fallback) return; var k = r.getAttribute('data-k'); open[k] = !open[k]; render(); };
+      r.onclick = function () {
+        if (fallback) return;
+        var k = r.getAttribute('data-k'); open[k] = !open[k];
+        // açılan maç adreste: bağlantısı paylaşılabilir; kapanınca adres yalnızca güne döner
+        if (open[k]) history.replaceState(null, '', '#' + sel + '/' + encodeURIComponent(k));
+        else if (hashKey() === k) history.replaceState(null, '', '#' + sel);
+        render();
+      };
+      if (!fallback) keys(r);
+      var k = r.getAttribute('data-k');
+      if (fk && k === fk) r.focus({ preventScroll: true });
+      if (scrollK && k === scrollK) { scrollK = null; r.scrollIntoView({ block: 'center', behavior: REDUCE ? 'instant' : 'smooth' }); }
+    });
+    list.querySelectorAll('[data-share]').forEach(function (b) {
+      b.onclick = function () { share(b.getAttribute('data-share')); };
+      if (fs && b.getAttribute('data-share') === fs) b.focus({ preventScroll: true });
     });
     var upd = updated ? new Date(updated.replace(' ', 'T')).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : null;
     var age = index && index.generated ? (Date.now() - new Date(index.generated)) / 36e5 : 0;
@@ -1118,6 +1200,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     day = d; render();
     var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
     if (near) { try { await refreshLive(gen); } catch (e) {} if (gen !== G) return; ln = render(); }
+    pendingK = null;
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
     clearTimeout(timer);
     if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
@@ -1216,13 +1299,16 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       index = { days: ds };
     }
     updated = index.updated;
-    var want = (location.hash || '').slice(1), ds = index.days.map(function (d) { return d.date; });
-    sel = ds.indexOf(want) >= 0 ? want : ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]);
+    var want = parseHash(), ds = index.days.map(function (d) { return d.date; });
+    sel = ds.indexOf(want.d) >= 0 ? want.d : ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]);
+    if (want.d === sel) pendingK = want.k;
     dates(); loadDay();
-    // tarayıcının geri / ileri tuşu: adresteki güne geçilir
+    // tarayıcının geri / ileri tuşu ya da yapıştırılan maç bağlantısı: adresteki güne geçilir, maç varsa açılır
     window.addEventListener('hashchange', function () {
-      var w = (location.hash || '').slice(1);
-      if (w && w !== sel && index.days.some(function (d) { return d.date === w; })) { sel = w; dates(); loadDay(); }
+      var w = parseHash();
+      if (!w.d || !index.days.some(function (d) { return d.date === w.d; })) return;
+      if (w.d !== sel) { sel = w.d; pendingK = w.k; dates(); loadDay(); }
+      else if (w.k && day) { pendingK = w.k; render(); }
     });
   })();
 })();
