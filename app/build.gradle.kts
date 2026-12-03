@@ -59,6 +59,10 @@ android {
                 t.systemProperty("santra.data", System.getenv("SANTRA_DATA") ?: "${rootDir}/../mactahmin-data/data")
                 t.systemProperty("santra.out", "${layout.buildDirectory.get().asFile}/shots")
                 t.maxHeapSize = "3g"
+                // Robolectric'in test sırasında indirdiği Android çekirdeği de aynı aynadan (settings.gradle.kts)
+                t.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+                t.systemProperty("robolectric.dependency.repo.id", "google-central")
+                t.systemProperty("roborazzi.test.record", "true")
             }
         }
     }

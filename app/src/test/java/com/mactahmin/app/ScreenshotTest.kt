@@ -72,6 +72,11 @@ class ScreenshotTest {
         shot("detay") { DetailScreen(e, a) }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
         shot("puan") { StandingsPage(e, Competition.T1, emptyMap()) }
-        shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), {}) }
+        shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
+        shot("favoriler") {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(e.calendar[day].orEmpty().take(3).map { it.key }.toSet(), null),
+            ) { com.mactahmin.app.ui.FavoritesPage(e, emptyMap(), emptyMap(), emptyMap(), followed = setOf(m.home, m.away)) {} }
+        }
     }
 }
