@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -474,6 +475,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!fromCache || res.changed || res.data.updated != (state as? UiState.Ready)?.engine?.data?.updated) {
                     val t1 = android.os.SystemClock.elapsedRealtime()
                     val engine = buildEngine(res.data)
+                    // liste kayıtlı veriyle açıldıysa yeni veri açılış animasyonu bittikten sonra uygulanır:
+                    // listenin baştan kurulması animasyonun kaybolduğu ana denk gelip takılmasın
+                    if ((fromCache || silent) && introRunning) {
+                        androidx.compose.runtime.snapshotFlow { introRunning }.first { !it }
+                        kotlinx.coroutines.delay(300)
+                    }
                     state = UiState.Ready(engine)
                     if (first && !fromCache) noteStartup("indirme", t1 - t0, android.os.SystemClock.elapsedRealtime() - t1)
                     if (logos.isEmpty() || force) loadLogos(engine)
@@ -495,6 +502,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (force && !silent) checkUpdate(manual = false)
+    }
+
+    /** Açılış animasyonu sürüyor mu (bitene kadar ağır ekran değişiklikleri ertelenir) */
+    var introRunning by mutableStateOf(true)
+        private set
+
+    fun introFinished() {
+        introRunning = false
     }
 
     /** Son açılışın süreleri: Sürüm geçmişi sayfasının altında gösterilir */

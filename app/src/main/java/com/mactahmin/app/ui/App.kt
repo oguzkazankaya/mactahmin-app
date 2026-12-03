@@ -448,6 +448,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         ready = vm.state !is UiState.Loading,
         settled = vm.state is UiState.Error || (vm.liveSettled && vm.logosSettled),
     ) { intro = false }
+    // animasyon bitti (ya da ekran yeniden kurulurken zaten bitmişti): ertelenen ağır ekran değişiklikleri uygulanabilir
+    LaunchedEffect(intro) { if (!intro) vm.introFinished() }
     }
     }
 }
