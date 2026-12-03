@@ -843,14 +843,14 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
     }
     val p = a.prediction
     SoftCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            // bölüm kartlarıyla aynı başlık
             Text(
                 if (mode == RecMode.UPCOMING) "Maç tahmini" else "Maç öncesi tahmin",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             LabeledProbBar(p.home, p.draw, p.away)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
