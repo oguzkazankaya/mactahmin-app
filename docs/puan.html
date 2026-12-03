@@ -186,7 +186,9 @@ SANTRA_NAV();
   }
   async function load(tries) {
     try {
-      var r = await fetch(URL_T + '?t=' + Math.floor(Date.now() / 60000)); if (!r.ok) throw new Error(r.status);
+      var r = await fetch(URL_T + '?t=' + Math.floor(Date.now() / 60000));
+      if (r.status === 404) { document.getElementById('body').innerHTML = '<p class="note">Puan durumu hazırlanıyor; bir sonraki veri güncellemesinde burada olacak.</p>'; return; }
+      if (!r.ok) throw new Error(r.status);
       data = await r.json();
     } catch (e) {
       if (tries < 2) { setTimeout(function () { load(tries + 1); }, 1500 * (tries + 1)); return; }
