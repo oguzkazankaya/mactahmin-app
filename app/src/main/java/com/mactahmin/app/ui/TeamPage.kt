@@ -208,10 +208,19 @@ fun TeamPage(
                             CupLogo(comp, 20.dp)
                             Spacer(Modifier.width(6.dp))
                         }
-                        Text(comp.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(
+                            comp.label.substringBefore(" ("),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
                         Text(
                             "${list.size} maç · $played oynandı",
                             style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                         Text(if (isClosed) "  ▾" else "  ▴", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     }

@@ -311,7 +311,10 @@ private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false) {
                         TieTeam(t.teamA, t.goalsA.takeIf { t.anyPlayed }, t.winner, t.winner == t.teamA)
                         Spacer(Modifier.height(4.dp))
                         TieTeam(t.teamB, t.goalsB.takeIf { t.anyPlayed }, t.winner, t.winner == t.teamB)
-                        val legs = t.legs.joinToString("\n") { m ->
+                        // tek maçlık eşleşmede (yerel kupalar) takım adları yukarıda: yalnızca tarih ve saat
+                        val legs = t.legs.singleOrNull()?.let { m ->
+                            if (m.homeGoals != null || m.timeTbd) m.date.format(TIE_DAY) else "${m.date.format(TIE_DAY)} · ${kickoffTime(m)}"
+                        } ?: t.legs.joinToString("\n") { m ->
                             val sc = if (m.homeGoals != null && m.awayGoals != null) "${m.homeGoals}-${m.awayGoals}" else "–"
                             "${m.date.format(TIE_DAY)}: ${Names.display(m.home)} $sc ${Names.display(m.away)}"
                         }

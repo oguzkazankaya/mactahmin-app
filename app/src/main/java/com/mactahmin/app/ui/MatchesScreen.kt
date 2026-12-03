@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -355,24 +356,39 @@ private fun LeagueSection(
                         CupLogo(comp, 20.dp)
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text(comp.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez)
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Puan durumu",
-                        modifier = Modifier.size(18.dp).alpha(0.7f),
-                    )
-                    Text(
-                        sharedStage?.let { " ($it)" }.orEmpty(),
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).alpha(0.8f),
-                    )
+                    // uzun adlar ("İspanya - Kral Kupası (Copa del Rey)") tek satırda kısalır; maç sayısı sağda sabit kalır
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            comp.label.substringBefore(" ("),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez)
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Puan durumu",
+                            modifier = Modifier.size(18.dp).alpha(0.7f),
+                        )
+                        sharedStage?.let {
+                            Text(
+                                " ($it)",
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 110.dp).alpha(0.8f),
+                            )
+                        }
+                    }
                     val liveCount = list.count { live[it.key]?.state == "in" }
                     Text(
                         if (liveCount > 0) "$liveCount canlı • ${list.size} maç" else "${list.size} maç",
                         style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(start = 6.dp),
                     )
                 }
                 if (onToggle != null) {
