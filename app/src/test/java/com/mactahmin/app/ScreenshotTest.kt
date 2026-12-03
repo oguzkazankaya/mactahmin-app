@@ -28,7 +28,7 @@ import java.time.LocalDate
 
 /**
  * Ekran görüntüsü denetimi: gerçek veriyle (mactahmin-data) başlıca ekranlar telefonsuz çizilir.
- *   SANTRA_DAY=2026-12-05 ./gradlew testDebugUnitTest -Pshots   → app/build/shots/*.png
+ *   SANTRA_DAY=2026-12-05 ./gradlew testDebugUnitTest -Pshots   → PNG dosyaları app/build/shots klasörüne
  * Yayın derlemesini etkilemez (yalnızca -Pshots ile çalışır).
  */
 @RunWith(RobolectricTestRunner::class)
