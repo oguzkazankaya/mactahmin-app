@@ -102,8 +102,13 @@ class Squad(val teamId: String, val season: String, val players: List<PlayerInfo
     }
 }
 
-/** Oyuncu fotoğrafları: küçük boyutlu (≈200 px) istenir; görsel önbelleği (disk + bellek) bir kez indirir. */
+/**
+ * Oyuncu fotoğrafları: küçük boyutlu (≈200 px) istenir; görsel önbelleği (disk + bellek) bir kez indirir ve
+ * telefonda bir yıl saklar. ESPN kadro verisi fotoğrafı olan oyuncuların çok azını işaretlediği için her oyuncu
+ * için fotoğraf bir kez denenir; bulunamayan oyuncu bir yıl boyunca yeniden sorulmaz ([com.mactahmin.app.ui.PhotoMisses]).
+ */
 object PlayerPhotos {
+    fun isPhoto(url: String) = "/headshots/" in url
     fun espn(id: String) = "https://a.espncdn.com/combiner/i?img=/i/headshots/soccer/players/full/$id.png&w=200&h=145"
     /** küçültme servisi yanıt vermezse asıl dosya */
     fun espnFull(url: String): String? =
@@ -273,10 +278,10 @@ object Players {
         return Squad(teamId, season, players)
     }
 
-    /** "ph": 1 -> ESPN fotoğrafı; adres verilmişse o (ör. serbest lisanslı başka bir kaynak) */
+    /** "ph" adres ise o (ör. serbest lisanslı başka bir kaynak); yoksa ESPN fotoğrafı denenir */
     private fun photoOf(id: String, ph: Any?): String? = when {
         ph is String && ph.startsWith("https://") -> ph
-        ph == 1 || ph == true || ph == "1" -> PlayerPhotos.espn(id)
+        id.isNotBlank() && id.all { it.isDigit() } -> PlayerPhotos.espn(id)
         else -> null
     }
 

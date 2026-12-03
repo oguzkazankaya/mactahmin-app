@@ -80,16 +80,19 @@ private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 private object LogoCache {
     private var installed = false
     private const val CHECK_SECONDS = 30L * 24 * 60 * 60
+    /** oyuncu fotoğrafları yılda bir kez yenilenir (yalnızca bunlar; logolar 30 günde bir) */
+    private const val PHOTO_SECONDS = 365L * 24 * 60 * 60
 
     fun install(context: android.content.Context) {
         if (installed) return
         installed = true
+        com.mactahmin.app.ui.PhotoMisses.load(context)
         val http = okhttp3.OkHttpClient.Builder()
             .addNetworkInterceptor { chain ->
                 val res = chain.proceed(chain.request())
                 if (res.isSuccessful || res.code == 304) {
                     res.newBuilder()
-                        .header("Cache-Control", "public, max-age=$CHECK_SECONDS")
+                        .header("Cache-Control", "public, max-age=${if (com.mactahmin.app.data.PlayerPhotos.isPhoto(chain.request().url.toString())) PHOTO_SECONDS else CHECK_SECONDS}")
                         .removeHeader("Pragma")
                         .removeHeader("Expires")
                         .build()

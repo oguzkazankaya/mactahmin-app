@@ -502,7 +502,7 @@ private fun SquadRow(p: PlayerInfo, onClick: () -> Unit) {
     ) {
         PlayerAvatar(
             p.photo,
-            if (p.photo != null) initialsOf(p.name) else p.no?.takeIf { it.isNotBlank() } ?: initialsOf(p.name),
+            p.no?.takeIf { it.isNotBlank() } ?: initialsOf(p.name),
             36.dp,
             background = MaterialTheme.colorScheme.secondaryContainer,
             content = MaterialTheme.colorScheme.onSecondaryContainer,

@@ -206,9 +206,8 @@ class LiveService {
                         formationPlace = p.optString("formationPlace").toIntOrNull() ?: 99,
                         shortName = short,
                         id = ath?.optString("id").orEmpty(),
-                        photo = ath?.optString("id")?.takeIf { id ->
-                            id.isNotBlank() && ath.optJSONObject("headshot")?.optString("href").orEmpty().isNotBlank()
-                        }?.let { PlayerPhotos.espn(it) },
+                        photo = ath?.optString("id")?.takeIf { id -> id.isNotBlank() && id.all { it.isDigit() } }
+                            ?.let { PlayerPhotos.espn(it) },
                         subMinute = ath?.optString("id")?.let { id -> if (p.optBoolean("starter")) subOut[id] else subIn[id] },
                     )
                 }

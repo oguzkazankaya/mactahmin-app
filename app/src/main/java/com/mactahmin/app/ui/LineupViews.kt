@@ -23,7 +23,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -286,16 +289,17 @@ private fun PitchPlayer(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(avatar + 8.dp).offset(y = (-4).dp)) {
-            val hasPhoto = p.photo != null
+            // fotoğraf gelene (ya da hiç yoksa) forma renginde numara; fotoğraf gelince numara rozete geçer
+            var hasPhoto by remember(p.photo) { mutableStateOf(false) }
             PlayerAvatar(
                 p.photo,
-                // fotoğraflıda numara rozette: fotoğraf yüklenemezse yuvarlakta baş harfler
-                if (hasPhoto) initialsOf(p.name) else p.jersey.ifBlank { "–" },
+                p.jersey.ifBlank { initialsOf(p.name) },
                 avatar,
                 Modifier.align(Alignment.Center),
-                background = if (hasPhoto) Color(0xFFF1F3F1) else kit.fill,
-                content = if (hasPhoto) Color(0xFF151515) else kit.text,
+                background = kit.fill,
+                content = kit.text,
                 ring = if (hasPhoto) kit.fill else Color.White.copy(alpha = 0.9f),
+                onShown = { hasPhoto = true },
             )
             if (hasPhoto && p.jersey.isNotBlank()) {
                 Badge(Modifier.align(Alignment.BottomStart), kit.fill) {
@@ -434,14 +438,15 @@ private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<Mat
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val hasPhoto = p.photo != null
+        var hasPhoto by remember(p.photo) { mutableStateOf(false) }
         PlayerAvatar(
             p.photo,
-            if (hasPhoto) initialsOf(p.name) else p.jersey.ifBlank { "–" },
+            p.jersey.ifBlank { initialsOf(p.name) },
             34.dp,
-            background = if (hasPhoto) MaterialTheme.colorScheme.surfaceContainerHigh else kit.fill,
-            content = if (hasPhoto) MaterialTheme.colorScheme.onSurface else kit.text,
+            background = kit.fill,
+            content = kit.text,
             ring = if (hasPhoto) kit.fill else if (luminance(kit.fill) > 0.85f) MaterialTheme.colorScheme.outlineVariant else null,
+            onShown = { hasPhoto = true },
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

@@ -27,8 +27,44 @@ import coil.compose.AsyncImage
 import com.mactahmin.app.data.PlayerPhotos
 import java.util.concurrent.ConcurrentHashMap
 
-/** Bu oturumda yüklenemeyen fotoğraflar: tekrar tekrar istenmez (liste kaydırılırken ağ trafiği olmasın). */
+/** Bu oturumda yüklenemeyen fotoğraflar (ör. internet yok): oturum boyunca tekrar istenmez. */
 private val failedPhotos: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+/**
+ * Sunucuda bulunmayan oyuncu fotoğrafları telefonda bir yıl hatırlanır: o oyuncu için yıl içinde yeniden istek
+ * yapılmaz. Yalnızca "bulunamadı" (4xx) yanıtı kaydedilir; bağlantı hatası kaydedilmez.
+ */
+object PhotoMisses {
+    private const val KEEP_DAYS = 365L
+    private val misses: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private var file: java.io.File? = null
+
+    fun load(context: android.content.Context) {
+        val f = context.filesDir.resolve("foto_yok.txt").also { file = it }
+        Thread {
+            runCatching {
+                if (!f.exists()) return@runCatching
+                val today = java.time.LocalDate.now().toEpochDay()
+                val lines = f.readLines()
+                val keep = lines.filter { l -> l.substringAfterLast(' ').toLongOrNull()?.let { today - it < KEEP_DAYS } == true }
+                keep.forEach { misses += it.substringBeforeLast(' ') }
+                if (keep.size != lines.size) synchronized(this) { f.writeText(keep.joinToString("") { "$it\n" }) }
+            }
+        }.start()
+    }
+
+    operator fun contains(url: String) = url in misses
+
+    fun add(url: String) {
+        if (!misses.add(url)) return
+        val f = file ?: return
+        Thread {
+            runCatching { synchronized(this) { f.appendText("$url ${java.time.LocalDate.now().toEpochDay()}\n") } }
+        }.start()
+    }
+}
+
+private fun blocked(url: String) = url in failedPhotos || url in PhotoMisses
 
 /** Ad -> baş harfler ("Bukayo Saka" -> "BS") */
 fun initialsOf(name: String): String =
@@ -42,8 +78,9 @@ fun initialsOf(name: String): String =
 
 /**
  * Oyuncu yuvarlağı: fotoğrafı varsa fotoğraf, yoksa (ya da yüklenemezse) [label] (forma numarası / baş harfler).
- * Fotoğraf yalnızca adresi bilinen oyuncu için istenir; görsel önbelleği diskte ve bellekte tutar, ekrandaki
- * boyutta çözülür (büyük bitmap tutulmaz). Önce küçültülmüş adres, o olmazsa asıl dosya denenir.
+ * Görsel önbelleği fotoğrafı diskte (bir yıl) ve bellekte tutar, ekrandaki boyutta çözülür (büyük bitmap
+ * tutulmaz). Önce küçültülmüş adres, o yanıt vermezse asıl dosya denenir; sunucuda olmayan fotoğraf bir yıl
+ * yeniden istenmez.
  */
 @Composable
 fun PlayerAvatar(
@@ -54,11 +91,16 @@ fun PlayerAvatar(
     background: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     content: Color = MaterialTheme.colorScheme.onSurface,
     ring: Color? = null,
+    /** fotoğraf ekrana geldiğinde (rozet / çerçeve fotoğrafa göre değişsin diye) */
+    onShown: () -> Unit = {},
 ) {
     var url by remember(photo) {
         mutableStateOf(
-            photo?.takeIf { it !in failedPhotos }
-                ?: photo?.let { PlayerPhotos.espnFull(it) }?.takeIf { it !in failedPhotos },
+            when {
+                photo == null || photo in PhotoMisses -> null // sunucuda yok: asıl dosya da denenmez
+                !blocked(photo) -> photo
+                else -> PlayerPhotos.espnFull(photo)?.takeIf { !blocked(it) }
+            },
         )
     }
     var loaded by remember(photo) { mutableStateOf(false) }
@@ -88,10 +130,16 @@ fun PlayerAvatar(
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopCenter,
                 modifier = Modifier.fillMaxSize(),
-                onSuccess = { loaded = true },
-                onError = {
-                    failedPhotos.add(u)
-                    url = PlayerPhotos.espnFull(u)?.takeIf { it != u && it !in failedPhotos }
+                onSuccess = { loaded = true; onShown() },
+                onError = { st ->
+                    val code = (st.result.throwable as? coil.network.HttpException)?.response?.code
+                    if (code != null && code in 400..499) {
+                        PhotoMisses.add(u)
+                        url = null // fotoğraf yok: küçültülmüş adres de asıl dosya da aynı yanıtı verir
+                    } else {
+                        failedPhotos.add(u)
+                        url = PlayerPhotos.espnFull(u)?.takeIf { it != u && !blocked(it) }
+                    }
                 },
             )
         }
