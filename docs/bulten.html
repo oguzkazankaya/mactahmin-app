@@ -312,14 +312,41 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var STATS = [['possessionPct', 'Topa sahip olma', '%'], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
     ['foulsCommitted', 'Faul'], ['offsides', 'Ofsayt'], ['yellowCards', 'Sarı kart'], ['redCards', 'Kırmızı kart'], ['saves', 'Kurtarış']];
   var EV_ICON = { gol: '⚽', pen: '⚽ (P)', kk: '⚽ (K.K.)', sari: '🟨', kirmizi: '🟥' };
+  // asistler: skor verisinde yok, ESPN maç özetinden alınır (uygulamadaki gibi). Yalnızca açılan maç için istenir;
+  // biten maçta bir kez, canlı maçta en fazla dakikada bir. Golcü + dakika ile eşleşir.
+  var AST = {}, astAt = {}, astOk = {};
+  function astKey(min, p) { return String(min || '').replace(/[^0-9]/g, '') + '|' + String(p || '').trim(); }
+  function loadAssists(m, L) {
+    var id = m.espnId, now = Date.now();
+    if (!SLUG[m.comp] || (astOk[id] && L.state === 'post') || now - (astAt[id] || 0) < 60000) return;
+    astAt[id] = now;
+    fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[m.comp] + '/summary?event=' + id, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j) return;
+        var o = {};
+        (j.keyEvents || []).forEach(function (e) {
+          if (!e.scoringPlay || String(e.text || '').indexOf('Assisted by') < 0) return;
+          var ps = e.participants || [], sc = ((ps[0] || {}).athlete || {}).displayName, as = ((ps[1] || {}).athlete || {}).displayName;
+          if (sc && as && as !== sc) o[astKey((e.clock || {}).displayValue, sc)] = as;
+        });
+        var changed = JSON.stringify(o) !== JSON.stringify(AST[id] || {});
+        AST[id] = o; astOk[id] = true;
+        if (changed) render();
+      }).catch(function () {});
+  }
   function liveBlock(m) {
     var L = m.espnId && live[m.espnId];
     if (!L || L.state === 'pre' || L.state === 'off') return '';
     var out = '';
+    if (L.evs && L.evs.some(function (e) { return e.k === 'gol'; })) loadAssists(m, L);
     if (L.evs && L.evs.length) {
       out += '<div class="note" style="margin:10px 0 4px">Maç olayları</div>' + L.evs.map(function (e) {
         // oyuncu adı yoksa (ör. teknik ekibe kart) takım adı yazılır
         var txt = '<b>' + esc(e.m || '') + '</b> ' + (EV_ICON[e.k] || '') + ' ' + esc(e.p || (e.h ? m.home : m.away));
+        // golden sonra asist yapan oyuncu parantez içinde (asist yoksa hiçbir şey yazılmaz)
+        var ast = e.k === 'gol' && e.p && AST[m.espnId] ? AST[m.espnId][astKey(e.m, e.p)] : null;
+        if (ast) txt += ' (' + esc(ast) + ')';
         return '<div style="display:flex;justify-content:' + (e.h ? 'flex-start' : 'flex-end') + ';padding:3px 0;font-size:14px">' + txt + '</div>';
       }).join('');
     }
