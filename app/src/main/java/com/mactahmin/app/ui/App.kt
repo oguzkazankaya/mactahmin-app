@@ -117,6 +117,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     var menu by remember { mutableStateOf(false) }
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
     val matchesList = rememberLazyListState()
+    val pageStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    // yığından çıkan sayfanın saklanan durumu silinir (aynı sayfa yeniden açılınca baştan başlasın)
+    val liveKeys = stack.mapIndexed { i, p -> pageStateKey(p, i + 1) }.toSet() + pageStateKey(null, 0)
+    val savedKeys = remember { mutableSetOf<String>() }
+    LaunchedEffect(liveKeys) {
+        savedKeys.filter { it !in liveKeys }.forEach { pageStates.removeState(it); savedKeys.remove(it) }
+        savedKeys += liveKeys
+    }
     val snackbar = remember { SnackbarHostState() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // uygulama öne gelince bekleyen güncelleme kurulumu açılır
@@ -660,6 +668,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 }
                             },
                     ) {
+                    // sayfanın durumu (sekme, kaydırma konumu) sayfa yığında durduğu sürece saklanır: üstüne açılan
+                    // sayfadan (ör. oyuncu profili) geri dönünce kalınan sekmeye ve yere dönülür
+                    pageStates.SaveableStateProvider(pageStateKey(page, nav.depth)) {
                     when (page) {
                         is Page.Detail -> androidx.compose.runtime.CompositionLocalProvider(
                             LocalOpenMatch provides { m -> if (m.key != page.analysis.key) openMatch(engine, m, null) },
@@ -759,6 +770,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onAllFavorites = { stack.add(Page.Favorites) },
                         )
                         }
+                    }
                     }
                     if (exiting) Box(
                         Modifier.matchParentSize().pointerInput(Unit) {
@@ -890,6 +902,17 @@ internal fun PullRefresh(enabled: Boolean, refreshing: Boolean, onRefresh: () ->
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
+}
+
+/** Sayfa durumunun saklandığı anahtar: yığındaki yeri + sayfanın kimliği (sezon / sekme değişikliği aynı sayfa sayılır) */
+private fun pageStateKey(p: Page?, depth: Int): String = "$depth|" + when (p) {
+    null -> "ana"
+    is Page.Detail -> "detay:" + p.analysis.key
+    is Page.Team -> "takim:" + p.name
+    is Page.Table -> "puan"
+    is Page.Player -> "oyuncu:" + p.id
+    is Page.Info -> "bilgi:" + p.match.key
+    else -> p::class.simpleName.orEmpty()
 }
 
 /** Sayfa geçişinin yönü için: gösterilen sayfa ve yığın derinliği */
