@@ -615,3 +615,10 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .league-card h3 > span > small.lgsub { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .league-card h3 small.lgsub .lv { color: var(--red); font-weight: 700; opacity: 1; }
 .league-card h3 > .chev { flex: 0 0 auto; opacity: .75; }
+
+/* açılan maçın skor tabelası: takım adı, son 5 maç, sıra ve reyting (iki takım aynı hizada) */
+.board { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 2px 0 12px; padding: 12px 8px; border-radius: 14px; background: var(--surface2); text-align: center; }
+.bd-t { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.bd-t b { font-size: 15px; line-height: 20px; min-height: 40px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; }
+.bd-t .fm span { width: 18px; height: 18px; line-height: 18px; font-size: 11px; margin: 0 1.5px; border-radius: 6px; }
+.bd-t small { color: var(--muted); font-size: 12px; line-height: 1.4; }

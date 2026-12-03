@@ -1146,14 +1146,25 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     return out;
   }
 
+  // skor tabelası (uygulamadaki gibi): takım adı, altında son 5 maç (G / B / M, en yenisi solda), sonra sıra ve reyting.
+  // Ad alanı iki satır yüksekliğinde: adı tek satıra sığan takımda da form rozetleri karşı takımla aynı hizada.
+  function boardBlock(m) {
+    var f = m.form || {};
+    var side = function (name, l, r, e) {
+      var fm = (l || []).slice(0, 5).map(function (x) { return '<span class="' + esc(x[0]) + '">' + esc(x[0]) + '</span>'; }).join('');
+      return '<div class="bd-t"><b>' + esc(name) + '</b>' + (fm ? '<span class="fm">' + fm + '</span>' : '') +
+        '<small>' + (r ? esc(r) + '. sırada<br>' : '') + esc(m.eloLabel.replace('reytingi', 'reyting')) + ' ' + esc(e) + '</small></div>';
+    };
+    return '<div class="board">' + side(m.home, f.h, m.homeRank, m.homeElo) + side(m.away, f.a, m.awayRank, m.awayElo) + '</div>';
+  }
+
   function detail(m, hs, as) {
     var p = m.pred, out = '<div class="det' + (animK === m.key ? ' anim' : '') + '">';
     out += '<div class="dshare">' + (copiedK === m.key ? '<span class="note" role="status">Bağlantı kopyalandı</span>' : '') +
       '<button type="button" class="share-btn" data-share="' + esc(m.key) + '">Paylaş</button></div>';
+    out += boardBlock(m);
     out += liveBlock(m);
     if (m.cupNote) out += '<p class="note" style="margin:6px 0">' + esc(m.cupNote) + '</p>';
-    var rk = function (r, e) { return (r ? r + '. · ' : '') + m.eloLabel.replace('reytingi', 'reyting') + ' ' + e; };
-    out += '<p class="note" style="margin:6px 0">' + esc(m.home) + ': ' + esc(rk(m.homeRank, m.homeElo)) + ' &nbsp;|&nbsp; ' + esc(m.away) + ': ' + esc(rk(m.awayRank, m.awayElo)) + '</p>';
     if (!m.predictable || !p) return out + cmpBlock(m) + '</div>';
     // yerel kupada lig verisi olmayan (alt lig) takım: olasılık ve öneri gösterilmez
     if (m.limited) return out + '<p class="note" style="margin:10px 0 0">Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor.</p>' + cmpBlock(m) + '</div>';
