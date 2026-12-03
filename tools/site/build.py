@@ -1052,9 +1052,15 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var fl = flashK === m.key && Date.now() < flashUntil ? ' flash' : '';
     var attrs = fallback ? '' : ' role="button" tabindex="0" aria-expanded="' + (open[m.key] ? 'true' : 'false') + '"' +
       (fl ? ' style="cursor:pointer;animation-delay:-' + (2200 - (flashUntil - Date.now())) + 'ms"' : ' style="cursor:pointer"');
+    var hl = (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], al = (L && L.al) || m.awayLogo || TLOGO[m.awayRaw];
+    // açılan maçta satırın kendisi skor tabelasına dönüşür (üstte ayrı satır, altında ikinci bir tabela olmaz); tıklayınca kapanır
+    if (open[m.key] && !fallback) {
+      return '<div class="fx fxb' + (isLive ? ' live' : '') + (animK === m.key ? ' anim' : '') + fl + '" data-k="' + esc(m.key) + '"' + attrs + '>' +
+        boardBlock(m, t, hs, as, hl, al) + '</div>' + detail(m, hs, as);
+    }
     var html = '<div class="fx' + (isLive ? ' live' : '') + fl + '" data-k="' + esc(m.key) + '"' + attrs + '><span class="t">' + esc(t) + '</span>' +
-      '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as, m.homeRaw) + '</span><span class="s' + (hs != null ? ' sc' : '') + '">' + score + '</span>' +
-      '<span class="a">' + team(m.away, (L && L.al) || m.awayLogo || TLOGO[m.awayRaw], false, hs != null && as > hs, m.awayRaw) + '</span>' + pk + '</div>';
+      '<span class="h">' + team(m.home, hl, true, hs != null && hs > as, m.homeRaw) + '</span><span class="s' + (hs != null ? ' sc' : '') + '">' + score + '</span>' +
+      '<span class="a">' + team(m.away, al, false, hs != null && as > hs, m.awayRaw) + '</span>' + pk + '</div>';
     if (open[m.key]) html += detail(m, hs, as);
     return html;
   }
@@ -1146,23 +1152,25 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     return out;
   }
 
-  // skor tabelası (uygulamadaki gibi): takım adı, altında son 5 maç (G / B / M, en yenisi solda), sonra sıra ve reyting.
-  // Ad alanı iki satır yüksekliğinde: adı tek satıra sığan takımda da form rozetleri karşı takımla aynı hizada.
-  function boardBlock(m) {
+  // skor tabelası (uygulamadaki gibi): arma, takım adı, altında son 5 maç (G / B / M, en yenisi solda), sonra sıra ve reyting;
+  // ortada saat / dakika ve skor. Ad alanı iki satır yüksekliğinde: form rozetleri iki takımda aynı hizada.
+  function boardBlock(m, t, hs, as, hl, al) {
     var f = m.form || {};
-    var side = function (name, l, r, e) {
+    var side = function (name, logo, raw, l, r, e, win) {
       var fm = (l || []).slice(0, 5).map(function (x) { return '<span class="' + esc(x[0]) + '">' + esc(x[0]) + '</span>'; }).join('');
-      return '<div class="bd-t"><b>' + esc(name) + '</b>' + (fm ? '<span class="fm">' + fm + '</span>' : '') +
+      return '<div class="bd-t">' + CREST.img(logo, name, raw) + '<b' + (win ? ' class="win"' : '') + '>' + esc(name) + '</b>' + (fm ? '<span class="fm">' + fm + '</span>' : '') +
         '<small>' + (r ? esc(r) + '. sırada<br>' : '') + esc(m.eloLabel.replace('reytingi', 'reyting')) + ' ' + esc(e) + '</small></div>';
     };
-    return '<div class="board">' + side(m.home, f.h, m.homeRank, m.homeElo) + side(m.away, f.a, m.awayRank, m.awayElo) + '</div>';
+    var mid = '<div class="bd-c"><span class="bd-tm">' + esc(t) + '</span><span class="bd-sc">' +
+      (hs != null ? esc(hs) + '<em>-</em>' + esc(as) : '<em>v</em>') + '</span></div>';
+    return '<div class="board">' + side(m.home, hl, m.homeRaw, f.h, m.homeRank, m.homeElo, hs != null && hs > as) + mid +
+      side(m.away, al, m.awayRaw, f.a, m.awayRank, m.awayElo, hs != null && as > hs) + '</div>';
   }
 
   function detail(m, hs, as) {
     var p = m.pred, out = '<div class="det' + (animK === m.key ? ' anim' : '') + '">';
     out += '<div class="dshare">' + (copiedK === m.key ? '<span class="note" role="status">Bağlantı kopyalandı</span>' : '') +
       '<button type="button" class="share-btn" data-share="' + esc(m.key) + '">Paylaş</button></div>';
-    out += boardBlock(m);
     out += liveBlock(m);
     if (m.cupNote) out += '<p class="note" style="margin:6px 0">' + esc(m.cupNote) + '</p>';
     if (!m.predictable || !p) return out + cmpBlock(m) + '</div>';

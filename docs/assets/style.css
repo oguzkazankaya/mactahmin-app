@@ -616,25 +616,47 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .league-card h3 small.lgsub .lv { color: var(--red); font-weight: 700; opacity: 1; }
 .league-card h3 > .chev { flex: 0 0 auto; opacity: .75; }
 
-/* açılan maçın skor tabelası: takım adı, son 5 maç, sıra ve reyting (iki takım aynı hizada) */
-.board { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 2px 0 12px; padding: 12px 8px; border-radius: 14px; background: var(--surface2); text-align: center; }
+/* açılan maç: satırın kendisi skor tabelasına dönüşür. Ortada saat / dakika ve skor, iki yanda arma, ad,
+   son 5 maç, sıra ve reyting (iki takım aynı hizada). Tabelaya tıklayınca maç kapanır. */
+.fx.fxb { display: block; padding: 10px 16px 4px; }
+.fx.fxb[aria-expanded="true"], .fx.fxb[role="button"]:hover { background: transparent; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; padding: 14px 8px 12px; border-radius: 14px; background: var(--surface2); text-align: center; }
+.fx.fxb[role="button"]:hover .board { background: color-mix(in srgb, var(--accent) 7%, var(--surface2)); }
 .bd-t { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.bd-t b { font-size: 15px; line-height: 20px; min-height: 40px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; }
+.bd-t img, .bd-t .crest { width: 40px; height: 40px; object-fit: contain; }
+.bd-t .crest { font-size: 13px; }
+.bd-t b { font-size: 15px; line-height: 20px; min-height: 40px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; font-weight: 600; }
+.bd-t b.win { font-weight: 800; }
 .bd-t .fm span { width: 18px; height: 18px; line-height: 18px; font-size: 11px; margin: 0 1.5px; border-radius: 6px; }
 .bd-t small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.bd-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding-top: 8px; min-width: 56px; }
+.bd-tm { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-sc { font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-sc em { font-style: normal; color: var(--muted); font-weight: 500; margin: 0 6px; }
+.bd-sc em:only-child { font-size: 18px; margin: 0; }
+.fx.live .bd-tm, .fx.live .bd-sc { color: var(--red); font-weight: 700; }
+.fx.live .bd-sc { animation: pulse 1.4s infinite; }
+.fx.fxb + .det { border-top: 0; }
+@media (max-width: 600px) {
+  .board { gap: 6px; padding: 12px 4px 10px; }
+  .bd-t img, .bd-t .crest { width: 34px; height: 34px; }
+  .bd-t b { font-size: 14px; }
+  .bd-sc { font-size: 22px; }
+  .bd-c { min-width: 48px; }
+}
 
-/* maç açılınca skor tablosu satırdan büyüyerek açılır; adlar ardından belirir, form rozetleri sırayla gelir */
-.det.anim .board { animation: board-grow .52s var(--ease-dec) both; transform-origin: 50% 0; }
-@keyframes board-grow { from { opacity: 0; transform: scale(.7, .35); } 55% { opacity: 1; } to { opacity: 1; transform: none; } }
-.det.anim .board > .bd-t { animation: bd-in .42s var(--ease-dec) .18s both; }
+/* maç açılınca satır skor tabelasına büyüyerek dönüşür; adlar ardından belirir, form rozetleri sırayla gelir */
+.fxb.anim .board { animation: board-grow .52s var(--ease-dec) both; transform-origin: 50% 0; }
+@keyframes board-grow { from { opacity: .4; transform: scale(.92, .3); } 55% { opacity: 1; } to { opacity: 1; transform: none; } }
+.fxb.anim .board > div { animation: bd-in .42s var(--ease-dec) .18s both; }
 @keyframes bd-in { from { opacity: 0; transform: translateY(6px); } }
-.det.anim .board .fm span { animation: fm-pop .34s var(--ease-dec) both; }
-.det.anim .board .fm span:nth-child(1) { animation-delay: .26s; }
-.det.anim .board .fm span:nth-child(2) { animation-delay: .31s; }
-.det.anim .board .fm span:nth-child(3) { animation-delay: .36s; }
-.det.anim .board .fm span:nth-child(4) { animation-delay: .41s; }
-.det.anim .board .fm span:nth-child(5) { animation-delay: .46s; }
+.fxb.anim .board .fm span { animation: fm-pop .34s var(--ease-dec) both; }
+.fxb.anim .board .fm span:nth-child(1) { animation-delay: .26s; }
+.fxb.anim .board .fm span:nth-child(2) { animation-delay: .31s; }
+.fxb.anim .board .fm span:nth-child(3) { animation-delay: .36s; }
+.fxb.anim .board .fm span:nth-child(4) { animation-delay: .41s; }
+.fxb.anim .board .fm span:nth-child(5) { animation-delay: .46s; }
 @keyframes fm-pop { from { opacity: 0; transform: scale(.4); } 70% { transform: scale(1.12); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .det.anim .board, .det.anim .board > .bd-t, .det.anim .board .fm span { animation: none; }
+  .fxb.anim .board, .fxb.anim .board > div, .fxb.anim .board .fm span { animation: none; }
 }
