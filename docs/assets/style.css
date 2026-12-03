@@ -195,10 +195,10 @@ footer a:hover { color: var(--text); }
 /* klavyeyle gezinme: maç satırı ve lig başlığı odak halkası */
 .fx[role="button"]:focus-visible, .league-card h3[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .datebar button:focus-visible, .share-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* başlamamış maçta en olası 1-X-2 sonucu: satırın sağında sönük küçük rozet */
+/* başlamamış maçta olasılığı en yüksek tahmin (MS 1 / X / 2 ya da 2,5 Üst / Alt): satırın sağında sönük küçük rozet */
 .fx .pk { justify-self: end; font-size: 12px; line-height: 1.5; padding: 1px 8px; border-radius: 999px; background: var(--surface2); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
 @media (min-width: 601px) {
-  #list.pk .fx { grid-template-columns: clamp(40px, 12vw, 56px) 1fr clamp(48px, 12vw, 64px) 1fr 64px; }
+  #list.pk .fx { grid-template-columns: clamp(40px, 12vw, 56px) 1fr clamp(48px, 12vw, 64px) 1fr 96px; }
 }
 /* bağlantıyla açılan maç kısa süre vurgulanır */
 .fx.flash { animation: flash 2.2s ease-out both; }

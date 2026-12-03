@@ -551,7 +551,7 @@ fun MatchRow(
         // sütun genişlikleri telefonun yazı boyutu ayarına göre ölçeklenir; takım adları sığmazsa küçülür
         val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(0.85f, 1.4f)
         val timeW = (40f * fs).dp
-        val scoreW = (48f * fs).dp
+        val scoreW = (60f * fs).dp
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(timeW), contentAlignment = Alignment.CenterStart) {
                 when {
@@ -587,18 +587,13 @@ fun MatchRow(
                         modifier = Modifier.alpha(1f - golAlpha.value),
                     )
                 } else {
-                    // başlamamış maç: takımlar arasında "v", altında en olası sonuç (ör. "1 %52"; sitedeki rozet gibi)
+                    // başlamamış maç: takımlar arasında "v", altında olasılığı en yüksek tahmin (ör. "MS 1 %62", "2,5 Üst %58"; sitedeki rozet gibi)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // başlama saati geçmişse (canlı veri gelmemiş olsa da) maç öncesi tahmin gösterilmez
                         val notStarted = m == null || m.timeTbd || m.kickoff.isAfter(java.time.LocalDateTime.now(com.mactahmin.app.core.ISTANBUL))
                         if (!a.limited && !postponed && !isLive && !liveDone && notStarted) {
-                            val p = a.prediction
-                            val (sym, pr) = when {
-                                p.home >= p.draw && p.home >= p.away -> "1" to p.home
-                                p.away > p.draw -> "2" to p.away
-                                else -> "X" to p.draw
-                            }
+                            val (sym, pr) = quickPick(a.prediction)
                             Text(
                                 "$sym %${(pr * 100).roundToInt()}",
                                 fontSize = 10.sp,
@@ -869,4 +864,13 @@ private fun FavoritesSection(
             key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = true, showComp = true) { onOpen(a) } }
         }
     }
+}
+
+/**
+ * Maç listesindeki kısa öneri: maç sonucu (MS 1 / X / 2) ile 2,5 gol Üst / Alt arasından olasılığı en yüksek olan.
+ * (Sitedeki bültenin rozeti de aynı kuralla seçer.)
+ */
+internal fun quickPick(p: com.mactahmin.app.core.Prediction): Pair<String, Double> {
+    val o = p.over(2.5)
+    return listOf("MS 1" to p.home, "MS X" to p.draw, "MS 2" to p.away, "2,5 Üst" to o, "2,5 Alt" to 1 - o).maxBy { it.second }
 }

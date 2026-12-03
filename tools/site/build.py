@@ -989,7 +989,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
       return home ? nm + img : img + nm;
     }
-    // başlamamış maçta en olası 1-X-2 sonucu (ör. "1 · %52") satırın sağında
+    // başlamamış maçta olasılığı en yüksek tahmin (maç sonucu ya da 2,5 gol Üst / Alt; ör. "MS 1 · %62") satırın sağında
     var pk = !isLive && !done && !(L && L.state === 'off') && hs == null ? pick(m) : '';
     var fl = flashK === m.key && Date.now() < flashUntil ? ' flash' : '';
     var attrs = fallback ? '' : ' role="button" tabindex="0" aria-expanded="' + (open[m.key] ? 'true' : 'false') + '"' +
@@ -1004,8 +1004,11 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   function pick(m) {
     var p = m.pred;
     if (!m.predictable || m.limited || !p || p.h == null || p.d == null || p.a == null) return '';
-    var o = p.h >= p.d && p.h >= p.a ? ['1', p.h, 'ev sahibi kazanır'] : p.a > p.d ? ['2', p.a, 'deplasman kazanır'] : ['X', p.d, 'beraberlik'];
-    return '<span class="pk" title="En olası sonuç: ' + o[2] + ' (' + pct(o[1]) + ')">' + o[0] + ' · ' + pct(o[1]) + '</span>';
+    // uygulamadaki gibi: maç sonucu (MS 1 / X / 2) ve 2,5 gol Üst / Alt içinden olasılığı en yüksek olan
+    var c = [['MS 1', p.h, 'maç sonucu: ev sahibi kazanır'], ['MS X', p.d, 'maç sonucu: beraberlik'], ['MS 2', p.a, 'maç sonucu: deplasman kazanır']];
+    if (p.over25 != null) c.push(['2,5 Üst', p.over25, 'maçta 3 ya da daha fazla gol'], ['2,5 Alt', 100 - p.over25, 'maçta en fazla 2 gol']);
+    var o = c.reduce(function (b, x) { return x[1] > b[1] ? x : b; });
+    return '<span class="pk" title="En olası tahmin: ' + o[2] + ' (' + pct(o[1]) + ')">' + o[0] + ' · ' + pct(o[1]) + '</span>';
   }
 
   var STATS = [['possessionPct', 'Topa sahip olma', '%'], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
