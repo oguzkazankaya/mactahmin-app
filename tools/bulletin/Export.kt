@@ -87,7 +87,7 @@ private fun previousIds(f: File): Map<String, String> = runCatching {
     }.toMap()
 }.getOrElse { System.err.println("eski bülten okunamadı ${f.name}: ${it.message}"); emptyMap() }
 
-internal val LOGO_SLUGS = Competition.entries.filter { !it.localCup }.map { it.slug }
+internal val LOGO_SLUGS = Competition.entries.filter { !it.localCup && it.espn }.map { it.slug }
 
 /**
  * Takım adı (verideki ad) -> ESPN logo adresi. Uygulamanın LogoService'iyle aynı kaynak ve eşleştirme.
@@ -172,9 +172,22 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
                     },
                 )
             }
-            if (table.isNotEmpty() || ties.isNotEmpty()) comps[c.code] = linkedMapOf(
+            // grup aşaması (ör. Türkiye Kupası): grup adı + puan tablosu
+            val groups = if (c.localCup) cup.groups.map { (name, rows) ->
+                linkedMapOf(
+                    "name" to name,
+                    "rows" to rows.map { r ->
+                        linkedMapOf(
+                            "rank" to r.rank, "team" to Names.display(r.team), "raw" to r.team, "logo" to logos[r.team],
+                            "p" to r.played, "w" to r.won, "d" to r.drawn, "l" to r.lost,
+                            "gf" to r.goalsFor, "ga" to r.goalsAgainst, "pts" to r.points,
+                        )
+                    },
+                )
+            } else emptyList()
+            if (table.isNotEmpty() || ties.isNotEmpty() || groups.isNotEmpty()) comps[c.code] = linkedMapOf(
                 "title" to c.title, "kind" to "cup", "local" to c.localCup, "country" to c.country,
-                "table" to table, "ties" to ties,
+                "table" to table, "ties" to ties, "groups" to groups,
             )
         }
     }
@@ -248,7 +261,7 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<S
 
 /** ESPN skor tablosu (yalnızca maç kimliği eşleştirmesi için gereken alanlar) */
 internal object Espn {
-    private val SLUGS = Competition.entries.associateWith { it.slug }
+    private val SLUGS = Competition.entries.filter { it.espn }.associateWith { it.slug }
 
     /** GET; 200 dışı yanıtta istisna */
     fun get(url: String): String {

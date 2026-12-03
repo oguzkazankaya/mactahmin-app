@@ -26,6 +26,8 @@ enum class Competition(
     val tier: Int = 0,
     /** berabere biten maç uzatmasız doğrudan penaltıya gider (final hariç) */
     val noExtraTime: Boolean = false,
+    /** ESPN'de var mı (canlı skor, logo listesi). 1. Lig ve Türkiye Kupası yalnızca TFF verisinden gelir */
+    val espn: Boolean = true,
 ) {
     T1("T1", "Süper Lig", "TR", Kind.LEAGUE, "Türkiye", TR, "tur.1", 1),
     E0("E0", "Premier Lig", "ENG", Kind.LEAGUE, "İngiltere", ENG, "eng.1", 1),
@@ -33,6 +35,7 @@ enum class Competition(
     D1("D1", "Bundesliga", "GER", Kind.LEAGUE, "Almanya", GER, "ger.1", 1),
     I1("I1", "Serie A", "ITA", Kind.LEAGUE, "İtalya", ITA, "ita.1", 1),
     F1("F1", "Ligue 1", "FRA", Kind.LEAGUE, "Fransa", FRA, "fra.1", 1),
+    T2("T2", "1. Lig", "TR2", Kind.LEAGUE, "Türkiye", TR, "tur.2", 2, espn = false),
     E1("E1", "Championship", "EN2", Kind.LEAGUE, "İngiltere", ENG, "eng.2", 2),
     SP2("SP2", "LaLiga 2", "ES2", Kind.LEAGUE, "İspanya", ESP, "esp.2", 2),
     D2("D2", "2. Bundesliga", "GE2", Kind.LEAGUE, "Almanya", GER, "ger.2", 2),
@@ -41,6 +44,7 @@ enum class Competition(
     UCL("UCL", "UEFA Şampiyonlar Ligi", "ŞL", Kind.EURO, slug = "uefa.champions"),
     UEL("UEL", "UEFA Avrupa Ligi", "AL", Kind.EURO, slug = "uefa.europa"),
     UECL("UECL", "UEFA Konferans Ligi", "KL", Kind.EURO, slug = "uefa.europa.conf"),
+    TKF("TKF", "Türkiye Kupası", "TK", Kind.CUP, "Türkiye", TR, "tur.cup", espn = false),
     FAC("FAC", "FA Cup", "FAC", Kind.CUP, "İngiltere", ENG, "eng.fa"),
     EFL("EFL", "Lig Kupası (Carabao Cup)", "EFL", Kind.CUP, "İngiltere", ENG, "eng.league_cup", noExtraTime = true),
     CDR("CDR", "Kral Kupası (Copa del Rey)", "CDR", Kind.CUP, "İspanya", ESP, "esp.copa_del_rey"),
@@ -203,12 +207,15 @@ object Stages {
         "semifinals" -> "Yarı Final"
         "final" -> "Final"
         "" -> "Diğer"
-        else -> stage.replace('-', ' ').replaceFirstChar { it.uppercase() }
+        else -> if (isGroup(stage)) stage.removePrefix("group-").uppercase() + " Grubu" else stage.replace('-', ' ').replaceFirstChar { it.uppercase() }
     }
 
-    fun order(stage: String): Int = ORDER.indexOf(stage).let { if (it < 0) 99 else it }
+    fun order(stage: String): Int = if (isGroup(stage)) ORDER.indexOf("eighth-round") + 1 else ORDER.indexOf(stage).let { if (it < 0) 99 else it }
 
-    fun isKnockout(stage: String): Boolean = stage.isNotEmpty() && stage != LEAGUE_PHASE && order(stage) < 99
+    /** Grup aşaması maçı ("group-a" …; ör. Türkiye Kupası) */
+    fun isGroup(stage: String): Boolean = stage.startsWith("group-")
+
+    fun isKnockout(stage: String): Boolean = stage.isNotEmpty() && stage != LEAGUE_PHASE && !isGroup(stage) && order(stage) < 99
 }
 
 /** Avrupa kupası lig aşaması resmi puan tablosu satırı. */

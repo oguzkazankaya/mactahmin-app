@@ -179,6 +179,26 @@ class CupView(
         return teams.indices.associate { teams[it] to doubleArrayOf(top8[it].toDouble() / n, top24[it].toDouble() / n) }
     }
 
+    // ------------------------------------------------------------ grup aşaması (ör. Türkiye Kupası)
+
+    /** Grup adı ("A Grubu") -> puan tablosu (oynanmış maçlardan; puan, averaj, atılan gol) */
+    val groups: List<Pair<String, List<CupTableRow>>> by lazy {
+        matches.filter { Stages.isGroup(it.cup?.stage.orEmpty()) }
+            .groupBy { it.cup!!.stage }
+            .toSortedMap()
+            .map { (stage, ms) ->
+                val acc = LinkedHashMap<String, Acc>()
+                for (m in ms.sortedBy { it.kickoff }) {
+                    val h = acc.getOrPut(m.home) { Acc(m.home) }
+                    val a = acc.getOrPut(m.away) { Acc(m.away) }
+                    if (m.played) add(h, a, m.homeGoals!!, m.awayGoals!!)
+                }
+                Stages.label(stage) to acc.values
+                    .sortedWith(compareByDescending<Acc> { it.pts }.thenByDescending { it.gf - it.ga }.thenByDescending { it.gf }.thenBy { it.team })
+                    .mapIndexed { i, x -> CupTableRow(i + 1, x.team, x.p, x.w, x.d, x.l, x.gf, x.ga, x.pts, null, null) }
+            }
+    }
+
     // ------------------------------------------------------------ eleme turları
 
     val ties: List<Tie> by lazy {

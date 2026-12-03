@@ -21,7 +21,7 @@ import java.time.format.DateTimeFormatter
 /** ESPN'in herkese açık skor tablosundan canlı skorları çeker. */
 class LiveService {
     /** ESPN kısaltmaları: tek kaynak Competition.slug (yeni lig / kupa eklenince burası ayrıca değişmez) */
-    private val slugs = Competition.entries.associateWith { it.slug }
+    private val slugs = Competition.entries.filter { it.espn }.associateWith { it.slug }
 
     suspend fun fetch(comps: Collection<Competition>, day: LocalDate): List<EspnEvent> = withContext(Dispatchers.IO) {
         coroutineScope {

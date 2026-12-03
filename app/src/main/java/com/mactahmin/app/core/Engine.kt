@@ -598,4 +598,4 @@ class Engine(val data: DataSet, val today: LocalDate) {
     }
 }
 
-private val H2H_LEAGUES = setOf(Competition.T1, Competition.SP1, Competition.I1, Competition.SP2, Competition.I2)
+private val H2H_LEAGUES = setOf(Competition.T1, Competition.T2, Competition.SP1, Competition.I1, Competition.SP2, Competition.I2)

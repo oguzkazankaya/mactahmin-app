@@ -113,6 +113,8 @@ class ScreenshotTest {
         shot("puan_kupa") { StandingsPage(e, Competition.FAC, emptyMap(), onTeam = {}) }
         shot("puan_dfb") { StandingsPage(e, Competition.DFB, emptyMap(), onTeam = {}) }
         shot("puan_cdf") { StandingsPage(e, Competition.CDF, emptyMap(), onTeam = {}) }
+        shot("puan_t2") { StandingsPage(e, Competition.T2, emptyMap(), onTeam = {}, onComp = {}) }
+        shot("puan_tkf") { StandingsPage(e, Competition.TKF, emptyMap(), onTeam = {}) }
         // yeni kupaların gelecek maçı (varsa): tahmin ekranı
         e.calendar.values.flatten().firstOrNull { it.comp == Competition.CIT && !it.played }?.let { cm -> shot("detay_cit") { DetailScreen(e, e.analyze(cm)) } }
         e.calendar.values.flatten().firstOrNull { it.comp == Competition.CDF && !it.played }?.let { cm -> shot("detay_cdf") { DetailScreen(e, e.analyze(cm)) } }

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mactahmin.app.core.Competition
+import com.mactahmin.app.core.CupTableRow
 import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.core.Names
@@ -153,7 +154,7 @@ fun StandingsPage(
     }
 }
 
-private class TreeData(val ranks: Map<Int, String>, val ties: List<Tie>)
+private class TreeData(val ranks: Map<Int, String>, val ties: List<Tie>, val groups: List<Pair<String, List<CupTableRow>>>)
 
 /** UEFA eşleşme düzeni: Son 16'da üst yarıdan alta 1, 8, 4, 5, 2, 7, 3, 6. sıradakiler. */
 private val HALF = listOf(1, 8, 4, 5, 2, 7, 3, 6)
@@ -167,14 +168,15 @@ fun CupTree(engine: Engine, comp: Competition) {
     val data by produceState<TreeData?>(null, engine, comp) {
         value = withContext(Dispatchers.Default) {
             val cup = engine.cups[comp]
-            TreeData(cup?.table.orEmpty().associate { it.rank to it.team }, cup?.ties.orEmpty())
+            TreeData(cup?.table.orEmpty().associate { it.rank to it.team }, cup?.ties.orEmpty(), if (comp.localCup) cup?.groups.orEmpty() else emptyList())
         }
     }
     val d = data
     when {
         d == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         // yerel kupa: en son tur üstte (ilk turlarda onlarca eşleşme var)
-        d.ties.isNotEmpty() -> if (comp.localCup) RealBracket(d.ties.sortedByDescending { Stages.order(it.stage) }, collapsible = true) else RealBracket(d.ties)
+        d.ties.isNotEmpty() || d.groups.isNotEmpty() ->
+            if (comp.localCup) RealBracket(d.ties.sortedByDescending { Stages.order(it.stage) }, collapsible = true, groups = d.groups) else RealBracket(d.ties)
         comp.localCup -> Text("Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.", style = MaterialTheme.typography.bodyMedium)
         d.ranks[24] == null -> Text("Turnuva ağacı lig aşaması tablosu oluşunca gösterilir.", style = MaterialTheme.typography.bodyMedium)
         else -> ProjectedTree(d.ranks)
@@ -273,12 +275,39 @@ private val TIE_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag
  * diğerleri başlığa dokununca açılır (yüzlerce logo aynı anda çizilmez).
  */
 @Composable
-private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false) {
-    val rounds = ties.groupBy { it.stage }
+private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false, groups: List<Pair<String, List<CupTableRow>>> = emptyList()) {
+    // grup aşaması (ör. Türkiye Kupası) turlar arasında kendi yerinde tek bölüm olarak
+    val rounds: Map<String, List<Tie>> = if (groups.isEmpty()) ties.groupBy { it.stage } else {
+        val byStage = ties.groupBy { it.stage }
+        val order = Stages.order(GROUP_STAGE)
+        val keys = (byStage.keys + GROUP_STAGE).sortedByDescending { if (it == GROUP_STAGE) order else Stages.order(it) }
+        keys.associateWith { byStage[it].orEmpty() }
+    }
     var open by rememberSaveable(rounds.keys.firstOrNull()) { mutableStateOf(rounds.keys.firstOrNull()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rounds.forEach { (stage, list) ->
             val shown = !collapsible || open == stage
+            if (stage == GROUP_STAGE) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp)
+                        .then(if (collapsible) Modifier.clickable { open = if (open == stage) null else stage } else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Grup aşaması",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (collapsible) {
+                        Text("${groups.size} grup", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ExpandChevron(!shown, Modifier.padding(start = 4.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (shown) groups.forEach { (name, rows) -> GroupTable(name, rows) }
+                return@forEach
+            }
             Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp)
                     .then(if (collapsible) Modifier.clickable { open = if (open == stage) null else stage } else Modifier),
@@ -325,6 +354,40 @@ private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false) {
                         Spacer(Modifier.height(6.dp))
                         Text(legs + prob, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+            }
+        }
+    }
+}
+
+private const val GROUP_STAGE = "group-"
+
+/** Kupa grubu: sıra, takım, oynanan, averaj, puan (oynanmış maçlardan) */
+@Composable
+private fun GroupTable(name: String, rows: List<CupTableRow>) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text("O", Modifier.width(26.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+                Text("AV", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+                Text("P", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+            }
+            rows.forEach { r ->
+                val gd = r.goalsFor - r.goalsAgainst
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${r.rank}", Modifier.width(20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TeamLogo(r.team, 16.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(Names.display(r.team), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${r.played}", Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                    Text(if (gd > 0) "+$gd" else "$gd", Modifier.width(36.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                    Text("${r.points}", Modifier.width(32.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
                 }
             }
         }

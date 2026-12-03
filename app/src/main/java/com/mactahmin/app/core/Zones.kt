@@ -55,6 +55,8 @@ object Zones {
         Competition.SP2 to Rule(listOf(Zone.PRO, Zone.PRO) + List(4) { Zone.PRO_PO }, List(4) { Zone.REL }),
         Competition.D2 to Rule(listOf(Zone.PRO, Zone.PRO, Zone.PRO_PO), listOf(Zone.REL, Zone.REL, Zone.REL_PO)),
         Competition.I2 to Rule(listOf(Zone.PRO, Zone.PRO) + List(6) { Zone.PRO_PO }, listOf(Zone.REL, Zone.REL, Zone.REL, Zone.REL_PO, Zone.REL_PO)),
+        // 1. Lig: ilk iki doğrudan, 3.-6. play-off (tek takım çıkar), son dört düşer
+        Competition.T2 to Rule(listOf(Zone.PRO, Zone.PRO) + List(4) { Zone.PRO_PO }, List(4) { Zone.REL }),
         Competition.F2 to Rule(listOf(Zone.PRO, Zone.PRO) + List(3) { Zone.PRO_PO }, listOf(Zone.REL, Zone.REL, Zone.REL_PO)),
     )
 

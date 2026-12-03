@@ -22,7 +22,7 @@ import java.net.URL
 class LogoService(context: Context) {
     private val cache = File(context.filesDir, "logos.json")
     private val dataCache = File(context.filesDir, "logos_veri.json")
-    private val slugs = com.mactahmin.app.core.Competition.entries.filter { !it.localCup }.map { it.slug }
+    private val slugs = com.mactahmin.app.core.Competition.entries.filter { !it.localCup && it.espn }.map { it.slug }
 
     suspend fun load(known: Set<String>, library: Map<String, com.mactahmin.app.core.TeamInfo> = emptyMap()): Map<String, String> = withContext(Dispatchers.IO) {
         val fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < 7L * 24 * 60 * 60 * 1000

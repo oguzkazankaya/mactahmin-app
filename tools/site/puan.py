@@ -51,6 +51,8 @@ BODY = """
 .rounds { display: grid; gap: 14px; }
 @media (min-width: 760px) { .rounds { grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; align-items: start; } }
 .round h4 { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.round.grp h5 { margin: 10px 0 4px; font-size: 13.5px; font-weight: 600; }
+.round.grp .st { margin-bottom: 6px; }
 .tie { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 13px; margin-bottom: 8px; font-size: 16px; }
 .tie .r { display: flex; justify-content: space-between; gap: 8px; }
 .tie .r span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -170,12 +172,23 @@ SCRIPT = r"""
   function bracket(c) {
     var by = [], idx = {};
     (c.ties || []).forEach(function (t) {
-      if (!(t.stage in idx)) { idx[t.stage] = by.length; by.push({ label: t.stageLabel, ties: [] }); }
+      if (!(t.stage in idx)) { idx[t.stage] = by.length; by.push({ stage: t.stage, label: t.stageLabel, ties: [] }); }
       by[idx[t.stage]].ties.push(t);
     });
+    // grup aşaması (ör. Türkiye Kupası): son 64 / son 32 / son 16 / çeyrek finalden önceki yerine
+    if ((c.groups || []).length) {
+      var late = ['round-of-64', 'round-of-32', 'knockout-round-playoffs', 'round-of-16', 'quarterfinals', 'semifinals', 'final'];
+      var at = by.findIndex(function (r) { return late.indexOf(r.stage) >= 0; });
+      by.splice(at < 0 ? by.length : at, 0, { label: 'Grup aşaması', groups: c.groups });
+    }
     // yerel kupa: en son tur önce (ilk turlarda onlarca eşleşme var)
     if (c.local) by.reverse();
     return '<div class="rounds">' + by.map(function (r) {
+      if (r.groups) return '<div class="round grp"><h4>' + esc(r.label) + '</h4>' + r.groups.map(function (g) {
+        var h = '<h5>' + esc(g.name) + '</h5>' + head('');
+        g.rows.forEach(function (x) { h += '<tr>' + cells(x, '') + '</tr>'; });
+        return h + '</table>';
+      }).join('') + '</div>';
       return '<div class="round"><h4>' + esc(r.label) + '</h4>' + r.ties.map(function (t) {
         var ca = t.winner === 'a' ? 'w' : t.winner === 'b' ? 'l' : '', cb = t.winner === 'b' ? 'w' : t.winner === 'a' ? 'l' : '';
         var legs = (t.legs || []).map(function (m) {
@@ -247,7 +260,7 @@ SCRIPT = r"""
     }
     // kupa: eleme turları başladıysa turnuva ağacı önce gösterilir, lig aşaması ikinci sekmede
     // gerçek eleme eşleşmeleri varsa onlar, yoksa lig aşamasına göre olası ağaç gösterilir
-    var hasKo = (c.ties || []).length > 0, hasTable = (c.table || []).length > 0, canTree = hasKo || (c.table || []).length >= 24;
+    var hasKo = (c.ties || []).length > 0 || (c.groups || []).length > 0, hasTable = (c.table || []).length > 0, canTree = hasKo || (c.table || []).length >= 24;
     if (c.local && !hasKo) {
       tabs.style.display = 'none';
       document.getElementById('sub').textContent = 'Turnuva ağacı';
