@@ -187,7 +187,10 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
   var q = ['access_token', 'refresh_token', 'expires_at', 'expires_in']
     .filter(function (k) { return p[k]; })
     .map(function (k) { return k + '=' + encodeURIComponent(p[k]); }).join('&');
-  var link = 'santralive://onay#' + q;
+  // intent:// + package: Chrome bağlantıyı yalnızca bizim uygulamaya verir (santralive:// adresini başka bir
+  // uygulama da sahiplenip oturum anahtarlarını alabilirdi). Uygulama yoksa giriş sayfası açılır.
+  var link = 'intent://onay?' + q + '#Intent;scheme=santralive;package=com.mactahmin.yeni;S.browser_fallback_url=' +
+    encodeURIComponent('https://santralive.com/hesap.html') + ';end';
   var a = document.getElementById('open');
   a.href = link;
   show('ok-android'); show('open'); show('later');
