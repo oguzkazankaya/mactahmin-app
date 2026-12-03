@@ -487,7 +487,7 @@ fun MatchRow(
                     isLive -> "$teams, canlı, ${live!!.clock}, skor $hs - $aws"
                     played || liveDone -> "$teams, maç sonu $hs - $aws"
                     postponed -> "$teams, ertelendi"
-                    else -> "$teams, saat ${m?.let { kickoffTime(it) }.orEmpty()}"
+                    else -> if (m?.timeTbd == true) "$teams, saati belli değil" else "$teams, saat ${m?.let { kickoffTime(it) }.orEmpty()}"
                 }
                 role = Role.Button
             }
@@ -503,7 +503,8 @@ fun MatchRow(
                     isLive -> Text(live!!.clock, style = MaterialTheme.typography.labelMedium, color = LIVE_RED, fontWeight = FontWeight.Bold, maxLines = 1)
                     played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     postponed -> Text("Ert.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1)
-                    else -> Text(m?.let { kickoffTime(it) }.orEmpty(), style = MaterialTheme.typography.labelMedium)
+                    // saati belli değilse boş (ortada zaten "v" var)
+                    else -> Text(m?.takeIf { !it.timeTbd }?.let { kickoffTime(it) }.orEmpty(), style = MaterialTheme.typography.labelMedium)
                 }
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {

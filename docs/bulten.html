@@ -253,7 +253,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var L = m.espnId ? live[m.espnId] : null;
     var isLive = L && L.state === 'in', done = m.played || (L && L.state === 'post');
     var hs = m.played ? m.hg : (L && (isLive || done) ? +L.hs : null), as = m.played ? m.ag : (L && (isLive || done) ? +L.as : null);
-    var t = L && L.state === 'off' ? 'Ertelendi' : isLive ? L.clock : done ? 'MS' : (m.timeTbd ? 'Saat ?' : new Date(m.kickoff).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }));
+    var t = L && L.state === 'off' ? 'Ertelendi' : isLive ? L.clock : done ? 'MS' : (m.timeTbd ? '' : new Date(m.kickoff).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }));
     // skor iki parça: masaüstünde "1 - 2", mobilde takımların hizasında alt alta
     var score = hs != null ? '<i>' + esc(hs) + '</i><em> - </em><i>' + esc(as) + '</i>' : '<em>v</em>';
     function team(name, logo, home, win) {

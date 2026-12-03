@@ -215,8 +215,8 @@ fun PenaltyBadge() {
     }
 }
 
-/** Maç saati; kesinleşmemişse "Saat ?" */
-fun kickoffTime(m: com.mactahmin.app.core.Match): String = if (m.timeTbd) "Saat ?" else m.kickoff.format(HOUR_MIN)
+/** Maç saati; kesinleşmemişse "v" (fikstürde takımların arasında) */
+fun kickoffTime(m: com.mactahmin.app.core.Match): String = if (m.timeTbd) "v" else m.kickoff.format(HOUR_MIN)
 
 /**
  * Tek satırlık, sığmazsa yazı boyutunu [minSize]'a kadar küçülten metin (takım adları için).
