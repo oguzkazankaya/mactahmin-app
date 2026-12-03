@@ -127,9 +127,14 @@ SANTRA_NAV();
   var swept = false;
   async function sweepOrphans() {
     if (swept) return; swept = true;
-    var refs = {}, all = await sb.from('bug_reports').select('attachments').neq('attachments', '{}').limit(5000);
-    if (all.error) return;
-    all.data.forEach(function (x) { (x.attachments || []).forEach(function (p) { refs[p] = 1; }); });
+    // sunucu bir yanıtta en fazla 1000 satır verir: hepsi sayfa sayfa okunur (eksik liste kullanılan fotoğrafı sildirmesin)
+    var refs = {};
+    for (var from = 0; ; from += 1000) {
+      var all = await sb.from('bug_reports').select('id, attachments').neq('attachments', '{}').order('id').range(from, from + 999);
+      if (all.error) return;
+      all.data.forEach(function (x) { (x.attachments || []).forEach(function (p) { refs[p] = 1; }); });
+      if (all.data.length < 1000) break;
+    }
     var dirs = await sb.storage.from('hata-ekleri').list('', { limit: 1000 });
     if (dirs.error) return;
     var cutoff = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10).replace(/-/g, '');

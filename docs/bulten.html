@@ -102,7 +102,7 @@ SANTRA_NAV();
     lastFetch[id] = Date.now();
     var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
     live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al,
-      hst: hst || null, ast: ast || null, evs: evs || [], et: stt === 'post' && /AET|PEN/.test(name || ''), endedAt: endedS != null ? Date.now() - endedS * 1000 : (live[id] && live[id].endedAt) || null };
+      hst: hst || null, ast: ast || null, evs: evs == null ? null : evs, et: stt === 'post' && /AET|PEN/.test(name || ''), endedAt: endedS != null ? Date.now() - endedS * 1000 : (live[id] && live[id].endedAt) || null };
   }
   // ESPN yanıtından istatistik ve olaylar (yedek yol)
   function espnStats(t) { var o = {}; (t.statistics || []).forEach(function (x) { if (x.name) o[x.name] = x.displayValue; }); return o; }
@@ -194,11 +194,11 @@ SANTRA_NAV();
     var isGoal = function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; };
     if (r.kind === 'GOALS') {
       if (m.played && !(done && L.et)) v = [m.hg, m.ag];
-      else if (done && L.et) v = [evs.filter(function (e) { return isGoal(e) && e.h; }).length, evs.filter(function (e) { return isGoal(e) && !e.h; }).length];
+      else if (done && L.et && L.evs != null) v = [evs.filter(function (e) { return isGoal(e) && e.h; }).length, evs.filter(function (e) { return isGoal(e) && !e.h; }).length];
       else if (done) v = [+L.hs, +L.as];
     }
     else if (done && !L.et && r.kind === 'CORNERS' && L.hst && L.ast) v = [parseInt(L.hst.wonCorners, 10), parseInt(L.ast.wonCorners, 10)];
-    else if (done && r.kind === 'CARDS' && L.evs && L.evs.length) v = [cardsOf(evs, true), cardsOf(evs, false)];
+    else if (done && r.kind === 'CARDS' && L.evs != null) v = [cardsOf(evs, true), cardsOf(evs, false)];
     if (!v || isNaN(v[0]) || isNaN(v[1])) return null;
     var n = r.kind === 'GOALS' ? 10 : 30, idx = Math.min(v[0], n - 1) * n + Math.min(v[1], n - 1);
     var nib = parseInt(r.t.charAt(idx >> 2), 16);
@@ -319,7 +319,8 @@ SANTRA_NAV();
       r.onclick = function () { if (fallback) return; var k = r.getAttribute('data-k'); open[k] = !open[k]; render(); };
     });
     var upd = updated ? new Date(updated.replace(' ', 'T')).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : null;
-    document.getElementById('foot').textContent = 'Bu günün bülteninde ' + day.matches.length + ' maç var' + (upd ? ' · Veriler: ' + upd : '') + (lastLive ? ' · Canlı skorlar: ' + new Date(lastLive).toLocaleTimeString('tr-TR', { timeZone: TZ }) + ' (10 saniyede bir)' : '');
+    var age = index && index.generated ? (Date.now() - new Date(index.generated)) / 36e5 : 0;
+    document.getElementById('foot').textContent = (age > 12 ? 'Bülten ' + Math.floor(age) + ' saattir güncellenemedi; tahminler eski veriyle olabilir · ' : '') + 'Bu günün bülteninde ' + day.matches.length + ' maç var' + (upd ? ' · Veriler: ' + upd : '') + (lastLive ? ' · Canlı skorlar: ' + new Date(lastLive).toLocaleTimeString('tr-TR', { timeZone: TZ }) + ' (10 saniyede bir)' : '');
     return liveN;
   }
 
@@ -374,10 +375,11 @@ SANTRA_NAV();
     var codes = Object.keys(SLUG), matches = [];
     var res = await Promise.all(codes.map(function (c) {
       return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : { events: [] }; }).catch(function () { return { events: [] }; });
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     }));
+    if (res.every(function (j) { return j == null; })) throw new Error('espn');
     res.forEach(function (j, i) {
-      (j.events || []).forEach(function (ev) {
+      ((j && j.events) || []).forEach(function (ev) {
         if (ymd(new Date(ev.date)) !== sel) return;
         var c = ev.competitions[0], h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
         matches.push({ key: ev.id, comp: codes[i], compTitle: TITLES[codes[i]], home: h.team.displayName, away: a.team.displayName, kickoff: ev.date,
@@ -388,9 +390,37 @@ SANTRA_NAV();
     return { date: sel, matches: matches };
   }
 
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function getIndex() {
+    for (var i = 0; ; i++) {
+      try { return await getJson(BASE + 'index.json'); }
+      catch (e) { if (i >= 2) throw e; await wait(1500 * (i + 1)); }
+    }
+  }
+  // yedek moddan çıkış: bülten dizini yeniden alınabilirse sayfa normal bültene döner
+  function retryIndex() {
+    setTimeout(async function () {
+      if (!fallback) return;
+      try { var ix = await getJson(BASE + 'index.json'); } catch (e) { retryIndex(); return; }
+      fallback = false; index = ix; updated = ix.updated;
+      if (!index.days.some(function (d) { return d.date === sel; })) sel = index.days.some(function (d) { return d.date === today; }) ? today : index.days[0].date;
+      dates(); loadDay(true);
+    }, 120000);
+  }
+  // gece yarısı: seçili gün ne olursa olsun "Bugün" etiketi ve tarih şeridi yenilenir
+  setInterval(function () {
+    var now = ymd(new Date());
+    if (now === today) return;
+    var wasToday = sel === today;
+    today = now;
+    if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
+    if (index) dates();
+  }, 60000);
+
   (async function start() {
-    try { index = await getJson(BASE + 'index.json'); }
+    try { index = await getIndex(); }
     catch (e) {
+      retryIndex();
       fallback = true;
       var base = new Date(today + 'T12:00:00Z'), ds = [];
       for (var i = -3; i <= 7; i++) ds.push({ date: new Date(base.getTime() + i * 864e5).toISOString().slice(0, 10) });

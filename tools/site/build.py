@@ -1,0 +1,1374 @@
+import os, hashlib
+# Site üreticisi: python3 tools/site/build.py  ->  docs/*.html (onay.html elle düzenlenir)
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+def _v(name):
+    try: return hashlib.md5(open(os.path.join(REPO, "docs", "assets", name), "rb").read()).hexdigest()[:8]
+    except FileNotFoundError: return "0"
+OUT = os.path.join(REPO, "docs")
+APK = "https://github.com/oguzkazankaya/mactahmin-app/releases/latest/download/SantraLive.apk"
+NAV = [("index.html", "Ana sayfa"), ("bulten.html", "Bülten"), ("nasil-calisir.html", "Nasıl çalışır"), ("iletisim.html", "İletişim")]
+SB = '<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets/sb.js?v=' + _v("sb.js") + '"></script>'
+DL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>'
+
+import re
+PAGES = ["index", "bulten", "nasil-calisir", "indir", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
+# adres çubuğunda .html görünmesin (eski bağlantılar/e-postalar .html ile gelirse adres sessizce düzeltilir)
+STRIP = """<script>(function(){var p=location.pathname,n=p.replace(/\\/index\\.html$/,'/').replace(/\\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
+"""
+def clean_urls(html):
+    # sayfa bağlantıları uzantısız ve köke göre (/bulten); Supabase yönlendirme adresi (https://...onay.html) değişmez
+    html = re.sub(r'(["\'])(' + "|".join(PAGES) + r')\.html', lambda m: m.group(1) + ("/" if m.group(2) == "index" else "/" + m.group(2)), html)
+    html = re.sub(r'(["\'(])assets/', r'\1/assets/', html)
+    return html.replace("<head>\n", "<head>\n" + STRIP, 1)
+
+def page(fname, title, desc, body, scripts="", head=""):
+    links = "".join(f'<a href="{h}"{" class=on" if h == fname else ""}>{t}</a>' for h, t in NAV)
+    html = f'''<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<meta name="theme-color" content="#13804A">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:image" content="https://santralive.com/assets/logo.svg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css?v={_v('style.css')}">
+{head}</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="center">
+      <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+      <input type="checkbox" id="menu" aria-hidden="true">
+      <nav class="nav">{links}<a class="cta" href="indir.html">İndir</a></nav>
+    </div>
+    <div class="auth"><a id="nav-login" href="hesap.html#giris">Giriş yap</a><a id="nav-signup" class="cta" href="hesap.html#kayit">Kayıt ol</a><a id="nav-admin" class="hidden{' on' if fname == 'admin.html' else ''}" href="admin.html">Yönetim</a><a id="nav-acc" class="hidden{' on' if fname in ('hesap.html', 'sifre.html', 'hesap-sil.html', 'yorumlarim.html') else ''}" href="hesap.html">Hesabım</a></div>
+    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+  </div>
+</header>
+<script>
+// giriş yapılmışsa "Hesabım", yapılmamışsa "Giriş yap" ve "Kayıt ol" (oturum bilgisi tarayıcıda)
+window.SANTRA_NAV = function () {{
+  var on = false;
+  try {{ var a = JSON.parse(localStorage.getItem('santra-auth') || 'null'); on = !!(a && a.user); }} catch (e) {{}}
+  var adm = false;
+  try {{ adm = on && localStorage.getItem('santra-admin') === '1'; }} catch (e) {{}}
+  document.getElementById('nav-admin').classList.toggle('hidden', !adm);
+  document.getElementById('nav-acc').classList.toggle('hidden', !on);
+  document.getElementById('nav-login').classList.toggle('hidden', on);
+  document.getElementById('nav-signup').classList.toggle('hidden', on);
+}};
+SANTRA_NAV();
+</script>
+{body}
+<footer>
+  <div class="wrap">
+    <div>
+      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
+    </div>
+    <nav>
+      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="bulten.html">Bülten</a><a href="hesap.html">Hesap</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+    </nav>
+  </div>
+</footer>
+{scripts}
+</body>
+</html>
+'''
+    open(os.path.join(OUT, fname), "w", encoding="utf-8").write(clean_urls(html))
+
+def crest(c1, c2):
+    # telif içermeyen sade arma: iki renkli kalkan
+    return f'<i class="cr" style="background:linear-gradient(135deg,{c1} 50%,{c2} 50%)"></i>'
+
+def match(t, h, a, s="v", live=False, ms=False, hc=("#888", "#ccc"), ac=("#888", "#ccc")):
+    if ms: t = "MS"
+    cls = "m" + (" live" if live else "") + (" pre" if s == "v" else "")
+    return (f'<div class="{cls}"><span class="t">{t}</span><span class="h">{h}{crest(*hc)}</span>'
+            f'<span class="s">{s}</span><span class="a">{crest(*ac)}{a}</span></div>')
+
+def league(title, count, rows, live=0, stage=""):
+    st = f' <small>({stage})</small>' if stage else ""
+    cnt = (f'{live} canlı • ' if live else "") + f"{count} maç"
+    return f'<div class="lg"><div class="lg-h"><b>{title}{st}</b><span>{cnt} <em>⌃</em></span></div>{rows}</div>'
+
+GS, FB, BJK, TS = ("#E30613", "#FDB913"), ("#002D72", "#FFED00"), ("#111", "#fff"), ("#7A1D2E", "#5EB6E4")
+ARS, CHE, LIV, MCI, AVL, EVE = ("#EF0107", "#fff"), ("#034694", "#fff"), ("#C8102E", "#00B2A9"), ("#6CABDD", "#fff"), ("#670E36", "#95BFE5"), ("#003399", "#fff")
+RMA, BAY, INT, BAR = ("#fff", "#FEBE10"), ("#DC052D", "#0066B2"), ("#010E80", "#000"), ("#A50044", "#004D98")
+
+phone = f"""
+<div class="phone" aria-label="Santra Live uygulamasının ana ekranı">
+  <div class="screen">
+    <div class="sb"><span>21:50</span><span class="sbi">
+      <svg viewBox="0 0 16 12" width="13" height="10"><path d="M8 11.5 L1 4.2 A10 10 0 0 1 15 4.2 Z" fill="currentColor"/></svg>
+      <svg viewBox="0 0 14 12" width="12" height="10"><rect x="0" y="8" width="2.4" height="4" rx=".6" fill="currentColor"/><rect x="3.8" y="5.5" width="2.4" height="6.5" rx=".6" fill="currentColor"/><rect x="7.6" y="3" width="2.4" height="9" rx=".6" fill="currentColor"/><rect x="11.4" y="0" width="2.4" height="12" rx=".6" fill="currentColor"/></svg>
+      %84<svg viewBox="0 0 22 12" width="17" height="10"><rect x=".6" y=".6" width="18.8" height="10.8" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.3" y="2.3" width="13.6" height="7.4" rx="1.2" fill="currentColor"/><rect x="20.2" y="3.8" width="1.6" height="4.4" rx=".7" fill="currentColor"/></svg>
+    </span></div>
+    <div class="scr-top"><img src="assets/logo.svg" alt=""><b>Santra Live</b>
+      <svg class="ic" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z" fill="currentColor"/></svg>
+      <svg class="ic" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>
+    </div>
+    <div class="days"><span class="arr">‹</span>
+      <div class="day">Pzt<b>30</b></div><div class="day">Sal<b>1 Ara</b></div><div class="day on">Bugün<b>2 Ara</b></div><div class="day">Per<b>3 Ara</b></div><div class="day">Cum<b>4 Ara</b></div>
+      <span class="arr">›</span></div>
+    <div class="list">
+    {league("Süper Lig", 2, match("", "Fenerbahçe", "Trabzonspor", "2 - 1", ms=True, hc=FB, ac=TS) + match("20'", "Galatasaray", "Beşiktaş", "1 - 0", live=True, hc=GS, ac=BJK), live=1, stage="14. hafta")}
+    {league("Premier League", 3, match("İY", "Arsenal", "Chelsea", "1 - 1", live=True, hc=ARS, ac=CHE) + match("22:00", "Liverpool", "Manchester City", hc=LIV, ac=MCI) + match("22:00", "Aston Villa", "Everton", hc=AVL, ac=EVE), live=1, stage="13. hafta")}
+    {league("Şampiyonlar Ligi", 2, match("23:00", "Real Madrid", "Bayern Münih", hc=RMA, ac=BAY) + match("23:00", "Inter", "Barcelona", hc=INT, ac=BAR), stage="Lig Aşaması · 6. hafta")}
+    <div class="foot">Bu günün bülteninde 7 maç var</div>
+    </div>
+    <div class="nb"><span>|||</span><span>○</span><span>‹</span></div>
+  </div>
+</div>"""
+
+# Özellik kartları: her kartın arka planında, kartı tamamen kaplayan vektör çizim (her ekranda keskin)
+ART = {
+ "live": """<circle cx="230" cy="70" r="16" fill="#E5484D"/><circle cx="230" cy="70" r="34" fill="none" stroke="#E5484D" stroke-width="4" opacity=".55"/><circle cx="230" cy="70" r="56" fill="none" stroke="#E5484D" stroke-width="3" opacity=".3"/><circle cx="230" cy="70" r="80" fill="none" stroke="#E5484D" stroke-width="2" opacity=".15"/>
+   <path d="M0 175 L60 175 L80 140 L100 205 L120 120 L140 190 L160 175 L300 175" fill="none" stroke="#7BE0A5" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>""",
+ "sim": """<g fill="#7BE0A5">""" + "".join(f'<circle cx="{170 + (i * 37) % 120}" cy="{40 + (i * 53) % 160}" r="{2 + (i % 4)}" opacity="{0.25 + (i % 5) * 0.12:.2f}"/>' for i in range(60)) + """</g>
+   <circle cx="230" cy="120" r="60" fill="none" stroke="#FFD54F" stroke-width="4"/><circle cx="230" cy="120" r="38" fill="none" stroke="#FFD54F" stroke-width="3" opacity=".7"/><circle cx="230" cy="120" r="12" fill="#FFD54F"/>""",
+ "rating": """<g stroke="#7BE0A5" stroke-width="2" opacity=".35"><line x1="20" y1="60" x2="300" y2="60"/><line x1="20" y1="110" x2="300" y2="110"/><line x1="20" y1="160" x2="300" y2="160"/></g>
+   <path d="M20 190 L70 165 L110 175 L150 120 L190 135 L230 80 L270 95 L300 50 L300 220 L20 220 Z" fill="#7BE0A5" opacity=".25"/>
+   <path d="M20 190 L70 165 L110 175 L150 120 L190 135 L230 80 L270 95 L300 50" fill="none" stroke="#7BE0A5" stroke-width="5" stroke-linejoin="round"/><circle cx="230" cy="80" r="8" fill="#FFD54F"/>""",
+ "recs": """<g transform="translate(150 40)"><rect width="140" height="30" rx="8" fill="#7BE0A5" opacity=".55"/><rect y="42" width="115" height="30" rx="8" fill="#7BE0A5" opacity=".42"/><rect y="84" width="95" height="30" rx="8" fill="#7BE0A5" opacity=".3"/><rect y="126" width="70" height="30" rx="8" fill="#7BE0A5" opacity=".2"/>
+   <circle cx="-22" cy="15" r="10" fill="#FFD54F"/><path d="M-27 15 l4 4 l8 -9" stroke="#0B4D2C" stroke-width="3" fill="none"/></g>""",
+ "table": """<g transform="translate(140 30)">""" + "".join(f'<rect y="{i * 32}" width="160" height="24" rx="6" fill="{"#E5484D" if i in (1, 3) else "#7BE0A5"}" opacity="{0.5 - i * 0.06:.2f}"/>' for i in range(6)) + """
+   <path d="M-18 46 l8 -10 l8 10z" fill="#7BE0A5"/><path d="M-18 104 l8 10 l8 -10z" fill="#E5484D"/></g>""",
+ "pitch": """<g transform="translate(120 20)" fill="none" stroke="#7BE0A5" stroke-width="4" opacity=".8"><rect width="170" height="190" rx="8"/><line x1="0" y1="95" x2="170" y2="95"/><circle cx="85" cy="95" r="26"/><rect x="45" y="0" width="80" height="34"/><rect x="45" y="156" width="80" height="34"/></g>
+   <g fill="#FFD54F"><circle cx="165" cy="70" r="7"/><circle cx="245" cy="70" r="7"/><circle cx="205" cy="160" r="7"/><circle cx="180" cy="135" r="7"/><circle cx="230" cy="135" r="7"/></g>""",
+ "forum": """<g transform="translate(130 30)"><path d="M0 12 a12 12 0 0 1 12 -12 h120 a12 12 0 0 1 12 12 v52 a12 12 0 0 1 -12 12 h-90 l-24 20 v-20 h-6 a12 12 0 0 1 -12 -12z" fill="#7BE0A5" opacity=".45"/>
+   <path d="M50 102 a12 12 0 0 1 12 -12 h96 a12 12 0 0 1 12 12 v44 a12 12 0 0 1 -12 12 h-6 v18 l-22 -18 h-68 a12 12 0 0 1 -12 -12z" fill="#FFD54F" opacity=".55"/>
+   <g fill="#0B4D2C" opacity=".6"><circle cx="45" cy="38" r="6"/><circle cx="72" cy="38" r="6"/><circle cx="99" cy="38" r="6"/></g><path d="M100 128 l6 -8 a7 7 0 0 1 12 6 l-18 16 l-18 -16 a7 7 0 0 1 12 -6z" fill="#E5484D"/></g>""",
+ "bell": """<g transform="translate(215 105)"><path d="M-38 30 v-34 a38 38 0 0 1 76 0 v34 l12 14 h-100z" fill="#7BE0A5" opacity=".5"/><circle cy="54" r="10" fill="#FFD54F"/>
+   <g fill="none" stroke="#FFD54F" stroke-width="5" stroke-linecap="round" opacity=".8"><path d="M58 -30 a60 60 0 0 1 0 60"/><path d="M76 -44 a80 80 0 0 1 0 88"/><path d="M-58 -30 a60 60 0 0 0 0 60"/><path d="M-76 -44 a80 80 0 0 0 0 88"/></g></g>""",
+ "update": """<g transform="translate(220 110)" fill="none" stroke="#7BE0A5" stroke-width="10" stroke-linecap="round"><path d="M-60 -10 A62 62 0 0 1 50 -38"/><path d="M60 10 A62 62 0 0 1 -50 38"/></g>
+   <path d="M262 50 l12 26 l-28 -2z" fill="#7BE0A5"/><path d="M178 170 l-12 -26 l28 2z" fill="#7BE0A5"/><path d="M220 82 v38 M204 106 l16 16 l16 -16" stroke="#FFD54F" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>""",
+}
+
+FEATURES = [
+  ("live", "Canlı skor, gecikmesiz", "Skorlar 10 saniyede bir yenilenir. Gol olduğu an satır yanıp söner; kart ve penaltı anında işaretlenir. Sayfayı yenilemene gerek yok."),
+  ("bell", "Golü asla kaçırma", "Maçı yıldızla, gerisini bize bırak. Gol tribün sevinciyle, maç sonu bitiş düdüğüyle telefonuna gelir; kart, devre arası ve VAR iptali de."),
+  ("sim", "Maç oynanmadan önce", "Her maç, takımların gücü ve son istatistikleriyle önceden defalarca oynatılır. Sonuç, gol, korner ve kart olasılıkları içgüdüyle değil, hesapla çıkar."),
+  ("recs", "En güçlü 5 tahmin", "Yüzlerce olasılığın içinden en yüksek beşi önüne gelir. Maç başlayınca tahminler skora ve dakikaya göre canlı olarak yeniden hesaplanır."),
+  ("table", "Canlı puan durumu", "“Bu skorla biterse kaçıncı oluruz?” Tablo maç oynanırken değişir; sahadaki takımlar kırmızı, yer değiştirenler ▲▼ ile görünür."),
+  ("rating", "Kim formda, kim düşüşte?", "Lig ve Avrupa kupaları için ayrı tutulan takım reytingleri her maçtan sonra güncellenir. Formu tek bakışta gör."),
+  ("pitch", "Maç merkezi", "Olaylar, istatistikler, sahadaki dizilişiyle kadrolar ve son maçların formu. Bir maç hakkında bilmek istediğin her şey tek sayfada."),
+  ("forum", "Maç forumu", "Golden sonra içini dökecek bir yer: her maçın kendi forumu var. Yorum yaz, beğen, tartış; kurallara uymayan yorumlar şikâyetle gizlenir."),
+]
+feat = "".join(
+    f'<div class="card feat"><svg class="feat-bg" viewBox="0 0 300 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{ART[k]}</svg>'
+    f'<div class="feat-tx"><h3>{t}</h3><p>{d}</p></div></div>'
+    for k, t, d in FEATURES
+)
+LEAGUES = [("Süper Lig", "TR"), ("Premier League", "ENG"), ("La Liga", "ESP"), ("Bundesliga", "GER"), ("Serie A", "ITA"), ("Ligue 1", "FRA"),
+           ("Şampiyonlar Ligi", "UEFA"), ("Avrupa Ligi", "UEFA"), ("Konferans Ligi", "UEFA")]
+lg = "".join(f'<span class="league">{n}<small>{c}</small></span>' for n, c in LEAGUES)
+
+page("index.html", "Santra Live — Canlı Sonuçlar ve Öngörü",
+     "Canlı skor, gol anında bildirim ve maç simülasyonuyla tahminler. Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları tek uygulamada. Ücretsiz ve reklamsız.",
+f'''
+<section class="hero" style="padding:0">
+  <div class="wrap">
+    <div>
+      <h1>Maçı başlamadan <span>oyna.</span></h1>
+      <p class="lead">Gollü mü geçer, kim daha çok korner kullanır, kart yağar mı? Santra Live her maçı oynanmadan önce simüle edip olasılıklarıyla önüne koyar, skoru 10 saniyede bir günceller ve favori maçında gol olduğu an telefonuna tribün sesiyle haber verir.</p>
+      <div class="actions">
+        <a class="btn primary" href="indir.html">{DL} Android için indir</a>
+        <a class="btn ghost" href="nasil-calisir.html">Nasıl çalışır?</a>
+      </div>
+      <div class="note">Ücretsiz · Reklamsız · Android 8.0 ve üzeri · iPhone sürümü yakında</div>
+    </div>
+    {phone}
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Neden Santra Live</div>
+    <h2>Maçı sadece izleme, önceden oku</h2>
+    <p class="sub">Sıradan canlı skor uygulamaları ne olduğunu söyler. Santra Live ne olabileceğini de söyler: Süper Lig'den Şampiyonlar Ligi'ne, takip ettiğin her maç için.</p>
+    <div class="grid">{feat}</div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="kicker">Nasıl çalışır</div>
+    <h2>Veriden tahmine üç adım</h2>
+    <p class="sub">Tahminler sezgiyle değil, binlerce maçın verisiyle üretilir. Hiçbir şey saklanmaz: geçmiş tahminlerin tutup tutmadığı ✓ / ✗ ile açıkça görünür.</p>
+    <div class="steps">
+      <div class="step"><h3>Veri</h3><p>Son sezonların bütün sonuçları; şut, korner, kart ve beklenen gol (xG) verileri her gün güncellenir ve ikinci bir kaynakla doğrulanır.</p></div>
+      <div class="step"><h3>Model</h3><p>Her takımın hücum ve savunma gücü reytingiyle birleştirilir; ev sahipliği ve son form da hesaba katılarak beklenen gol sayıları çıkarılır.</p></div>
+      <div class="step"><h3>Simülasyon</h3><p>Maç defalarca oynatılır. Hangi sonucun, kaç golün, kaç kornerin ne sıklıkla geldiği sayılır; en güvenilir tahminler buradan çıkar.</p></div>
+    </div>
+    <p style="margin-top:22px"><a href="nasil-calisir.html">Ayrıntılı anlatım →</a></p>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="cta-band">
+      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forum ve gol bildirimleri için gerekir.</p></div>
+      <a class="btn primary" href="indir.html">{DL} İndir</a>
+    </div>
+  </div>
+</section>
+''')
+
+page("indir.html", "İndir — Santra Live", "Santra Live Android uygulamasını indir ve kur.",
+f'''
+<div class="page-head"><div class="wrap"><h1>Santra Live'ı indir</h1><p>Ücretsiz ve reklamsız. Android 8.0 ve üzeri telefonlarda çalışır, kurulum bir dakikadan kısa sürer.</p></div></div>
+<div class="prose">
+  <p><a class="btn green" href="{APK}">{DL} APK'yı indir (son sürüm)</a></p>
+  <p class="muted">Dosya GitHub üzerinden indirilir. Uygulama henüz Google Play'de değil.</p>
+
+  <h2>Kurulum</h2>
+  <ol class="install">
+    <li>Yukarıdaki düğmeye dokun ve <b>SantraLive.apk</b> dosyasını indir.</li>
+    <li>İndirme bitince bildirime ya da <b>Dosyalar → İndirilenler</b> içindeki dosyaya dokun.</li>
+    <li>Telefon <i>“Bu kaynaktan uygulama yüklenmesine izin ver”</i> diye sorarsa <b>Ayarlar</b>'a gir ve izni aç, sonra geri dön.</li>
+    <li><b>Yükle</b>'ye dokun. Kurulum bitince <b>Aç</b>.</li>
+  </ol>
+  <div class="box warn"><b>Güvenlik uyarısı mı çıktı?</b> Google Play dışından yüklenen uygulamalarda Android bu uyarıyı her zaman gösterir. Santra Live'ı yalnızca bu sayfadan indir.</div>
+
+  <h2>Güncellemeler</h2>
+  <p>Yeni bir sürüm çıktığında uygulama açılışta haber verir; <b>Güncelle</b>'ye dokunman yeterli. Elle denetlemek için sağ üstteki <b>⋮</b> menüsünden <b>Güncellemeleri denetle</b>'yi seç. Sürümdeki yenilikleri aynı menüdeki sürüm numarasına dokunarak görebilirsin.</p>
+
+  <h2>iPhone</h2>
+  <p>iPhone sürümü üzerinde çalışıyoruz. Şimdilik iPhone'dan yalnızca üyelik onayı ve şifre sıfırlama bağlantılarını kullanabilirsin.</p>
+</div>
+''')
+
+page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live tahminlerinin arkasındaki yöntem: reyting, gol modeli ve 10.000 maç simülasyonu.",
+'''
+<div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Santra Live'ın tahminleri istatistiksel modellerden ve maç simülasyonlarından gelir. İşte adım adım yöntem.</p></div></div>
+<div class="prose">
+  <h2>1. Veri</h2>
+  <p>Süper Lig ve Avrupa'nın 5 büyük liginin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının son üç sezonu kullanılır. Veriler günde birkaç kez güncellenir ve ayrı bir kaynakla karşılaştırılarak doğrulanır; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
+
+  <h2>2. Takım reytingleri</h2>
+  <p>Her takımın bir <b>reytingi</b> vardır ve her maçtan sonra sonuca göre güncellenir: güçlü rakibi yenen daha çok puan kazanır. Lig maçları ve Avrupa kupaları için reytingler <b>tamamen ayrı</b> tutulur; ligden yeni çıkan takımlar daha düşük bir başlangıç reytingiyle başlar.</p>
+
+  <h2>3. Gol modeli</h2>
+  <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
+
+  <h2>4. 10.000 simülasyon</h2>
+  <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar. Canlı maçlarda simülasyon, mevcut skor, kalan süre, kırmızı kartlar ve isabetli şutlarla yeniden yapılır.</p>
+
+  <h2>5. Tahminler</h2>
+  <ul>
+    <li>En yüksek olasılıklı seçenekler öne çıkarılır; en fazla <b>5 tahmin</b> gösterilir.</li>
+    <li>Biten maçlarda tahminler yalnızca <b>maç öncesi verilerle</b> hesaplanır ve tutup tutmadığı ✓ / ✗ ile gösterilir.</li>
+  </ul>
+
+  <div class="box warn"><b>Önemli:</b> Futbolda sürpriz her zaman mümkündür. Santra Live'daki olasılıklar ve tahminler bilgi amaçlıdır; kesin sonuç garantisi vermez ve bahis tavsiyesi değildir. Bahis oynuyorsan yalnızca yasal kuruluşlarla ve kaybetmeyi göze alabileceğin miktarlarla oyna.</div>
+</div>
+''')
+
+page("forum-kurallari.html", "Forum kuralları ve kullanım koşulları — Santra Live", "Santra Live maç forumlarının kuralları ve uygulamanın kullanım koşulları.",
+'''
+<div class="page-head"><div class="wrap"><h1>Forum ve kullanım kuralları</h1><p>Herkesin keyifle maç konuşabilmesi için birkaç basit kural.</p></div></div>
+<div class="prose">
+  <h2>Üyelik</h2>
+  <ul>
+    <li>Üye olmak için <b>18 yaşından büyük</b> olmalısın.</li>
+    <li>Kullanıcı adın yorumlarında herkese görünür; e-posta adresin diğer üyelere gösterilmez.</li>
+    <li>Hesabının güvenliğinden sen sorumlusun; şifreni kimseyle paylaşma.</li>
+  </ul>
+
+  <h2>Forum kuralları</h2>
+  <ul>
+    <li>Hakaret, küfür, nefret söylemi, tehdit ve kişisel saldırı yasaktır.</li>
+    <li>Reklam, spam, bağlantı paylaşarak üye toplama ve yasa dışı bahis sitelerinin tanıtımı yasaktır.</li>
+    <li>Başkalarının kişisel bilgilerini paylaşma.</li>
+    <li>Yanıltıcı ya da kesin kazanç vaat eden “şike”, “garanti maç” gibi içerikler paylaşma.</li>
+    <li>Her maçın forumu ayrıdır; yorumunu ilgili maçın forumuna yaz.</li>
+  </ul>
+
+  <h2>Şikâyet ve moderasyon</h2>
+  <p>Uygunsuz bir yorumu, yorumun yanındaki <b>⋮</b> menüsünden <b>Şikâyet et</b> ile bildirebilirsin. Bir yorum <b>3 farklı üye</b> tarafından şikâyet edilirse otomatik olarak gizlenir. Kuralları tekrar tekrar ihlal eden hesaplar kapatılabilir.</p>
+
+  <h2>Sorumluluk</h2>
+  <p>Santra Live'daki tahminler istatistiksel modellerden üretilir ve bilgi amaçlıdır; bahis tavsiyesi değildir. Uygulamadaki bilgilere dayanarak verdiğin kararların sorumluluğu sana aittir. Forum yorumları yazanların kendi görüşleridir.</p>
+  <p class="muted">Bu koşullar zaman zaman güncellenebilir. Son güncelleme: Aralık 2026.</p>
+</div>
+''')
+
+page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi verileri toplar ve nasıl kullanır.",
+'''
+<div class="page-head"><div class="wrap"><h1>Gizlilik politikası</h1><p>Hangi bilgileri neden topladığımızı açıkça anlatıyoruz.</p></div></div>
+<div class="prose">
+  <h2>Üye olmadan</h2>
+  <p>Uygulamayı üye olmadan kullanabilirsin. Bu durumda seni tanımlayan hiçbir bilgi toplanmaz. Uygulama yalnızca maç verilerini, canlı skorları ve takım logolarını indirir; reklam ya da izleme aracı kullanmaz.</p>
+
+  <h2>Üye olursan</h2>
+  <ul>
+    <li><b>Kullanıcı adı:</b> yorumlarında herkese görünür.</li>
+    <li><b>E-posta adresi:</b> yalnızca giriş, hesap onayı ve şifre sıfırlama için kullanılır; diğer üyelere gösterilmez, kimseyle paylaşılmaz, pazarlama e-postası gönderilmez.</li>
+    <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
+    <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
+    <li><b>18 yaş onayı:</b> kayıt sırasında verdiğin onay saklanır.</li>
+  </ul>
+
+  <h2>Nerede saklanır?</h2>
+  <p>Üyelik ve forum verileri, Avrupa Birliği'ndeki (İrlanda) sunucularda çalışan <b>Supabase</b> altyapısında saklanır. E-postalar <b>Google Workspace</b> üzerinden gönderilir. Uygulama ayrıca hesap oturumunu telefonunda saklar; çıkış yaptığında silinir.</p>
+
+  <h2>Hakların</h2>
+  <p>6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında verilerine erişme, düzeltilmesini ya da silinmesini isteme hakkın vardır. Hesabının ve bütün verilerinin silinmesi için kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
+  <p class="muted">Son güncelleme: Aralık 2026.</p>
+</div>
+''')
+
+page("iletisim.html", "İletişim — Santra Live", "Santra Live ile iletişim: istek, öneri ve hata bildirimi.", '''
+<div class="page-head"><div class="wrap"><h1>İletişim</h1><p>İstek, öneri, hata bildirimi ya da hesap işlemleri için bize yaz.</p></div></div>
+<div class="prose">
+  <div class="grid">
+    <div class="card"><div class="ic">✉️</div><h3>E-posta</h3><p><a href="mailto:info@santralive.com">info@santralive.com</a></p></div>
+    <div class="card"><div class="ic">🗑️</div><h3>Hesap silme</h3><p><a href="hesap.html">Hesabım</a> sayfasından ya da uygulamada Hesabım bölümünden hesabını kendin silebilirsin.</p></div>
+  </div>
+  <h2 id="hata">İstek, Öneri ve Hata Bildir</h2>
+  <p class="muted">İsteğini, önerini ya da gördüğün hatayı yaz (hata ise hangi ekranda ve hangi maçta gördüğünü de ekle). Uygulamada da ⋮ menüsünden <b>İstek, Öneri ve Hata Bildir</b>'i kullanabilirsin.</p>
+  <div id="msg" class="msg hidden"></div>
+  <form id="f-bug" class="form" style="max-width:none">
+    <label>Mesajın<textarea id="b-body" maxlength="3000" required minlength="5"></textarea></label>
+    <label>E-posta (isteğe bağlı, dönüş için)<input id="b-contact" type="email" maxlength="200"></label>
+    <label>Fotoğraf (isteğe bağlı, en fazla 3 — ekran görüntüsü gibi)<input id="b-files" type="file" accept="image/*" multiple></label>
+    <div id="b-thumbs" class="row"></div>
+    <div class="row"><button class="btn green" type="submit">Gönder</button></div>
+  </form>
+</div>
+''', SB + '''
+<script>
+(function () {
+  var S = SANTRA, el = S.el;
+  S.client.auth.getSession().then(function (r) { var s = r.data.session; if (s && !el('b-contact').value) el('b-contact').value = s.user.email; });
+  // fotoğraflar tarayıcıda küçültülür (en uzun kenar 1600 px, JPEG)
+  var photos = [];
+  function shrink(file) {
+    return new Promise(function (ok, bad) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? ok(b) : bad(new Error('blob')); }, 'image/jpeg', 0.82);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
+      img.src = url;
+    });
+  }
+  function thumbs() {
+    var box = el('b-thumbs'); box.innerHTML = '';
+    photos.forEach(function (b, i) {
+      var w = document.createElement('div'); w.style.cssText = 'position:relative;width:72px;height:72px';
+      var im = document.createElement('img'); im.src = URL.createObjectURL(b); im.style.cssText = 'width:72px;height:72px;object-fit:cover;border-radius:10px';
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕';
+      x.style.cssText = 'position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:#000a;color:#fff;cursor:pointer';
+      x.onclick = function () { photos.splice(i, 1); thumbs(); };
+      w.appendChild(im); w.appendChild(x); box.appendChild(w);
+    });
+  }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  el('b-files').onchange = async function () {
+    var files = Array.prototype.slice.call(this.files || []), skipped = 0, failed = 0;
+    for (var i = 0; i < files.length; i++) {
+      if (photos.length >= 3) { skipped++; continue; }
+      try { photos.push(await shrink(files[i])); } catch (e) { failed++; }
+    }
+    this.value = ''; thumbs();
+    var m = el('msg');
+    if (skipped || failed) { m.textContent = (skipped ? 'En fazla 3 fotoğraf eklenebilir. ' : '') + (failed ? 'Bazı dosyalar açılamadı (desteklenmeyen biçim olabilir).' : ''); m.className = 'msg err'; }
+  };
+  el('f-bug').onsubmit = async function (e) {
+    e.preventDefault();
+    var m = el('msg'), body = el('b-body').value.trim(), btn = this.querySelector('button[type=submit]');
+    if (body.length < 5) { m.textContent = 'Lütfen sorunu biraz daha ayrıntılı yaz.'; m.className = 'msg err'; return; }
+    btn.disabled = true; btn.textContent = 'Gönderiliyor…';
+    var form = this;
+    try {
+      var day = new Date().toISOString().slice(0, 10).replace(/-/g, ''), paths = [];
+      for (var i = 0; i < photos.length; i++) {
+        var path = day + '/' + uuid() + '.jpg';
+        var up = await S.client.storage.from('hata-ekleri').upload(path, photos[i], { contentType: 'image/jpeg' });
+        if (up.error) { m.textContent = 'Fotoğraf yüklenemedi: ' + S.tr(up.error); m.className = 'msg err'; return; }
+        paths.push(path);
+      }
+      var r = await S.client.from('bug_reports').insert({ body: body, contact: el('b-contact').value.trim() || null, source: 'web', device: navigator.userAgent.slice(0, 120), attachments: paths });
+      if (r.error) { m.textContent = S.tr(r.error); m.className = 'msg err'; return; }
+      form.reset(); photos = []; thumbs(); m.textContent = 'Mesajın alındı, teşekkürler!'; m.className = 'msg ok';
+    } catch (err) {
+      m.textContent = 'Gönderilemedi, tekrar dene.'; m.className = 'msg err';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Gönder';
+    }
+  };
+
+})();
+</script>''')
+
+page("404.html", "Sayfa bulunamadı — Santra Live", "Sayfa bulunamadı.",
+'''
+<div class="page-head"><div class="wrap"><h1>Ofsayt! 🚩</h1><p>Aradığın sayfa bulunamadı.</p></div></div>
+<div class="prose"><p><a class="btn green" href="index.html">Ana sayfaya dön</a></p></div>
+''', head='<base href="/">\n')
+print("ok")
+
+# ---------------- Hesabım ----------------
+ACC_COMMON = """
+  function fmt(t) { return new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }); }
+  function countdown(id, endIso) {
+    clearInterval(window._cd); var box = el(id); if (!box) return; box.textContent = '';
+    if (!endIso) return;
+    var end = new Date(endIso).getTime();
+    var tick = function () {
+      var ms = Math.max(0, end - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sn = Math.floor(ms / 1e3) % 60;
+      box.textContent = 'Kalan süre: ' + d + ' gün ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sn).padStart(2, '0');
+    };
+    tick(); window._cd = setInterval(tick, 1000);
+  }
+  // yönetici bilgisi üst menüdeki Yönetim düğmesi için tarayıcıda saklanır
+  async function syncAdmin() {
+    var a = await sb.rpc('is_admin');
+    try { localStorage.setItem('santra-admin', a.data === true ? '1' : '0'); } catch (e) {}
+    if (window.SANTRA_NAV) SANTRA_NAV();
+    return a.data === true;
+  }
+  function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function clear() { el('msg').className = 'msg hidden'; }
+  function busy(form, on) { form.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
+"""
+
+page("hesap.html", "Hesabım — Santra Live", "Santra Live hesabına giriş yap, üye ol ya da hesabını yönet.", """
+<div class="page-head"><div class="wrap"><h1>Hesabım</h1><p>Uygulamadaki hesabınla aynı. Buradan giriş yapabilir, üye olabilir ve hesabını yönetebilirsin.</p></div></div>
+<div class="prose">
+  <p id="loading" class="muted">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+
+  <div id="guest" class="hidden">
+    <div class="tabs"><button id="t-login" class="on" type="button">Giriş yap</button><button id="t-signup" type="button">Kayıt ol</button></div>
+    <form id="f-login" class="form">
+      <label>E-posta<input id="l-email" type="email" autocomplete="email" required></label>
+      <label>Şifre<input id="l-pw" type="password" autocomplete="current-password" required></label>
+      <div class="row"><button class="btn green" type="submit">Giriş yap</button>
+        <a href="#" id="forgot">Şifremi unuttum</a><a href="#" id="resend" class="hidden">Onay e-postasını tekrar gönder</a></div>
+    </form>
+    <form id="f-signup" class="form hidden">
+      <label>Kullanıcı adı <span class="note">(3-20 karakter: harf, rakam, nokta, alt çizgi — yorumlarda görünür)</span><input id="s-user" maxlength="20" autocomplete="username" required></label>
+      <label>E-posta <span class="note">(onay bağlantısı gönderilir, başka üyelere gösterilmez)</span><input id="s-email" type="email" autocomplete="email" required></label>
+      <label>Şifre <span class="note">(en az 6 karakter)</span><input id="s-pw" type="password" autocomplete="new-password" required minlength="6"></label>
+      <label>Şifre (tekrar)<input id="s-pw2" type="password" autocomplete="new-password" required minlength="6"></label>
+      <div id="age" class="ask hidden"><b>18 yaşından büyük müsün?</b>
+        <div class="row" style="margin-top:10px"><button id="age-yes" class="btn green small" type="button">Evet</button><button id="age-no" class="btn ghost small" type="button">Hayır</button></div></div>
+      <div class="row"><button id="s-btn" class="btn green" type="submit">Kayıt ol</button></div>
+      <p class="note">Kayıt olarak <a href="forum-kurallari.html">forum kurallarını</a> ve <a href="gizlilik.html">gizlilik politikasını</a> kabul etmiş olursun.</p>
+    </form>
+  </div>
+
+  <div id="member" class="hidden">
+    <div class="card" style="margin-bottom:18px"><h3 id="m-user"></h3><p id="m-email"></p></div>
+    <div id="m-ban" class="msg err hidden" style="margin-bottom:14px"></div>
+    <div id="m-del" class="msg err hidden" style="margin-bottom:14px"><span id="m-del-text"></span>
+      <div id="m-del-count" style="font-size:22px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums"></div>
+      <div style="margin-top:8px"><a href="hesap-sil.html" style="color:inherit;font-weight:700">Ayrıntılar ve vazgeçme →</a></div></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+      <a class="card" href="yorumlarim.html" style="text-decoration:none;color:inherit"><div class="ic">💬</div><h3>Yorumlarım</h3><p>Maç forumlarına yazdığın yorumları gör, yerinde aç ya da sil.</p></a>
+      <a class="card" href="sifre.html" style="text-decoration:none;color:inherit"><div class="ic">🔑</div><h3>Şifremi değiştir</h3><p>Mevcut şifrenle yeni bir şifre belirle.</p></a>
+      <a class="card" href="hesap-sil.html" style="text-decoration:none;color:inherit"><div class="ic">🗑️</div><h3>Hesabımı sil</h3><p>E-posta onayıyla, 7 gün bekleme süreli silme.</p></a>
+      <a class="card" href="iletisim.html#hata" style="text-decoration:none;color:inherit"><div class="ic">💡</div><h3>İstek, Öneri ve Hata Bildir</h3><p>İsteğini, önerini ya da gördüğün bir sorunu bize yaz.</p></a>
+    </div>
+    <p style="margin-top:22px"><button id="logout" class="btn ghost" type="button">Çıkış yap</button></p>
+  </div>
+</div>
+""", SB + """
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show;
+  var REDIRECT = 'https://santralive.com/onay.html';
+""" + ACC_COMMON + """
+  function tab(signup) {
+    el('t-login').classList.toggle('on', !signup); el('t-signup').classList.toggle('on', signup);
+    show('f-login', !signup); show('f-signup', signup); clear();
+  }
+  el('t-login').onclick = function () { tab(false); };
+  el('t-signup').onclick = function () { tab(true); };
+  if (location.hash === '#kayit') tab(true);
+  window.addEventListener('hashchange', function () { if (location.hash === '#kayit') tab(true); if (location.hash === '#giris') tab(false); });
+
+  async function render() {
+    var s = (await sb.auth.getSession()).data.session;
+    show('loading', false);
+    show('guest', !s); show('member', !!s);
+    if (!s) { try { localStorage.removeItem('santra-admin'); } catch (e) {} if (window.SANTRA_NAV) SANTRA_NAV(); return; }
+    var u = s.user;
+    el('m-user').textContent = (u.user_metadata && u.user_metadata.username) || u.email.split('@')[0];
+    el('m-email').textContent = u.email;
+    syncAdmin();
+    var st = await sb.rpc('my_account_status');
+    var x = st.data && st.data[0];
+    var ban = x && x.banned_until, del = x && (x.delete_scheduled_for || x.delete_requested_at);
+    if (ban) el('m-ban').textContent = (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmt(ban) + ' tarihine kadar engellendi.') + (x.ban_reason ? ' Sebep: ' + x.ban_reason : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.';
+    show('m-ban', !!ban);
+    if (del) el('m-del-text').textContent = x.delete_scheduled_for ? 'Hesabın ' + fmt(x.delete_scheduled_for) + ' tarihinde kalıcı olarak silinecek.' : 'Hesap silme isteğin e-posta onayı bekliyor.';
+    show('m-del', !!del);
+    countdown('m-del-count', x && x.delete_scheduled_for);
+  }
+
+  el('f-login').onsubmit = async function (e) {
+    e.preventDefault(); clear(); busy(this, true);
+    var email = el('l-email').value.trim().toLowerCase();
+    var r = await sb.auth.signInWithPassword({ email: email, password: el('l-pw').value });
+    busy(this, false);
+    if (r.error) { msg(S.tr(r.error)); show('resend', /not confirmed/i.test(r.error.message || '') || r.error.code === 'email_not_confirmed'); return; }
+    el('l-pw').value = ''; render();
+  };
+  el('forgot').onclick = async function (e) {
+    e.preventDefault();
+    var email = el('l-email').value.trim().toLowerCase();
+    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$/.test(email)) { msg('Şifreni sıfırlamak için önce e-posta adresini yaz.'); return; }
+    var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: REDIRECT });
+    if (r.error) msg(S.tr(r.error)); else msg('Şifre sıfırlama bağlantısı ' + email + ' adresine gönderildi (hesap varsa).', true);
+  };
+  el('resend').onclick = async function (e) {
+    e.preventDefault();
+    var email = el('l-email').value.trim().toLowerCase();
+    var r = await sb.auth.resend({ type: 'signup', email: email, options: { emailRedirectTo: REDIRECT } });
+    if (r.error) msg(S.tr(r.error)); else msg('Onay e-postası ' + email + ' adresine yeniden gönderildi.', true);
+  };
+
+  el('f-signup').onsubmit = function (e) {
+    e.preventDefault(); clear();
+    var u = el('s-user').value.trim();
+    if (!/^[A-Za-z0-9_.]{3,20}$/.test(u)) return msg('Kullanıcı adı 3-20 karakter olmalı; yalnızca harf (Türkçe karakter hariç), rakam, nokta ve alt çizgi.');
+    if (el('s-pw').value.length < 6) return msg('Şifre en az 6 karakter olmalı.');
+    if (el('s-pw').value !== el('s-pw2').value) return msg('Şifreler aynı değil.');
+    show('age', true); show('s-btn', false);
+  };
+  el('age-no').onclick = function () { show('age', false); show('s-btn', true); msg('Üye olmak için 18 yaşından büyük olmalısın.'); };
+  el('age-yes').onclick = async function () {
+    var f = el('f-signup'); busy(f, true);
+    var u = el('s-user').value.trim(), email = el('s-email').value.trim().toLowerCase();
+    var free = await sb.rpc('username_available', { u: u });
+    if (free.data === false) { busy(f, false); show('age', false); show('s-btn', true); return msg('Bu kullanıcı adı alınmış.'); }
+    var r = await sb.auth.signUp({ email: email, password: el('s-pw').value,
+      options: { data: { username: u, adult: true }, emailRedirectTo: REDIRECT } });
+    busy(f, false); show('age', false); show('s-btn', true);
+    if (r.error) return msg(S.tr(r.error));
+    if (r.data.session) { render(); return msg('Hoş geldin ' + u + '!', true); }
+    f.reset(); tab(false); el('l-email').value = email;
+    msg('Onay bağlantısı ' + email + ' adresine gönderildi. E-postadaki bağlantıya dokunduktan sonra giriş yapabilirsin. Gelmezse spam klasörüne bak.', true);
+  };
+  // yalnızca bu tarayıcıdan çıkış (uygulamadaki ve diğer cihazlardaki oturumlar açık kalır)
+  el('logout').onclick = async function () { await sb.auth.signOut({ scope: 'local' }); clear(); render(); };
+  render();
+})();
+</script>""")
+
+# ---------------- Şifremi değiştir ----------------
+page("sifre.html", "Şifremi değiştir — Santra Live", "Santra Live hesabının şifresini değiştir.", """
+<div class="page-head"><div class="wrap"><h1>Şifremi değiştir</h1><p>Mevcut şifrenle yeni bir şifre belirle. Şifreni hatırlamıyorsan giriş ekranındaki "Şifremi unuttum"u kullan.</p></div></div>
+<div class="prose">
+  <p><a href="hesap.html">← Hesabım</a></p>
+  <p id="loading" class="muted">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+  <p id="need" class="hidden">Bu sayfa için önce <a href="hesap.html#giris">giriş yap</a>.</p>
+  <form id="f-pw" class="form hidden">
+    <label>Mevcut şifre<input id="p-cur" type="password" autocomplete="current-password" required></label>
+    <label>Yeni şifre <span class="note">(en az 6 karakter)</span><input id="p-new" type="password" autocomplete="new-password" required minlength="6"></label>
+    <label>Yeni şifre (tekrar)<input id="p-new2" type="password" autocomplete="new-password" required minlength="6"></label>
+    <div class="row"><button class="btn green" type="submit">Kaydet</button></div>
+  </form>
+</div>
+""", SB + """
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show;
+""" + ACC_COMMON + """
+  sb.auth.getSession().then(function (r) { var s = r.data.session; show('loading', false); show('need', !s); show('f-pw', !!s); });
+  el('f-pw').onsubmit = async function (e) {
+    e.preventDefault(); clear();
+    var n1 = el('p-new').value, n2 = el('p-new2').value, cur = el('p-cur').value;
+    if (n1.length < 6) return msg('Yeni şifre en az 6 karakter olmalı.');
+    if (n1 !== n2) return msg('Yeni şifreler aynı değil.');
+    if (n1 === cur) return msg('Yeni şifre eskisiyle aynı olamaz.');
+    busy(this, true);
+    var s = (await sb.auth.getSession()).data.session;
+    var v = await sb.auth.signInWithPassword({ email: s.user.email, password: cur });
+    if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Mevcut şifre yanlış.' : S.tr(v.error)); }
+    var r = await sb.auth.updateUser({ password: n1 });
+    busy(this, false);
+    if (r.error) return msg(S.tr(r.error));
+    this.reset(); msg('Şifren değiştirildi.', true);
+  };
+})();
+</script>""")
+
+# ---------------- Yorumlarım ----------------
+page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumlarına yazdığın yorumlar.", """
+<div class="page-head"><div class="wrap"><h1>Yorumlarım</h1><p>Maç forumlarına yazdığın bütün yorumlar. "Yerinde gör" ile yorumu maçın forumundaki yerinde görebilir, istemediğini silebilirsin.</p></div></div>
+<div class="prose">
+  <p><a href="hesap.html">← Hesabım</a></p>
+  <p id="loading" class="muted">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+  <p id="need" class="hidden">Bu sayfa için önce <a href="hesap.html#giris">giriş yap</a>.</p>
+  <p id="count" class="muted hidden"></p>
+  <div id="mine"></div>
+</div>
+<style>
+.myc{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px;background:var(--surface)}
+.myc h3{margin:0;font-size:16px}.myc .meta{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.myc small{color:var(--muted)}
+.myc .body{white-space:pre-wrap;word-break:break-word;margin:6px 0 10px}
+.myc .tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:6px}
+.myc .tag.r{background:color-mix(in srgb,var(--g1) 20%,transparent);color:var(--accent)}.myc .tag.h{background:color-mix(in srgb,var(--red) 22%,transparent);color:var(--red)}
+.myc .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.myc .acts .btn:not(.danger){background:var(--surface2);color:var(--text)}
+.thread{margin:4px 0 12px;padding:10px 12px;border-radius:12px;background:var(--surface2)}
+.thread .c{padding:8px 10px;border-radius:10px;margin:6px 0;background:var(--surface)}
+.thread .c.rep{margin-left:22px}.thread .c.me{outline:2px solid var(--spark);background:color-mix(in srgb,var(--spark) 12%,var(--surface))}
+.thread .c b{font-size:13px}.thread .c small{color:var(--muted);margin-left:6px}.thread .c p{margin:4px 0 0;white-space:pre-wrap;word-break:break-word}
+</style>
+""", SB + """
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc;
+  var COMP = { T1: 'Süper Lig', E0: 'Premier League', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  var list = [], me = null;
+  function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
+  function title(key) {
+    var p = key.split('|');
+    return { teams: (p[2] || '?') + ' – ' + (p[3] || '?'), comp: (COMP[p[0]] || p[0]) + (p[1] ? ' • ' + p[1] + ' sezonu' : '') };
+  }
+  function render() {
+    el('count').textContent = list.length ? list.length + ' yorum' : '';
+    show('count', list.length > 0);
+    if (!list.length) { el('mine').innerHTML = '<p class="note">Henüz yorum yazmadın. Maçların forumuna uygulamadan yorum yazabilirsin.</p>'; return; }
+    el('mine').innerHTML = list.map(function (c) {
+      var t = title(c.match_key), likes = (c.comment_likes && c.comment_likes[0] && c.comment_likes[0].count) || 0;
+      return '<div class="myc" id="c' + c.id + '"><h3>' + esc(t.teams) + '</h3><div class="meta">' + esc(t.comp) + '</div>' +
+        '<div>' + (c.parent_id ? '<span class="tag r">↪ Yanıt</span>' : '') + (c.hidden ? '<span class="tag h">Şikâyetler nedeniyle gizlendi</span>' : '') +
+        '<small class="muted">' + esc(S.when(c.created_at)) + (likes ? ' • ♥ ' + likes : '') + '</small></div>' +
+        '<p class="body">' + esc(c.body) + '</p><div class="th"></div>' +
+        '<div class="acts"><button class="btn small" data-v="' + c.id + '" type="button">Yerinde gör</button>' +
+        '<button class="btn small danger" data-d="' + c.id + '" type="button">Sil</button></div></div>';
+    }).join('');
+  }
+  async function load() {
+    var r = await sb.from('comments').select('id,match_key,body,created_at,parent_id,hidden,comment_likes(count)')
+      .eq('user_id', me).order('created_at', { ascending: false }).limit(1000);
+    show('loading', false);
+    if (r.error) return msg(S.tr(r.error));
+    list = r.data || []; render();
+  }
+  // yorumu forumdaki yerinde göster: ait olduğu konu (ana yorum + yanıtlar), yorum vurgulu
+  async function thread(c, box, btn) {
+    if (box.innerHTML) { box.innerHTML = ''; btn.textContent = 'Yerinde gör'; return; }
+    btn.disabled = true;
+    var rootId = c.parent_id || c.id;
+    // yalnızca bu konu (ana yorum + yanıtları) ve forumdaki toplam yorum sayısı
+    var res = await Promise.all([
+      sb.from('comments').select('id,username,body,created_at,parent_id,hidden')
+        .eq('match_key', c.match_key).or('id.eq.' + rootId + ',parent_id.eq.' + rootId).order('created_at', { ascending: true }).limit(500),
+      sb.from('comments').select('id', { count: 'exact', head: true }).eq('match_key', c.match_key)
+    ]);
+    btn.disabled = false;
+    var r = res[0];
+    if (r.error) return msg(S.tr(r.error));
+    var th = r.data || [], total = res[1].count;
+    if (!th.length) th = [c];
+    box.innerHTML = '<div class="thread"><div class="note" style="margin:0 0 4px">Maç forumunda' + (total != null ? ' (' + total + ' yorum)' : '') + ' bu konu:</div>' + th.map(function (x) {
+      return '<div class="c' + (x.parent_id ? ' rep' : '') + (x.id === c.id ? ' me' : '') + '"><b>' + esc(x.username || 'Ben') + '</b><small>' + esc(S.when(x.created_at)) + '</small><p>' + esc(x.body) + '</p></div>';
+    }).join('') + '<div class="note" style="margin-top:6px">Forumun tamamı uygulamada maçın Forum sekmesinde.</div></div>';
+    btn.textContent = 'Gizle';
+  }
+  el('mine').onclick = async function (e) {
+    var v = e.target.closest('[data-v]'), d = e.target.closest('[data-d]');
+    if (v) {
+      var c = list.find(function (x) { return String(x.id) === v.dataset.v; });
+      if (c) thread(c, el('c' + c.id).querySelector('.th'), v);
+    }
+    if (d) {
+      var c2 = list.find(function (x) { return String(x.id) === d.dataset.d; });
+      if (!c2) return;
+      if (!confirm(c2.parent_id ? 'Bu yanıt kalıcı olarak silinecek.' : 'Bu yorum ve altındaki yanıtlar kalıcı olarak silinecek.')) return;
+      d.disabled = true;
+      var r = await sb.from('comments').delete().eq('id', c2.id);
+      if (r.error) { d.disabled = false; return msg(S.tr(r.error)); }
+      list = list.filter(function (x) { return x.id !== c2.id && x.parent_id !== c2.id; });
+      msg('Yorum silindi.', true); render();
+    }
+  };
+  sb.auth.getSession().then(function (r) {
+    var s = r.data.session;
+    if (!s) { show('loading', false); show('need', true); return; }
+    me = s.user.id; load();
+  });
+})();
+</script>""")
+
+# ---------------- Hesabımı sil ----------------
+page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını sil.", """
+<div class="page-head"><div class="wrap"><h1>Hesabımı sil</h1><p>E-postana bir onay bağlantısı gönderilir. Onaylarsan hesabın 7 gün sonra silinir; bu sürede istediğin zaman vazgeçebilirsin.</p></div></div>
+<div class="prose">
+  <p><a href="hesap.html">← Hesabım</a></p>
+  <p id="loading" class="muted">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+  <p id="need" class="hidden">Bu sayfa için önce <a href="hesap.html#giris">giriş yap</a>.</p>
+  <div id="state" class="msg err hidden"><span id="state-text"></span>
+    <div id="count" style="font-size:28px;font-weight:800;margin-top:8px;font-variant-numeric:tabular-nums"></div>
+    <div style="margin-top:12px"><button id="cancel" class="btn small" type="button" style="background:#fff;color:#0B4D2C">Silmekten vazgeç</button></div></div>
+  <div id="req" class="hidden">
+    <p class="muted">Hesabın, bütün yorumların, beğenilerin ve şikâyetlerin kalıcı olarak silinir. Onay e-postasındaki bağlantı 1 saat geçerlidir.</p>
+    <form id="f-del" class="form">
+      <label>Onaylamak için şifren<input id="d-pw" type="password" autocomplete="current-password" required></label>
+      <div class="row"><button class="btn danger" type="submit">Onay e-postası gönder</button></div>
+    </form>
+  </div>
+</div>
+""", SB + """
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show;
+  var REDIRECT = 'https://santralive.com/onay.html';
+""" + ACC_COMMON + """
+  async function render() {
+    var s = (await sb.auth.getSession()).data.session;
+    show('loading', false); show('need', !s);
+    if (!s) { show('state', false); show('req', false); return; }
+    var st = await sb.rpc('my_account_status');
+    var x = st.data && st.data[0], del = x && (x.delete_scheduled_for || x.delete_requested_at);
+    show('state', !!del); show('req', !del);
+    if (del) el('state-text').textContent = x.delete_scheduled_for ? 'Hesabın ' + fmt(x.delete_scheduled_for) + ' tarihinde kalıcı olarak silinecek.'
+      : 'Hesap silme isteğin e-posta onayı bekliyor. E-postadaki "Hesap silmeyi onayla" bağlantısına 1 saat içinde dokunmazsan hesabın silinmez.';
+    countdown('count', x && x.delete_scheduled_for);
+  }
+  el('cancel').onclick = async function () {
+    var r = await sb.rpc('cancel_account_deletion');
+    if (r.error) return msg(S.tr(r.error));
+    msg('Hesap silme işlemi iptal edildi.', true); render();
+  };
+  el('f-del').onsubmit = async function (e) {
+    e.preventDefault(); clear(); busy(this, true);
+    var s = (await sb.auth.getSession()).data.session;
+    var v = await sb.auth.signInWithPassword({ email: s.user.email, password: el('d-pw').value });
+    if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Şifre yanlış.' : S.tr(v.error)); }
+    var r = await sb.rpc('request_account_deletion');
+    if (r.error) { busy(this, false); return msg(S.tr(r.error)); }
+    var o = await sb.auth.signInWithOtp({ email: s.user.email, options: { shouldCreateUser: false, emailRedirectTo: REDIRECT } });
+    busy(this, false);
+    if (o.error) return msg(S.tr(o.error));
+    this.reset(); render();
+    msg('Onay bağlantısı ' + s.user.email + ' adresine gönderildi. Bağlantıya dokunduğunda hesabın 7 gün sonra silinmek üzere planlanır.', true);
+  };
+  render();
+})();
+</script>""")
+
+# ---------------- Bülten (uygulamayla aynı veri: veri deposundaki bulletin/*.json + ESPN canlı skor) ----------------
+page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.", """
+<div class="page-head slim"><div class="wrap"><h1>Bülten</h1><p>Maçlar, canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
+<div class="wrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
+  <div id="dates" class="datebar"></div>
+  <div id="list"><p class="note">Yükleniyor…</p></div>
+  <p id="foot" class="note"></p>
+</div>
+""", """
+<script>
+(function () {
+  var BASE = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/';
+  var SLUG = { T1: 'tur.1', E0: 'eng.1', SP1: 'esp.1', D1: 'ger.1', I1: 'ita.1', F1: 'fra.1', UCL: 'uefa.champions', UEL: 'uefa.europa', UECL: 'uefa.europa.conf' };
+  var TZ = 'Europe/Istanbul';
+  var ODDS = false; // oranlar şimdilik gizli (tekrar göstermek için true)
+  var closed = {}, open = {};
+  try { closed = JSON.parse(localStorage.getItem('bulten-kapali') || '{}'); } catch (e) {}
+  function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
+  var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, updated = null;
+  // dün başlayıp henüz bitmemiş maçlar bugünün listesinde de görünür (bitince yalnızca başladığı günde kalır)
+  var carry = [];
+  function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pct(x) { return '%' + Math.round(x); }
+  function odd(x) { return x.toFixed(2).replace('.', ','); }
+
+  async function getJson(u) { var r = await fetch(u + '?t=' + Math.floor(Date.now() / 60000)); if (!r.ok) throw new Error(r.status); return r.json(); }
+
+  function dates() {
+    var box = document.getElementById('dates'); box.innerHTML = '';
+    index.days.forEach(function (d) {
+      var dt = new Date(d.date + 'T12:00:00Z');
+      var b = document.createElement('button');
+      b.className = d.date === sel ? 'on' : '';
+      var wd = d.date === today ? 'Bugün' : dt.toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'UTC' });
+      b.innerHTML = esc(wd) + '<b>' + esc(dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })) + '</b>';
+      b.onclick = function () { sel = d.date; location.hash = sel; dates(); loadDay(); };
+      box.appendChild(b);
+      if (d.date === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
+    });
+  }
+
+  // ESPN canlı skor (uygulamayla aynı kaynak): maçlar bültendeki ESPN kimliğiyle eşleşir
+  var lastLive = 0;
+  // canlı skor: önce Santra Live sunucusundaki tablo (Supabase, ESPN'i sunucu tarafında yoklar);
+  // canlı maç satırı güncel değilse (2 dakikadan eski) doğrudan ESPN de denenir
+  var SB_URL = 'https://pvthsrzrurautohnwhnn.supabase.co', SB_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
+  function setLive(id, stt, name, completed, clock, shortD, hs, as, hl, al, hst, ast, evs, endedS) {
+    lastFetch[id] = Date.now();
+    var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
+    live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al,
+      hst: hst || null, ast: ast || null, evs: evs == null ? null : evs, et: stt === 'post' && /AET|PEN/.test(name || ''), endedAt: endedS != null ? Date.now() - endedS * 1000 : (live[id] && live[id].endedAt) || null };
+  }
+  // ESPN yanıtından istatistik ve olaylar (yedek yol)
+  function espnStats(t) { var o = {}; (t.statistics || []).forEach(function (x) { if (x.name) o[x.name] = x.displayValue; }); return o; }
+  function espnEvents(c, hid) {
+    return (c.details || []).filter(function (x) { return (x.scoringPlay || x.yellowCard || x.redCard) && !x.shootout; }).map(function (x) {
+      return { k: x.ownGoal ? 'kk' : (x.penaltyKick && x.scoringPlay) ? 'pen' : x.scoringPlay ? 'gol' : x.redCard ? 'kirmizi' : 'sari',
+        m: (x.clock || {}).displayValue, h: (x.team || {}).id === hid, p: ((x.athletesInvolved || [])[0] || {}).displayName };
+    });
+  }
+  // sunucu tablosundan yalnızca 2 dakikadan taze satırlar alınır (yaş sunucu saatiyle ölçülür); kalanlar ESPN'den
+  async function liveFromServer(ids) {
+    var got = {};
+    try {
+      var r = await fetch(SB_URL + '/rest/v1/live_events_v?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,home_stats,away_stats,events,age_s,ended_s&espn_id=in.(' + ids.join(',') + ')',
+        { headers: { apikey: SB_KEY }, cache: 'no-store' });
+      if (!r.ok) return got;
+      (await r.json()).forEach(function (x) {
+        // biten maçın skoru değişmez: yaşı önemsiz. Canlı maç 2 dk'dan, başlamamış maç 15 dk'dan eskiyse ESPN de denenir
+        // (ESPN tarayıcıda engellenirse sunucudaki son bilgi yine gösterilir)
+        setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo, x.home_stats, x.away_stats, x.events, x.ended_s);
+        var age = x.age_s == null ? 1e9 : x.age_s;
+        if (x.state === 'post' || (x.state === 'in' && age <= 120) || (x.state !== 'in' && x.state !== 'post' && age <= 900)) got[x.espn_id] = 1;
+      });
+    } catch (e) {}
+    return got;
+  }
+  // ne sıklıkla: biten maç bitişten sonraki 10 dk her turda, 2 saate kadar 30 dk'da bir, sonra 4 saatte bir;
+  // 2 günden eski maçlar için hiç veri alınmaz (olduğu gibi kalır)
+  var lastFetch = {};
+  function due(m, now) {
+    var ko = new Date(m.kickoff).getTime(), L = live[m.espnId];
+    if (now - ko > 48 * 3600e3) return false;
+    // veride sonucu olan maç: istatistikleri (korner, kart) için bir kez alınır
+    if (m.played) return !L;
+    if (!L || L.state !== 'post') return true;
+    var age = now - (L.endedAt || ko + 115 * 60e3), last = lastFetch[m.espnId] || 0;
+    if (age < 10 * 60e3) return true;
+    return now - last >= (age < 2 * 3600e3 ? 30 * 60e3 : 4 * 3600e3);
+  }
+  async function refreshLive(gen) {
+    var now = Date.now();
+    var ms = day.matches.concat(carry).filter(function (m) { return m.espnId && due(m, now); });
+    if (!ms.length) return;
+    var got = await liveFromServer(ms.map(function (m) { return m.espnId; }));
+    var ok = Object.keys(got).length > 0;
+    var comps = {};
+    // ESPN'e lig + gün olarak sorulur: dünden devreden maçlar dünün tarihiyle
+    ms.forEach(function (m) { if (!got[m.espnId] && SLUG[m.comp]) comps[m.comp + '|' + (day.matches.indexOf(m) >= 0 ? sel : yesterday())] = 1; });
+    if (Object.keys(comps).length) {
+      var res = await Promise.all(Object.keys(comps).map(function (k) {
+        var c = k.split('|')[0], dd = k.split('|')[1];
+        return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + dd.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : { events: [] }; }).catch(function () { return { events: [] }; });
+      }));
+      res.forEach(function (j) {
+        (j.events || []).forEach(function (ev) {
+          if (got[ev.id]) return;
+          try {
+            var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
+            var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
+            if (!h || !a) return;
+            var ht = h.team || {}, at = a.team || {};
+            setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, ht.logo, at.logo,
+              espnStats(h), espnStats(a), espnEvents(c, ht.id), null);
+            ok = true;
+          } catch (e) {}
+        });
+      });
+    }
+    if (ok && (gen === undefined || gen === G)) lastLive = Date.now();
+  }
+
+  // uygulamadaki gibi: kart sayısında ikinci sarıdan kırmızı görenin ilk sarısı sayılmaz (football-data kuralı)
+  function cardsOf(evs, home) {
+    var mine = evs.filter(function (e) { return !!e.h === home; });
+    var reds = mine.filter(function (e) { return e.k === 'kirmizi'; }), yel = mine.filter(function (e) { return e.k === 'sari'; });
+    var second = reds.filter(function (r) { return r.p && yel.some(function (y) { return y.p === r.p; }); }).length;
+    return yel.length + reds.length - second;
+  }
+  // olayın dakikası 90 ve öncesi mi ("90'+3'" sayılır, "105'" sayılmaz)
+  function in90(e) { var b = parseInt(String(e.m || ''), 10); return isNaN(b) || b <= 90; }
+  // tahmin tuttu mu: veride sonucu yoksa (ör. korner / kart henüz işlenmemişse) maç sonu canlı veriden değerlendirilir.
+  // Tahminler 90 dakikaya göredir: uzatmaya giden maçta skor ve kartlar 90. dakikaya kadarki olaylardan, korner değerlendirilmez.
+  function judgeRec(r, m) {
+    if (r.hit === true || r.hit === false) return r.hit;
+    if (!r.t) return null;
+    var L = m.espnId ? live[m.espnId] : null, done = L && L.state === 'post', v = null;
+    var evs = done ? (L.et ? (L.evs || []).filter(in90) : (L.evs || [])) : [];
+    var isGoal = function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; };
+    if (r.kind === 'GOALS') {
+      if (m.played && !(done && L.et)) v = [m.hg, m.ag];
+      else if (done && L.et && L.evs != null) v = [evs.filter(function (e) { return isGoal(e) && e.h; }).length, evs.filter(function (e) { return isGoal(e) && !e.h; }).length];
+      else if (done) v = [+L.hs, +L.as];
+    }
+    else if (done && !L.et && r.kind === 'CORNERS' && L.hst && L.ast) v = [parseInt(L.hst.wonCorners, 10), parseInt(L.ast.wonCorners, 10)];
+    else if (done && r.kind === 'CARDS' && L.evs != null) v = [cardsOf(evs, true), cardsOf(evs, false)];
+    if (!v || isNaN(v[0]) || isNaN(v[1])) return null;
+    var n = r.kind === 'GOALS' ? 10 : 30, idx = Math.min(v[0], n - 1) * n + Math.min(v[1], n - 1);
+    var nib = parseInt(r.t.charAt(idx >> 2), 16);
+    return isNaN(nib) ? null : ((nib >> (3 - (idx & 3))) & 1) === 1;
+  }
+
+  function row(m) {
+    var L = m.espnId ? live[m.espnId] : null;
+    var isLive = L && L.state === 'in', done = m.played || (L && L.state === 'post');
+    var hs = m.played ? m.hg : (L && (isLive || done) ? +L.hs : null), as = m.played ? m.ag : (L && (isLive || done) ? +L.as : null);
+    var t = L && L.state === 'off' ? 'Ertelendi' : isLive ? L.clock : done ? 'MS' : (m.timeTbd ? 'Saat ?' : new Date(m.kickoff).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }));
+    var score = hs != null ? hs + ' - ' + as : 'v';
+    function team(name, logo, home, win) {
+      var img = logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy">' : '';
+      var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
+      return home ? nm + img : img + nm;
+    }
+    var html = '<div class="fx' + (isLive ? ' live' : '') + '" data-k="' + esc(m.key) + '" style="cursor:pointer"><span class="t">' + esc(t) + '</span>' +
+      '<span class="h">' + team(m.home, L && L.hl, true, hs != null && hs > as) + '</span><span class="s">' + esc(score) + '</span>' +
+      '<span class="a">' + team(m.away, L && L.al, false, hs != null && as > hs) + '</span></div>';
+    if (open[m.key]) html += detail(m, hs, as);
+    return html;
+  }
+
+  var STATS = [['possessionPct', 'Topa sahip olma', '%'], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
+    ['foulsCommitted', 'Faul'], ['offsides', 'Ofsayt'], ['yellowCards', 'Sarı kart'], ['redCards', 'Kırmızı kart'], ['saves', 'Kurtarış']];
+  var EV_ICON = { gol: '⚽', pen: '⚽ (P)', kk: '⚽ (K.K.)', sari: '🟨', kirmizi: '🟥' };
+  function liveBlock(m) {
+    var L = m.espnId && live[m.espnId];
+    if (!L || L.state === 'pre' || L.state === 'off') return '';
+    var out = '';
+    if (L.evs && L.evs.length) {
+      out += '<div class="note" style="margin:10px 0 4px">Maç olayları</div>' + L.evs.map(function (e) {
+        // oyuncu adı yoksa (ör. teknik ekibe kart) takım adı yazılır
+        var txt = '<b>' + esc(e.m || '') + '</b> ' + (EV_ICON[e.k] || '') + ' ' + esc(e.p || (e.h ? m.home : m.away));
+        return '<div style="display:flex;justify-content:' + (e.h ? 'flex-start' : 'flex-end') + ';padding:3px 0;font-size:14px">' + txt + '</div>';
+      }).join('');
+    }
+    if (L.hst && L.ast) {
+      var rows = STATS.filter(function (x) { return L.hst[x[0]] != null && L.ast[x[0]] != null; }).map(function (x) {
+        var h = parseFloat(L.hst[x[0]]) || 0, a = parseFloat(L.ast[x[0]]) || 0, t = h + a, hp = t ? h / t * 100 : 50;
+        var fmtv = function (v) { v = String(v).replace('.', ','); return x[2] ? '%' + v : v; };
+        var hv = fmtv(L.hst[x[0]]), av = fmtv(L.ast[x[0]]);
+        return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><b>' + esc(hv) + '</b><span class="note">' + x[1] + '</span><b>' + esc(av) + '</b></div>' +
+          '<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--surface2);margin-top:3px">' +
+          '<div style="width:' + hp.toFixed(1) + '%;background:var(--g1)"></div><div style="flex:1;background:#E5484D;opacity:.75"></div></div></div>';
+      }).join('');
+      if (rows) out += '<div class="note" style="margin:12px 0 2px">' + (L.state === 'in' ? 'Canlı istatistikler' : 'Maç istatistikleri') + '</div>' + rows;
+    }
+    return out;
+  }
+
+  // eski bülten dosyalarında 1,5 / 3,5 Üst yoksa beklenen gollerden (Poisson) hesaplanır
+  function overXg(p, k) {
+    if (p.xgH == null || p.xgA == null) return null;
+    var l = p.xgH + p.xgA, t = Math.exp(-l), c = 0;
+    for (var i = 0; i <= k; i++) { c += t; t *= l / (i + 1); }
+    return 100 * (1 - c);
+  }
+
+  function detail(m, hs, as) {
+    var p = m.pred, out = '<div style="padding:4px 14px 14px;border-top:1px dashed var(--line)">';
+    out += liveBlock(m);
+    if (m.cupNote) out += '<p class="note" style="margin:6px 0">' + esc(m.cupNote) + '</p>';
+    var rk = function (r, e) { return (r ? r + '. · ' : '') + m.eloLabel.replace('reytingi', 'reyting') + ' ' + e; };
+    out += '<p class="note" style="margin:6px 0">' + esc(m.home) + ': ' + esc(rk(m.homeRank, m.homeElo)) + ' &nbsp;|&nbsp; ' + esc(m.away) + ': ' + esc(rk(m.awayRank, m.awayElo)) + '</p>';
+    if (!m.predictable || !p) return out + '</div>';
+    out += '<div class="note" style="margin:14px 0 0">' + (liveBlock(m) || m.played ? 'Maç öncesi tahmin' : 'Maç tahmini') + '</div>';
+    // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
+    var tot = (p.h + p.d + p.a) || 1;
+    out += '<div class="pbar"><i style="width:' + (100 * p.h / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.d / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.a / tot).toFixed(1) + '%"></i></div>' +
+      '<div class="plabels"><b>1 &nbsp;' + esc(pct(p.h)) + '</b><b>X &nbsp;' + esc(pct(p.d)) + '</b><b>2 &nbsp;' + esc(pct(p.a)) + '</b></div>';
+    out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' +
+      [['1,5 Üst', p.over15 != null ? p.over15 : overXg(p, 1)], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35 != null ? p.over35 : overXg(p, 3)], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
+        // kart, olasılık kadar alttan dolar
+        var v = Math.max(0, Math.min(100, x[1]));
+        return '<div class="card pcard" style="--fill:' + v.toFixed(1) + '%"><div class="note">' + x[0] + '</div><b>' + esc(pct(x[1])) + '</b></div>';
+      }).join('') + '</div>';
+    if (m.recs.length) {
+      var Lr = m.espnId && live[m.espnId], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
+      out += '<div class="note" style="margin:8px 0 4px">' + (ended || running ? 'Maç öncesi tahminler' : 'Tahminler') + '</div>';
+      out += m.recs.map(function (r, i) {
+        r = Object.assign({}, r, { hit: judgeRec(r, m) });
+        var hit = r.hit === true ? ' <span style="color:var(--accent)">✓</span>' : r.hit === false ? ' <span style="color:var(--red)">✗</span>' : '';
+        return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><span>' + (i + 1) + '. ' + esc(r.label) + hit +
+          '</span><span class="note" style="white-space:nowrap">' + pct(r.p) + (ODDS ? ' · ' + odd(r.odds) : '') + '</span></div>';
+      }).join('');
+    }
+    return out + '<p class="note" style="margin-top:8px">Canlı tahminler, gol bildirimleri, istatistikler, kadrolar ve maç forumu uygulamada. <a href="/indir">Ücretsiz indir →</a></p></div>';
+  }
+
+  function render() {
+    var groups = [], by = {};
+    var carried = carry.filter(function (m) { var L = live[m.espnId]; return L && L.state === 'in'; });
+    carried.concat(day.matches).forEach(function (m) { if (!by[m.comp]) { by[m.comp] = []; groups.push(m.comp); } by[m.comp].push(m); });
+    var ORDER = ['T1', 'E0', 'SP1', 'D1', 'I1', 'F1', 'UCL', 'UEL', 'UECL'];
+    groups.sort(function (x, y) { return ORDER.indexOf(x) - ORDER.indexOf(y); });
+    var html = '', liveN = 0;
+    groups.forEach(function (c) {
+      var ms = by[c];
+      var ln = ms.filter(function (m) { var L = m.espnId && live[m.espnId]; return L && L.state === 'in'; }).length;
+      liveN += ln;
+      // başlıkta parantez içinde: Avrupa'da ortak tur, ligde günün haftası (en sık görülen)
+      var cnt = {}, best = '', bestN = 0;
+      ms.forEach(function (m) { if (m.stage) { cnt[m.stage] = (cnt[m.stage] || 0) + 1; if (cnt[m.stage] > bestN) { bestN = cnt[m.stage]; best = m.stage; } } });
+      var single = ms.every(function (m) { return (m.stage || '') === best; });
+      var stage = best && (ms[0].domestic || single) ? ' <small style="font-size:11px">(' + esc(best) + ')</small>' : '';
+      html += '<div class="league-card"><h3 data-c="' + c + '"><span>' + esc(ms[0].compTitle) + stage + '</span><small>' +
+        (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
+        (closed[c] ? '' : ms.map(row).join('')) + '</div>';
+    });
+    var list = document.getElementById('list');
+    list.innerHTML = html || '<p class="note">Bu tarihte listelenmiş maç yok.</p>';
+    list.querySelectorAll('h3[data-c]').forEach(function (h) {
+      h.onclick = function () { var c = h.getAttribute('data-c'); closed[c] = !closed[c]; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} render(); };
+    });
+    list.querySelectorAll('.fx[data-k]').forEach(function (r) {
+      r.onclick = function () { if (fallback) return; var k = r.getAttribute('data-k'); open[k] = !open[k]; render(); };
+    });
+    var upd = updated ? new Date(updated.replace(' ', 'T')).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : null;
+    var age = index && index.generated ? (Date.now() - new Date(index.generated)) / 36e5 : 0;
+    document.getElementById('foot').textContent = (age > 12 ? 'Bülten ' + Math.floor(age) + ' saattir güncellenemedi; tahminler eski veriyle olabilir · ' : '') + 'Bu günün bülteninde ' + day.matches.length + ' maç var' + (upd ? ' · Veriler: ' + upd : '') + (lastLive ? ' · Canlı skorlar: ' + new Date(lastLive).toLocaleTimeString('tr-TR', { timeZone: TZ }) + ' (10 saniyede bir)' : '');
+    return liveN;
+  }
+
+  var G = 0;
+  async function loadDay(quiet) {
+    clearTimeout(timer);
+    var gen = ++G;
+    lastLive = 0;
+    if (!quiet) document.getElementById('list').innerHTML = '<p class="note">Yükleniyor…</p>';
+    var d;
+    try { d = fallback ? await espnDay() : await getJson(BASE + sel + '.json'); }
+    catch (e) {
+      if (gen === G) {
+        document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. 30 saniye sonra yeniden denenecek.</p>';
+        timer = setTimeout(function () { if (gen === G) loadDay(); }, 30000);
+      }
+      return;
+    }
+    if (gen !== G) return;
+    carry = [];
+    if (sel === today && !fallback && index.days.some(function (x) { return x.date === yesterday(); })) {
+      try { var y = await getJson(BASE + yesterday() + '.json'); carry = y.matches.filter(function (m) { return !m.played && m.espnId; }); } catch (e) {}
+      if (gen !== G) return;
+    }
+    day = d; render();
+    var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
+    if (near) { try { await refreshLive(gen); } catch (e) {} if (gen !== G) return; ln = render(); }
+    // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
+    clearTimeout(timer);
+    if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
+  }
+  async function loadLiveOnly(gen) {
+    // gece yarısı geçtiyse (sayfa açık kaldıysa) yeni gün yüklenir
+    var now = ymd(new Date());
+    if (now !== today) {
+      var wasToday = sel === today;
+      today = now;
+      if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
+    }
+    var ln = 0;
+    try { await refreshLive(gen); if (gen !== G) return; ln = render(); }
+    catch (e) {}
+    finally {
+      // bir hata yoklamayı durdurmasın
+      if (gen === G) { clearTimeout(timer); if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000); }
+    }
+  }
+
+  // yedek mod: bülten dosyası alınamazsa maçlar doğrudan ESPN'den listelenir (tahminsiz)
+  var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier League', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
+  async function espnDay() {
+    var codes = Object.keys(SLUG), matches = [];
+    var res = await Promise.all(codes.map(function (c) {
+      return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    }));
+    if (res.every(function (j) { return j == null; })) throw new Error('espn');
+    res.forEach(function (j, i) {
+      ((j && j.events) || []).forEach(function (ev) {
+        if (ymd(new Date(ev.date)) !== sel) return;
+        var c = ev.competitions[0], h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
+        matches.push({ key: ev.id, comp: codes[i], compTitle: TITLES[codes[i]], home: h.team.displayName, away: a.team.displayName, kickoff: ev.date,
+          timeTbd: c.timeValid === false, espnId: ev.id, played: false, predictable: false, recs: [] });
+      });
+    });
+    matches.sort(function (x, y) { return codes.indexOf(x.comp) - codes.indexOf(y.comp) || new Date(x.kickoff) - new Date(y.kickoff); });
+    return { date: sel, matches: matches };
+  }
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function getIndex() {
+    for (var i = 0; ; i++) {
+      try { return await getJson(BASE + 'index.json'); }
+      catch (e) { if (i >= 2) throw e; await wait(1500 * (i + 1)); }
+    }
+  }
+  // yedek moddan çıkış: bülten dizini yeniden alınabilirse sayfa normal bültene döner
+  function retryIndex() {
+    setTimeout(async function () {
+      if (!fallback) return;
+      try { var ix = await getJson(BASE + 'index.json'); } catch (e) { retryIndex(); return; }
+      fallback = false; index = ix; updated = ix.updated;
+      if (!index.days.some(function (d) { return d.date === sel; })) sel = index.days.some(function (d) { return d.date === today; }) ? today : index.days[0].date;
+      dates(); loadDay(true);
+    }, 120000);
+  }
+  // gece yarısı: seçili gün ne olursa olsun "Bugün" etiketi ve tarih şeridi yenilenir
+  setInterval(function () {
+    var now = ymd(new Date());
+    if (now === today) return;
+    var wasToday = sel === today;
+    today = now;
+    if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
+    if (index) dates();
+  }, 60000);
+
+  (async function start() {
+    try { index = await getIndex(); }
+    catch (e) {
+      retryIndex();
+      fallback = true;
+      var base = new Date(today + 'T12:00:00Z'), ds = [];
+      for (var i = -3; i <= 7; i++) ds.push({ date: new Date(base.getTime() + i * 864e5).toISOString().slice(0, 10) });
+      index = { days: ds };
+    }
+    updated = index.updated;
+    var want = (location.hash || '').slice(1), ds = index.days.map(function (d) { return d.date; });
+    sel = ds.indexOf(want) >= 0 ? want : ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]);
+    dates(); loadDay();
+    // tarayıcının geri / ileri tuşu: adresteki güne geçilir
+    window.addEventListener('hashchange', function () {
+      var w = (location.hash || '').slice(1);
+      if (w && w !== sel && index.days.some(function (d) { return d.date === w; })) { sel = w; dates(); loadDay(); }
+    });
+  })();
+})();
+</script>""")
+
+# ---------------- Yönetim paneli (yalnızca yönetici; yetkiyi veritabanı denetler) ----------------
+page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '''
+<div class="page-head"><div class="wrap"><h1>Yönetim paneli</h1><p>Şikâyetler, istek / öneri / hata bildirimleri, üyeler ve yorumlar.</p></div></div>
+<div class="wrap" style="padding-top:24px;padding-bottom:56px">
+  <p id="loading" class="note">Yükleniyor…</p>
+  <div id="msg" class="msg hidden"></div>
+  <form id="f-login" class="form hidden">
+    <p>Yönetici hesabınla giriş yap.</p>
+    <label>E-posta<input id="l-email" type="email" required></label>
+    <label>Şifre<input id="l-pw" type="password" required></label>
+    <div class="row"><button class="btn green" type="submit">Giriş yap</button></div>
+  </form>
+  <p id="denied" class="msg err hidden">Bu sayfaya erişim yetkin yok.</p>
+  <div id="panel" class="hidden">
+    <div class="tabs">
+      <button data-t="reports" class="on" type="button">Şikâyetler <span id="c-reports" class="pill"></span></button>
+      <button data-t="bugs" type="button">İstek, öneri ve hatalar <span id="c-bugs" class="pill"></span></button>
+      <button data-t="members" type="button">Üyeler <span id="c-members" class="pill"></span></button>
+      <button data-t="banned" type="button">Engelli üyeler <span id="c-banned" class="pill"></span></button>
+      <button data-t="comments" type="button">Son yorumlar</button>
+    </div>
+    <div id="view" class="adm-wrap"></div>
+  </div>
+</div>
+''', SB + '''
+<script>
+(function () {
+  var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc, when = S.when;
+  var tab = 'reports', me = null;
+  function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); setTimeout(function () { m.className = 'msg hidden'; }, 4000); }
+  function matchName(k) { var p = String(k || '').split('|'); return p.length >= 4 ? p[2] + ' - ' + p[3] + ' (' + p[0] + ')' : k; }
+  async function run(q, okText) { var r = await q; if (r.error) { msg(S.tr(r.error)); return false; } if (okText) msg(okText, true); await draw(); return true; }
+
+  var acts = {
+    hide: async function (id, v) {
+      if (!v) { var c = await sb.from('comment_reports').delete().eq('comment_id', id); if (c.error) return msg(S.tr(c.error)); }
+      return run(sb.from('comments').update({ hidden: v }).eq('id', id), v ? 'Yorum gizlendi.' : 'Yorum yeniden görünür (şikâyetleri de temizlendi).');
+    },
+    delc: function (id) { if (!confirm('Yorum (ve yanıtları) silinsin mi?')) return; return run(sb.from('comments').delete().eq('id', id), 'Yorum silindi.'); },
+    clr: async function (id) {
+      var r = await sb.from('comment_reports').delete().eq('comment_id', id);
+      if (r.error) return msg(S.tr(r.error));
+      return run(sb.from('comments').update({ hidden: false }).eq('id', id), 'Şikâyetler temizlendi, yorum yeniden görünür.');
+    },
+    ban: function (uid, v) {
+      if (uid === me) return msg('Kendini engelleyemezsin.');
+      if (!v) return run(sb.rpc('admin_set_ban', { uid: uid, until: null }), 'Engel kaldırıldı.');
+      var d = prompt('Engel süresi (gün). Kalıcı engel için 0 yaz:', '7');
+      if (d === null) return;
+      var days = parseInt(d, 10);
+      if (isNaN(days) || days < 0) return msg('Geçerli bir gün sayısı gir.');
+      var reason = prompt('Engel sebebi (üye görür, isteğe bağlı):', '') || null;
+      var until = days === 0 ? 'infinity' : new Date(Date.now() + days * 864e5).toISOString();
+      return run(sb.rpc('admin_set_ban', { uid: uid, until: until, reason: reason }), days === 0 ? 'Üye kalıcı olarak engellendi.' : 'Üye ' + days + ' gün engellendi.');
+    },
+    admin: function (uid, v) {
+      if (!confirm(v ? 'Bu üye yönetici yapılsın mı? Yöneticiler bu paneli kullanabilir.' : 'Yöneticiliği kaldırılsın mı?')) return;
+      return run(sb.rpc('admin_set_admin', { uid: uid, make: v }), v ? 'Üye yönetici yapıldı.' : 'Yöneticilik kaldırıldı.');
+    },
+    status: function (id, v) { return run(sb.from('bug_reports').update({ status: v }).eq('id', id), 'Durum güncellendi.'); },
+    note: function (id, v) { return run(sb.from('bug_reports').update({ admin_note: v || null }).eq('id', id), 'Not kaydedildi.'); },
+    delb: async function (id) {
+      if (!confirm('Bildirim (ve fotoğrafları) silinsin mi?')) return;
+      var r = await sb.from('bug_reports').select('attachments').eq('id', id).single();
+      if (r.data && r.data.attachments && r.data.attachments.length) {
+        var rm = await sb.storage.from('hata-ekleri').remove(r.data.attachments);
+        if (rm.error) return msg('Fotoğraflar silinemedi, bildirim silinmedi: ' + S.tr(rm.error));
+      }
+      return run(sb.from('bug_reports').delete().eq('id', id), 'Bildirim silindi.');
+    }
+  };
+  window.ADM = acts;
+  var swept = false;
+  async function sweepOrphans() {
+    if (swept) return; swept = true;
+    // sunucu bir yanıtta en fazla 1000 satır verir: hepsi sayfa sayfa okunur (eksik liste kullanılan fotoğrafı sildirmesin)
+    var refs = {};
+    for (var from = 0; ; from += 1000) {
+      var all = await sb.from('bug_reports').select('id, attachments').neq('attachments', '{}').order('id').range(from, from + 999);
+      if (all.error) return;
+      all.data.forEach(function (x) { (x.attachments || []).forEach(function (p) { refs[p] = 1; }); });
+      if (all.data.length < 1000) break;
+    }
+    var dirs = await sb.storage.from('hata-ekleri').list('', { limit: 1000 });
+    if (dirs.error) return;
+    var cutoff = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+    for (var i = 0; i < dirs.data.length; i++) {
+      var d = dirs.data[i].name;
+      if (!/^[0-9]{8}$/.test(d) || d >= cutoff) continue;
+      var files = await sb.storage.from('hata-ekleri').list(d, { limit: 1000 });
+      if (files.error) continue;
+      var gone = files.data.map(function (f) { return d + '/' + f.name; }).filter(function (p) { return !refs[p]; });
+      if (gone.length) await sb.storage.from('hata-ekleri').remove(gone);
+    }
+  }
+  function b(label, call, cls) { return '<button class="btn small ' + (cls || 'ghost') + '" type="button" onclick="' + call + '">' + label + '</button>'; }
+
+  async function draw() {
+    var v = el('view'), html = '';
+    if (tab === 'reports') {
+      var r = await sb.rpc('admin_reported_comments');
+      if (r.error) return msg(S.tr(r.error));
+      el('c-reports').textContent = r.data.length || '';
+      if (!r.data.length) html = '<p class="note">Şikâyet edilen yorum yok.</p>';
+      else html = '<table class="adm"><tr><th>Yorum</th><th>Şikâyet</th><th>Durum</th><th>İşlem</th></tr>' + r.data.map(function (c) {
+        return '<tr><td><b>' + esc(c.username) + '</b> · ' + esc(matchName(c.match_key)) + ' · ' + esc(when(c.created_at)) + '<br>' + esc(c.body) + '</td>' +
+          '<td><b>' + c.report_count + '</b><br>' + (c.reasons || []).map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join(' ') + '</td>' +
+          '<td>' + (c.hidden ? '<span class="pill red">Gizli</span>' : '<span class="pill green">Görünür</span>') + (c.banned ? ' <span class="pill red">Üye engelli</span>' : '') + '</td>' +
+          '<td class="adm-actions">' + b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') +
+          b('Şikâyetleri temizle', 'ADM.clr(' + c.id + ')') + (c.author_admin || c.user_id === me ? '' : b(c.banned ? 'Engeli kaldır' : 'Üyeyi engelle', "ADM.ban('" + c.user_id + "'," + !c.banned + ')')) + '</td></tr>';
+      }).join('') + '</table>';
+    } else if (tab === 'bugs') {
+      var r2 = await sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(300);
+      if (r2.error) return msg(S.tr(r2.error));
+      // hiçbir bildirime bağlı olmayan (gönderimi yarıda kalan) 2 günden eski fotoğraflar silinir
+      sweepOrphans();
+      // kapatılalı 7 günü geçen bildirimlerin fotoğrafları silinir (yer kaplamasın)
+      var old = r2.data.filter(function (x) { return x.closed_at && (x.attachments || []).length && Date.now() - new Date(x.closed_at).getTime() > 7 * 864e5; });
+      for (var oi = 0; oi < old.length; oi++) {
+        var rm = await sb.storage.from('hata-ekleri').remove(old[oi].attachments);
+        if (!rm.error) { await sb.from('bug_reports').update({ attachments: [] }).eq('id', old[oi].id); old[oi].attachments = []; }
+      }
+      el('c-bugs').textContent = r2.data.filter(function (x) { return x.status === 'yeni'; }).length || '';
+      // eklerin geçici (1 saatlik) bağlantıları
+      var allPaths = [];
+      r2.data.forEach(function (x) { (x.attachments || []).forEach(function (pth) { allPaths.push(pth); }); });
+      var signed = {};
+      if (allPaths.length) {
+        var sg = await sb.storage.from('hata-ekleri').createSignedUrls(allPaths, 3600);
+        (sg.data || []).forEach(function (o) { if (o.signedUrl) signed[o.path] = o.signedUrl; });
+      }
+      function pics(x) {
+        return (x.attachments || []).map(function (pth) {
+          var u = signed[pth];
+          return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="ek" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin:6px 6px 0 0"></a>' : '<span class="note">(görsel silindi)</span> ';
+        }).join('');
+      }
+      if (!r2.data.length) html = '<p class="note">İstek, öneri ya da hata bildirimi yok.</p>';
+      else html = '<table class="adm"><tr><th>Bildirim</th><th>Gönderen</th><th>Durum / not</th><th></th></tr>' + r2.data.map(function (x) {
+        var opts = ['yeni', 'inceleniyor', 'çözüldü', 'kapandı'].map(function (s) { return '<option' + (s === x.status ? ' selected' : '') + '>' + s + '</option>'; }).join('');
+        return '<tr><td style="min-width:240px">' + esc(when(x.created_at)) + '<br>' + esc(x.body).replace(/\\n/g, '<br>') + (x.attachments && x.attachments.length ? '<div>' + pics(x) + '</div>' : '') + '</td>' +
+          '<td>' + esc(x.contact || '—') + '<br><span class="note">' + esc(x.source) + (x.app_version ? ' · v' + esc(x.app_version) : '') + '<br>' + esc(x.device || '') + '</span></td>' +
+          '<td class="form" style="min-width:180px"><select onchange="ADM.status(' + x.id + ',this.value)">' + opts + '</select>' +
+          (x.closed_at && (x.attachments || []).length ? '<span class="note">Fotoğraflar ' + esc(when(new Date(new Date(x.closed_at).getTime() + 7 * 864e5).toISOString())) + ' sonrasında silinir</span>' : '') +
+          '<textarea placeholder="Not" onchange="ADM.note(' + x.id + ',this.value)" style="min-height:60px">' + esc(x.admin_note || '') + '</textarea></td>' +
+          '<td>' + b('Sil', 'ADM.delb(' + x.id + ')', 'danger') + '</td></tr>';
+      }).join('') + '</table>';
+    } else if (tab === 'members' || tab === 'banned') {
+      var r3 = await sb.rpc('admin_members');
+      if (r3.error) return msg(S.tr(r3.error));
+      var banned = r3.data.filter(function (m) { return m.banned_until; });
+      el('c-members').textContent = r3.data.length || '';
+      el('c-banned').textContent = banned.length || '';
+      var rows = tab === 'banned' ? banned : r3.data;
+      function until(m) { return /^infinity/.test(m.banned_until) || new Date(m.banned_until).getFullYear() > 9000 ? 'kalıcı' : when(m.banned_until) + ' tarihine kadar'; }
+      if (!rows.length) html = '<p class="note">' + (tab === 'banned' ? 'Engelli üye yok.' : 'Üye yok.') + '</p>';
+      else html = '<table class="adm"><tr><th>Kullanıcı</th><th>E-posta</th><th>Kayıt / son giriş</th><th>Yorum</th><th>Durum</th><th>İşlem</th></tr>' + rows.map(function (m) {
+        var st = [];
+        if (m.banned_until) st.push('<span class="pill red">Engelli · ' + esc(until(m)) + '</span>' + (m.ban_reason ? '<br><span class="note">' + esc(m.ban_reason) + '</span>' : ''));
+        if (m.delete_scheduled_for) st.push('<span class="pill red">' + esc(when(m.delete_scheduled_for)) + ' silinecek</span>');
+        var acts = '';
+        if (m.id !== me) {
+          acts += m.banned_until ? b('Engeli kaldır', "ADM.ban('" + m.id + "',false)") : (m.is_admin ? '' : b('Engelle', "ADM.ban('" + m.id + "',true)", 'danger'));
+          acts += b(m.is_admin ? 'Yöneticiliği kaldır' : 'Yönetici yap', "ADM.admin('" + m.id + "'," + !m.is_admin + ')');
+        }
+        return '<tr><td><b>' + esc(m.username) + '</b>' + (m.is_admin ? ' <span class="pill green">yönetici</span>' : '') + (m.id === me ? ' <span class="note">(sen)</span>' : '') + '</td><td>' + esc(m.email) + '</td>' +
+          '<td>' + esc(when(m.created_at)) + (m.last_sign_in ? '<br><span class="note">son giriş ' + esc(when(m.last_sign_in)) + '</span>' : '') + '<br>' + (m.confirmed ? '<span class="pill green">onaylı</span>' : '<span class="pill">onaysız</span>') + '</td>' +
+          '<td>' + m.comment_count + '</td><td>' + (st.join('<br>') || '—') + '</td><td class="adm-actions">' + acts + '</td></tr>';
+      }).join('') + '</table>';
+    } else {
+      var r4 = await sb.from('comments').select('id,user_id,username,body,match_key,hidden,created_at,parent_id').order('created_at', { ascending: false }).limit(150);
+      if (r4.error) return msg(S.tr(r4.error));
+      if (!r4.data.length) html = '<p class="note">Henüz yorum yok.</p>';
+      else html = '<table class="adm"><tr><th>Yorum</th><th>Maç</th><th>Durum</th><th></th></tr>' + r4.data.map(function (c) {
+        return '<tr><td><b>' + esc(c.username) + '</b> · ' + esc(when(c.created_at)) + (c.parent_id ? ' · <span class="note">yanıt</span>' : '') + '<br>' + esc(c.body) + '</td>' +
+          '<td>' + esc(matchName(c.match_key)) + '</td><td>' + (c.hidden ? '<span class="pill red">Gizli</span>' : '<span class="pill green">Görünür</span>') + '</td>' +
+          '<td class="adm-actions">' + b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') + '</td></tr>';
+      }).join('') + '</table>';
+    }
+    v.innerHTML = html;
+  }
+
+  document.querySelectorAll('.tabs button').forEach(function (bt) {
+    bt.onclick = function () { tab = bt.getAttribute('data-t'); document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === bt); }); draw(); };
+  });
+  el('f-login').onsubmit = async function (e) {
+    e.preventDefault();
+    var r = await sb.auth.signInWithPassword({ email: el('l-email').value.trim().toLowerCase(), password: el('l-pw').value });
+    if (r.error) return msg(S.tr(r.error));
+    start();
+  };
+  async function start() {
+    var s = (await sb.auth.getSession()).data.session;
+    show('loading', false);
+    if (!s) { show('f-login', true); return; }
+    show('f-login', false);
+    me = s.user.id;
+    var a = await sb.rpc('is_admin');
+    try { localStorage.setItem('santra-admin', a.data === true ? '1' : '0'); } catch (e) {}
+    if (window.SANTRA_NAV) SANTRA_NAV();
+    if (a.data !== true) { show('denied', true); return; }
+    show('panel', true);
+    // sekme sayaçları
+    sb.rpc('admin_reported_comments').then(function (r) { if (r.data) el('c-reports').textContent = r.data.length || ''; });
+    sb.from('bug_reports').select('id', { count: 'exact', head: true }).eq('status', 'yeni').then(function (r) { el('c-bugs').textContent = r.count || ''; });
+    draw();
+  }
+  start();
+})();
+</script>''', head='<meta name="robots" content="noindex, nofollow">\n')

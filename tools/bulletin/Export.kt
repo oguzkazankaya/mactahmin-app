@@ -46,7 +46,11 @@ fun main(args: Array<String>) {
             val events = comps.flatMap { c -> runCatching { Espn.scoreboard(c, day) }.getOrElse { System.err.println("ESPN $c $day: ${it.message}"); emptyList() } }
             LiveMatcher.match(events, list, engine.knownTeams)
         } else emptyMap()
-        val matches = analyses.sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a -> matchJson(engine, a, espn[a.key]?.espnId) }
+        // ESPN o an yanıt vermezse önceki bültenin kimlikleri korunur (yoksa sitede canlı skor bir sonraki tura kadar kaybolur)
+        val oldIds = previousIds(File(dataDir, "bulletin/$day.json"))
+        val matches = analyses.sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a ->
+            matchJson(engine, a, espn[a.key]?.espnId ?: oldIds[a.key])
+        }
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
     }
@@ -55,6 +59,18 @@ fun main(args: Array<String>) {
     )
     println("Bülten yazıldı: ${index.joinToString { "${it["date"]}(${it["count"]})" }}")
 }
+
+/** Önceki bülten dosyasındaki maç anahtarı -> ESPN kimliği (dosya yoksa / bozuksa boş) */
+private fun previousIds(f: File): Map<String, String> = runCatching {
+    if (!f.isFile) return emptyMap()
+    val root = Json.parse(f.readText()) as? Map<*, *> ?: return emptyMap()
+    (root["matches"] as? List<*>).orEmpty().mapNotNull { m ->
+        m as? Map<*, *> ?: return@mapNotNull null
+        val k = m["key"] as? String ?: return@mapNotNull null
+        val id = m["espnId"] as? String ?: return@mapNotNull null
+        k to id
+    }.toMap()
+}.getOrElse { System.err.println("eski bülten okunamadı ${f.name}: ${it.message}"); emptyMap() }
 
 private fun pct(x: Double) = Math.round(x * 1000) / 10.0
 private fun r2(x: Double) = Math.round(x * 100) / 100.0
@@ -118,7 +134,8 @@ private object Espn {
             c.connectTimeout = 15_000
             c.readTimeout = 20_000
             c.setRequestProperty("User-Agent", "Mozilla/5.0 santralive-bulletin")
-            if (c.responseCode != 200) return emptyList()
+            // hata boş liste değil istisna: çağıran tarafta loglanır, önceki kimlikler korunur
+            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
             c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
         } finally {
             c.disconnect()
