@@ -46,6 +46,7 @@ import com.mactahmin.app.data.Players
 import com.mactahmin.app.data.Squad
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** Oyuncu sayfasını açar: (oyuncu kimliği, takım kimliği, ad). Kadrolardan ve aramadan kullanılır. */
 val LocalOpenPlayer = staticCompositionLocalOf<((String, String?, String) -> Unit)?> { null }
@@ -161,6 +162,7 @@ private fun PlayerContent(
     onMatch: (Match) -> Unit,
 ) {
     val games = p.games
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun matchOf(g: PlayerGame): Match? {
         val team = engine.teamById[g.team] ?: return null
         val opp = engine.teamById[g.opp] ?: return null
@@ -171,6 +173,12 @@ private fun PlayerContent(
             (m.home == opp || m.away == opp) && kotlin.math.abs(m.date.toEpochDay() - g.date.toEpochDay()) <= 1 && m.comp.code == g.compCode
         }
     }
+    // maç araması arka planda (sezonun bütün maçları taranır; dokunuşta takılma olmasın)
+    fun open(g: PlayerGame) {
+        scope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { matchOf(g) }?.let(onMatch)
+        }
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -179,7 +187,7 @@ private fun PlayerContent(
         item(key = "head") { PlayerHeader(p, teamName, onTeam) }
         item(key = "season") { SeasonCard(engine, p) }
         if (games.isNotEmpty()) {
-            item(key = "form") { FormChart(engine, games.takeLast(10)) { g -> matchOf(g)?.let(onMatch) } }
+            item(key = "form") { FormChart(engine, games.takeLast(10)) { g -> open(g) } }
             val byComp = games.groupBy { it.compCode }
             if (byComp.size > 1) item(key = "comps") {
                 SectionCard("Turnuvalara göre") {
@@ -207,7 +215,7 @@ private fun PlayerContent(
                     Column(Modifier.padding(vertical = 4.dp)) {
                         val rev = games.asReversed()
                         rev.forEachIndexed { i, g ->
-                            GameRow(engine, g, otherTeam = teamId != null && g.team != teamId) { matchOf(g)?.let(onMatch) }
+                            GameRow(engine, g, otherTeam = teamId != null && g.team != teamId) { open(g) }
                             if (i < rev.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         }
                     }
