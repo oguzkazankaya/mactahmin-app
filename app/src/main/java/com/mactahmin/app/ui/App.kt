@@ -565,7 +565,16 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             season = page.season ?: engine.currentSeason,
                             live = vm.live,
                             followed = page.name in vm.followedTeams,
-                            onFollow = { vm.toggleFollow(engine, page.name) },
+                            onFollow = {
+                                // takip açılırken bildirim izni de istenir (maçlar favoriye eklenir, bildirimleri gelsin)
+                                if (page.name !in vm.followedTeams && com.mactahmin.app.data.Forum.session != null) {
+                                    if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
+                                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    com.mactahmin.app.data.Push.register()
+                                }
+                                vm.toggleFollow(engine, page.name)
+                            },
                         ) { m -> openMatch(engine, m, null) }
                         is Page.Info -> MatchInfoScreen(
                             engine = engine,

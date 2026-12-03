@@ -53,10 +53,13 @@ fun FavoritesPage(
     val keys = LocalFavorites.current.keys
     val days by produceState<List<Pair<LocalDate, List<Analysis>>>?>(null, engine, keys) {
         value = withContext(Dispatchers.Default) {
+            // sayfadan çıkılınca hesap yarıda bırakılır (ana listenin yüklenmesini bekletmesin)
+            val job = coroutineContext[kotlinx.coroutines.Job]
+            val cancelled = { job?.isActive == false }
             val from = engine.today.minusDays(1)
             engine.calendar.tailMap(from, true).entries
                 .filter { (_, ms) -> ms.any { it.key in keys } }
-                .map { (d, _) -> d to engine.dayAnalyses(d).filter { it.key in keys }.sortedBy { it.match?.kickoff } }
+                .map { (d, _) -> d to engine.dayAnalyses(d, cancelled).filter { it.key in keys }.sortedBy { it.match?.kickoff } }
                 .filter { it.second.isNotEmpty() }
         }
     }

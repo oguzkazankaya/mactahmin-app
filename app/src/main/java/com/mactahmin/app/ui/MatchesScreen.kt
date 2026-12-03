@@ -539,7 +539,9 @@ fun MatchRow(
                     // başlamamış maç: takımlar arasında "v", altında en olası sonuç (ör. "1 %52"; sitedeki rozet gibi)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (!a.limited && !postponed && !isLive && !liveDone) {
+                        // başlama saati geçmişse (canlı veri gelmemiş olsa da) maç öncesi tahmin gösterilmez
+                        val notStarted = m == null || m.timeTbd || m.kickoff.isAfter(java.time.LocalDateTime.now(com.mactahmin.app.core.ISTANBUL))
+                        if (!a.limited && !postponed && !isLive && !liveDone && notStarted) {
                             val p = a.prediction
                             val (sym, pr) = when {
                                 p.home >= p.draw && p.home >= p.away -> "1" to p.home

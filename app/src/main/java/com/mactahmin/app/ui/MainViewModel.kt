@@ -48,6 +48,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun loadFavorites() {
+        // takip eşitlemesi favoriler sunucudan gelene kadar bekler (eski liste yeni eklenen maçı ezmesin);
+        // girişten sonra beklemeden yeniden bakılır
+        favLoaded = false
+        lastFollowSync = 0L
         if (com.mactahmin.app.data.Forum.session == null) { favorites = emptySet(); return }
         viewModelScope.launch {
             runCatching { com.mactahmin.app.data.Forum.favoriteKeys() }.getOrNull()?.let { map ->
@@ -56,9 +60,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 favorites = (map.keys - pending) + favorites.filter { it in pending }
                 favNoEspn = map.filterValues { it == null }.keys
                 favKeysChecked = false
+                favLoaded = true
             }
         }
     }
+
+    /** Favoriler bu oturumda sunucudan alındı mı */
+    private var favLoaded = false
 
     /** Her favori anahtarı için son dokunuşun sırası ve yazılması süren anahtarlar */
     private val favSeq = mutableMapOf<String, Int>()
@@ -135,7 +143,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         writeFavorite(engine, m, key, on)
     }
 
-    private fun writeFavorite(engine: Engine, m: com.mactahmin.app.core.Match, key: String, on: Boolean) {
+    /** [auto]: takip edilen takımın maçı kendiliğinden ekleniyor (hata olursa mesaj gösterilmez, sonra yeniden denenir) */
+    private fun writeFavorite(engine: Engine, m: com.mactahmin.app.core.Match, key: String, on: Boolean, auto: Boolean = false) {
         favorites = if (on) favorites + key else favorites - key
         val seq = (favSeq[key] ?: 0) + 1
         favSeq[key] = seq
@@ -158,7 +167,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: com.mactahmin.app.data.ForumException) {
                 if (favSeq[key] == seq) {
                     favorites = if (on) favorites - key else favorites + key
-                    message = e.message
+                    if (auto) unmarkAutoHandled(key) else message = e.message
                 }
             } finally {
                 if (favSeq[key] == seq) favBusy -= key
@@ -446,11 +455,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var followSyncEngine: Engine? = null
 
     fun toggleFollow(engine: Engine, team: String) {
-        if (com.mactahmin.app.data.Forum.session == null) {
+        val on = team !in followedTeams
+        if (on && com.mactahmin.app.data.Forum.session == null) {
             message = "Takım takip etmek için giriş yapmalısın (maçları favorilerine eklenir, bildirimleri gelir)."
             return
         }
-        val on = team !in followedTeams
+        claimFollowFor(com.mactahmin.app.data.Forum.session?.userId)
         followedTeams = if (on) followedTeams + team else followedTeams - team
         prefs.edit().putStringSet("takip_takimlar", followedTeams).apply()
         if (on) {
@@ -462,6 +472,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun isFollowedMatch(m: com.mactahmin.app.core.Match) = m.home in followedTeams || m.away in followedTeams
 
+    /**
+     * Takip listesi telefondaki üyeye aittir: başka bir hesapla girilince önceki üyenin takipleri ve
+     * işlenmiş maçları bırakılır (yeni üyenin favorilerine karışmasın).
+     */
+    private fun claimFollowFor(userId: String?) {
+        if (userId == null) return
+        val owner = prefs.getString("takip_sahibi", null)
+        if (owner == userId) return
+        if (owner != null) {
+            followedTeams = emptySet()
+            autoHandled = emptySet()
+        }
+        prefs.edit().putString("takip_sahibi", userId).putStringSet("takip_takimlar", followedTeams)
+            .putStringSet("takip_islenen", autoHandled).apply()
+    }
+
+    /** Aynı maç (tarihi değişse de: aynı yarışma ve takımlar, 90 gün içinde) daha önce işlendi mi */
+    private fun handledBefore(m: com.mactahmin.app.core.Match): Boolean {
+        if (m.key in autoHandled) return true
+        return autoHandled.any { k ->
+            val p = k.split('|')
+            p.size == 4 && p[0] == m.comp.code && p[2] == m.home && p[3] == m.away &&
+                runCatching { kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(p[1]), m.date)) <= 90 }.getOrDefault(false)
+        }
+    }
+
+    private fun unmarkAutoHandled(key: String) {
+        autoHandled = autoHandled - key
+        prefs.edit().putStringSet("takip_islenen", autoHandled).apply()
+    }
+
     private fun markAutoHandled(key: String) {
         // eski kayıtlar (anahtardaki tarih 30 günden eski) atılır: liste büyümesin
         val cutoff = java.time.LocalDate.now(ISTANBUL).minusDays(30).toString()
@@ -471,7 +512,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Takip edilen takımların yaklaşan maçlarını favorilere ekler (yeni veride ya da saatte bir bakılır) */
     fun syncFollowed(engine: Engine) {
-        if (followedTeams.isEmpty() || com.mactahmin.app.data.Forum.session == null || engine === cachedEngine) return
+        val session = com.mactahmin.app.data.Forum.session
+        if (followedTeams.isEmpty() || session == null || !favLoaded || engine === cachedEngine) return
+        claimFollowFor(session.userId)
+        if (followedTeams.isEmpty()) return
         val nowMs = System.currentTimeMillis()
         if (engine === followSyncEngine && nowMs - lastFollowSync < 3_600_000) return
         followSyncEngine = engine
@@ -479,11 +523,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = java.time.LocalDateTime.now(ISTANBUL)
         val todo = engine.calendar.subMap(engine.today, true, engine.today.plusDays(7), true).values.flatten().filter { m ->
             !m.played && isFollowedMatch(m) && m.kickoff.isAfter(now.minusHours(2)) &&
-                m.key !in favorites && m.key !in autoHandled
+                m.key !in favorites && !handledBefore(m)
         }
         for (m in todo) {
             markAutoHandled(m.key)
-            writeFavorite(engine, m, m.key, true)
+            writeFavorite(engine, m, m.key, true, auto = true)
         }
     }
 
