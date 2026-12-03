@@ -193,7 +193,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var st = String(x.status || '').toUpperCase(), off = NOT_PLAYED.test(st);
     var clock = st === 'HT' ? 'İY' : st === 'BT' ? 'Ara' : st === 'P' ? 'Pen.' :
       x.elapsed != null ? x.elapsed + "'" + (x.extra > 0 ? '+' + x.extra + "'" : '') : 'Canlı';
-    live[k] = { state: off ? 'off' : x.state, hs: x.home_score, as: x.away_score, clock: clock,
+    live[k] = { state: off ? 'off' : x.state, el: x.elapsed, hs: x.home_score, as: x.away_score, clock: clock,
       hst: x.home_stats || null, ast: x.away_stats || null, evs: x.events == null ? null : x.events,
       et: x.state === 'post' && /^(AET|PEN)$/.test(st), ph: x.pen_home, pa: x.pen_away,
       endedAt: x.ended_at ? Date.parse(x.ended_at) : null };
@@ -315,13 +315,33 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var STATS = [['Ball Possession', 'Topa sahip olma', '%'], ['expected_goals', 'Gol beklentisi (xG)'], ['Total Shots', 'Şut'], ['Shots on Goal', 'İsabetli şut'],
     ['Corner Kicks', 'Korner'], ['Fouls', 'Faul'], ['Offsides', 'Ofsayt'], ['Yellow Cards', 'Sarı kart'], ['Red Cards', 'Kırmızı kart'], ['Goalkeeper Saves', 'Kurtarış']];
   var EV_ICON = { gol: '⚽', pen: '⚽ (P)', kk: '⚽ (K.K.)', sari: '🟨', kirmizi: '🟥' };
+  // maç akışı: goller ve kartlar 90 dakikalık şeritte (ev sahibi üstte, konuk altta; uygulamadaki gibi)
+  function evMin(t) { var p = String(t || '').split('+'); return (parseInt(p[0], 10) || 0) + (parseInt(p[1], 10) || 0) / 2; }
+  function flowSvg(evs, L) {
+    var last = 0; evs.forEach(function (e) { last = Math.max(last, evMin(e.m)); });
+    var tot = Math.max(90, last + 1, L.state === 'in' ? (+L.el || 0) : 0), W = 300, pad = 8, w = W - 2 * pad;
+    var x = function (mn) { return (pad + w * Math.min(1, Math.max(0, mn / tot))).toFixed(1); };
+    var h = '<svg viewBox="0 0 ' + W + ' 50" style="width:100%;height:auto;max-height:64px;display:block;margin:2px 0 6px" role="img" aria-label="Maç akışı">' +
+      '<line x1="' + pad + '" y1="22" x2="' + (pad + w) + '" y2="22" stroke="var(--line,#d5ddd8)" stroke-width="3" stroke-linecap="round"/>';
+    if (L.state === 'in' && +L.el > 0) h += '<line x1="' + pad + '" y1="22" x2="' + x(+L.el) + '" y2="22" stroke="var(--g1,#13804A)" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/>';
+    [45, 90].forEach(function (mn) { h += '<line x1="' + x(mn) + '" y1="17" x2="' + x(mn) + '" y2="27" stroke="var(--muted,#6b7a72)" stroke-width="1"/>'; });
+    h += '<text x="' + pad + '" y="48" font-size="9" fill="var(--muted,#6b7a72)">0&#39;</text><text x="' + x(45) + '" y="48" font-size="9" fill="var(--muted,#6b7a72)" text-anchor="middle">İY</text><text x="' + x(90) + '" y="48" font-size="9" fill="var(--muted,#6b7a72)" text-anchor="middle">90&#39;</text>';
+    evs.forEach(function (e) {
+      var cx = x(evMin(e.m)), cy = e.h ? 10 : 34;
+      h += '<line x1="' + cx + '" y1="22" x2="' + cx + '" y2="' + cy + '" stroke="var(--muted,#6b7a72)" stroke-opacity=".5" stroke-width="1"/>';
+      if (e.k === 'sari' || e.k === 'kirmizi') h += '<rect x="' + (cx - 3) + '" y="' + (cy - 4.5) + '" width="6" height="9" rx="1.2" fill="' + (e.k === 'kirmizi' ? '#D65151' : '#E0A100') + '"/>';
+      else if (e.k === 'kk') h += '<circle cx="' + cx + '" cy="' + cy + '" r="4.5" fill="var(--surface,#fff)" stroke="#D65151" stroke-width="2"/>';
+      else h += '<circle cx="' + cx + '" cy="' + cy + '" r="5" fill="var(--g1,#13804A)"/><circle cx="' + cx + '" cy="' + cy + '" r="1.8" fill="var(--surface,#fff)"/>';
+    });
+    return h + '</svg>';
+  }
   function liveBlock(m) {
     var L = live[m.key];
     if (!L || L.state === 'pre' || L.state === 'off') return '';
     var out = '';
     var evs = (L.evs || []).filter(function (e) { return EV_ICON[e.k]; });
     if (evs.length) {
-      out += '<div class="note" style="margin:10px 0 4px">Maç olayları</div>' + evs.map(function (e) {
+      out += '<div class="note" style="margin:10px 0 4px">Maç olayları</div>' + flowSvg(evs, L) + evs.map(function (e) {
         // oyuncu adı yoksa (ör. teknik ekibe kart) takım adı yazılır
         var txt = '<b>' + esc(e.m || '') + '</b> ' + (EV_ICON[e.k] || '') + ' ' + esc(e.p || (e.h ? m.home : m.away));
         // golden sonra asist yapan oyuncu parantez içinde (asist yoksa hiçbir şey yazılmaz)
