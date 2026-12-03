@@ -217,7 +217,7 @@ private fun SlotRow(s: Slot) {
     }
 }
 
-private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("tr"))
+private val TIE_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("tr"))
 
 /** Gerçek eleme eşleşmeleri, tur tur: toplam skor, maçlar ve (bitmediyse) tur atlama olasılığı. */
 @Composable
@@ -244,7 +244,7 @@ private fun RealBracket(ties: List<Tie>) {
                         TieTeam(t.teamB, t.goalsB.takeIf { t.anyPlayed }, t.winner, t.winner == t.teamB)
                         val legs = t.legs.joinToString("\n") { m ->
                             val sc = if (m.homeGoals != null && m.awayGoals != null) "${m.homeGoals}-${m.awayGoals}" else "–"
-                            "${m.date.format(DAY_MONTH)}: ${Names.display(m.home)} $sc ${Names.display(m.away)}"
+                            "${m.date.format(TIE_DAY)}: ${Names.display(m.home)} $sc ${Names.display(m.away)}"
                         }
                         val prob = t.probA?.takeIf { t.winner == null }?.let {
                             val pa = Math.round(it * 100).toInt()
