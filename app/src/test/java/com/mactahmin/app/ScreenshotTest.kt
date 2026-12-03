@@ -1,0 +1,74 @@
+package com.mactahmin.app
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.mactahmin.app.core.Competition
+import com.mactahmin.app.core.DataAssembler
+import com.mactahmin.app.core.Engine
+import com.mactahmin.app.ui.DetailScreen
+import com.mactahmin.app.ui.MacTahminTheme
+import com.mactahmin.app.ui.MatchesScreen
+import com.mactahmin.app.ui.StandingsPage
+import com.mactahmin.app.ui.TeamPage
+import com.mactahmin.app.ui.ThemeMode
+import com.mactahmin.app.ui.ThemePrefs
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * Ekran görüntüsü denetimi: gerçek veriyle (mactahmin-data) başlıca ekranlar telefonsuz çizilir.
+ *   SANTRA_DAY=2026-12-05 ./gradlew testDebugUnitTest -Pshots   → app/build/shots/*.png
+ * Yayın derlemesini etkilemez (yalnızca -Pshots ile çalışır).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w390dp-h844dp-xxhdpi")
+class ScreenshotTest {
+    private val out = File(System.getProperty("santra.out") ?: "build/shots").apply { mkdirs() }
+    private val today: LocalDate = System.getenv("SANTRA_DAY")?.let(LocalDate::parse) ?: LocalDate.now(com.mactahmin.app.core.ISTANBUL)
+
+    private val engine: Engine by lazy {
+        val dir = File(System.getProperty("santra.data")!!)
+        val plan = DataAssembler.plan(today)
+        val texts = DataAssembler.files(plan).associate { (p, _) -> p to File(dir, p).takeIf { it.isFile }?.readText() }
+        Engine(DataAssembler.build(plan, { texts[it] }, offline = false), today)
+    }
+
+    private fun shot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+        ThemePrefs.set(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
+        captureRoboImage(File(out, "$name.png").path) {
+            MacTahminTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box { content() } }
+            }
+        }
+    }
+
+    @Test
+    fun screens() {
+        val e = engine
+        val day = e.calendar.keys.filter { !it.isBefore(today) }.firstOrNull { e.calendar[it].orEmpty().size >= 6 } ?: today
+        for (dark in listOf(false, true)) {
+            val sfx = if (dark) "_koyu" else ""
+            shot("maclar$sfx", dark) {
+                MatchesScreen(e, day, {}, emptySet(), {}, rememberLazyListState(), {}, emptyMap(), emptyMap(), {})
+            }
+        }
+        val m = e.calendar[day].orEmpty().first { e.predictable(it) }
+        val a = e.analyze(m)
+        shot("detay") { DetailScreen(e, a) }
+        shot("detay_koyu", dark = true) { DetailScreen(e, a) }
+        shot("puan") { StandingsPage(e, Competition.T1, emptyMap()) }
+        shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), {}) }
+    }
+}

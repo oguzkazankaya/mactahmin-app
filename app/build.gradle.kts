@@ -50,6 +50,18 @@ android {
         compose = true
         buildConfig = true
     }
+    // ekran görüntüsü denetimi (telefonsuz): ./gradlew testDebugUnitTest -Pshots, çıktı app/build/shots/
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { t ->
+                t.enabled = project.hasProperty("shots")
+                t.systemProperty("santra.data", System.getenv("SANTRA_DATA") ?: "${rootDir}/../mactahmin-data/data")
+                t.systemProperty("santra.out", "${layout.buildDirectory.get().asFile}/shots")
+                t.maxHeapSize = "3g"
+            }
+        }
+    }
 }
 
 dependencies {
@@ -70,4 +82,10 @@ dependencies {
     // favori maç bildirimleri (google-services eklentisi olmadan, Push.kt içinde elle başlatılır)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.39.0")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
