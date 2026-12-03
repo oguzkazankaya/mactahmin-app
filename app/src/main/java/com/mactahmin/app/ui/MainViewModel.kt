@@ -299,8 +299,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Devam eden maçlarda bekleyen penaltı (maç anlatımından, maç başına 30 saniyede bir; Süper Lig'de anlatım yok). */
     private suspend fun refreshPenalties(active: List<com.mactahmin.app.core.Match>) {
         val nowMs = System.currentTimeMillis()
+        // penaltı denetimi maçın bütün özetini indirir (~400 KB): yalnızca favori maçlar ve o an açık olan maç için
+        // (hafta sonu onlarca canlı maçta her 30 sn'de megabaytlarca veri harcanmasın)
+        val openKey = (stack.lastOrNull() as? Page.Detail)?.analysis?.key
         val running = active.filter { m ->
             m.comp != com.mactahmin.app.core.Competition.T1 && live[m.key]?.state == "in" &&
+                (m.key in favorites || m.key == openKey) &&
                 nowMs - (lastPenaltyCheck[m.key] ?: 0L) >= 30_000
         }
         if (running.isEmpty()) {

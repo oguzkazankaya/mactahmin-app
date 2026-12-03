@@ -1,6 +1,14 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +91,7 @@ import java.time.format.DateTimeFormatter
 
 private val CHIP_WEEKDAY = DateTimeFormatter.ofPattern("EEE", TR)
 private val CHIP_DATE = DateTimeFormatter.ofPattern("d MMM", TR)
+private val CHIP_SPOKEN = DateTimeFormatter.ofPattern("d MMMM EEEE", TR)
 
 @Composable
 fun MatchesScreen(
@@ -99,8 +108,12 @@ fun MatchesScreen(
     liveRecs: Map<String, SimResult> = emptyMap(),
     cards: Map<String, CardFlash> = emptyMap(),
     penalties: Map<String, Boolean> = emptyMap(),
+    /** bütün lig bölümlerini daralt (true) / aç (false) */
+    onSetAll: (Boolean, Collection<String>) -> Unit = { _, _ -> },
 ) {
     val scope = rememberCoroutineScope()
+    // yalnızca canlı maçlar (gün değişince kapanır)
+    var onlyLive by rememberSaveable(day) { mutableStateOf(false) }
     val changeDay: (LocalDate) -> Unit = { d ->
         onDay(d)
         scope.launch { listState.scrollToItem(0) }
@@ -121,10 +134,14 @@ fun MatchesScreen(
     val carried = loaded?.takeIf { it.first == day }?.third.orEmpty().filter { live[it.key]?.state == "in" }
     val fav = LocalFavorites.current
     // favorilenen maçlar listenin başında ayrı bölümde, lig bölümlerinde tekrar görünmez
-    val favList = (carried + analyses.orEmpty()).filter { it.key in fav.keys }.sortedBy { it.match?.kickoff }
-    val groups = remember(analyses, carried, fav.keys) {
+    val isLiveNow: (Analysis) -> Boolean = { live[it.key]?.state == "in" && it.match?.played != true }
+    val liveTotal = (carried + analyses.orEmpty()).count(isLiveNow)
+    val showLiveOnly = onlyLive && liveTotal > 0
+    val favList = (carried + analyses.orEmpty()).filter { it.key in fav.keys && (!showLiveOnly || isLiveNow(it)) }.sortedBy { it.match?.kickoff }
+    val allGroups = remember(analyses, carried, fav.keys) {
         (carried + analyses.orEmpty()).filter { it.key !in fav.keys }.groupBy { it.comp }.toSortedMap(compareBy { it.ordinal })
     }
+    val groups = if (!showLiveOnly) allGroups else allGroups.mapValues { (_, l) -> l.filter(isLiveNow) }.filterValues { it.isNotEmpty() }
 
     Column(Modifier.fillMaxSize()) {
         DateBar(engine, day, changeDay)
@@ -142,13 +159,30 @@ fun MatchesScreen(
             } else if (groups.isEmpty() && favList.isEmpty()) {
                 item(key = "empty") { InfoCard("Bu tarihte listelenmiş maç yok.") }
             } else {
+                // küçük araç satırı: bugüne dön, yalnızca canlı maçlar, bütün ligleri daralt / aç
+                val notToday = day != engine.defaultDay()
+                if (notToday || liveTotal > 0 || allGroups.size > 1) {
+                    item(key = "araclar") {
+                        ListTools(
+                            notToday = notToday,
+                            onToday = { changeDay(engine.defaultDay()) },
+                            liveTotal = liveTotal,
+                            onlyLive = showLiveOnly,
+                            onOnlyLive = { onlyLive = it },
+                            allClosed = allGroups.isNotEmpty() && allGroups.keys.all { it.code in collapsed },
+                            showCollapse = allGroups.size > 1 && !showLiveOnly,
+                            onCollapse = { close -> onSetAll(close, allGroups.keys.map { it.code }) },
+                        )
+                    }
+                }
                 if (favList.isNotEmpty()) {
                     item(key = "favoriler") {
                         FavoritesSection(favList, live, goals, liveRecs, cards, penalties, onOpen)
                     }
                 }
                 groups.forEach { (comp, list) ->
-                    val closed = comp.code in collapsed
+                    // yalnızca canlı maçlar gösterilirken daraltılmış lig de açık görünür
+                    val closed = comp.code in collapsed && !showLiveOnly
                     item(key = "g${comp.code}") {
                         LeagueSection(
                             comp = comp,
@@ -178,6 +212,46 @@ fun MatchesScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Liste üstündeki küçük araçlar: "Bugün", "Canlı (n)" süzgeci, bütün ligleri daralt / aç. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ListTools(
+    notToday: Boolean,
+    onToday: () -> Unit,
+    liveTotal: Int,
+    onlyLive: Boolean,
+    onOnlyLive: (Boolean) -> Unit,
+    allClosed: Boolean,
+    showCollapse: Boolean,
+    onCollapse: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (notToday) {
+            androidx.compose.material3.AssistChip(onClick = onToday, label = { Text("Bugüne dön") })
+        }
+        if (liveTotal > 0) {
+            androidx.compose.material3.FilterChip(
+                selected = onlyLive,
+                onClick = { onOnlyLive(!onlyLive) },
+                label = { Text("Yalnızca canlı ($liveTotal)") },
+                leadingIcon = {
+                    Box(Modifier.size(8.dp).background(LIVE_RED, androidx.compose.foundation.shape.CircleShape))
+                },
+            )
+        }
+        if (showCollapse) {
+            androidx.compose.material3.AssistChip(
+                onClick = { onCollapse(!allClosed) },
+                label = { Text(if (allClosed) "Tüm ligleri aç" else "Tüm ligleri daralt") },
+            )
         }
     }
 }
@@ -214,6 +288,10 @@ private fun DateBar(engine: Engine, day: LocalDate, onDay: (LocalDate) -> Unit) 
 private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
+        modifier = Modifier.semantics {
+            this.selected = selected
+            contentDescription = (if (isToday) "Bugün, " else "") + d.format(CHIP_SPOKEN)
+        },
         shape = RoundedCornerShape(8.dp),
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
@@ -272,8 +350,14 @@ private fun LeagueSection(
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(comp.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez)
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Puan durumu",
+                        modifier = Modifier.size(18.dp).alpha(0.7f),
+                    )
                     Text(
-                        sharedStage?.let { "  ($it)" }.orEmpty(),
+                        sharedStage?.let { " ($it)" }.orEmpty(),
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -333,6 +417,8 @@ fun MatchRow(
     val liveDone = !played && live?.state == "post"
     val hs: Int? = if (played) m!!.homeGoals else if (isLive || liveDone) live!!.home else null
     val aws: Int? = if (played) m!!.awayGoals else if (isLive || liveDone) live!!.away else null
+    // ESPN'de ertelenmiş / iptal edilmiş maç: saat yerine "Ert." yazılır
+    val postponed = !played && !isLive && live?.postponed == true
 
     // gol efekti: skorun üzerinde "GOL!" iki kez görünüp kaybolur; aynı gol bir daha gösterilmez
     val flash = remember { Animatable(0f) }
@@ -382,6 +468,17 @@ fun MatchRow(
             .background(cardColor.copy(alpha = 0.45f * cardAnim.value))
             .onGloballyPositioned { if (!placed && it.isAttached && it.size.height > 0) placed = true }
             .clickable(onClick = onClick)
+            // ekran okuyucu: satır tek parça okunur (takımlar, durum, skor)
+            .semantics(mergeDescendants = true) {
+                val teams = "${Names.display(a.home)} - ${Names.display(a.away)}"
+                contentDescription = when {
+                    isLive -> "$teams, canlı, ${live!!.clock}, skor $hs - $aws"
+                    played || liveDone -> "$teams, maç sonu $hs - $aws"
+                    postponed -> "$teams, ertelendi"
+                    else -> "$teams, saat ${m?.let { kickoffTime(it) }.orEmpty()}"
+                }
+                role = Role.Button
+            }
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         // sütun genişlikleri telefonun yazı boyutu ayarına göre ölçeklenir; takım adları sığmazsa küçülür
@@ -393,6 +490,7 @@ fun MatchRow(
                 when {
                     isLive -> Text(live!!.clock, style = MaterialTheme.typography.labelMedium, color = LIVE_RED, fontWeight = FontWeight.Bold, maxLines = 1)
                     played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    postponed -> Text("Ert.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1)
                     else -> Text(m?.let { kickoffTime(it) }.orEmpty(), style = MaterialTheme.typography.labelMedium)
                 }
             }

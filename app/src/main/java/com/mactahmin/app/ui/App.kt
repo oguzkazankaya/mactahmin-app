@@ -21,6 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
@@ -78,6 +83,8 @@ sealed interface Page {
     data object MyComments : Page
     /** Eski sezon maçı: tahminsiz maç bilgisi */
     data class Info(val match: com.mactahmin.app.core.Match) : Page
+    /** Takım arama */
+    data object Search : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -106,6 +113,24 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
     var analyzing by remember { mutableStateOf(false) }
+    // maçı aç: tahmin yapılabilen maçta analiz (model + 10.000 simülasyon arka planda), eski sezonda maç bilgisi
+    val openMatch: (com.mactahmin.app.core.Engine, com.mactahmin.app.core.Match, Long?) -> Unit = { engine, m, focus ->
+        if (!engine.predictable(m)) stack.add(Page.Info(m))
+        // ana iş parçacığını kilitlemesin; çift dokunuş iki sayfa açmasın
+        else if (!analyzing) {
+            analyzing = true
+            val from = stack.lastOrNull()
+            appScope.launch {
+                try {
+                    val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
+                    // bu arada geri çıkıldıysa açma
+                    if (stack.lastOrNull() == from) stack.add(Page.Detail(an, focusComment = focus))
+                } finally {
+                    analyzing = false
+                }
+            }
+        }
+    }
     var bugDialog by remember { mutableStateOf(false) }
     var themeDialog by remember { mutableStateOf(false) }
     if (themeDialog) {
@@ -187,10 +212,32 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
 
     UpdateDialog(vm)
 
+    // favoriler bütün sayfalarda (ana liste ve maç analizinin üst çubuğu); her canlı skor turunda yeni nesne olmasın
+    val favEngine = (vm.state as? UiState.Ready)?.engine
+    val favState = remember(vm.favorites, favEngine) { FavState(
+        vm.favorites,
+        { a ->
+            val engine = favEngine
+            if (com.mactahmin.app.data.Forum.session == null) {
+                // üye değilse yıldız giriş sayfasını açar
+                if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
+                appScope.launch { snackbar.showSnackbar("Maçları favorilemek için giriş yap.") }
+            } else if (engine != null) {
+                if (a.key !in vm.favorites) {
+                    if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
+                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    com.mactahmin.app.data.Push.register()
+                }
+                vm.toggleFavorite(engine, a)
+            }
+        },
+    ) }
     val page = stack.lastOrNull()
     val sub = page != null
     var intro by rememberSaveable { mutableStateOf(true) }
     ProvideLogos(vm.logos) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
@@ -223,6 +270,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.Auth -> "Üyelik"
                             is Page.MyComments -> "Yorumlarım"
                             is Page.Info -> "Maç Bilgisi"
+                            is Page.Search -> "Takım Ara"
                             null -> APP_NAME
                         }
                     )
@@ -236,6 +284,25 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 },
                 actions = {
                     val readyEngine = (vm.state as? UiState.Ready)?.engine
+                    if (page == null && readyEngine != null) {
+                        IconButton(onClick = { stack.add(Page.Search) }) {
+                            Icon(Icons.Filled.Search, contentDescription = "Takım ara")
+                        }
+                    }
+                    if (page is Page.Detail) {
+                        val a = page.analysis
+                        val fav = a.key in favState.keys
+                        IconButton(onClick = { favState.toggle?.invoke(a) }) {
+                            Icon(
+                                if (fav) Icons.Filled.Star else androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.mactahmin.app.R.drawable.ic_star_border),
+                                contentDescription = if (fav) "Favorilerden çıkar" else "Favorilere ekle",
+                                tint = if (fav) Color(0xFFFFD54F) else Color.White,
+                            )
+                        }
+                        IconButton(onClick = { shareMatch(ctx, a) }) {
+                            Icon(Icons.Filled.Share, contentDescription = "Paylaş")
+                        }
+                    }
                     if (page is Page.Team && readyEngine != null) {
                         val seasons = remember(readyEngine, page.name) { readyEngine.teamSeasons(page.name) }
                         val current = page.season ?: readyEngine.currentSeason
@@ -307,6 +374,36 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                     if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
                                 },
                             )
+                            if (readyEngine != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Puan durumları") },
+                                    onClick = {
+                                        menu = false
+                                        if (stack.lastOrNull() !is Page.Table) stack.add(Page.Table(com.mactahmin.app.core.Competition.T1))
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Bildirim ayarları")
+                                        if (!com.mactahmin.app.data.Push.permitted(ctx)) Text(
+                                            "Bildirimler kapalı",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    menu = false
+                                    runCatching {
+                                        ctx.startActivity(
+                                            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                                        )
+                                    }
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text("İstek, Öneri ve Hata Bildir") },
                                 onClick = { menu = false; bugDialog = true },
@@ -376,6 +473,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 // üst/alt çubuk boşluğu klavye boşluğundan düşülsün (yazma kutusu klavyenin hemen üstünde kalsın)
                 .consumeWindowInsets(pad)
         ) {
+            // maç analizi hazırlanıyor (takım sayfası, yorumlarım, form satırından açılırken)
+            if (analyzing) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter).zIndex(1f))
+            }
             when (val st = vm.state) {
                 is UiState.Loading -> LoadingLogo()
                 is UiState.Error -> Centered {
@@ -417,7 +518,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     // her sayfanın kendi durumu olsun (ör. sekme seçimi)
                     key(page) {
                     when (page) {
-                        is Page.Detail -> DetailScreen(
+                        is Page.Detail -> androidx.compose.runtime.CompositionLocalProvider(
+                            LocalOpenMatch provides { m -> if (m.key != page.analysis.key) openMatch(engine, m, null) },
+                        ) { DetailScreen(
                             engine = engine,
                             a = page.analysis,
                             liveAll = vm.live,
@@ -429,30 +532,20 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onTeam = { team -> stack.add(Page.Team(team)) },
                             onLogin = { stack.add(Page.Auth) },
                             focusComment = page.focusComment,
+                        ) }
+                        is Page.Table -> StandingsPage(
+                            engine, page.comp, vm.live,
+                            onTeam = { stack.add(Page.Team(it)) },
+                            // seçiciden başka yarışma: aynı sayfa yerinde değişir (geri tuşu yığını büyümesin)
+                            onComp = { c -> if (stack.isNotEmpty()) stack[stack.lastIndex] = Page.Table(c) },
                         )
-                        is Page.Table -> StandingsPage(engine, page.comp, vm.live)
+                        is Page.Search -> SearchPage(engine) { stack.add(Page.Team(it)) }
                         is Page.Team -> TeamPage(
                             engine = engine,
                             team = page.name,
                             season = page.season ?: engine.currentSeason,
                             live = vm.live,
-                        ) { m ->
-                            if (!engine.predictable(m)) stack.add(Page.Info(m))
-                            // analiz (model + 10.000 simülasyon) ana iş parçacığını kilitlemesin; çift dokunuş iki sayfa açmasın
-                            else if (!analyzing) {
-                                analyzing = true
-                                val from = stack.lastOrNull()
-                                appScope.launch {
-                                    try {
-                                        val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
-                                        // bu arada geri çıkıldıysa açma
-                                        if (stack.lastOrNull() == from) stack.add(Page.Detail(an))
-                                    } finally {
-                                        analyzing = false
-                                    }
-                                }
-                            }
-                        }
+                        ) { m -> openMatch(engine, m, null) }
                         is Page.Info -> MatchInfoScreen(
                             engine = engine,
                             m = page.match,
@@ -466,40 +559,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         }
                         is Page.MyComments -> MyCommentsPage(engine) { m, id ->
                             if (!engine.predictable(m)) appScope.launch { snackbar.showSnackbar("Bu maçın forumu artık açık değil.") }
-                            else if (!analyzing) {
-                                analyzing = true
-                                val from = stack.lastOrNull()
-                                appScope.launch {
-                                    try {
-                                        val an = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { engine.analyze(m) }
-                                        if (stack.lastOrNull() == from) stack.add(Page.Detail(an, focusComment = id))
-                                    } finally {
-                                        analyzing = false
-                                    }
-                                }
-                            }
+                            else openMatch(engine, m, id)
                         }
                         null -> {
-                        // her canlı skor turunda yeni nesne olmasın: yoksa bütün maç satırları her 10 sn'de yeniden çizilir
-                        val favState = remember(vm.favorites, engine) { FavState(
-                            vm.favorites,
-                            { a ->
-                                if (com.mactahmin.app.data.Forum.session == null) {
-                                    // üye değilse yıldız giriş sayfasını açar
-                                    if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
-                                    appScope.launch { snackbar.showSnackbar("Maçları favorilemek için giriş yap.") }
-                                } else {
-                                if (a.key !in vm.favorites) {
-                                    if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
-                                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                    com.mactahmin.app.data.Push.register()
-                                }
-                                vm.toggleFavorite(engine, a)
-                                }
-                            },
-                        ) }
-                        androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState) {
                         MatchesScreen(
                             engine = engine,
                             day = matchDay?.let { java.time.LocalDate.parse(it) } ?: engine.defaultDay(),
@@ -514,8 +576,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             cards = vm.cards,
                             penalties = vm.penalties,
                             onTable = { stack.add(Page.Table(it)) },
+                            onSetAll = { close, codes -> vm.setAllLeagues(close, codes) },
                         )
-                        }
                         }
                     }
                     }
@@ -530,6 +592,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     ) { intro = false }
     // animasyon bitti (ya da ekran yeniden kurulurken zaten bitmişti): ertelenen ağır ekran değişiklikleri uygulanabilir
     LaunchedEffect(intro) { if (!intro) vm.introFinished() }
+    }
     }
     }
 }
@@ -585,4 +648,25 @@ private fun UpdateDialog(vm: MainViewModel) {
             TextButton(enabled = progress == null, onClick = { vm.showUpdateDialog = false }) { Text("Sonra") }
         },
     )
+}
+
+/** Maçı metin olarak paylaş: takımlar, tarih, tahmin ve sitedeki bağlantı (sitede o maç açılır). */
+private fun shareMatch(ctx: android.content.Context, a: com.mactahmin.app.core.Analysis) {
+    val m = a.match
+    val names = "${com.mactahmin.app.core.Names.display(a.home)} - ${com.mactahmin.app.core.Names.display(a.away)}"
+    val text = buildString {
+        append(names)
+        if (m != null) {
+            append(" · ").append(m.kickoff.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM HH:mm", java.util.Locale.forLanguageTag("tr"))))
+        }
+        if (!a.limited && m?.played != true) {
+            val p = a.prediction
+            append("\nSantra Live tahmini: 1 ${pct(p.home)} · X ${pct(p.draw)} · 2 ${pct(p.away)}")
+        }
+        if (m != null) {
+            append("\nhttps://santralive.com/bulten#").append(m.kickoff.toLocalDate()).append('/').append(android.net.Uri.encode(a.key))
+        }
+    }
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+    runCatching { ctx.startActivity(android.content.Intent.createChooser(send, "Maçı paylaş")) }
 }

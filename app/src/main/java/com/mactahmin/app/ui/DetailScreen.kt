@@ -224,7 +224,7 @@ fun DetailScreen(
                         }
                     }
                     "Canlı Puan Durumu" -> {
-                        item { SectionCard(tableTitle(a.comp, live = true)) { LeagueTable(engine, a.comp, setOf(a.home, a.away), liveAll) } }
+                        item { SectionCard(tableTitle(a.comp, live = true)) { LeagueTable(engine, a.comp, setOf(a.home, a.away), liveAll, onTeam) } }
                     }
                     "Form" -> {
                         item {
@@ -422,9 +422,18 @@ private fun TeamForm(name: String, form: List<FormItem>) {
     form.forEach { ResultLine(it.match, it.result) }
 }
 
+/** Form / aralarındaki maç satırına dokununca o maç açılır (analiz ya da maç bilgisi) */
+val LocalOpenMatch = androidx.compose.runtime.staticCompositionLocalOf<((Match) -> Unit)?> { null }
+
 @Composable
 private fun ResultLine(m: Match, result: Char? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+    val open = LocalOpenMatch.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .then(if (open != null) Modifier.clickable { open(m) } else Modifier)
+            .padding(vertical = 2.dp),
+    ) {
         Text(
             m.kickoff.format(DAY_MONTH),
             Modifier.width(64.dp),

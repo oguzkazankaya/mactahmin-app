@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ve öncesi yedekleme: oturum anahtarları (hesap) ve bildirim jetonu (bildirim) yedeğe girmez -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="hesap.xml" />
+    <exclude domain="sharedpref" path="bildirim.xml" />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+</full-backup-content>

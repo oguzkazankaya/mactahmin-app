@@ -65,7 +65,23 @@ import java.util.Locale
  * (lig aşaması yok) yalnızca turnuva ağacı.
  */
 @Composable
-fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore>) {
+fun StandingsPage(
+    engine: Engine,
+    comp: Competition,
+    live: Map<String, LiveScore>,
+    onTeam: ((String) -> Unit)? = null,
+    /** üstteki yarışma seçicisinden başka lig / kupa seçildi */
+    onComp: ((Competition) -> Unit)? = null,
+) {
+    // verisi olan yarışmalar (seçici için)
+    val comps by produceState<List<Competition>>(emptyList(), engine) {
+        value = withContext(Dispatchers.Default) {
+            Competition.entries.filter { c ->
+                if (c.domestic) engine.standings(c).isNotEmpty()
+                else engine.cups[c]?.let { it.ties.isNotEmpty() || it.table.isNotEmpty() } == true
+            }
+        }
+    }
     // oynanan en fazla maç = geldiğimiz hafta; kupada eleme turları başladıysa ağaç önce açılır
     val info by produceState<Pair<Int?, Boolean>?>(null, engine, comp, live) {
         value = withContext(Dispatchers.Default) {
@@ -82,6 +98,25 @@ fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore
         else -> "LİG AŞAMASI$week"
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
+        if (onComp != null && comps.size > 1) {
+            // yatay kaydırmalı yarışma seçici (sitedeki gibi)
+            item {
+                androidx.compose.foundation.lazy.LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                ) {
+                    items(comps.size) { i ->
+                        val c = comps[i]
+                        androidx.compose.material3.FilterChip(
+                            selected = c == comp,
+                            onClick = { if (c != comp) onComp(c) },
+                            label = { Text(c.label.substringBefore(" (")) },
+                            leadingIcon = if (!c.domestic) ({ CupLogo(c, 16.dp) }) else null,
+                        )
+                    }
+                }
+            }
+        }
         if (comp.euro) {
             item {
                 TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
@@ -102,7 +137,7 @@ fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore
         item {
             Card(Modifier.fillMaxWidth(), border = cardBorder()) {
                 Column(Modifier.padding(12.dp)) {
-                    if (tab == 1) CupTree(engine, comp) else LeagueTable(engine, comp, emptySet(), live)
+                    if (tab == 1) CupTree(engine, comp) else LeagueTable(engine, comp, emptySet(), live, onTeam)
                 }
             }
         }
@@ -319,7 +354,14 @@ private val LIVE_TEXT = Color(0xFFE53935)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live: Map<String, LiveScore>) {
+fun LeagueTable(
+    engine: Engine,
+    comp: Competition,
+    highlight: Set<String>,
+    live: Map<String, LiveScore>,
+    /** satıra dokununca takım sayfası */
+    onTeam: ((String) -> Unit)? = null,
+) {
     // Avrupa kupası tablosu ilk kullanımda binlerce simülasyon çalıştırır: ana iş parçacığını bekletmesin.
     // Lig tablosu hızlı, hemen hesaplanır (sayfa boş açılmasın). Canlı güncellemede eski tablo yenisi gelene dek kalır.
     val state = remember(engine, comp) {
@@ -358,6 +400,7 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
                 Modifier
                     .fillMaxWidth()
                     .background(if (mine) hl else Color.Transparent, RoundedCornerShape(6.dp))
+                    .then(if (onTeam != null) Modifier.clickable { onTeam(l.team) } else Modifier)
                     .padding(vertical = 5.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
