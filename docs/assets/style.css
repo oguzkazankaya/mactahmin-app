@@ -539,3 +539,54 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
   @view-transition { navigation: none; }
   .det.anim .pbar2 { clip-path: none; }
 }
+
+/* telefon maketi v3: uygulamanın şimdiki ana ekranı (açık tema, yumuşak kartlar, alt gezinme çubuğu) */
+.screen.app { background: #F4F8F5; color: #13201A; font-size: 10.5px; }
+.screen.app .bar { background: linear-gradient(180deg, #13804A, #0B4D2C); color: #fff; }
+.screen.app .sb { color: rgba(255, 255, 255, .9); }
+.screen.app .scr-top { padding: 4px 12px 10px; }
+.screen.app .scr-top b { font-weight: 700; }
+.screen.app .scr-top svg.ic { width: 17px; height: 17px; color: #fff; margin-left: 8px; }
+.screen.app .days { border: 0; padding: 8px 6px 6px; gap: 4px; }
+.screen.app .days .arr { color: #55685C; }
+.screen.app .day { background: #fff; color: #13201A; border-radius: 8px; padding: 3px 0; box-shadow: 0 2px 6px -3px rgba(11, 77, 44, .3); font-size: 8px; }
+.screen.app .day b { font-size: 9.5px; }
+.screen.app .day.on { background: #13804A; color: #fff; box-shadow: 0 4px 10px -4px rgba(19, 128, 74, .8); }
+.screen.app .list { padding: 2px 8px; display: flex; flex-direction: column; gap: 8px; }
+.screen.app .chip { align-self: flex-start; background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 9px; font-weight: 600; box-shadow: 0 2px 8px -3px rgba(11, 77, 44, .3); margin-top: 2px; }
+.screen.app .lg { margin: 0; background: #fff; border-radius: 14px; box-shadow: 0 6px 14px -8px rgba(11, 77, 44, .35); }
+.screen.app .lg-h { background: #DCEFE2; color: #0C1F13; padding: 6px 9px; }
+.screen.app .lg.cup .lg-h { background: #C3E8FF; color: #001E2B; }
+.screen.app .lg-h b { font-size: 10px; font-weight: 700; }
+.screen.app .lg-h b u { text-decoration: none; opacity: .6; }
+.screen.app .lg-h small { font-size: 7.5px; font-weight: 500; opacity: .7; }
+.screen.app .lg-h span { font-size: 8.5px; display: inline-flex; align-items: center; gap: 2px; }
+.screen.app .lg-h span em { color: #E53935; font-style: normal; font-weight: 700; }
+.screen.app .lg-h svg { width: 12px; height: 12px; }
+.screen.app .m { grid-template-columns: 26px 1fr 34px 1fr; padding: 6px 8px; border-top: 1px solid #EEF3EF; font-size: 9.5px; color: #13201A; }
+.screen.app .lg-h + .m { border-top: 0; }
+.screen.app .m .t { color: #55685C; font-size: 9px; }
+.screen.app .m .t i { font-style: normal; animation: pulse 1.4s infinite; }
+.screen.app .m .s { display: flex; justify-content: center; }
+.screen.app .m .s b { font-size: 9.5px; font-weight: 800; background: #EAF2EC; border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+.screen.app .m.pre .s b { background: none; color: #9FB3A6; font-weight: 500; }
+.screen.app .m.live .t, .screen.app .m.live .s b { color: #E53935; font-weight: 700; animation: none; }
+.screen.app .m.live .s b { background: rgba(229, 57, 53, .12); }
+.screen.app .cs { flex: 0 0 auto; width: 15px; height: 16px; display: inline-grid; place-items: center; font: 800 6px/1 system-ui, sans-serif; font-style: normal;
+  border-radius: 3px 3px 50% 50% / 3px 3px 45% 45%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); letter-spacing: -.02em; }
+.screen.app .navb { margin-top: auto; display: flex; justify-content: space-around; background: #fff; border-top: 1px solid #E3ECE6; padding: 6px 4px 10px; }
+.screen.app .navb span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 8px; color: #55685C; font-weight: 600; }
+.screen.app .navb i { display: grid; place-items: center; width: 38px; height: 20px; border-radius: 999px; }
+.screen.app .navb svg { width: 15px; height: 15px; }
+.screen.app .navb .on { color: #13201A; }
+.screen.app .navb .on i { background: #B7F0CB; }
+.screen.app .list { flex: 1; overflow: hidden; }
+.screen.app .m.live .s { animation: none; color: inherit; }
+.screen.app .lg-h small { color: inherit; }
+.screen.app .lg-h span em { font-size: inherit; margin: 0; display: inline; }
+/* telefonda hesap bağlantıları alt çubuktaki "Hesap"ta: üst çubuk uygulamadaki gibi sade (logo, tema, menü) */
+@media (max-width: 760px) {
+  .auth a:not(#nav-admin) { display: none; }
+  .nav { border-radius: 0 0 22px 22px; box-shadow: var(--shadow); background: var(--surface); }
+  .nav a { border-radius: 14px; }
+}

@@ -143,47 +143,57 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {{
 '''
     open(os.path.join(OUT, fname), "w", encoding="utf-8").write(clean_urls(_comps.fill(html)))
 
-def crest(c1, c2):
-    # telif içermeyen sade arma: iki renkli kalkan
-    return f'<i class="cr" style="background:linear-gradient(135deg,{c1} 50%,{c2} 50%)"></i>'
 
-def match(t, h, a, s="v", live=False, ms=False, hc=("#888", "#ccc"), ac=("#888", "#ccc")):
+def match(t, h, a, s="v", live=False, ms=False, hc=("#888", "#fff"), ac=("#888", "#fff")):
+    # uygulamanın şimdiki maç satırı: saat, ev sahibi + kalkan arma, skor hapı, arma + deplasman
     if ms: t = "MS"
     cls = "m" + (" live" if live else "") + (" pre" if s == "v" else "")
-    return (f'<div class="{cls}"><span class="t">{t}</span><span class="h">{h}{crest(*hc)}</span>'
-            f'<span class="s">{s}</span><span class="a">{crest(*ac)}{a}</span></div>')
+    if live and t.endswith("'"): t = t[:-1] + "<i>'</i>"
+    return (f'<div class="{cls}"><span class="t">{t}</span><span class="h">{h}{shield(h, *hc)}</span>'
+            f'<span class="s"><b>{s}</b></span><span class="a">{shield(a, *ac)}{a}</span></div>')
 
-def league(title, count, rows, live=0, stage=""):
+def shield(name, bg, fg):
+    # uygulamadaki gibi: takım renginde kalkan, içinde adın baş harfleri
+    ab = "".join(w[0] for w in name.split()[:2]).upper() if " " in name else name[:2].upper()
+    return f'<i class="cs" style="background:{bg};color:{fg}">{ab}</i>'
+
+def league(title, count, rows, live=0, stage="", cup=False, flag=""):
     st = f' <small>({stage})</small>' if stage else ""
-    cnt = (f'{live} canlı • ' if live else "") + f"{count} maç"
-    return f'<div class="lg"><div class="lg-h"><b>{title}{st}</b><span>{cnt} <em>⌃</em></span></div>{rows}</div>'
+    cnt = (f'<em>{live} canlı</em> · ' if live else "") + f"{count} maç"
+    return f'<div class="lg{" cup" if cup else ""}"><div class="lg-h"><b>{flag}{title} <u>›</u>{st}</b><span>{cnt} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" fill="currentColor"/></svg></span></div>{rows}</div>'
 
-GS, FB, BJK, TS = ("#E30613", "#FDB913"), ("#002D72", "#FFED00"), ("#111", "#fff"), ("#7A1D2E", "#5EB6E4")
-ARS, CHE, LIV, MCI, AVL, EVE = ("#EF0107", "#fff"), ("#034694", "#fff"), ("#C8102E", "#00B2A9"), ("#6CABDD", "#fff"), ("#670E36", "#95BFE5"), ("#003399", "#fff")
-RMA, BAY, INT, BAR = ("#fff", "#FEBE10"), ("#DC052D", "#0066B2"), ("#010E80", "#000"), ("#A50044", "#004D98")
+GS, FB, BJK, TS = ("#C8102E", "#FDB913"), ("#13235B", "#FFED00"), ("#1B1B1B", "#fff"), ("#7A1D2E", "#8FD0F4")
+ARS, CHE, LIV, MCI, AVL, EVE = ("#DB0007", "#fff"), ("#034694", "#fff"), ("#C8102E", "#fff"), ("#6CABDD", "#fff"), ("#670E36", "#95BFE5"), ("#003399", "#fff")
+RMA, BAY, INT, BAR = ("#F3F3F3", "#7B5B0F"), ("#DC052D", "#fff"), ("#010E80", "#fff"), ("#A50044", "#FDB913")
+NAVI = [("Maçlar", '<path d="M12 3.2 3 10.4V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.6z" fill="currentColor"/>'),
+        ("Favoriler", '<path d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.2-.6L12 2 9.2 8.7 2 9.3l5.4 4.7-1.6 7z" fill="currentColor"/>'),
+        ("Puan Durumu", '<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z" fill="currentColor"/>'),
+        ("Karne", '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4 3.6 3.6 7.6-7.6L19 8z" fill="currentColor"/>')]
 
 phone = f"""
 <div class="phone" aria-label="Santra Live uygulamasının ana ekranı">
-  <div class="screen">
-    <div class="sb"><span>21:50</span><span class="sbi">
-      <svg viewBox="0 0 16 12" width="13" height="10"><path d="M8 11.5 L1 4.2 A10 10 0 0 1 15 4.2 Z" fill="currentColor"/></svg>
-      <svg viewBox="0 0 14 12" width="12" height="10"><rect x="0" y="8" width="2.4" height="4" rx=".6" fill="currentColor"/><rect x="3.8" y="5.5" width="2.4" height="6.5" rx=".6" fill="currentColor"/><rect x="7.6" y="3" width="2.4" height="9" rx=".6" fill="currentColor"/><rect x="11.4" y="0" width="2.4" height="12" rx=".6" fill="currentColor"/></svg>
-      %84<svg viewBox="0 0 22 12" width="17" height="10"><rect x=".6" y=".6" width="18.8" height="10.8" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.3" y="2.3" width="13.6" height="7.4" rx="1.2" fill="currentColor"/><rect x="20.2" y="3.8" width="1.6" height="4.4" rx=".7" fill="currentColor"/></svg>
-    </span></div>
-    <div class="scr-top"><img src="assets/logo.svg" alt=""><b>Santra Live</b>
-      <svg class="ic" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z" fill="currentColor"/></svg>
-      <svg class="ic" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>
+  <div class="screen app">
+    <div class="bar">
+      <div class="sb"><span>21:50</span><span class="sbi">
+        <svg viewBox="0 0 16 12" width="13" height="10"><path d="M8 11.5 L1 4.2 A10 10 0 0 1 15 4.2 Z" fill="currentColor"/></svg>
+        <svg viewBox="0 0 14 12" width="12" height="10"><rect x="0" y="8" width="2.4" height="4" rx=".6" fill="currentColor"/><rect x="3.8" y="5.5" width="2.4" height="6.5" rx=".6" fill="currentColor"/><rect x="7.6" y="3" width="2.4" height="9" rx=".6" fill="currentColor"/><rect x="11.4" y="0" width="2.4" height="12" rx=".6" fill="currentColor"/></svg>
+        %84<svg viewBox="0 0 22 12" width="17" height="10"><rect x=".6" y=".6" width="18.8" height="10.8" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.3" y="2.3" width="13.6" height="7.4" rx="1.2" fill="currentColor"/><rect x="20.2" y="3.8" width="1.6" height="4.4" rx=".7" fill="currentColor"/></svg>
+      </span></div>
+      <div class="scr-top"><img src="assets/logo.svg" alt=""><b>Santra Live</b>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z" fill="currentColor"/></svg>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>
+      </div>
     </div>
     <div class="days"><span class="arr">‹</span>
       <div class="day">Pzt<b>30</b></div><div class="day">Sal<b>1 Ara</b></div><div class="day on">Bugün<b>2 Ara</b></div><div class="day">Per<b>3 Ara</b></div><div class="day">Cum<b>4 Ara</b></div>
       <span class="arr">›</span></div>
     <div class="list">
-    {league("Süper Lig", 2, match("", "Fenerbahçe", "Trabzonspor", "2 - 1", ms=True, hc=FB, ac=TS) + match("20'", "Galatasaray", "Beşiktaş", "1 - 0", live=True, hc=GS, ac=BJK), live=1, stage="14. hafta")}
-    {league("Premier Lig", 3, match("İY", "Arsenal", "Chelsea", "1 - 1", live=True, hc=ARS, ac=CHE) + match("22:00", "Liverpool", "Manchester City", hc=LIV, ac=MCI) + match("22:00", "Aston Villa", "Everton", hc=AVL, ac=EVE), live=1, stage="13. hafta")}
-    {league("UEFA Şampiyonlar Ligi", 2, match("23:00", "Real Madrid", "Bayern Münih", hc=RMA, ac=BAY) + match("23:00", "Inter", "Barcelona", hc=INT, ac=BAR), stage="Lig Aşaması · 6. hafta")}
-    <div class="foot">Bu günün bülteninde 7 maç var</div>
+    <span class="chip">Tüm ligleri daralt</span>
+    {league("Süper Lig", 2, match("", "Fenerbahçe", "Trabzonspor", "2 - 1", ms=True, hc=FB, ac=TS) + match("20'", "Galatasaray", "Beşiktaş", "1 - 0", live=True, hc=GS, ac=BJK), live=1, stage="14. hafta", flag="🇹🇷 ")}
+    {league("Premier Lig", 3, match("İY", "Arsenal", "Chelsea", "1 - 1", live=True, hc=ARS, ac=CHE) + match("22:00", "Liverpool", "Man City", hc=LIV, ac=MCI) + match("22:00", "Aston Villa", "Everton", hc=AVL, ac=EVE), live=1, stage="13. hafta", flag="🏴󠁧󠁢󠁥󠁮󠁧󠁿 ")}
+    {league("Şampiyonlar Ligi", 2, match("23:00", "Real Madrid", "Bayern", hc=RMA, ac=BAY) + match("23:00", "Inter", "Barcelona", hc=INT, ac=BAR), cup=True)}
     </div>
-    <div class="nb"><span>|||</span><span>○</span><span>‹</span></div>
+    <div class="navb">{"".join(f'<span{" class=on" if k == 0 else ""}><i><svg viewBox="0 0 24 24" aria-hidden="true">{svg}</svg></i>{t}</span>' for k, (t, svg) in enumerate(NAVI))}</div>
   </div>
 </div>"""
 
@@ -1183,7 +1193,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var land = (CUPLOGO[c] ? cupLogo(c) + ' ' : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' : '') + (LAND[c] ? LAND[c][1] + ' - ' : '');
       var rowsHtml = closed[c] ? '' : ms.map(row).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
-      html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3 data-c="' + c + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(TITLES[c] || ms[0].compTitle) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
+      html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3 data-c="' + c + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc((TITLES[c] || ms[0].compTitle).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
         (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
         rowsHtml + '</div>';
     });
