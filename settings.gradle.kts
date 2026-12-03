@@ -1,6 +1,11 @@
+// Maven Central bazen derleme makinelerine "429 Too Many Requests" veriyor: önce Google'ın resmi Maven Central aynası,
+// orada bulunmayan her şey için asıl depolar (Gradle depoları sırayla dener)
+val centralMirror = "https://maven-central.storage-download.googleapis.com/maven2"
+
 pluginManagement {
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2")
         mavenCentral()
         gradlePluginPortal()
     }
@@ -8,13 +13,14 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // yalnızca ekran görüntüsü testindeki Robolectric (büyük dosyaları Maven Central'dan sık sık "429" ile reddediliyor):
-        // Google'ın Maven Central aynasından. Uygulamanın kendi bağımlılıkları etkilenmez.
+        // ekran görüntüsü testindeki Robolectric (büyük dosyaları Maven Central'dan sık sık "429" ile reddediliyor)
+        // yalnızca aynadan
         exclusiveContent {
-            forRepository { maven("https://maven-central.storage-download.googleapis.com/maven2") }
+            forRepository { maven(centralMirror) }
             filter { includeGroup("org.robolectric") }
         }
         google()
+        maven(centralMirror)
         mavenCentral()
     }
 }
