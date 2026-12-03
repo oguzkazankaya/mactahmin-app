@@ -22,17 +22,51 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 
 /** Alt çubuktaki ana bölümler */
-enum class MainTab(val label: String, val icon: ImageVector) {
+/** short: büyük yazı boyutunda ad sığmazsa gösterilen kısa ad */
+enum class MainTab(val label: String, val icon: ImageVector, val short: String = label) {
     Matches("Maçlar", Icons.Filled.Home),
     Favorites("Favoriler", Icons.Filled.Star),
-    Table("Puan durumu", Icons.AutoMirrored.Filled.List),
+    Table("Puan durumu", Icons.AutoMirrored.Filled.List, "Puan"),
     Record("Karne", Icons.Filled.CheckCircle),
+}
+
+/**
+ * Alt çubuk yazısı: sığmazsa biraz küçülür, çok sığmazsa kısa ada geçer.
+ * (Sığmayan yazı kesilince ortadan kayıyordu; artık her zaman tam ve simgenin altında ortalı.)
+ */
+@Composable
+private fun NavLabel(t: MainTab, on: Boolean) {
+    val base = androidx.compose.material3.LocalTextStyle.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = androidx.compose.ui.Alignment.Center) {
+        val room = constraints.maxWidth
+        // seçiliyken yarı kalın olduğundan genişlik hep yarı kalınla ölçülür (seçince boyut değişmesin)
+        fun width(text: String) = measurer.measure(text, base.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false).size.width
+        val (text, scale) = remember(t, room, base) {
+            if (room == androidx.compose.ui.unit.Constraints.Infinity) return@remember t.label to 1f
+            val full = width(t.label)
+            when {
+                full <= room -> t.label to 1f
+                full * 0.85f <= room -> t.label to room * 0.97f / full
+                else -> t.short to minOf(1f, room * 0.97f / width(t.short))
+            }
+        }
+        Text(
+            text,
+            style = base.copy(fontSize = base.fontSize * scale),
+            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
 }
 
 /** Yığın bir ana bölümün ilk sayfasındaysa o bölüm (alt çubuk görünür), değilse null */
@@ -75,7 +109,7 @@ fun MainNavBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
                         onSelect(t)
                     },
                     icon = { Icon(t.icon, contentDescription = null) },
-                    label = { Text(t.label, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1) },
+                    label = { NavLabel(t, on) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         selectedTextColor = MaterialTheme.colorScheme.primary,

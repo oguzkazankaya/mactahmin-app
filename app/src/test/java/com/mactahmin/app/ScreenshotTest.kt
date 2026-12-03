@@ -125,5 +125,14 @@ class ScreenshotTest {
                 com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Favorites) {}
             }
         }
+        // büyük sistem yazı boyutu: "Puan durumu" sığmazsa küçülür / kısalır, her zaman ortalı
+        for (fs in listOf(1.0f, 1.3f, 1.6f)) shot("altcubuk_yazi" + (fs * 10).toInt()) {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fs)) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
+                    com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Matches) {}
+                }
+            }
+        }
     }
 }
