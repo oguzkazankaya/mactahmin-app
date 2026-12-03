@@ -144,22 +144,39 @@ class CupView(
         if (teams.size < 24) return null
         val idx = teams.withIndex().associate { it.value to it.index }
         val rnd = Random(42)
-        val lam = rest.map { lambdas(it) }
+        // maç başına sabitler (her turda yeniden hesaplanmaz): takım sırası ve exp(-λ)
+        val hIdx = IntArray(rest.size) { idx[rest[it].home] ?: -1 }
+        val aIdx = IntArray(rest.size) { idx[rest[it].away] ?: -1 }
+        val expH = DoubleArray(rest.size); val expA = DoubleArray(rest.size)
+        for ((j, m) in rest.withIndex()) {
+            if (hIdx[j] < 0 || aIdx[j] < 0) continue
+            val l = lambdas(m)
+            expH[j] = exp(-l.first); expA[j] = exp(-l.second)
+        }
         val top8 = IntArray(teams.size)
         val top24 = IntArray(teams.size)
         val pts = IntArray(teams.size); val gd = IntArray(teams.size); val gf = IntArray(teams.size); val w = IntArray(teams.size)
         val tie = DoubleArray(teams.size)
         val order = Array(teams.size) { it }
+        // puan, averaj, atılan gol, galibiyet (büyükten küçüğe), sonra kura
+        val cmp = Comparator<Int> { x, y ->
+            var c = Integer.compare(pts[y], pts[x])
+            if (c == 0) c = Integer.compare(gd[y], gd[x])
+            if (c == 0) c = Integer.compare(gf[y], gf[x])
+            if (c == 0) c = Integer.compare(w[y], w[x])
+            if (c == 0) c = tie[x].compareTo(tie[y])
+            c
+        }
         repeat(n) {
             for (i in teams.indices) {
                 val b = base[i]
                 pts[i] = b.pts; gd[i] = b.gf - b.ga; gf[i] = b.gf; w[i] = b.w; tie[i] = rnd.nextDouble()
             }
-            for ((j, m) in rest.withIndex()) {
-                val h = idx[m.home] ?: continue
-                val a = idx[m.away] ?: continue
-                val hg = poisson(rnd, lam[j].first)
-                val ag = poisson(rnd, lam[j].second)
+            for (j in rest.indices) {
+                val h = hIdx[j]; val a = aIdx[j]
+                if (h < 0 || a < 0) continue
+                val hg = poissonExp(rnd, expH[j])
+                val ag = poissonExp(rnd, expA[j])
                 gd[h] += hg - ag; gd[a] += ag - hg; gf[h] += hg; gf[a] += ag
                 when {
                     hg > ag -> { pts[h] += 3; w[h]++ }
@@ -167,11 +184,9 @@ class CupView(
                     else -> { pts[h]++; pts[a]++ }
                 }
             }
-            val sorted = order.sortedWith(
-                compareByDescending<Int> { pts[it] }.thenByDescending { gd[it] }.thenByDescending { gf[it] }
-                    .thenByDescending { w[it] }.thenBy { tie[it] }
-            )
-            for ((rank, t) in sorted.withIndex()) {
+            for (i in order.indices) order[i] = i
+            java.util.Arrays.sort(order, cmp)
+            for ((rank, t) in order.withIndex()) {
                 if (rank < 8) top8[t]++
                 if (rank < 24) top24[t]++
             }
@@ -262,8 +277,10 @@ class CupView(
     }
 
     companion object {
-        fun poisson(rnd: Random, lambda: Double): Int {
-            val l = exp(-lambda)
+        fun poisson(rnd: Random, lambda: Double): Int = poissonExp(rnd, exp(-lambda))
+
+        /** [poisson] ile aynı çekiliş; exp(-λ) önceden hesaplanmış olarak verilir. */
+        fun poissonExp(rnd: Random, l: Double): Int {
             var k = 0
             var p = 1.0
             do {
