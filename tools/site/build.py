@@ -652,7 +652,7 @@ page("sifre.html", "Şifremi değiştir — Santra Live", "Santra Live hesabın�
   <p><a href="hesap.html">← Hesabım</a></p>
   <p id="loading" class="muted">Yükleniyor…</p>
   <div id="msg" class="msg hidden"></div>
-  <p id="need" class="hidden">Bu sayfa için önce <a href="hesap.html#giris">giriş yap</a>.</p>
+  <div id="need" class="hidden empty"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2.2c-3.6 0-7.5 1.8-7.5 4.3V21h15v-2.5c0-2.5-3.9-4.3-7.5-4.3z"/></svg></i><b>Önce giriş yap</b><p>Bu sayfa hesabına bağlı; görmek için giriş yapman gerekiyor.</p><a class="btn green small-btn" href="hesap.html#giris">Giriş yap</a></div>
   <form id="f-pw" class="form hidden">
     <label>Mevcut şifre<input id="p-cur" type="password" autocomplete="current-password" required></label>
     <label>Yeni şifre <span class="note">(en az 6 karakter)</span><input id="p-new" type="password" autocomplete="new-password" required minlength="6"></label>
@@ -691,7 +691,7 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
   <p><a href="hesap.html">← Hesabım</a></p>
   <p id="loading" class="muted">Yükleniyor…</p>
   <div id="msg" class="msg hidden"></div>
-  <p id="need" class="hidden">Bu sayfa için önce <a href="hesap.html#giris">giriş yap</a>.</p>
+  <div id="need" class="hidden empty"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2.2c-3.6 0-7.5 1.8-7.5 4.3V21h15v-2.5c0-2.5-3.9-4.3-7.5-4.3z"/></svg></i><b>Önce giriş yap</b><p>Bu sayfa hesabına bağlı; görmek için giriş yapman gerekiyor.</p><a class="btn green small-btn" href="hesap.html#giris">Giriş yap</a></div>
   <p id="count" class="muted hidden"></p>
   <div id="mine"></div>
 </div>
@@ -794,7 +794,7 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
   <p><a href="hesap.html">← Hesabım</a></p>
   <p id="loading" class="muted">Yükleniyor…</p>
   <div id="msg" class="msg hidden"></div>
-  <p id="need" class="hidden">Bu sayfa için önce <a href="hesap.html#giris">giriş yap</a>.</p>
+  <div id="need" class="hidden empty"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2.2c-3.6 0-7.5 1.8-7.5 4.3V21h15v-2.5c0-2.5-3.9-4.3-7.5-4.3z"/></svg></i><b>Önce giriş yap</b><p>Bu sayfa hesabına bağlı; görmek için giriş yapman gerekiyor.</p><a class="btn green small-btn" href="hesap.html#giris">Giriş yap</a></div>
   <div id="state" class="msg err hidden"><span id="state-text"></span>
     <div id="count" style="font-size:28px;font-weight:800;margin-top:8px;font-variant-numeric:tabular-nums"></div>
     <div style="margin-top:12px"><button id="cancel" class="btn small" type="button" style="background:#fff;color:#0B4D2C">Silmekten vazgeç</button></div></div>
