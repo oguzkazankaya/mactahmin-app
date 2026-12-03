@@ -3,7 +3,7 @@
 
 import comps as _comps
 BODY = """
-<div class="page-head slim fixed"><div class="wrap"><h1 id="ttl">Puan Durumu</h1></div></div>
+<div class="page-head slim fixed"><div class="wrap"><h1 id="ttl">Puan durumu</h1></div></div>
 <div class="wrap" style="padding-top:16px;padding-bottom:56px;max-width:1140px">
   <div id="comps" class="datebar"></div>
   <div id="tabs" class="tabs" style="display:none"></div>
