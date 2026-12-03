@@ -182,6 +182,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var NAMES = {"T1": "S\u00fcper Lig", "E0": "Premier Lig", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1", "E1": "Championship", "SP2": "LaLiga 2", "D2": "2. Bundesliga", "I2": "Serie B", "F2": "Ligue 2", "UCL": "UEFA \u015eampiyonlar Ligi", "UEL": "UEFA Avrupa Ligi", "UECL": "UEFA Konferans Ligi", "FAC": "FA Cup", "EFL": "Lig Kupas\u0131 (Carabao Cup)", "CDR": "Kral Kupas\u0131 (Copa del Rey)"};
   var LAND = {"T1": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E0": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP1": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D1": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I1": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F1": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "E1": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP2": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D2": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I2": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F2": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "FAC": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "EFL": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "CDR": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"]};
   var CUPLOGO = {"UCL": 2, "UEL": 2310, "UECL": 20296, "FAC": 40, "EFL": 41, "CDR": 80};
+  var KIND = {"T1": "league", "E0": "league", "SP1": "league", "D1": "league", "I1": "league", "F1": "league", "E1": "league", "SP2": "league", "D2": "league", "I2": "league", "F2": "league", "UCL": "euro", "UEL": "euro", "UECL": "euro", "FAC": "cup", "EFL": "cup", "CDR": "cup"};
   function cupLogo(c) {
     var u = 'https://a.espncdn.com/i/leaguelogos/soccer/';
     return '<img class="cl cl-l" alt="" src="' + u + '500/' + CUPLOGO[c] + '.png"><img class="cl cl-d" alt="" src="' + u + '500-dark/' + CUPLOGO[c] + '.png">';
@@ -293,6 +294,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     document.getElementById('ttl').innerHTML = label(sel);
     document.title = NAMES[sel] + (c.local ? ' Turnuva Ağacı' : ' Puan Durumu') + ' — Santra Live';
     var tabs = document.getElementById('tabs'), body = document.getElementById('body');
+    if (c.missing) {
+      // bilinen yarışma ama verisi henüz üretilmedi (yeni eklenen lig / sezonu başlamamış kupa)
+      tabs.style.display = 'none';
+      document.getElementById('sub').textContent = c.local ? 'TURNUVA AĞACI' : 'PUAN DURUMU';
+      body.innerHTML = '<p class="note">' + (c.local ? 'Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.' : 'Bu ligin puan durumu henüz hazır değil; veri güncellenince burada gösterilir.') + '</p>';
+      return;
+    }
     if (c.kind === 'league') {
       tabs.style.display = 'none';
       document.getElementById('sub').textContent = 'PUAN DURUMU' + week(c.rows);
@@ -319,6 +327,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   }
   function pick() {
     var w = (location.hash || '').slice(1).toUpperCase();
+    // bülten kartları her yarışmaya bağlantı verir: verisi henüz yoksa Süper Lig'e sessizce düşmek yerine not gösterilir
+    if (!data.comps[w] && ORDER.indexOf(w) >= 0) data.comps[w] = { missing: true, local: KIND[w] === 'cup' };
     sel = data.comps[w] ? w : ORDER.filter(function (k) { return data.comps[k]; })[0];
     tab = null; render();
   }

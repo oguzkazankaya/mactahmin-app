@@ -81,10 +81,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 <div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Santra Live'ın tahminleri istatistiksel modellerden ve maç simülasyonlarından gelir. İşte adım adım yöntem.</p></div></div>
 <div class="prose">
   <h2>1. Veri</h2>
-  <p>Süper Lig ve Avrupa'nın 5 büyük liginin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının son üç sezonu kullanılır. Veriler günde birkaç kez güncellenir ve ayrı bir kaynakla karşılaştırılarak doğrulanır; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
+  <p>Süper Lig, Avrupa'nın 5 büyük ligi ve bu ülkelerin ikinci liglerinin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının ve yerel kupaların (FA Cup, Lig Kupası, Kral Kupası) son üç sezonu kullanılır. Veriler günde birkaç kez güncellenir ve ayrı bir kaynakla karşılaştırılarak doğrulanır; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
 
   <h2>2. Takım reytingleri</h2>
-  <p>Her takımın bir <b>reytingi</b> vardır ve her maçtan sonra sonuca göre güncellenir: güçlü rakibi yenen daha çok puan kazanır. Lig maçları ve Avrupa kupaları için reytingler <b>tamamen ayrı</b> tutulur; ligden yeni çıkan takımlar daha düşük bir başlangıç reytingiyle başlar.</p>
+  <p>Her takımın bir <b>reytingi</b> vardır ve her maçtan sonra sonuca göre güncellenir: güçlü rakibi yenen daha çok puan kazanır. Lig maçları, Avrupa kupaları ve yerel kupalar için reytingler <b>tamamen ayrı</b> tutulur. Lige yeni çıkan takımlar daha düşük, üst ligden yeni düşen takımlar ise ikinci ligde daha yüksek bir başlangıç reytingiyle başlar. Yerel kupalarda takımın kupa reytingi ligine göre (üst lig, ikinci lig, alt lig) başlar; iki takımdan biri verisi olmayan bir alt ligdeyse o maç için tahmin yapılmaz.</p>
 
   <h2>3. Gol modeli</h2>
   <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>

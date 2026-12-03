@@ -98,6 +98,8 @@ open class EloRatings(
         fun league(
             domestic: List<Match>,
             relegated: (team: String, season: String) -> Boolean = { _, _ -> false },
+            /** Henüz hiç maçı olmayan takımın puanı (verilmezse yeni çıkan takım başlangıcı) */
+            unseen: ((team: String) -> Double)? = null,
         ): EloRatings {
             val firstSeason = HashMap<String, String>()
             val earliest = domestic.minOfOrNull { it.season }
@@ -119,6 +121,11 @@ open class EloRatings(
                 homeAdv = { LEAGUE_HOME_ADV },
                 pre = pre,
             )
+            if (unseen != null) {
+                return object : EloRatings(r, BASE + PROMOTED_OFFSET, pre) {
+                    override operator fun get(team: String): Double = r[team] ?: unseen(team)
+                }
+            }
             return EloRatings(r, BASE + PROMOTED_OFFSET, pre)
         }
 

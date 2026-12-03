@@ -220,16 +220,24 @@ private fun TeamStat(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/** Avrupa maçlarında kısa tur adı (lig maçlarında null; turnuva bölüm başlığında yazar) */
-private fun shortStage(m: Match): String? = when (m.cup?.stage) {
+/** Kupa maçlarında kısa tur adı (lig maçlarında null; turnuva bölüm başlığında yazar) */
+private fun shortStage(m: Match): String? = when (val st = m.cup?.stage) {
     null, "" -> null
     "league-phase" -> "Lig A."
+    "preliminary-round" -> "Ön T."
+    "qualifying-round" -> "Eleme"
+    "first-round" -> "1. Tur"
+    "second-round" -> "2. Tur"
+    "third-round" -> "3. Tur"
+    "fourth-round" -> "4. Tur"
+    "fifth-round" -> "5. Tur"
+    "round-of-32" -> "Son 32"
     "knockout-round-playoffs" -> "PO"
     "round-of-16" -> "Son 16"
     "quarterfinals" -> "ÇF"
     "semifinals" -> "YF"
     "final" -> "Final"
-    else -> null
+    else -> Stages.label(st)
 }
 
 private val SHORT_DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM", TR)

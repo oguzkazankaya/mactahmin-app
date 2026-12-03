@@ -51,7 +51,8 @@ object DataAssembler {
         val corrections = text("corrections.csv")?.let { Parser.corrections(it) }.orEmpty()
         // takım kütüphanesi: ESPN adlarının eşlenmesi (takvim, kupalar, canlı skor) ve ekran adları bundan önce kurulmalı
         val teamInfo = text("teams.csv")?.let { runCatching { Parser.teams(it) }.getOrNull() }.orEmpty()
-        Names.setLibrary(teamInfo)
+        // kütüphane alınamadıysa öncekisi korunur (ekrandaki adlar ve canlı skor eşleşmesi değişmesin)
+        if (teamInfo.isNotEmpty()) Names.setLibrary(teamInfo)
         // lig dosyaları (lig x sezon) bütün çekirdeklerde paralel okunur: açılıştaki en uzun iş
         val jobs = Competition.DOMESTIC.flatMap { c -> seasons.map { s -> c to s } }
         // çekirdeklerin en fazla yarısı: telefonda açılış animasyonunu çizen ana iş parçacığına yer kalsın

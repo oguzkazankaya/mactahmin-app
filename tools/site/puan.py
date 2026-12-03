@@ -94,6 +94,7 @@ SCRIPT = r"""
   var NAMES = __COMP_NAMES__;
   var LAND = __COMP_LAND__;
   var CUPLOGO = __COMP_CUPLOGO__;
+  var KIND = __COMP_KIND__;
   function cupLogo(c) {
     var u = 'https://a.espncdn.com/i/leaguelogos/soccer/';
     return '<img class="cl cl-l" alt="" src="' + u + '500/' + CUPLOGO[c] + '.png"><img class="cl cl-d" alt="" src="' + u + '500-dark/' + CUPLOGO[c] + '.png">';
@@ -205,6 +206,13 @@ SCRIPT = r"""
     document.getElementById('ttl').innerHTML = label(sel);
     document.title = NAMES[sel] + (c.local ? ' Turnuva Ağacı' : ' Puan Durumu') + ' — Santra Live';
     var tabs = document.getElementById('tabs'), body = document.getElementById('body');
+    if (c.missing) {
+      // bilinen yarışma ama verisi henüz üretilmedi (yeni eklenen lig / sezonu başlamamış kupa)
+      tabs.style.display = 'none';
+      document.getElementById('sub').textContent = c.local ? 'TURNUVA AĞACI' : 'PUAN DURUMU';
+      body.innerHTML = '<p class="note">' + (c.local ? 'Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.' : 'Bu ligin puan durumu henüz hazır değil; veri güncellenince burada gösterilir.') + '</p>';
+      return;
+    }
     if (c.kind === 'league') {
       tabs.style.display = 'none';
       document.getElementById('sub').textContent = 'PUAN DURUMU' + week(c.rows);
@@ -231,6 +239,8 @@ SCRIPT = r"""
   }
   function pick() {
     var w = (location.hash || '').slice(1).toUpperCase();
+    // bülten kartları her yarışmaya bağlantı verir: verisi henüz yoksa Süper Lig'e sessizce düşmek yerine not gösterilir
+    if (!data.comps[w] && ORDER.indexOf(w) >= 0) data.comps[w] = { missing: true, local: KIND[w] === 'cup' };
     sel = data.comps[w] ? w : ORDER.filter(function (k) { return data.comps[k]; })[0];
     tab = null; render();
   }

@@ -427,7 +427,8 @@ object Names {
     /** ESPN / Avrupa kupası adını lig verisindeki ada çevirir (bilinmiyorsa aynen bırakır). */
     fun canonical(euroName: String, knownDomestic: Set<String> = emptySet()): String {
         EURO_ALIAS[euroName]?.let { return it }
-        libByEspn[euroName]?.let { return it }
+        // kütüphane adı lig verisinde yoksa (kütüphane lig verisinden önce üretilmiş) aksan / yazım eşleştirmesine düşülür
+        libByEspn[euroName]?.let { if (knownDomestic.isEmpty() || it in knownDomestic) return it }
         val n = normalize(euroName)
         byNormalized[n]?.let { return it }
         if (knownDomestic.isNotEmpty()) indexOf(knownDomestic)[n]?.let { return it }

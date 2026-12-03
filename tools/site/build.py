@@ -212,7 +212,7 @@ LEAGUES = [("Süper Lig", "TR"), ("Premier Lig", "ENG"), ("La Liga", "ESP"), ("B
 lg = "".join(f'<span class="league">{n}<small>{c}</small></span>' for n, c in LEAGUES)
 
 page("index.html", "Santra Live — Canlı Sonuçlar ve Öngörü",
-     "Canlı skor, gol anında bildirim ve maç simülasyonuyla tahminler. Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları tek uygulamada. Ücretsiz ve reklamsız.",
+     "Canlı skor, gol anında bildirim ve maç simülasyonuyla tahminler. Süper Lig, Avrupa'nın 5 büyük ligi ve ikinci ligleri, UEFA kupaları ve yerel kupalar tek uygulamada. Ücretsiz ve reklamsız.",
 f'''
 <section class="hero" style="padding:0">
   <div class="wrap">
@@ -291,10 +291,10 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live ta
 <div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Santra Live'ın tahminleri istatistiksel modellerden ve maç simülasyonlarından gelir. İşte adım adım yöntem.</p></div></div>
 <div class="prose">
   <h2>1. Veri</h2>
-  <p>Süper Lig ve Avrupa'nın 5 büyük liginin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının son üç sezonu kullanılır. Veriler günde birkaç kez güncellenir ve ayrı bir kaynakla karşılaştırılarak doğrulanır; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
+  <p>Süper Lig, Avrupa'nın 5 büyük ligi ve bu ülkelerin ikinci liglerinin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının ve yerel kupaların (FA Cup, Lig Kupası, Kral Kupası) son üç sezonu kullanılır. Veriler günde birkaç kez güncellenir ve ayrı bir kaynakla karşılaştırılarak doğrulanır; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
 
   <h2>2. Takım reytingleri</h2>
-  <p>Her takımın bir <b>reytingi</b> vardır ve her maçtan sonra sonuca göre güncellenir: güçlü rakibi yenen daha çok puan kazanır. Lig maçları ve Avrupa kupaları için reytingler <b>tamamen ayrı</b> tutulur; ligden yeni çıkan takımlar daha düşük bir başlangıç reytingiyle başlar.</p>
+  <p>Her takımın bir <b>reytingi</b> vardır ve her maçtan sonra sonuca göre güncellenir: güçlü rakibi yenen daha çok puan kazanır. Lig maçları, Avrupa kupaları ve yerel kupalar için reytingler <b>tamamen ayrı</b> tutulur. Lige yeni çıkan takımlar daha düşük, üst ligden yeni düşen takımlar ise ikinci ligde daha yüksek bir başlangıç reytingiyle başlar. Yerel kupalarda takımın kupa reytingi ligine göre (üst lig, ikinci lig, alt lig) başlar; iki takımdan biri verisi olmayan bir alt ligdeyse o maç için tahmin yapılmaz.</p>
 
   <h2>3. Gol modeli</h2>
   <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
@@ -817,7 +817,7 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
 </script>""")
 
 # ---------------- Bülten (uygulamayla aynı veri: veri deposundaki bulletin/*.json + ESPN canlı skor) ----------------
-page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın 5 büyük ligi ve UEFA kupaları.", """
+page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.", """
 <div class="page-head slim"><div class="wrap"><h1>Bülten</h1><p>Maçlar, canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
 <div class="wrap bwrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
   <div id="dates" class="datebar"></div>

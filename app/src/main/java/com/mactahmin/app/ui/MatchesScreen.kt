@@ -171,7 +171,7 @@ fun MatchesScreen(
                 item(key = "note") {
                     Text(
                         "Lig fikstürleri veri kaynağında yalnızca önümüzdeki birkaç gün için yayınlanır; " +
-                            "bu tarihte şimdilik yalnızca Avrupa kupası maçları görünür.",
+                            "bu tarihte şimdilik yalnızca kupa maçları görünür.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp),

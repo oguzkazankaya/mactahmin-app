@@ -87,23 +87,33 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     private val allDomestic = data.league.values.flatten()
 
-    /** takım -> (sezon -> o sezon oynadığı en üst lig basamağı) */
+    /**
+     * takım -> (sezon -> o sezon oynadığı en üst lig basamağı). Fikstürdeki (henüz oynanmamış) lig maçları da sayılır:
+     * sezon başında, ilk lig maçından önce de yeni çıkan / düşen takımın ligi bilinsin.
+     */
     private val tierBySeason: Map<String, Map<String, Int>> = run {
         val out = HashMap<String, HashMap<String, Int>>()
-        for ((c, ms) in data.league) for (m in ms) for (t in listOf(m.home, m.away)) {
+        val all = data.league.values.asSequence().flatten() + data.fixtures.asSequence().filter { it.comp.domestic }
+        for (m in all) for (t in listOf(m.home, m.away)) {
             val bySeason = out.getOrPut(t) { HashMap() }
             val cur = bySeason[m.season]
-            if (cur == null || c.tier < cur) bySeason[m.season] = c.tier
+            if (cur == null || m.comp.tier < cur) bySeason[m.season] = m.comp.tier
         }
         out
     }
 
+    /** Bir önceki sezonun kodu ("2627" -> "2526") */
+    private fun seasonBefore(season: String): String? = season.take(2).toIntOrNull()?.let { Seasons.code(2000 + it - 1) }
+
     /** Takımın [season] sezonunda oynadığı lig basamağı (1, 2; lig verisinde yoksa null) */
     fun tierOf(team: String, season: String): Int? = tierBySeason[team]?.get(season)
 
-    /** Takım [season] sezonundan önce üst ligde oynamış mı (ikinci ligde küme düşmüş takım ayrımı) */
+    /**
+     * Takım [season] sezonundan hemen önceki sezon üst ligde mi oynadı (ikinci lige yeni düşen takım).
+     * Daha eski bir üst lig geçmişi sayılmaz: iki kez düşüp geri çıkan takım yeni çıkan sayılır.
+     */
     private fun wasTopBefore(team: String, season: String): Boolean =
-        tierBySeason[team]?.any { (s, t) -> t == 1 && s < season } == true
+        seasonBefore(season)?.let { tierBySeason[team]?.get(it) } == 1
 
     /** Bu sezon üst ligden düşüp ikinci lige gelen takımlar */
     private fun relegatedInto(season: String): Set<String> =
@@ -113,6 +123,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
         LeagueModel.fit(
             c, data.league[c].orEmpty(), today, currentSeason, previousSeason,
             relegated = if (c.tier == 2) relegatedInto(currentSeason) else emptySet(),
+            // sezonun ilk maçından önce de bu sezonun takımları bilinsin (yeni çıkan / düşen takım önseli)
+            members = data.fixtures.filter { it.comp == c && it.season == currentSeason }.flatMap { listOf(it.home, it.away) }.toSet(),
         )
     }
 
@@ -123,7 +135,12 @@ class Engine(val data: DataSet, val today: LocalDate) {
     private val topElo: EloRatings = EloRatings.league(data.league.filterKeys { it.tier == 1 }.values.flatten())
 
     /** Yalnızca ikinci lig maçlarından hesaplanan Elo (üst ligden düşen takım güçlü başlar). */
-    private val secondElo: EloRatings = EloRatings.league(data.league.filterKeys { it.tier == 2 }.values.flatten()) { t, s -> wasTopBefore(t, s) }
+    private val secondElo: EloRatings = EloRatings.league(
+        data.league.filterKeys { it.tier == 2 }.values.flatten(),
+        relegated = { t, s -> wasTopBefore(t, s) },
+        // henüz ikinci ligde maçı olmayan takım (sezon başı): üst ligden yeni düştüyse güçlü, değilse yeni çıkan gibi başlar
+        unseen = { t -> EloRatings.BASE + if (wasTopBefore(t, currentSeason)) EloRatings.RELEGATED_OFFSET else EloRatings.PROMOTED_OFFSET },
+    )
 
     /** Ligin reytingi (aynı basamaktaki takımlar birbiriyle karşılaştırılabilir). */
     fun leagueElo(comp: Competition): EloRatings = if (comp.tier == 2) secondElo else topElo
@@ -176,6 +193,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
             officialTable = data.euroTables[c].orEmpty(),
             elo = knockoutElo(c),
             baseGoals = knockoutBaseGoals(c),
+            predictable = if (c.localCup) { a, b -> hasLeagueData(a, currentSeason) && hasLeagueData(b, currentSeason) }
+            else { _, _ -> true },
         )
     }
 
@@ -246,7 +265,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
                     (comp.domestic || m.cup?.stage == Stages.LEAGUE_PHASE)
             }
             .mapNotNull { m -> live[m.key]?.takeIf { it.state != "pre" && it.home != null && it.away != null }?.let { m to it } }
-        val h2h = comp == Competition.SP1 || comp == Competition.I1 || comp == Competition.T1
+        // puan eşitliğinde ikili averaj: Türkiye, İspanya ve İtalya (üst ve ikinci lig)
+        val h2h = comp in H2H_LEAGUES
         return if (todays.isEmpty()) base else LiveTable.apply(base, todays, h2h)
     }
 
@@ -528,3 +548,5 @@ class Engine(val data: DataSet, val today: LocalDate) {
         return list
     }
 }
+
+private val H2H_LEAGUES = setOf(Competition.T1, Competition.SP1, Competition.I1, Competition.SP2, Competition.I2)

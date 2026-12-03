@@ -52,6 +52,8 @@ class CupView(
     private val officialTable: List<EuroTableRow>,
     private val elo: EloRatings,
     private val baseGoals: Double,
+    /** Eşleşme için tur atlama olasılığı verilebilir mi (yerel kupada lig verisi olmayan takım: verilmez) */
+    private val predictable: (String, String) -> Boolean = { _, _ -> true },
 ) {
     private val leaguePhase = matches.filter { it.cup?.stage == Stages.LEAGUE_PHASE }
 
@@ -198,7 +200,7 @@ class CupView(
                 'A' -> winner = m.away
             }
         }
-        val prob = if (winner == null) tieProbability(a, legs) else null
+        val prob = if (winner == null && predictable(a, b)) tieProbability(a, legs) else null
         return Tie(first.cup!!.stage, a, b, legs, winner, prob)
     }
 

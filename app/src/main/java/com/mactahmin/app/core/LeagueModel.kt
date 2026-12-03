@@ -20,8 +20,15 @@ class LeagueModel(
     val awayBase: Double,
     val ratings: Map<String, TeamRating>,
     private val newcomer: TeamRating,
+    /** Bu sezon üst ligden düşen takımlar: henüz maçı yoksa yeni çıkan değil, güçlü düşen takım önseliyle */
+    private val relegated: Set<String> = emptySet(),
 ) {
-    fun rating(team: String): TeamRating = ratings[team] ?: newcomer
+    // yeni çıkan önseli ile aynı ölçek (lig ortalamasına göre normalleştirilmiş)
+    private val relegatedPrior = TeamRating(
+        RELEGATED_ATTACK * newcomer.attack / NEWCOMER_ATTACK, RELEGATED_DEFENCE * newcomer.defence / NEWCOMER_DEFENCE, 0.0,
+    )
+
+    fun rating(team: String): TeamRating = ratings[team] ?: if (team in relegated) relegatedPrior else newcomer
 
     /** [neutral]: tarafsız sahada (ör. final) ev sahibi avantajı yok, iki taraf da ortalama tabanla. */
     fun lambdas(home: String, away: String, neutral: Boolean = false): Pair<Double, Double> {
@@ -60,9 +67,11 @@ class LeagueModel(
             halfLifeDays: Double = HALF_LIFE_DAYS,
             /** Bu sezon üst ligden düşüp gelen takımlar (ikinci liglerde) */
             relegated: Set<String> = emptySet(),
+            /** Bu sezonun takımları (fikstürden; sezon başında henüz maçı olmayanlar da) */
+            members: Set<String> = emptySet(),
         ): LeagueModel {
             val played = matches.filter { it.played && !it.date.isAfter(today) }
-            val cur = matches.filter { it.season == currentSeason }.flatMap { listOf(it.home, it.away) }.toSet()
+            val cur = matches.filter { it.season == currentSeason }.flatMap { listOf(it.home, it.away) }.toSet() + members
             val prev = matches.filter { it.season == previousSeason }.flatMap { listOf(it.home, it.away) }.toSet()
             fun isNew(t: String) = t in cur && prev.isNotEmpty() && t !in prev
             val res = StrengthFit.fit(
@@ -77,8 +86,8 @@ class LeagueModel(
                 normTeams = cur,
                 newcomerAttack = NEWCOMER_ATTACK,
                 newcomerDefence = NEWCOMER_DEFENCE,
-            ) ?: return LeagueModel(comp, 1.45, 1.15, emptyMap(), TeamRating(NEWCOMER_ATTACK, NEWCOMER_DEFENCE, 0.0))
-            return LeagueModel(comp, res.homeBase, res.awayBase, res.ratings, res.newcomer)
+            ) ?: return LeagueModel(comp, 1.45, 1.15, emptyMap(), TeamRating(NEWCOMER_ATTACK, NEWCOMER_DEFENCE, 0.0), relegated)
+            return LeagueModel(comp, res.homeBase, res.awayBase, res.ratings, res.newcomer, relegated)
         }
 
         private fun goalValue(goals: Int, xg: Double?): Double =

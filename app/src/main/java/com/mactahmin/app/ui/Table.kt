@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -129,7 +130,7 @@ fun CupTree(engine: Engine, comp: Competition) {
     when {
         d == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         // yerel kupa: en son tur üstte (ilk turlarda onlarca eşleşme var)
-        d.ties.isNotEmpty() -> RealBracket(if (comp.localCup) d.ties.sortedByDescending { Stages.order(it.stage) } else d.ties)
+        d.ties.isNotEmpty() -> if (comp.localCup) RealBracket(d.ties.sortedByDescending { Stages.order(it.stage) }, collapsible = true) else RealBracket(d.ties)
         comp.localCup -> Text("Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.", style = MaterialTheme.typography.bodyMedium)
         d.ranks[24] == null -> Text("Turnuva ağacı lig aşaması tablosu oluşunca gösterilir.", style = MaterialTheme.typography.bodyMedium)
         else -> ProjectedTree(d.ranks)
@@ -222,19 +223,39 @@ private fun SlotRow(s: Slot) {
 
 private val TIE_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("tr"))
 
-/** Gerçek eleme eşleşmeleri, tur tur: toplam skor, maçlar ve (bitmediyse) tur atlama olasılığı. */
+/**
+ * Gerçek eleme eşleşmeleri, tur tur: toplam skor, maçlar ve (bitmediyse) tur atlama olasılığı.
+ * collapsible: yerel kupalarda ilk turlarda onlarca eşleşme var; yalnızca bir tur açık tutulur (varsayılan en son tur),
+ * diğerleri başlığa dokununca açılır (yüzlerce logo aynı anda çizilmez).
+ */
 @Composable
-private fun RealBracket(ties: List<Tie>) {
+private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false) {
+    val rounds = ties.groupBy { it.stage }
+    var open by rememberSaveable(rounds.keys.firstOrNull()) { mutableStateOf(rounds.keys.firstOrNull()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ties.groupBy { it.stage }.forEach { (stage, list) ->
-            Text(
-                Stages.label(stage),
-                Modifier.fillMaxWidth().padding(top = 6.dp),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            list.forEach { t ->
+        rounds.forEach { (stage, list) ->
+            val shown = !collapsible || open == stage
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp)
+                    .then(if (collapsible) Modifier.clickable { open = if (open == stage) null else stage } else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    Stages.label(stage),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (collapsible) {
+                    Text(
+                        "${list.size} eşleşme " + if (shown) "▴" else "▾",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (shown) list.forEach { t ->
                 Surface(
                     Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
