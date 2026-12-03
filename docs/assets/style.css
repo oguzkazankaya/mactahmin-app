@@ -637,7 +637,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .bd-sc em { font-style: normal; color: var(--muted); font-weight: 700; margin: 0 .22em; font-size: .8em; line-height: 1; position: relative; top: -.06em; }
 .bd-sc em:only-child { font-size: 22px; margin: 0; }
 .fx.live .bd-tm, .fx.live .bd-sc { color: var(--red); font-weight: 700; }
-.fx.live .bd-sc { animation: pulse 1.4s infinite; }
+.fx.live .bd-tm { animation: pulse 1.4s infinite; }
 .fx.fxb + .det { border-top: 0; }
 @media (max-width: 600px) {
   .board { gap: 6px; padding: 12px 4px 10px; }

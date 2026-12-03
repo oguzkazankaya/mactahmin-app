@@ -888,7 +888,17 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   // maç bağlantısı (#YYYY-MM-DD/<anahtar>): açılacak maç, kısa vurgu ve "Bağlantı kopyalandı" notu
   var animK = null, animC = null, flipC = null, pendingK = null, scrollK = null, flashK = null, flashUntil = 0, copiedK = null, missK = false;
   var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  try { closed = JSON.parse(localStorage.getItem('bulten-kapali') || '{}'); } catch (e) {}
+  // sayfa her açılışta ilk hâliyle gelir: kapatılan lig grupları ve açılan maçlar saklanmaz.
+  // Yenilemede adresteki maç / gün de bırakılır (paylaşılan bağlantı ilk açılışta yine o maçı açar).
+  try { localStorage.removeItem('bulten-kapali'); } catch (e) {}
+  (function () {
+    var reload = false;
+    try { var nv = performance.getEntriesByType('navigation')[0]; reload = nv ? nv.type === 'reload' : (performance.navigation && performance.navigation.type === 1); } catch (e) {}
+    if (!reload) return;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
+  })();
   function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
   var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, updated = null;
   // dün başlayıp henüz bitmemiş maçlar bugünün listesinde de görünür (bitince yalnızca başladığı günde kalır)
@@ -917,7 +927,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       if (d.date === sel) b.setAttribute('aria-current', 'date');
       var wd = d.date === today ? 'Bugün' : dt.toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'UTC' });
       b.innerHTML = esc(wd) + '<b>' + esc(dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })) + '</b>';
-      b.onclick = function () { sel = d.date; pendingK = null; missK = false; location.hash = sel; dates(); loadDay(); };
+      b.onclick = function () { sel = d.date; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay(); };
       box.appendChild(b);
       if (d.date === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
     });
@@ -1288,7 +1298,12 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     // Enter / Boşluk tıklama gibi çalışır (iç bağlantıda değil)
     function keys(el) { el.onkeydown = function (ev) { if (ev.target !== el || (ev.key !== 'Enter' && ev.key !== ' ')) return; ev.preventDefault(); el.click(); }; }
     list.querySelectorAll('h3[data-c]').forEach(function (h) {
-      h.onclick = function (ev) { if (ev.target.closest("a")) return; var c = h.getAttribute('data-c'); closed[c] = !closed[c]; animC = closed[c] ? null : c; flipC = c; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} render(); };
+      h.onclick = function (ev) { if (ev.target.closest("a")) return; var c = h.getAttribute('data-c'); closed[c] = !closed[c]; animC = closed[c] ? null : c; flipC = c;
+        // grup kapanınca içindeki açık maçlar da kapanır: grup yeniden açılınca maçlar satır (küçük) hâliyle gelir
+        if (closed[c]) carry.concat(day ? day.matches : []).forEach(function (m) {
+          if (m.comp === c && open[m.key]) { delete open[m.key]; if (hashKey() === m.key) history.replaceState(null, '', '#' + sel); }
+        });
+        render(); };
       keys(h);
       if (fc && h.getAttribute('data-c') === fc) h.focus({ preventScroll: true });
     });
@@ -1447,7 +1462,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     window.addEventListener('hashchange', function () {
       var w = parseHash();
       if (!w.d || !index.days.some(function (d) { return d.date === w.d; })) { if (w.k && day) { missK = true; render(); } return; }
-      if (w.d !== sel) { sel = w.d; pendingK = w.k; dates(); loadDay(); }
+      if (w.d !== sel) { sel = w.d; open = {}; pendingK = w.k; dates(); loadDay(); }
       else if (w.k && day) { pendingK = w.k; render(); }
     });
   })();
