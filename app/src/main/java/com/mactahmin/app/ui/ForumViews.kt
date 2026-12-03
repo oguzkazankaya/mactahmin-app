@@ -2,6 +2,7 @@ package com.mactahmin.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -460,11 +461,18 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
-        TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0; error = null }, text = { Text("Giriş yap") })
-            Tab(selected = tab == 1, onClick = { tab = 1; error = null; info = null }, text = { Text("Kayıt ol") })
+        // uygulamanın diğer sekmeleri gibi hap sekmeler; form yumuşak bir kartta
+        Text(
+            "Hesabınla maç forumunda yorum yapabilir, uygulama kapalıyken de favori maçlarının gol bildirimlerini alabilirsin.",
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 2.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            PillTabRow(tab, listOf("Giriş yap", "Kayıt ol"), { tab = it; error = null; if (it == 1) info = null }, scrollable = false)
         }
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SoftCard(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!Forum.configured) {
                 Text("Üyelik sistemi yakında açılacak.", style = MaterialTheme.typography.bodyMedium)
             }
@@ -480,6 +488,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                     label = { Text("Kullanıcı adı") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
                     supportingText = { Text("3-20 karakter: harf, rakam, nokta, alt çizgi. Yorumlarda görünür.") },
                 )
             }
@@ -490,6 +499,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
                 supportingText = if (tab == 1) { { Text("Onay bağlantısı bu adrese gönderilir. Başka üyelere gösterilmez.") } } else null,
             )
             OutlinedTextField(
@@ -500,6 +510,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
                 supportingText = if (tab == 1) { { Text("En az 6 karakter") } } else null,
             )
             if (tab == 1) {
@@ -511,6 +522,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
                 )
             }
             if (tab == 0) {
@@ -532,7 +544,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Button(
                 enabled = !busy && Forum.configured && email.isNotBlank() && password.isNotEmpty() && (tab == 0 || username.isNotBlank()),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
                 onClick = {
                     if (tab == 0) {
                         act {
@@ -578,6 +590,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                     },
                 ) { Text("Onay e-postasını tekrar gönder") }
             }
+        }
         }
     }
 
