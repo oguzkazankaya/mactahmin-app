@@ -14,8 +14,8 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** Supabase projesi (anon anahtarı herkese açık olacak şekilde tasarlanmıştır; yetkiyi veritabanı kuralları verir). */
-private const val SUPABASE_URL = "https://pvthsrzrurautohnwhnn.supabase.co"
-private const val SUPABASE_ANON_KEY = "sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ"
+internal const val SUPABASE_URL = "https://pvthsrzrurautohnwhnn.supabase.co"
+internal const val SUPABASE_ANON_KEY = "sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ"
 
 data class Session(
     val accessToken: String,
@@ -245,7 +245,7 @@ object Forum {
     }
 
     /** Favori maçların anahtarları */
-    /** favori maç anahtarı -> ESPN maç kimliği (bilinmiyorsa null) */
+    /** favori maç anahtarı -> canlı veri maç kimliği ("a<kimlik>"; eski kayıtlarda ESPN kimliği; bilinmiyorsa null) */
     suspend fun favoriteKeys(): Map<String, String?> {
         val arr = arr(call("GET", "/rest/v1/favorites?select=match_key,espn_id&limit=2000", null, token()))
         return (0 until arr.length()).mapNotNull {
@@ -255,9 +255,9 @@ object Forum {
         }.toMap()
     }
 
-    /** Sonradan bulunan ESPN kimliğini favoriye yazar (bildirimler bununla eşleşir) */
-    suspend fun setFavoriteEspn(key: String, espnId: String) {
-        call("PATCH", "/rest/v1/favorites?match_key=eq.${enc(key)}", JSONObject().put("espn_id", espnId).toString(), token(), prefer = "return=minimal")
+    /** Sonradan bulunan maç kimliğini favoriye yazar (bildirimler bununla eşleşir; sütun adı eski sürümlerle uyum için espn_id) */
+    suspend fun setFavoriteMatchId(key: String, matchId: String) {
+        call("PATCH", "/rest/v1/favorites?match_key=eq.${enc(key)}", JSONObject().put("espn_id", matchId).toString(), token(), prefer = "return=minimal")
     }
 
     /** Tarihi değişen (ertelenen / kesinleşen) favori maçı yeni anahtara taşır */
@@ -273,11 +273,11 @@ object Forum {
         }
     }
 
-    /** Maçı favorile / favoriden çıkar (espnId: bildirimlerin maçı tanıması için) */
-    suspend fun setFavorite(key: String, on: Boolean, espnId: String?, home: String, away: String, kickoffIso: String?) {
+    /** Maçı favorile / favoriden çıkar (matchId "a<kimlik>": bildirimlerin maçı tanıması için) */
+    suspend fun setFavorite(key: String, on: Boolean, matchId: String?, home: String, away: String, kickoffIso: String?) {
         if (on) {
             val js = JSONObject().put("match_key", key).put("home", home).put("away", away)
-            if (espnId != null) js.put("espn_id", espnId)
+            if (matchId != null) js.put("espn_id", matchId)
             if (kickoffIso != null) js.put("kickoff", kickoffIso)
             try {
                 call("POST", "/rest/v1/favorites", js.toString(), token(), prefer = "return=minimal")

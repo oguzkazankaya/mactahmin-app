@@ -189,8 +189,8 @@ fun DetailScreen(
             ) {
                 val footNotes = listOfNotNull(
                     a.match?.note?.let {
-                        // veri kaynağı gecikince sonuç ESPN'den alınır: "Doğrulandı: … henüz girmemiş" çelişkili okunuyordu
-                        if (it.startsWith("Sonuç veri kaynağına henüz girmemiş")) "Sonuç ESPN'den alındı (ana veri kaynağına henüz girmedi)."
+                        // veri kaynağı gecikince sonuç canlı skordan alınır: "Doğrulandı: … henüz girmemiş" çelişkili okunuyordu
+                        if (it.startsWith("Sonuç veri kaynağına henüz girmemiş")) "Sonuç canlı skordan alındı (ana veri kaynağına henüz girmedi)."
                         else "Doğrulandı: $it"
                     },
                     if (a.preMatch) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
@@ -228,7 +228,7 @@ fun DetailScreen(
                         }
                         val recs: List<Rec> = when (mode) {
                             RecMode.LIVE -> (liveSim ?: liveSimLocal)?.recs.orEmpty()
-                            // veride henüz olmayan korner / kart sonuçları ESPN'in maç sonu verisinden değerlendirilir
+                            // veride henüz olmayan korner / kart sonuçları canlı verinin maç sonu istatistiklerinden değerlendirilir
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> (lineupAnalysis ?: a).sim.recs
                         }
@@ -775,7 +775,7 @@ private fun LabeledProbBar(home: Double, draw: Double, away: Double) {
     }
 }
 
-/** Ayrıntılı maç istatistikleri: ESPN özeti varsa o, yoksa skor tablosu / veri deposu */
+/** Ayrıntılı maç istatistikleri: maç özeti varsa o, yoksa skor tablosu / veri deposu */
 @Composable
 private fun StatsCard(home: String, away: String, m: Match?, info: LiveScore?, summary: com.mactahmin.app.core.MatchSummary?, loading: Boolean) {
     val rows = summary?.stats?.takeIf { it.isNotEmpty() } ?: fallbackStats(m, info)
@@ -813,7 +813,7 @@ private fun StatsCard(home: String, away: String, m: Match?, info: LiveScore?, s
     }
 }
 
-/** ESPN özeti yoksa: canlı skor tablosu istatistikleri ya da veri deposu (şut, korner, kartlar) */
+/** Maç özeti yoksa: canlı skor tablosu istatistikleri ya da veri deposu (şut, korner, kartlar) */
 private fun fallbackStats(m: Match?, info: LiveScore?): List<Triple<String, String, String>> {
     val rows = ArrayList<Triple<String, String, String>>()
     if (info != null && info.stats.isNotEmpty()) rows += info.stats

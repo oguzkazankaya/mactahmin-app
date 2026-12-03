@@ -20,37 +20,35 @@ enum class Competition(
     /** ligin / yerel kupanın ülkesi ve bayrağı (Avrupa kupalarında yok) */
     val country: String? = null,
     val flag: String? = null,
-    /** ESPN kısaltması (canlı skor, fikstür, logolar): bütün kodun tek kaynağı */
-    val slug: String,
+    /** API-Football lig kimliği (canlı skor, logolar): bütün kodun tek kaynağı */
+    val apiId: Int,
     /** lig basamağı (1: üst lig, 2: ikinci lig); kupalarda 0 */
     val tier: Int = 0,
     /** berabere biten maç uzatmasız doğrudan penaltıya gider (final hariç) */
     val noExtraTime: Boolean = false,
-    /** ESPN'de var mı (canlı skor, logo listesi). 1. Lig ve Türkiye Kupası yalnızca TFF verisinden gelir */
-    val espn: Boolean = true,
 ) {
-    T1("T1", "Süper Lig", "TR", Kind.LEAGUE, "Türkiye", TR, "tur.1", 1),
-    E0("E0", "Premier Lig", "ENG", Kind.LEAGUE, "İngiltere", ENG, "eng.1", 1),
-    SP1("SP1", "La Liga", "ESP", Kind.LEAGUE, "İspanya", ESP, "esp.1", 1),
-    D1("D1", "Bundesliga", "GER", Kind.LEAGUE, "Almanya", GER, "ger.1", 1),
-    I1("I1", "Serie A", "ITA", Kind.LEAGUE, "İtalya", ITA, "ita.1", 1),
-    F1("F1", "Ligue 1", "FRA", Kind.LEAGUE, "Fransa", FRA, "fra.1", 1),
-    T2("T2", "1. Lig", "TR2", Kind.LEAGUE, "Türkiye", TR, "tur.2", 2, espn = false),
-    E1("E1", "Championship", "EN2", Kind.LEAGUE, "İngiltere", ENG, "eng.2", 2),
-    SP2("SP2", "LaLiga 2", "ES2", Kind.LEAGUE, "İspanya", ESP, "esp.2", 2),
-    D2("D2", "2. Bundesliga", "GE2", Kind.LEAGUE, "Almanya", GER, "ger.2", 2),
-    I2("I2", "Serie B", "IT2", Kind.LEAGUE, "İtalya", ITA, "ita.2", 2),
-    F2("F2", "Ligue 2", "FR2", Kind.LEAGUE, "Fransa", FRA, "fra.2", 2),
-    UCL("UCL", "UEFA Şampiyonlar Ligi", "ŞL", Kind.EURO, slug = "uefa.champions"),
-    UEL("UEL", "UEFA Avrupa Ligi", "AL", Kind.EURO, slug = "uefa.europa"),
-    UECL("UECL", "UEFA Konferans Ligi", "KL", Kind.EURO, slug = "uefa.europa.conf"),
-    TKF("TKF", "Türkiye Kupası", "TK", Kind.CUP, "Türkiye", TR, "tur.cup", espn = false),
-    FAC("FAC", "FA Cup", "FAC", Kind.CUP, "İngiltere", ENG, "eng.fa"),
-    EFL("EFL", "Lig Kupası (Carabao Cup)", "EFL", Kind.CUP, "İngiltere", ENG, "eng.league_cup", noExtraTime = true),
-    CDR("CDR", "Kral Kupası (Copa del Rey)", "CDR", Kind.CUP, "İspanya", ESP, "esp.copa_del_rey"),
-    DFB("DFB", "Almanya Kupası (DFB-Pokal)", "DFB", Kind.CUP, "Almanya", GER, "ger.dfb_pokal"),
-    CIT("CIT", "İtalya Kupası (Coppa Italia)", "CIT", Kind.CUP, "İtalya", ITA, "ita.coppa_italia", noExtraTime = true),
-    CDF("CDF", "Fransa Kupası (Coupe de France)", "CDF", Kind.CUP, "Fransa", FRA, "fra.coupe_de_france", noExtraTime = true);
+    T1("T1", "Süper Lig", "TR", Kind.LEAGUE, "Türkiye", TR, 203, 1),
+    E0("E0", "Premier Lig", "ENG", Kind.LEAGUE, "İngiltere", ENG, 39, 1),
+    SP1("SP1", "La Liga", "ESP", Kind.LEAGUE, "İspanya", ESP, 140, 1),
+    D1("D1", "Bundesliga", "GER", Kind.LEAGUE, "Almanya", GER, 78, 1),
+    I1("I1", "Serie A", "ITA", Kind.LEAGUE, "İtalya", ITA, 135, 1),
+    F1("F1", "Ligue 1", "FRA", Kind.LEAGUE, "Fransa", FRA, 61, 1),
+    T2("T2", "1. Lig", "TR2", Kind.LEAGUE, "Türkiye", TR, 204, 2),
+    E1("E1", "Championship", "EN2", Kind.LEAGUE, "İngiltere", ENG, 40, 2),
+    SP2("SP2", "LaLiga 2", "ES2", Kind.LEAGUE, "İspanya", ESP, 141, 2),
+    D2("D2", "2. Bundesliga", "GE2", Kind.LEAGUE, "Almanya", GER, 79, 2),
+    I2("I2", "Serie B", "IT2", Kind.LEAGUE, "İtalya", ITA, 136, 2),
+    F2("F2", "Ligue 2", "FR2", Kind.LEAGUE, "Fransa", FRA, 62, 2),
+    UCL("UCL", "UEFA Şampiyonlar Ligi", "ŞL", Kind.EURO, apiId = 2),
+    UEL("UEL", "UEFA Avrupa Ligi", "AL", Kind.EURO, apiId = 3),
+    UECL("UECL", "UEFA Konferans Ligi", "KL", Kind.EURO, apiId = 848),
+    TKF("TKF", "Türkiye Kupası", "TK", Kind.CUP, "Türkiye", TR, 206),
+    FAC("FAC", "FA Cup", "FAC", Kind.CUP, "İngiltere", ENG, 45),
+    EFL("EFL", "Lig Kupası (Carabao Cup)", "EFL", Kind.CUP, "İngiltere", ENG, 48, noExtraTime = true),
+    CDR("CDR", "Kral Kupası (Copa del Rey)", "CDR", Kind.CUP, "İspanya", ESP, 143),
+    DFB("DFB", "Almanya Kupası (DFB-Pokal)", "DFB", Kind.CUP, "Almanya", GER, 81),
+    CIT("CIT", "İtalya Kupası (Coppa Italia)", "CIT", Kind.CUP, "İtalya", ITA, 137, noExtraTime = true),
+    CDF("CDF", "Fransa Kupası (Coupe de France)", "CDF", Kind.CUP, "Fransa", FRA, 66, noExtraTime = true);
 
     /** Ulusal lig (puan durumu, lig modeli). */
     val domestic: Boolean get() = kind == Kind.LEAGUE
@@ -180,6 +178,8 @@ data class TeamInfo(
     val logo: String?,
     /** Takımın bu sezon oynadığı yarışma kodları */
     val comps: List<String>,
+    /** canlı veri kaynağındaki (API-Football) takım kimliği */
+    val apiId: Int? = null,
 )
 
 /** Kupa maçının tur bilgisi (ESPN). */
@@ -265,3 +265,10 @@ data class Correction(
     val newTime: String?,
     val note: String,
 )
+
+/** Lisanslı veri kaynağının (API-Football) görsel adresleri: takım ve kupa logoları, oyuncu fotoğrafları */
+object Media {
+    fun team(apiId: Int) = "https://media.api-sports.io/football/teams/$apiId.png"
+    fun league(apiId: Int) = "https://media.api-sports.io/football/leagues/$apiId.png"
+    fun player(apiId: Int) = "https://media.api-sports.io/football/players/$apiId.png"
+}

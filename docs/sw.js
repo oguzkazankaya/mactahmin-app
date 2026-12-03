@@ -1,11 +1,11 @@
 // Santra Live — seyrek değişen dosyalar tarayıcıda saklanır, her açılışta yeniden indirilmez.
-//  - Takım ve kupa logoları (a.espncdn.com): saklanan kopya hemen gösterilir; 30 günden eskiyse arka planda
+//  - Takım ve kupa logoları (media.api-sports.io, lisanslı veri kaynağı): saklanan kopya hemen gösterilir; 30 günden eskiyse arka planda
 //    güncel mi diye bakılır ve gerekirse yenisiyle değiştirilir.
 //  - Sürüm etiketli site dosyaları (/assets/...?v=...): içerik değişince etiket de değiştiği için kalıcı saklanır;
 //    eski sürümleri silinir.
 //  - Yazı tipi dosyaları (fonts.gstatic.com): adresleri içerikle birlikte değişir, kalıcı saklanır.
 // Sayfalar, bülten ve puan durumu verisi saklanmaz: her zaman ağdan gelir.
-var LOGO = 'santra-logolar-v1', STATIC = 'santra-statik-v1';
+var LOGO = 'santra-logolar-v2', STATIC = 'santra-statik-v1';
 var KEEP = [LOGO, STATIC];
 var LOGO_MAX = 800, STATIC_MAX = 60;
 var CHECK_MS = 30 * 24 * 60 * 60 * 1000;
@@ -83,7 +83,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url;
   try { url = new URL(req.url); } catch (x) { return; }
-  if (url.hostname === 'a.espncdn.com' && /\.(png|svg|jpe?g|webp)$/i.test(url.pathname)) return logo(e, url);
+  if (url.hostname === 'media.api-sports.io' && /\.(png|svg|jpe?g|webp)$/i.test(url.pathname)) return logo(e, url);
   if (url.origin === self.location.origin && url.pathname.indexOf('/assets/') === 0 && url.searchParams.has('v')) return immutable(e, url, true);
   if (url.hostname === 'fonts.gstatic.com') return immutable(e, url, false);
 });

@@ -382,7 +382,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
   <p>Bu politika Santra Live Android uygulaması (Google Play'den ya da bu siteden indirilen) ve santralive.com için geçerlidir. Veri sorumlusu: Santra Live, <a href="mailto:info@santralive.com">info@santralive.com</a>.</p>
 
   <h2>Üye olmadan</h2>
-  <p>Uygulamayı üye olmadan kullanabilirsin. Bu durumda seni tanımlayan hiçbir bilgi toplanmaz. Uygulama maç verilerini ve canlı skorları indirir; <b>reklam, analiz ya da izleme aracı kullanmaz</b>. Siteden indirilen sürüm takım logolarını ve oyuncu fotoğraflarını doğrudan görsel sunucularından (ESPN, TFF) indirir; bu sunucular, her internet isteğinde olduğu gibi, cihazının IP adresini görür.</p>
+  <p>Uygulamayı üye olmadan kullanabilirsin. Bu durumda seni tanımlayan hiçbir bilgi toplanmaz. Uygulama maç verilerini ve canlı skorları indirir; <b>reklam, analiz ya da izleme aracı kullanmaz</b>. Siteden indirilen sürüm takım logolarını ve oyuncu fotoğraflarını lisanslı veri sağlayıcımızın (API-Football) görsel sunucusundan indirir; bu sunucu, her internet isteğinde olduğu gibi, cihazının IP adresini görür.</p>
 
   <h2>Üye olursan</h2>
   <ul>
@@ -870,7 +870,7 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
 })();
 </script>""")
 
-# ---------------- Bülten (uygulamayla aynı veri: veri deposundaki bulletin/*.json + ESPN canlı skor) ----------------
+# ---------------- Bülten (uygulamayla aynı veri: veri deposundaki bulletin/*.json + sunucudaki canlı skor) ----------------
 page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.", """
 <div class="page-head slim"><div class="wrap"><h1>Bülten</h1><p>Maçlar, canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
 <div class="wrap bwrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
@@ -882,7 +882,6 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
 <script>
 (function () {
   var BASE = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/';
-  var SLUG = __COMP_SLUG__;
   var TZ = 'Europe/Istanbul';
   var closed = {}, open = {};
   // maç bağlantısı (#YYYY-MM-DD/<anahtar>): açılacak maç, kısa vurgu ve "Bağlantı kopyalandı" notu
@@ -933,86 +932,71 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     });
   }
 
-  // ESPN canlı skor (uygulamayla aynı kaynak): maçlar bültendeki ESPN kimliğiyle eşleşir
+  // canlı skor: Santra Live sunucusundaki tablo (sunucu lisanslı kaynaktan, API-Football'dan, herkes için tek yoklama yapar).
+  // Maçlar bültendeki takım kimlikleriyle (ha / aa) eşleşir; kimliği bilinmeyen takımda ad benzerliği denenir.
   var lastLive = 0;
-  // canlı skor: önce Santra Live sunucusundaki tablo (Supabase, ESPN'i sunucu tarafında yoklar);
-  // canlı maç satırı güncel değilse (2 dakikadan eski) doğrudan ESPN de denenir
   var SB_URL = 'https://pvthsrzrurautohnwhnn.supabase.co', SB_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
-  function setLive(id, stt, name, completed, clock, shortD, hs, as, hl, al, hst, ast, evs, endedS) {
-    lastFetch[id] = Date.now();
-    var off = stt === 'post' && (completed === false || /POSTPONED|CANCEL|ABANDON|SUSPEND/.test(name || ''));
-    live[id] = { state: off ? 'off' : stt, hs: hs, as: as, clock: /HALFTIME/.test(name || '') ? 'İY' : (clock || shortD || ''), hl: hl, al: al,
-      hst: hst || null, ast: ast || null, evs: evs == null ? null : evs, et: stt === 'post' && /AET|PEN/.test(name || ''), endedAt: endedS != null ? Date.now() - endedS * 1000 : (live[id] && live[id].endedAt) || null };
+  var NOT_PLAYED = /^(PST|CANC|ABD|AWD|WO|TBD)$/;
+  function setLive(k, x) {
+    lastFetch[k] = Date.now();
+    var st = String(x.status || '').toUpperCase(), off = NOT_PLAYED.test(st);
+    var clock = st === 'HT' ? 'İY' : st === 'BT' ? 'Ara' : st === 'P' ? 'Pen.' :
+      x.elapsed != null ? x.elapsed + "'" + (x.extra > 0 ? '+' + x.extra + "'" : '') : 'Canlı';
+    live[k] = { state: off ? 'off' : x.state, hs: x.home_score, as: x.away_score, clock: clock,
+      hst: x.home_stats || null, ast: x.away_stats || null, evs: x.events == null ? null : x.events,
+      et: x.state === 'post' && /^(AET|PEN)$/.test(st), ph: x.pen_home, pa: x.pen_away,
+      endedAt: x.ended_at ? Date.parse(x.ended_at) : null };
   }
-  // ESPN yanıtından istatistik ve olaylar (yedek yol)
-  function espnStats(t) { var o = {}; (t.statistics || []).forEach(function (x) { if (x.name) o[x.name] = x.displayValue; }); return o; }
-  function espnEvents(c, hid) {
-    return (c.details || []).filter(function (x) { return (x.scoringPlay || x.yellowCard || x.redCard) && !x.shootout; }).map(function (x) {
-      return { k: x.ownGoal ? 'kk' : (x.penaltyKick && x.scoringPlay) ? 'pen' : x.scoringPlay ? 'gol' : x.redCard ? 'kirmizi' : 'sari',
-        m: (x.clock || {}).displayValue, h: (x.team || {}).id === hid, p: ((x.athletesInvolved || [])[0] || {}).displayName };
+  // ad benzerliği (uygulamadaki LiveMatcher gibi): ortak kelimeler, 4 harflik ön ek yeter
+  var STOP = { fc: 1, cf: 1, ac: 1, as: 1, sc: 1, afc: 1, cd: 1, ud: 1, ss: 1, us: 1, club: 1, de: 1, the: 1, sv: 1, vfb: 1, vfl: 1, tsg: 1, rc: 1, ogc: 1, stade: 1, olympique: 1, calcio: 1, sk: 1, fk: 1, '1': 1 };
+  function toks(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9 ]/g, ' ')
+      .split(' ').filter(function (t) { return t && !STOP[t]; });
+  }
+  function sim(a, b) {
+    var ta = toks(a), tb = toks(b);
+    if (!ta.length || !tb.length) return 0;
+    var hit = ta.filter(function (t) { return tb.some(function (u) { return u === t || (Math.min(u.length, t.length) >= 4 && (u.slice(0, 4) === t.slice(0, 4))); }); }).length;
+    return hit / Math.min(ta.length, tb.length);
+  }
+  function findRow(m, rows) {
+    var ko = new Date(m.kickoff).getTime(), best = null, bs = 0;
+    rows.forEach(function (x) {
+      if (x.comp !== m.comp) return;
+      var gap = Math.abs(new Date(x.kickoff).getTime() - ko);
+      if (m.ha && m.aa && x.home_id === m.ha && x.away_id === m.aa && gap <= 2 * 864e5) { best = x; bs = 9; return; }
+      if (gap > 3 * 3600e3) return;
+      var sh = Math.max(sim(x.home_name, m.homeRaw), sim(x.home_name, m.home)), sa = Math.max(sim(x.away_name, m.awayRaw), sim(x.away_name, m.away));
+      if (sh >= 0.4 && sa >= 0.4 && sh + sa > bs) { best = x; bs = sh + sa; }
     });
+    return best;
   }
-  // sunucu tablosundan yalnızca 2 dakikadan taze satırlar alınır (yaş sunucu saatiyle ölçülür); kalanlar ESPN'den
-  async function liveFromServer(ids) {
-    var got = {};
-    try {
-      var r = await fetch(SB_URL + '/rest/v1/live_events_v?select=espn_id,state,status_name,completed,clock,short_detail,home_score,away_score,home_logo,away_logo,home_stats,away_stats,events,age_s,ended_s&espn_id=in.(' + ids.join(',') + ')',
-        { headers: { apikey: SB_KEY }, cache: 'no-store' });
-      if (!r.ok) return got;
-      (await r.json()).forEach(function (x) {
-        // biten maçın skoru değişmez: yaşı önemsiz. Canlı maç 2 dk'dan, başlamamış maç 15 dk'dan eskiyse ESPN de denenir
-        // (ESPN tarayıcıda engellenirse sunucudaki son bilgi yine gösterilir)
-        setLive(x.espn_id, x.state, x.status_name, x.completed, x.clock, x.short_detail, x.home_score, x.away_score, x.home_logo, x.away_logo, x.home_stats, x.away_stats, x.events, x.ended_s);
-        var age = x.age_s == null ? 1e9 : x.age_s;
-        if (x.state === 'post' || (x.state === 'in' && age <= 120) || (x.state !== 'in' && x.state !== 'post' && age <= 900)) got[x.espn_id] = 1;
-      });
-    } catch (e) {}
-    return got;
-  }
+  function dayShift(d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
   // ne sıklıkla: biten maç bitişten sonraki 10 dk her turda, 2 saate kadar 30 dk'da bir, sonra 4 saatte bir;
   // 2 günden eski maçlar için hiç veri alınmaz (olduğu gibi kalır)
   var lastFetch = {};
   function due(m, now) {
-    var ko = new Date(m.kickoff).getTime(), L = live[m.espnId];
+    var ko = new Date(m.kickoff).getTime(), L = live[m.key];
     if (now - ko > 48 * 3600e3) return false;
     // veride sonucu olan maç: istatistikleri (korner, kart) için bir kez alınır
     if (m.played) return !L;
     if (!L || L.state !== 'post') return true;
-    var age = now - (L.endedAt || ko + 115 * 60e3), last = lastFetch[m.espnId] || 0;
+    var age = now - (L.endedAt || ko + 115 * 60e3), last = lastFetch[m.key] || 0;
     if (age < 10 * 60e3) return true;
     return now - last >= (age < 2 * 3600e3 ? 30 * 60e3 : 4 * 3600e3);
   }
   async function refreshLive(gen) {
     var now = Date.now();
-    var ms = day.matches.concat(carry).filter(function (m) { return m.espnId && due(m, now); });
+    var ms = day.matches.concat(carry).filter(function (m) { return due(m, now); });
     if (!ms.length) return;
-    var got = await liveFromServer(ms.map(function (m) { return m.espnId; }));
-    var ok = Object.keys(got).length > 0;
-    var comps = {};
-    // ESPN'e lig + gün olarak sorulur: dünden devreden maçlar dünün tarihiyle
-    ms.forEach(function (m) { if (!got[m.espnId] && SLUG[m.comp]) comps[m.comp + '|' + (day.matches.indexOf(m) >= 0 ? sel : yesterday())] = 1; });
-    if (Object.keys(comps).length) {
-      var res = await Promise.all(Object.keys(comps).map(function (k) {
-        var c = k.split('|')[0], dd = k.split('|')[1];
-        return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + dd.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
-          .then(function (r) { return r.ok ? r.json() : { events: [] }; }).catch(function () { return { events: [] }; });
-      }));
-      res.forEach(function (j) {
-        (j.events || []).forEach(function (ev) {
-          if (got[ev.id]) return;
-          try {
-            var c = ev.competitions[0], st0 = ev.status || c.status || {}, st = st0.type || {};
-            var h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
-            if (!h || !a) return;
-            var ht = h.team || {}, at = a.team || {};
-            setLive(ev.id, st.state, st.name, st.completed, st0.displayClock, st.shortDetail, h.score, a.score, ht.logo, at.logo,
-              espnStats(h), espnStats(a), espnEvents(c, ht.id), null);
-            ok = true;
-          } catch (e) {}
-        });
-      });
-    }
-    if (ok && (gen === undefined || gen === G)) lastLive = Date.now();
+    var comps = {}, days = {};
+    ms.forEach(function (m) { comps[m.comp] = 1; var d = ymd(new Date(m.kickoff)); days[d] = days[dayShift(d, -1)] = days[dayShift(d, 1)] = 1; });
+    var r = await fetch(SB_URL + '/rest/v1/live_fx_v?select=id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,pen_home,pen_away,kickoff,events,home_stats,away_stats,ended_at' +
+      '&comp=in.(' + Object.keys(comps).join(',') + ')&day=in.(' + Object.keys(days).join(',') + ')', { headers: { apikey: SB_KEY }, cache: 'no-store' });
+    if (!r.ok) return;
+    var rows = await r.json();
+    ms.forEach(function (m) { var x = findRow(m, rows); if (x) setLive(m.key, x); });
+    if (gen === undefined || gen === G) lastLive = Date.now();
   }
 
   // uygulamadaki gibi: kart sayısında ikinci sarıdan kırmızı görenin ilk sarısı sayılmaz (football-data kuralı)
@@ -1029,7 +1013,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   function judgeRec(r, m) {
     if (r.hit === true || r.hit === false) return r.hit;
     if (!r.t) return null;
-    var L = m.espnId ? live[m.espnId] : null, done = L && L.state === 'post', v = null;
+    var L = live[m.key], done = L && L.state === 'post', v = null;
     var evs = done ? (L.et ? (L.evs || []).filter(in90) : (L.evs || [])) : [];
     var isGoal = function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; };
     if (r.kind === 'GOALS') {
@@ -1037,7 +1021,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       else if (done && L.et && L.evs != null) v = [evs.filter(function (e) { return isGoal(e) && e.h; }).length, evs.filter(function (e) { return isGoal(e) && !e.h; }).length];
       else if (done) v = [+L.hs, +L.as];
     }
-    else if (done && !L.et && r.kind === 'CORNERS' && L.hst && L.ast) v = [parseInt(L.hst.wonCorners, 10), parseInt(L.ast.wonCorners, 10)];
+    else if (done && !L.et && r.kind === 'CORNERS' && L.hst && L.ast) v = [parseInt(L.hst['Corner Kicks'] || 0, 10), parseInt(L.ast['Corner Kicks'] || 0, 10)];
     else if (done && r.kind === 'CARDS' && L.evs != null) v = [cardsOf(evs, true), cardsOf(evs, false)];
     if (!v || isNaN(v[0]) || isNaN(v[1])) return null;
     var n = r.kind === 'GOALS' ? 10 : 30, idx = Math.min(v[0], n - 1) * n + Math.min(v[1], n - 1);
@@ -1046,7 +1030,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   }
 
   function row(m) {
-    var L = m.espnId ? live[m.espnId] : null;
+    var L = live[m.key];
     var isLive = L && L.state === 'in', done = m.played || (L && L.state === 'post');
     var hs = m.played ? m.hg : (L && (isLive || done) ? +L.hs : null), as = m.played ? m.ag : (L && (isLive || done) ? +L.as : null);
     var t = L && L.state === 'off' ? 'Ertelendi' : isLive ? L.clock : done ? 'MS' : (m.timeTbd ? '' : new Date(m.kickoff).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }));
@@ -1062,7 +1046,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var fl = flashK === m.key && Date.now() < flashUntil ? ' flash' : '';
     var attrs = fallback ? '' : ' role="button" tabindex="0" aria-expanded="' + (open[m.key] ? 'true' : 'false') + '"' +
       (fl ? ' style="cursor:pointer;animation-delay:-' + (2200 - (flashUntil - Date.now())) + 'ms"' : ' style="cursor:pointer"');
-    var hl = (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], al = (L && L.al) || m.awayLogo || TLOGO[m.awayRaw];
+    var hl = m.homeLogo || TLOGO[m.homeRaw], al = m.awayLogo || TLOGO[m.awayRaw];
     // açılan maçta satırın kendisi skor tabelasına dönüşür (üstte ayrı satır, altında ikinci bir tabela olmaz); tıklayınca kapanır
     if (open[m.key] && !fallback) {
       return '<div class="fx fxb' + (isLive ? ' live' : '') + (animK === m.key ? ' anim' : '') + fl + '" data-k="' + esc(m.key) + '"' + attrs + '>' +
@@ -1076,52 +1060,32 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   }
 
 
-  var STATS = [['possessionPct', 'Topa sahip olma', '%'], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
-    ['foulsCommitted', 'Faul'], ['offsides', 'Ofsayt'], ['yellowCards', 'Sarı kart'], ['redCards', 'Kırmızı kart'], ['saves', 'Kurtarış']];
+  var STATS = [['Ball Possession', 'Topa sahip olma', '%'], ['expected_goals', 'Gol beklentisi (xG)'], ['Total Shots', 'Şut'], ['Shots on Goal', 'İsabetli şut'],
+    ['Corner Kicks', 'Korner'], ['Fouls', 'Faul'], ['Offsides', 'Ofsayt'], ['Yellow Cards', 'Sarı kart'], ['Red Cards', 'Kırmızı kart'], ['Goalkeeper Saves', 'Kurtarış']];
   var EV_ICON = { gol: '⚽', pen: '⚽ (P)', kk: '⚽ (K.K.)', sari: '🟨', kirmizi: '🟥' };
-  // asistler: skor verisinde yok, ESPN maç özetinden alınır (uygulamadaki gibi). Yalnızca açılan maç için istenir;
-  // biten maçta bir kez, canlı maçta en fazla dakikada bir. Golcü + dakika ile eşleşir.
-  var AST = {}, astAt = {}, astOk = {};
-  function astKey(min, p) { return String(min || '').replace(/[^0-9]/g, '') + '|' + String(p || '').trim(); }
-  function loadAssists(m, L) {
-    var id = m.espnId, now = Date.now();
-    if (!SLUG[m.comp] || (astOk[id] && L.state === 'post') || now - (astAt[id] || 0) < 60000) return;
-    astAt[id] = now;
-    fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[m.comp] + '/summary?event=' + id, { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j) return;
-        var o = {};
-        (j.keyEvents || []).forEach(function (e) {
-          if (!e.scoringPlay || String(e.text || '').indexOf('Assisted by') < 0) return;
-          var ps = e.participants || [], sc = ((ps[0] || {}).athlete || {}).displayName, as = ((ps[1] || {}).athlete || {}).displayName;
-          if (sc && as && as !== sc) o[astKey((e.clock || {}).displayValue, sc)] = as;
-        });
-        var changed = JSON.stringify(o) !== JSON.stringify(AST[id] || {});
-        AST[id] = o; astOk[id] = true;
-        if (changed) render();
-      }).catch(function () {});
-  }
   function liveBlock(m) {
-    var L = m.espnId && live[m.espnId];
+    var L = live[m.key];
     if (!L || L.state === 'pre' || L.state === 'off') return '';
     var out = '';
-    if (L.evs && L.evs.some(function (e) { return e.k === 'gol'; })) loadAssists(m, L);
-    if (L.evs && L.evs.length) {
-      out += '<div class="note" style="margin:10px 0 4px">Maç olayları</div>' + L.evs.map(function (e) {
+    var evs = (L.evs || []).filter(function (e) { return EV_ICON[e.k]; });
+    if (evs.length) {
+      out += '<div class="note" style="margin:10px 0 4px">Maç olayları</div>' + evs.map(function (e) {
         // oyuncu adı yoksa (ör. teknik ekibe kart) takım adı yazılır
         var txt = '<b>' + esc(e.m || '') + '</b> ' + (EV_ICON[e.k] || '') + ' ' + esc(e.p || (e.h ? m.home : m.away));
         // golden sonra asist yapan oyuncu parantez içinde (asist yoksa hiçbir şey yazılmaz)
-        var ast = e.k === 'gol' && e.p && AST[m.espnId] ? AST[m.espnId][astKey(e.m, e.p)] : null;
+        var ast = e.k === 'gol' && e.a && e.a !== e.p ? e.a : null;
         if (ast) txt += ' (' + esc(ast) + ')';
         return '<div style="display:flex;justify-content:' + (e.h ? 'flex-start' : 'flex-end') + ';padding:3px 0;font-size:14px">' + txt + '</div>';
       }).join('');
     }
     if (L.hst && L.ast) {
-      var rows = STATS.filter(function (x) { return L.hst[x[0]] != null && L.ast[x[0]] != null; }).map(function (x) {
-        var h = parseFloat(L.hst[x[0]]) || 0, a = parseFloat(L.ast[x[0]]) || 0, t = h + a, hp = t ? h / t * 100 : 50;
+      // kaynak sıfırı boş bırakır: bir taraf doluysa öbürü 0 (oranlarda ikisi de gerekir)
+      var sv = function (o, k) { var v = o[k]; return v == null ? null : String(v).replace('%', '').trim(); };
+      var rows = STATS.filter(function (x) { var h = sv(L.hst, x[0]), a = sv(L.ast, x[0]); return x[2] ? h != null && a != null : h != null || a != null; }).map(function (x) {
+        var hr = sv(L.hst, x[0]) || '0', ar = sv(L.ast, x[0]) || '0';
+        var h = parseFloat(hr) || 0, a = parseFloat(ar) || 0, t = h + a, hp = t ? h / t * 100 : 50;
         var fmtv = function (v) { v = String(v).replace('.', ','); return x[2] ? '%' + v : v; };
-        var hv = fmtv(L.hst[x[0]]), av = fmtv(L.ast[x[0]]);
+        var hv = fmtv(hr), av = fmtv(ar);
         return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><b>' + esc(hv) + '</b><span class="note">' + x[1] + '</span><b>' + esc(av) + '</b></div>' +
           '<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--surface2);margin-top:3px">' +
           '<div style="width:' + hp.toFixed(1) + '%;background:var(--g1)"></div><div style="flex:1;background:#E5484D;opacity:.75"></div></div></div>';
@@ -1188,7 +1152,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (m.limited) return out + '<p class="note" style="margin:10px 0 0">Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor.</p>' + cmpBlock(m) + '</div>';
     // başlamamış maçta olasılık çubuğu ve kartlar; oynanan / canlı maçta tahmin listesi tek başına yeterli (uygulamadaki gibi)
     // başlamış mı: olay / istatistik henüz gelmemiş canlı maç da başlamış sayılır (uygulamadaki RecMode gibi)
-    var Lr = m.espnId && live[m.espnId], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
+    var Lr = live[m.key], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
     if (!(ended || running)) {
       out += '<div class="note" style="margin:14px 0 0">' + 'Maç tahmini' + '</div>';
       // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
@@ -1251,7 +1215,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
 
   function render() {
     var groups = [], by = {};
-    var carried = carry.filter(function (m) { var L = live[m.espnId]; return L && L.state === 'in'; });
+    var carried = carry.filter(function (m) { var L = live[m.key]; return L && L.state === 'in'; });
     carried.concat(day.matches).forEach(function (m) { if (!by[m.comp]) { by[m.comp] = []; groups.push(m.comp); } by[m.comp].push(m); });
     var ORDER = __COMP_ORDER__;
     groups.sort(function (x, y) { return ORDER.indexOf(x) - ORDER.indexOf(y); });
@@ -1270,7 +1234,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var html = '', liveN = 0;
     groups.forEach(function (c) {
       var ms = by[c];
-      var ln = ms.filter(function (m) { var L = m.espnId && live[m.espnId]; return L && L.state === 'in'; }).length;
+      var ln = ms.filter(function (m) { var L = live[m.key]; return L && L.state === 'in'; }).length;
       liveN += ln;
       // başlıkta parantez içinde: Avrupa'da ortak tur, ligde günün haftası (en sık görülen)
       var cnt = {}, best = '', bestN = 0;
@@ -1338,7 +1302,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     lastLive = 0;
     if (!quiet) document.getElementById('list').innerHTML = '<p class="note">Yükleniyor…</p>';
     var d;
-    try { d = fallback ? await espnDay() : await getJson(BASE + sel + '.json'); }
+    try { d = fallback ? await serverDay() : await getJson(BASE + sel + '.json'); }
     catch (e) {
       if (gen === G) {
         document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. 30 saniye sonra yeniden denenecek.</p>';
@@ -1349,7 +1313,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (gen !== G) return;
     carry = [];
     if (sel === today && !fallback && index.days.some(function (x) { return x.date === yesterday(); })) {
-      try { var y = await getJson(BASE + yesterday() + '.json'); carry = y.matches.filter(function (m) { return !m.played && m.espnId; }); } catch (e) {}
+      try { var y = await getJson(BASE + yesterday() + '.json'); carry = y.matches.filter(function (m) { return !m.played; }); } catch (e) {}
       if (gen !== G) return;
     }
     day = d; render();
@@ -1377,32 +1341,25 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     }
   }
 
-  // yedek mod: bülten dosyası alınamazsa maçlar doğrudan ESPN'den listelenir (tahminsiz)
+  // yedek mod: bülten dosyası alınamazsa maçlar sunucudaki canlı skor tablosundan listelenir (tahminsiz)
   // lig başlığı: ülke bayrağı ve adı ("🏴 İngiltere - Premier Lig"); Avrupa kupalarında yok
-  // UEFA kupalarının logoları (ESPN); açık / koyu temaya uygun sürüm CSS ile seçilir
+  // kupa logoları: lisanslı veri kaynağının lig logoları
   var CUPLOGO = __COMP_CUPLOGO__;
   function cupLogo(c) {
-    var u = 'https://a.espncdn.com/i/leaguelogos/soccer/';
-    return '<img class="cl cl-l" loading="lazy" alt="" src="' + u + '500/' + CUPLOGO[c] + '.png"><img class="cl cl-d" loading="lazy" alt="" src="' + u + '500-dark/' + CUPLOGO[c] + '.png">';
+    return '<img class="cl" loading="lazy" alt="" src="https://media.api-sports.io/football/leagues/' + CUPLOGO[c] + '.png">';
   }
   var LAND = __COMP_LAND__;
   var fallback = false, TITLES = __COMP_NAMES__;
-  async function espnDay() {
-    var codes = Object.keys(SLUG), matches = [];
-    var res = await Promise.all(codes.map(function (c) {
-      return fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + SLUG[c] + '/scoreboard?dates=' + sel.replace(/-/g, '') + '&_=' + Date.now(), { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-    }));
-    if (res.every(function (j) { return j == null; })) throw new Error('espn');
-    res.forEach(function (j, i) {
-      ((j && j.events) || []).forEach(function (ev) {
-        if (ymd(new Date(ev.date)) !== sel) return;
-        var c = ev.competitions[0], h = c.competitors.find(function (x) { return x.homeAway === 'home'; }), a = c.competitors.find(function (x) { return x.homeAway === 'away'; });
-        matches.push({ key: ev.id, comp: codes[i], compTitle: TITLES[codes[i]], home: h.team.displayName, away: a.team.displayName, kickoff: ev.date,
-          timeTbd: c.timeValid === false, espnId: ev.id, domestic: !CUPLOGO[codes[i]], played: false, predictable: false, recs: [] });
-      });
+  var CODES = __COMP_ORDER__;
+  async function serverDay() {
+    var r = await fetch(SB_URL + '/rest/v1/live_fx_v?select=id,comp,home_id,away_id,home_name,away_name,kickoff&day=eq.' + sel + '&order=kickoff', { headers: { apikey: SB_KEY }, cache: 'no-store' });
+    if (!r.ok) throw new Error('canlı');
+    var matches = (await r.json()).map(function (x) {
+      return { key: x.comp + '|' + x.id, comp: x.comp, compTitle: TITLES[x.comp], home: x.home_name, away: x.away_name, homeRaw: x.home_name, awayRaw: x.away_name,
+        ha: x.home_id, aa: x.away_id, kickoff: x.kickoff, timeTbd: false, domestic: !CUPLOGO[x.comp], played: false, predictable: false, recs: [],
+        homeLogo: 'https://media.api-sports.io/football/teams/' + x.home_id + '.png', awayLogo: 'https://media.api-sports.io/football/teams/' + x.away_id + '.png' };
     });
-    matches.sort(function (x, y) { return codes.indexOf(x.comp) - codes.indexOf(y.comp) || new Date(x.kickoff) - new Date(y.kickoff); });
+    matches.sort(function (x, y) { return CODES.indexOf(x.comp) - CODES.indexOf(y.comp) || new Date(x.kickoff) - new Date(y.kickoff); });
     return { date: sel, matches: matches };
   }
 

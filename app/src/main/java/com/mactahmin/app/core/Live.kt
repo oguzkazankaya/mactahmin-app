@@ -8,7 +8,7 @@ import kotlin.math.min
 enum class EventKind { GOAL, PENALTY, OWN_GOAL, YELLOW, RED }
 
 /**
- * Maç olayı (ESPN). [home]: olayın yazıldığı taraf (kendi kalesine golde golün lehine olduğu takım).
+ * Maç olayı. [home]: olayın yazıldığı taraf (kendi kalesine golde golün lehine olduğu takım).
  * [seconds]: maç saati (uzatmalarda 45' / 90' değerinde kalır), [minute]: "45'+2'" gibi gösterim.
  */
 data class MatchEvent(
@@ -17,11 +17,13 @@ data class MatchEvent(
     val minute: String,
     val seconds: Int,
     val player: String?,
+    /** golü hazırlayan oyuncu (biliniyorsa) */
+    val assist: String? = null,
 )
 
 /**
  * Takımın kart sayısı (sarı + kırmızı). football-data ile aynı kural: ikinci sarıdan kırmızı gören oyuncunun
- * ilk sarısı sayılmaz (ESPN ikisini de ayrı olay olarak verir).
+ * ilk sarısı sayılmaz (canlı veri ikisini de ayrı olay olarak verebilir).
  */
 fun cardCount(events: List<MatchEvent>, home: Boolean): Int {
     val mine = events.filter { it.home == home }
@@ -31,7 +33,7 @@ fun cardCount(events: List<MatchEvent>, home: Boolean): Int {
     return yellows.size + reds.size - secondYellow
 }
 
-/** Canlı skor (ESPN). state: "pre" başlamadı, "in" oynanıyor, "post" bitti. */
+/** Canlı skor. state: "pre" başlamadı, "in" oynanıyor, "post" bitti. */
 data class LiveScore(
     val state: String,
     val home: Int?,
@@ -42,61 +44,31 @@ data class LiveScore(
     val events: List<MatchEvent> = emptyList(),
     /** İstatistikler: ad -> (ev, deplasman) */
     val stats: List<Triple<String, String, String>> = emptyList(),
-    /** ESPN maç kimliği (anlatım / penaltı takibi için) */
-    val espnId: String? = null,
-    /** ESPN'deki takım adları (anlatımda takım tanımak için) */
-    val espnHome: String? = null,
-    val espnAway: String? = null,
+    /** Canlı veri kaynağındaki (API-Football) maç kimliği: maç özeti ve favori bildirimleri bununla eşleşir */
+    val fxId: Long? = null,
+    /** VAR'ın verdiği ve henüz kullanılmamış penaltı: true ev sahibi, false deplasman, null yok */
+    val penalty: Boolean? = null,
     /** Maç uzatmaya (ve penaltılara) gitti: skor 120 dakikanın skorudur */
     val extraTime: Boolean = false,
     /** Maç ertelendi / iptal edildi (oynanmayacak): canlı sorgu seyrekleşir */
     val postponed: Boolean = false,
 )
 
-/**
- * Maç anlatımından (ESPN commentary) bekleyen penaltıyı bulur.
- * "Penalty <Takım>. ... draws a foul in the penalty area." penaltının verildiğini gösterir;
- * sonrasında penaltıyla ilgili başka bir satır (gol, kaçan, kurtarılan, VAR iptali) çıkarsa penaltı bitmiştir.
- * Dönüş: true = ev sahibi kullanacak, false = deplasman, null = bekleyen penaltı yok.
- */
-object PenaltyWatch {
-    fun pending(lines: List<String>, home: String, away: String): Boolean? {
-        var pending: Boolean? = null
-        val h = Names.normalize(home)
-        val a = Names.normalize(away)
-        for (raw in lines) {
-            val t = raw.trim().removePrefix("VAR Decision:").trim()
-            val low = Names.normalizeText(t)
-            if (!low.contains("penalt")) continue
-            if (low.startsWith("penalty conceded")) continue
-            if (low.startsWith("penalty ") && !low.startsWith("penalty -") &&
-                !low.startsWith("penalty saved") && !low.startsWith("penalty missed")
-            ) {
-                val team = low.removePrefix("penalty ").substringBefore(". ").trim().trimEnd('.')
-                when {
-                    team.isNotEmpty() && (h.startsWith(team) || team.startsWith(h)) -> { pending = true; continue }
-                    team.isNotEmpty() && (a.startsWith(team) || team.startsWith(a)) -> { pending = false; continue }
-                }
-            }
-            // penaltıyla ilgili başka bir gelişme: sonuçlandı ya da iptal edildi
-            pending = null
-        }
-        return pending
-    }
-}
-
-/** ESPN skor tablosundaki bir maç. */
-class EspnEvent(
+/** Canlı veri kaynağındaki bir maç ([homeId] / [awayId]: kaynağın takım kimlikleri). */
+class FeedEvent(
     val comp: Competition,
     val home: String,
     val away: String,
     val kickoff: Instant,
     val live: LiveScore,
+    val homeId: Int? = null,
+    val awayId: Int? = null,
 )
 
 /**
- * ESPN maçlarını uygulamadaki maçlarla eşleştirir: aynı turnuva, başlama saati en fazla 3 saat farklı,
- * takım adları benzer (önce bilinen ad eşlemeleri, sonra harf / kelime benzerliği).
+ * Canlı veri maçlarını uygulamadaki maçlarla eşleştirir: aynı turnuva, başlama saati en fazla 3 saat farklı.
+ * Önce takım kimlikleri (takım kütüphanesindeki eşleme: [apiTeams] kimlik -> veri adı; ertelenen maçta tarih farkı
+ * önemsiz), sonra ad benzerliği (bilinen ad eşlemeleri, harf / kelime benzerliği).
  */
 object LiveMatcher {
     private val NON_WORD = Regex("[^a-z0-9 ]")
@@ -121,24 +93,32 @@ object LiveMatcher {
         return hit.toDouble() / min(ta.size, tb.size) * 0.9
     }
 
-    fun match(events: List<EspnEvent>, matches: List<Match>, known: Set<String>): Map<String, LiveScore> {
+    fun match(events: List<FeedEvent>, matches: List<Match>, known: Set<String>, apiTeams: Map<Int, String> = emptyMap()): Map<String, LiveScore> {
         val out = HashMap<String, LiveScore>()
         val used = HashSet<String>()
-        val scored = ArrayList<Triple<Double, EspnEvent, Match>>()
+        val scored = ArrayList<Triple<Double, FeedEvent, Match>>()
         for (e in events) {
-            val h = Names.canonical(e.home, known)
-            val a = Names.canonical(e.away, known)
+            val hk = e.homeId?.let { apiTeams[it] }
+            val ak = e.awayId?.let { apiTeams[it] }
+            val h = hk ?: Names.canonical(e.home, known)
+            val a = ak ?: Names.canonical(e.away, known)
             for (m in matches) {
                 if (m.comp != e.comp) continue
                 val ko = ZonedDateTime.of(m.kickoff, ISTANBUL).toInstant()
-                if (abs(ko.epochSecond - e.kickoff.epochSecond) > 3 * 3600) continue
+                val gap = abs(ko.epochSecond - e.kickoff.epochSecond)
+                // kimlikle birebir eşleşme: saat / gün farkı 2 günü geçmedikçe kesin
+                if (hk != null && ak != null && hk == m.home && ak == m.away && gap <= 2 * 86400) {
+                    scored += Triple(3.0, e, m)
+                    continue
+                }
+                if (gap > 3 * 3600) continue
                 val sh = similarity(h, m.home)
                 val sa = similarity(a, m.away)
                 if (sh < 0.4 || sa < 0.4) continue
                 scored += Triple(sh + sa, e, m)
             }
         }
-        val usedEvents = HashSet<EspnEvent>()
+        val usedEvents = HashSet<FeedEvent>()
         for ((_, e, m) in scored.sortedByDescending { it.first }) {
             if (m.key in used || e in usedEvents) continue
             used += m.key
@@ -209,11 +189,11 @@ object LiveTable {
     )
 }
 
-/** Maç kadrosundaki oyuncu (ESPN). */
+/** Maç kadrosundaki oyuncu. */
 data class LineupPlayer(
     val jersey: String,
     val name: String,
-    /** ESPN mevki kısaltması (G, CD-L, DM, F ...) */
+    /** mevki kısaltması (G, D, M, F; eski kayıtlarda ayrıntılı: CD-L, DM ...) */
     val position: String,
     val starter: Boolean,
     val subbedIn: Boolean,
@@ -221,19 +201,22 @@ data class LineupPlayer(
     val formationPlace: Int,
     /** Kısa ad (ör. "J. Pickford") */
     val shortName: String = name,
-    /** ESPN oyuncu kimliği (oyuncu sayfası için; bilinmiyorsa boş) */
+    /** oyuncu kimliği (oyuncu sayfası için; bilinmiyorsa boş) */
     val id: String = "",
     /** fotoğraf adresi (yalnızca fotoğrafı olan oyuncular) */
     val photo: String? = null,
     /** ilk 11 oyuncusu için oyundan çıktığı, yedek için oyuna girdiği dakika ("67'") */
     val subMinute: String? = null,
+    /** sahadaki yeri: hat (1 kaleci, 2 savunma ...) ve hattaki sıra (oyuncunun kendi solundan sağına) */
+    val line: Int? = null,
+    val slot: Int? = null,
 )
 
 data class TeamLineup(
     val formation: String?,
     val players: List<LineupPlayer>,
     val teamId: String? = null,
-    /** takımın forma renkleri (ESPN, "rrggbb"); bilinmiyorsa null */
+    /** takımın forma renkleri ("rrggbb"); bilinmiyorsa null */
     val color: String? = null,
     val altColor: String? = null,
 ) {
@@ -247,7 +230,12 @@ data class TeamLineup(
     fun pitchRows(): List<List<LineupPlayer>>? {
         val st = starters
         if (st.size != 11) return null
-        // ESPN (Opta) diziliş yuvaları: her dizilişte yuva numarası hattı ve yatay sırayı kesin belirler
+        // sahadaki yerler biliniyorsa (canlı veri): hat hat, her hatta soldan sağa
+        if (st.all { it.line != null && it.slot != null }) {
+            val rows = st.groupBy { it.line!! }.toSortedMap().values.map { r -> r.sortedBy { it.slot } }
+            if (rows.first().size == 1) return rows
+        }
+        // eski kayıtlar (Opta) diziliş yuvaları: her dizilişte yuva numarası hattı ve yatay sırayı kesin belirler
         // (mevki etiketleri yanıltıcı olabilir: 3-4-2-1'de iki on numara "CF-R / CF-L" diye gelir)
         val slots = SLOTS[formation?.trim()?.lowercase()]
         if (slots != null) {
@@ -329,7 +317,7 @@ data class Lineups(val home: TeamLineup, val away: TeamLineup) {
     val announced get() = home.players.isNotEmpty() || away.players.isNotEmpty()
 }
 
-/** ESPN maç özetinden: kadrolar ve ayrıntılı istatistikler (ad, ev, deplasman) */
+/** Maç özeti: kadrolar ve ayrıntılı istatistikler (ad, ev, deplasman) */
 data class MatchSummary(
     val lineups: Lineups?,
     val stats: List<Triple<String, String, String>>,

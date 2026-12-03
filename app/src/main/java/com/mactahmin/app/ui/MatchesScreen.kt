@@ -520,7 +520,7 @@ fun MatchRow(
     val liveDone = !played && live?.state == "post"
     val hs: Int? = if (played) m!!.homeGoals else if (isLive || liveDone) live!!.home else null
     val aws: Int? = if (played) m!!.awayGoals else if (isLive || liveDone) live!!.away else null
-    // ESPN'de ertelenmiş / iptal edilmiş maç: saat yerine "Ert." yazılır
+    // ertelenmiş / iptal edilmiş maç: saat yerine "Ert." yazılır
     val postponed = !played && !isLive && live?.postponed == true
 
     // gol efekti: skorun üzerinde "GOL!" iki kez görünüp kaybolur; aynı gol bir daha gösterilmez

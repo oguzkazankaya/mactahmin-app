@@ -176,7 +176,7 @@ object Parser {
                 comp = comp, season = season, date = date, time = r["Time"].orEmpty(),
                 home = Names.canonical(home, knownDomestic), away = Names.canonical(away, knownDomestic),
                 homeGoals = null, awayGoals = null,
-                note = if (status == "postponed") "Ertelendi (ESPN)" else null,
+                note = if (status == "postponed") "Ertelendi" else null,
                 timeTbd = r["TimeValid"]?.trim() == "0",
             )
         }
@@ -192,6 +192,7 @@ object Parser {
                 short = r["Short"]?.takeIf { it.isNotBlank() },
                 logo = r["Logo"]?.takeIf { it.startsWith("https://") },
                 comps = r["Comps"].orEmpty().split('|').filter { it.isNotBlank() },
+                apiId = r["ApiId"]?.trim()?.toIntOrNull(),
             )
         }.toMap()
 

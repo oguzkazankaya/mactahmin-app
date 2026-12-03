@@ -103,17 +103,11 @@ class Squad(val teamId: String, val season: String, val players: List<PlayerInfo
 }
 
 /**
- * Oyuncu fotoğrafları: küçük boyutlu (≈200 px) istenir; görsel önbelleği (disk + bellek) bir kez indirir ve
- * telefonda bir yıl saklar. ESPN kadro verisi fotoğrafı olan oyuncuların çok azını işaretlediği için her oyuncu
- * için fotoğraf bir kez denenir; bulunamayan oyuncu bir yıl boyunca yeniden sorulmaz ([com.mactahmin.app.ui.PhotoMisses]).
+ * Oyuncu fotoğrafları (lisanslı veri kaynağı): görsel önbelleği (disk + bellek) bir kez indirir ve telefonda bir yıl
+ * saklar; bulunamayan oyuncu bir yıl boyunca yeniden sorulmaz ([com.mactahmin.app.ui.PhotoMisses]).
  */
 object PlayerPhotos {
-    fun isPhoto(url: String) = "/headshots/" in url
-    fun espn(id: String) = "https://a.espncdn.com/combiner/i?img=/i/headshots/soccer/players/full/$id.png&w=200&h=145"
-    /** küçültme servisi yanıt vermezse asıl dosya */
-    fun espnFull(url: String): String? =
-        url.takeIf { it.startsWith("https://a.espncdn.com/combiner/") }
-            ?.substringAfter("img=")?.substringBefore("&")?.let { "https://a.espncdn.com$it" }
+    fun isPhoto(url: String) = "/football/players/" in url
 }
 
 /** Oyuncu arama dizini satırı */
@@ -278,12 +272,10 @@ object Players {
         return Squad(teamId, season, players)
     }
 
-    /** "ph" adres ise o (ör. serbest lisanslı başka bir kaynak); yoksa ESPN fotoğrafı denenir */
-    private fun photoOf(id: String, ph: Any?): String? = when {
-        ph is String && ph.startsWith("https://") -> ph
-        id.isNotBlank() && id.all { it.isDigit() } -> PlayerPhotos.espn(id)
-        else -> null
-    }
+    /** "ph": lisanslı kaynağın fotoğraf adresi (yoksa fotoğraf gösterilmez) */
+    @Suppress("UNUSED_PARAMETER")
+    private fun photoOf(id: String, ph: Any?): String? =
+        (ph as? String)?.takeIf { it.startsWith("https://media.api-sports.io/") }
 
     /** 404 ise null; diğer hatalarda IOException */
     private fun download(url: String): String? {

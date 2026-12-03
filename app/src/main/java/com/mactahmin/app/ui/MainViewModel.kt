@@ -58,7 +58,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // yazılması süren değişiklikler sunucudaki eski hâlle ezilmesin
                 val pending = favSeq.keys.filter { it in favBusy }.toSet()
                 favorites = (map.keys - pending) + favorites.filter { it in pending }
-                favNoEspn = map.filterValues { it == null }.keys
+                // API maç kimliği (a<kimlik>) olmayanlar (eski ESPN kimlikli ya da boş) yeniden eşlenir
+                favNoFx = map.filterValues { it == null || !it.startsWith("a") }.keys
                 favKeysChecked = false
                 favLoaded = true
             }
@@ -107,32 +108,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val ok = favLock.withLock { runCatching { com.mactahmin.app.data.Forum.moveFavorite(old, m.key, ko) }.isSuccess }
                 if (ok) {
                     favorites = favorites - old + m.key
-                    if (old in favNoEspn) favNoEspn = favNoEspn - old + m.key
+                    if (old in favNoFx) favNoFx = favNoFx - old + m.key
                 }
             }
         }
     }
 
-    /** ESPN kimliği henüz bilinmeyen favoriler (bildirim için gerekli) */
-    private var favNoEspn: Set<String> = emptySet()
-    private var lastEspnFix = 0L
+    /** Canlı veri kimliği henüz bilinmeyen favoriler (bildirim için gerekli) */
+    private var favNoFx: Set<String> = emptySet()
+    private var lastFxFix = 0L
 
-    /** ESPN kimliği eksik favorileri ESPN fikstüründen bulup tamamlar (en fazla 10 dakikada bir). */
-    fun fixFavoriteEspn(engine: Engine) {
-        val miss = favNoEspn.filter { it in favorites }
+    /** Kimliği eksik favorileri canlı veri tablosundan (önümüzdeki 7 gün) bulup tamamlar (en fazla 10 dakikada bir). */
+    fun fixFavoriteIds(engine: Engine) {
+        val miss = favNoFx.filter { it in favorites }
         val nowMs = System.currentTimeMillis()
-        if (miss.isEmpty() || com.mactahmin.app.data.Forum.session == null || nowMs - lastEspnFix < 600_000) return
-        lastEspnFix = nowMs
+        if (miss.isEmpty() || com.mactahmin.app.data.Forum.session == null || nowMs - lastFxFix < 600_000) return
+        lastFxFix = nowMs
         viewModelScope.launch {
             val ms = withContext(Dispatchers.Default) { engine.calendar.values.flatten().filter { it.key in miss && !it.played } }
-            for ((date, list) in ms.groupBy { it.date }) {
-                val events = runCatching { liveService.fetch(list.map { it.comp }.toSet(), date) }.getOrDefault(emptyList())
-                if (events.isEmpty()) continue
-                val found = withContext(Dispatchers.Default) { LiveMatcher.match(events, list, engine.knownTeams) }
-                for ((k, ls) in found) {
-                    val id = ls.espnId ?: continue
-                    if (runCatching { com.mactahmin.app.data.Forum.setFavoriteEspn(k, id) }.isSuccess) favNoEspn = favNoEspn - k
-                }
+            if (ms.isEmpty()) return@launch
+            val events = liveService.fetchFor(ms)
+            if (events.isEmpty()) return@launch
+            val found = withContext(Dispatchers.Default) { LiveMatcher.match(events, ms, engine.knownTeams, engine.apiTeams) }
+            for ((k, ls) in found) {
+                val id = ls.fxId ?: continue
+                if (runCatching { com.mactahmin.app.data.Forum.setFavoriteMatchId(k, "a$id") }.isSuccess) favNoFx = favNoFx - k
             }
         }
     }
@@ -154,17 +154,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         favBusy += key
         viewModelScope.launch {
             try {
-                // ESPN maç kimliği: bildirimlerin maçı tanıması için
-                val espn = if (!on) null else live[key]?.espnId ?: runCatching {
-                    val events = liveService.fetch(listOf(m.comp), m.date)
-                    withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams) }[m.key]?.espnId
-                }.getOrNull()
+                // canlı veri maç kimliği: bildirimlerin maçı tanıması için
+                val fx = if (!on) null else (live[key]?.fxId ?: runCatching {
+                    val events = liveService.fetchFor(listOf(m))
+                    withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams, engine.apiTeams) }[m.key]?.fxId
+                }.getOrNull())?.let { "a$it" }
                 val ko = java.time.ZonedDateTime.of(m.kickoff, ISTANBUL).toOffsetDateTime().toString()
                 // yazmalar sırayla yapılır; arada yeni dokunuş olduysa bu eski istek yazılmaz (son dokunuş kazanır)
                 favLock.withLock {
                     if (favSeq[key] == seq) {
-                        com.mactahmin.app.data.Forum.setFavorite(key, on, espn, m.home, m.away, ko)
-                        if (on && espn == null) { favNoEspn = favNoEspn + key; lastEspnFix = 0L }
+                        com.mactahmin.app.data.Forum.setFavorite(key, on, fx, m.home, m.away, ko)
+                        if (on && fx == null) { favNoFx = favNoFx + key; lastFxFix = 0L }
                     }
                 }
             } catch (e: com.mactahmin.app.data.ForumException) {
@@ -221,7 +221,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Bekleyen penaltılar: true ev sahibi kullanacak, false deplasman (anahtar: Match.key) */
     var penalties by mutableStateOf<Map<String, Boolean>>(emptyMap())
         private set
-    private val lastPenaltyCheck = HashMap<String, Long>()
 
     /** Canlı maçlarda yakalanan son goller (anahtar: Match.key) */
     var goals by mutableStateOf<Map<String, GoalEvent>>(emptyMap())
@@ -232,7 +231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /**
-     * Seçili günün başlamış / başlamak üzere olan maçlarının canlı skorlarını ESPN'den çeker.
+     * Seçili günün başlamış / başlamak üzere olan maçlarının canlı skorlarını sunucudaki canlı veri tablosundan alır.
      * Yalnızca bugün için ve maç saatlerinde çalışır.
      */
     /** Veri deposuna henüz girmemiş geçmiş maçların son yoklama zamanı */
@@ -284,19 +283,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (active.isNotEmpty()) {
             active.forEach { lastLiveFetch[it.key] = nowMs }
             for ((date, ms) in active.groupBy { it.date }) {
-                val events = runCatching { liveService.fetch(ms.map { it.comp }.toSet(), date) }.getOrDefault(emptyList())
+                val events = liveService.fetchFor(ms)
                 if (events.isNotEmpty()) {
-                    val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, ms, engine.knownTeams) }
+                    val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, ms, engine.knownTeams, engine.apiTeams) }
                     if (res.isNotEmpty()) applyLive(engine, date, res)
                 }
             }
-            refreshPenalties(active)
         }
         refreshPast(engine, day, now)
     }
 
     /**
-     * Son 4 günde oynanmış ama veri deposuna henüz girmemiş maçların sonuçlarını ESPN'den çeker
+     * Son 2 günde oynanmış ama veri deposuna henüz girmemiş maçların sonuçlarını canlı veri tablosundan alır
      * (veri kaynağı sonuçları genelde ertesi gün yayınlar). En fazla 5 dakikada bir.
      */
     private suspend fun refreshPast(engine: Engine, day: LocalDate, now: java.time.LocalDateTime) {
@@ -309,44 +307,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastPastFetch = nowMs
         if (pending.isEmpty()) return
         val found = HashMap<String, LiveScore>()
-        for ((date, ms) in pending.groupBy { it.date }) {
-            val events = runCatching { liveService.fetch(ms.map { it.comp }.toSet(), date) }.getOrDefault(emptyList())
-            if (events.isEmpty()) continue
-            found += withContext(Dispatchers.Default) { LiveMatcher.match(events, ms, engine.knownTeams) }
-        }
+        val events = liveService.fetchFor(pending)
+        if (events.isNotEmpty()) found += withContext(Dispatchers.Default) { LiveMatcher.match(events, pending, engine.knownTeams, engine.apiTeams) }
         if (found.isNotEmpty()) live = live + found
-    }
-
-    /** Devam eden maçlarda bekleyen penaltı (maç anlatımından, maç başına 30 saniyede bir; Süper Lig'de anlatım yok). */
-    private suspend fun refreshPenalties(active: List<com.mactahmin.app.core.Match>) {
-        val nowMs = System.currentTimeMillis()
-        // penaltı denetimi maçın bütün özetini indirir (~400 KB): yalnızca favori maçlar ve o an açık olan maç için
-        // (hafta sonu onlarca canlı maçta her 30 sn'de megabaytlarca veri harcanmasın)
-        val openKey = (stack.lastOrNull() as? Page.Detail)?.analysis?.key
-        val running = active.filter { m ->
-            m.comp != com.mactahmin.app.core.Competition.T1 && live[m.key]?.state == "in" &&
-                (m.key in favorites || m.key == openKey) &&
-                nowMs - (lastPenaltyCheck[m.key] ?: 0L) >= 30_000
-        }
-        // artık izlenmeyen (biten, favoriden çıkan ya da kapatılan) maçların penaltı işareti kalmasın
-        fun watched(k: String) = live[k]?.state == "in" && (k in favorites || k == openKey)
-        if (running.isEmpty()) {
-            val stale = penalties.keys.filterNot(::watched)
-            if (stale.isNotEmpty()) penalties = penalties - stale.toSet()
-            return
-        }
-        val found = coroutineScope {
-            running.map { m ->
-                async {
-                    lastPenaltyCheck[m.key] = nowMs
-                    m.key to liveService.pendingPenalty(m.comp, live[m.key]!!)
-                }
-            }.awaitAll()
-        }
-        var next = penalties
-        for ((k, side) in found) next = if (side == null) next - k else next + (k to side)
-        next = next.filterKeys(::watched)
-        penalties = next
     }
 
     private suspend fun applyLive(engine: Engine, day: LocalDate, res: Map<String, LiveScore>) {
@@ -376,13 +339,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         live = live + res
+        // bekleyen penaltılar (VAR kararı canlı veride; ek istek yok)
+        run {
+            var next = penalties
+            for ((k, v) in res) next = if (v.penalty != null && v.state == "in") next + (k to v.penalty) else next - k
+            if (next != penalties) penalties = next
+        }
         if (newGoals.isNotEmpty()) goals = goals + newGoals
         if (newCards.isNotEmpty()) cards = cards + newCards
         // canlı öneriler: devam eden her maç için kalan süre yeniden simüle edilir
         val running = res.filterValues { it.state == "in" }
         if (running.isNotEmpty()) {
             val recs = withContext(Dispatchers.Default) {
-                // takvim Türkiye tarihine göredir; ESPN sorgusunun (İngiltere) tarihi bir gün kayabilir
+                // takvim İngiltere tarihine göredir; Türkiye saatiyle maç günü bir gün kayabilir
                 val days = listOf(day, day.plusDays(1), day.minusDays(1))
                     .filter { d -> engine.calendar[d].orEmpty().any { it.key in running } }
                 val list = days.flatMap { engine.dayAnalyses(it) }
@@ -392,14 +361,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Geçmiş maçların olayları (gol / kart), maç açıldığında ESPN'den bir kez çekilir. */
+    /** Geçmiş maçların olayları (gol / kart), maç açıldığında canlı veri tablosundan (son 14 gün) bir kez alınır. */
     private val pastInfo = HashMap<String, LiveScore?>()
 
     suspend fun loadEvents(engine: Engine, m: com.mactahmin.app.core.Match): LiveScore? {
         live[m.key]?.let { if (it.events.isNotEmpty() || it.state == "post") return it }
         if (pastInfo.containsKey(m.key)) return pastInfo[m.key]
-        val events = runCatching { liveService.fetch(listOf(m.comp), m.date) }.getOrDefault(emptyList())
-        val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams) }[m.key]
+        val events = liveService.fetchFor(listOf(m))
+        val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams, engine.apiTeams) }[m.key]
         if (events.isNotEmpty()) pastInfo[m.key] = res
         return res
     }
@@ -408,7 +377,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val summaryCache = HashMap<String, Pair<Long, com.mactahmin.app.core.MatchSummary?>>()
 
     /**
-     * Maç özetini (kadrolar, ayrıntılı istatistikler) ESPN'den çeker.
+     * Maç özetini (kadrolar, ayrıntılı istatistikler) canlı veri tablosundan alır.
      * Biten maçta bir kez; canlı maçta en fazla 30 saniyede bir; oynanmamış maçta 5 dakikada bir.
      */
     suspend fun loadSummary(engine: Engine, m: com.mactahmin.app.core.Match): com.mactahmin.app.core.MatchSummary? {
@@ -423,11 +392,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (nowMs - at < ttl) return sm
         }
-        val id = live[m.key]?.espnId ?: pastInfo[m.key]?.espnId ?: run {
-            val events = runCatching { liveService.fetch(listOf(m.comp), m.date) }.getOrDefault(emptyList())
-            withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams) }[m.key]?.espnId
+        val id = live[m.key]?.fxId ?: pastInfo[m.key]?.fxId ?: run {
+            val events = liveService.fetchFor(listOf(m))
+            withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams, engine.apiTeams) }[m.key]?.fxId
         } ?: return summaryCache[m.key]?.second
-        val sm = liveService.summaryOf(m.comp, id)
+        val sm = liveService.summaryOf(id)
         summaryCache[m.key] = nowMs to (sm ?: summaryCache[m.key]?.second)
         return sm ?: summaryCache[m.key]?.second
     }

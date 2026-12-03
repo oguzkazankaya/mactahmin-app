@@ -4,22 +4,17 @@ import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.Competition
 import com.mactahmin.app.core.DataAssembler
 import com.mactahmin.app.core.Engine
-import com.mactahmin.app.core.EspnEvent
 import com.mactahmin.app.core.ISTANBUL
-import com.mactahmin.app.core.LiveMatcher
-import com.mactahmin.app.core.LiveScore
+import com.mactahmin.app.core.Media
 import com.mactahmin.app.core.Names
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 
 /**
  * Bülten üreticisi: uygulamanın tahmin motorunu veri deposunun yerel kopyası üzerinde çalıştırır ve
- * her günün bültenini (maçlar, Türkçe adlar, tur bilgisi, tahminler, öneriler, ESPN maç kimliği) JSON'a yazar.
+ * her günün bültenini (maçlar, Türkçe adlar, tur bilgisi, tahminler, öneriler, canlı veri takım kimlikleri) JSON'a yazar.
  * Site bu dosyaları okur; uygulama aynı veriyle aynı motoru çalıştırdığı için ikisi birebir aynı bilgiyi gösterir.
  *
  * Kullanım: java -jar bulletin.jar <data klasörü> <çıktı klasörü>
@@ -33,12 +28,9 @@ fun main(args: Array<String>) {
     val data = DataAssembler.build(plan, { p -> File(dataDir, p).takeIf { it.isFile }?.readText() }, offline = false)
     val engine = Engine(data, today)
 
-    // takım logoları (bülten ve puan durumu): ESPN takım listeleri, alınamazsa önceki puan durumundaki logolar
-    val logos = teamLogos(engine.knownTeams, { slug -> Espn.get("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams") }, File(dataDir, "bulletin/tables.json"))
-        .toMutableMap().apply {
-            // takım kütüphanesi (data/teams.csv) en güvenilir kaynak: ESPN kimliğiyle eşlenmiş, kupa takımları dahil
-            for ((name, t) in data.teamInfo) t.logo?.let { put(name, it) }
-        }
+    // takım logoları (bülten ve puan durumu): lisanslı veri kaynağının görselleri, takım kütüphanesindeki
+    // (data/teams.csv) kaynak kimliğinden
+    val logos = teamLogos(data.teamInfo)
     val days = (-2L..7L).map { today.plusDays(it) }
     val index = ArrayList<Map<String, Any?>>()
     for (day in days) {
@@ -46,16 +38,8 @@ fun main(args: Array<String>) {
         val file = File(outDir, "$day.json")
         if (list.isEmpty()) { file.delete(); continue }
         val analyses = engine.dayAnalyses(day)
-        // ESPN maç kimlikleri: site canlı skoru bu kimlikle eşleştirir (yalnızca yakın günler)
-        val espn: Map<String, LiveScore> = if (day >= today.minusDays(2) && day <= today.plusDays(2)) {
-            val comps = list.map { it.comp }.toSet()
-            val events = comps.flatMap { c -> runCatching { Espn.scoreboard(c, day) }.getOrElse { System.err.println("ESPN $c $day: ${it.message}"); emptyList() } }
-            LiveMatcher.match(events, list, engine.knownTeams)
-        } else emptyMap()
-        // ESPN o an yanıt vermezse önceki bültenin kimlikleri korunur (yoksa sitede canlı skor bir sonraki tura kadar kaybolur)
-        val oldIds = previousIds(File(dataDir, "bulletin/$day.json"))
         val matches = analyses.sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a ->
-            matchJson(engine, a, espn[a.key]?.espnId ?: oldIds[a.key], logos)
+            matchJson(engine, a, logos)
         }
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
@@ -75,53 +59,9 @@ fun main(args: Array<String>) {
     println("Bülten yazıldı: ${index.joinToString { "${it["date"]}(${it["count"]})" }}")
 }
 
-/** Önceki bülten dosyasındaki maç anahtarı -> ESPN kimliği (dosya yoksa / bozuksa boş) */
-private fun previousIds(f: File): Map<String, String> = runCatching {
-    if (!f.isFile) return emptyMap()
-    val root = Json.parse(f.readText()) as? Map<*, *> ?: return emptyMap()
-    (root["matches"] as? List<*>).orEmpty().mapNotNull { m ->
-        m as? Map<*, *> ?: return@mapNotNull null
-        val k = m["key"] as? String ?: return@mapNotNull null
-        val id = m["espnId"] as? String ?: return@mapNotNull null
-        k to id
-    }.toMap()
-}.getOrElse { System.err.println("eski bülten okunamadı ${f.name}: ${it.message}"); emptyMap() }
-
-internal val LOGO_SLUGS = Competition.entries.filter { !it.localCup && it.espn }.map { it.slug }
-
-/**
- * Takım adı (verideki ad) -> ESPN logo adresi. Uygulamanın LogoService'iyle aynı kaynak ve eşleştirme.
- * Bir lig alınamazsa önceki tables.json'daki logolar kullanılır.
- */
-internal fun teamLogos(known: Set<String>, get: (String) -> String?, previous: File?): Map<String, String> {
-    val out = HashMap<String, String>()
-    for (slug in LOGO_SLUGS) {
-        val text = runCatching { get(slug) }.getOrNull() ?: continue
-        val root = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *> ?: continue
-        val teams = (((root["sports"] as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("leagues") as? List<*>)
-            ?.firstOrNull()?.let { (it as? Map<*, *>)?.get("teams") as? List<*> }.orEmpty()
-        for (t in teams) {
-            val team = (t as? Map<*, *>)?.get("team") as? Map<*, *> ?: continue
-            val name = (team["displayName"] as? String)?.takeIf { it.isNotBlank() } ?: continue
-            val logo = ((team["logos"] as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("href") as? String ?: continue
-            if (logo.startsWith("https://")) out.putIfAbsent(Names.canonical(name, known), logo)
-        }
-    }
-    // alınamayan takımlar önceki dosyadan
-    runCatching {
-        val root = previous?.takeIf { it.isFile }?.let { Json.parse(it.readText()) } as? Map<*, *>
-        for (c in ((root?.get("comps") as? Map<*, *>)?.values).orEmpty()) {
-            val m = c as? Map<*, *> ?: continue
-            for (r in ((m["rows"] ?: m["table"]) as? List<*>).orEmpty()) {
-                val row = r as? Map<*, *> ?: continue
-                val raw = row["raw"] as? String ?: continue
-                val logo = row["logo"] as? String ?: continue
-                out.putIfAbsent(raw, logo)
-            }
-        }
-    }
-    return out
-}
+/** Takım adı (verideki ad) -> logo adresi: takım kütüphanesindeki kaynak kimliğinden (uygulamanın LogoService'iyle aynı). */
+internal fun teamLogos(library: Map<String, com.mactahmin.app.core.TeamInfo>): Map<String, String> =
+    library.entries.mapNotNull { (name, t) -> t.apiId?.let { name to Media.team(it) } }.toMap()
 
 /** Lig: puan durumu (son 5 maç formuyla). Kupa: lig aşaması tablosu + eleme turu eşleşmeleri. */
 internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap()): Map<String, Any?> {
@@ -206,7 +146,7 @@ private fun formJson(f: List<com.mactahmin.app.core.FormItem>) = f.map { r ->
     listOf(r.result.toString(), x.kickoff.format(SHORT_DAY), Names.short(r.opponent), "$gf-$ga", if (r.atHome) 1 else 0)
 }
 
-private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<String, String>): Map<String, Any?> {
+private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>): Map<String, Any?> {
     val m = a.match
     val p = a.prediction
     val ls = p.likelyScore
@@ -228,7 +168,9 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<S
         "played" to (m?.played == true),
         "hg" to m?.homeGoals?.takeIf { m.played },
         "ag" to m?.awayGoals?.takeIf { m.played },
-        "espnId" to espnId,
+        // canlı veri kaynağındaki takım kimlikleri: site canlı skoru bunlarla eşleştirir
+        "ha" to engine.data.teamInfo[a.home]?.apiId,
+        "aa" to engine.data.teamInfo[a.away]?.apiId,
         "homeRank" to a.homeRank,
         "awayRank" to a.awayRank,
         "homeElo" to Math.round(a.homeElo),
@@ -257,49 +199,6 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<S
             )
         },
     )
-}
-
-/** ESPN skor tablosu (yalnızca maç kimliği eşleştirmesi için gereken alanlar) */
-internal object Espn {
-    private val SLUGS = Competition.entries.filter { it.espn }.associateWith { it.slug }
-
-    /** GET; 200 dışı yanıtta istisna */
-    fun get(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        return try {
-            c.connectTimeout = 15_000
-            c.readTimeout = 20_000
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 santralive-bulletin")
-            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
-            c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        } finally {
-            c.disconnect()
-        }
-    }
-
-    fun scoreboard(comp: Competition, day: LocalDate): List<EspnEvent> {
-        val slug = SLUGS[comp] ?: return emptyList()
-        // hata boş liste değil istisna: çağıran tarafta loglanır, önceki kimlikler korunur
-        val text = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/scoreboard?dates=${day.toString().replace("-", "")}")
-        val root = Json.parse(text) as? Map<*, *> ?: return emptyList()
-        val out = ArrayList<EspnEvent>()
-        for (ev in root["events"] as? List<*> ?: emptyList<Any>()) {
-            ev as? Map<*, *> ?: continue
-            val id = ev["id"] as? String ?: continue
-            val date = (ev["date"] as? String)?.let { d -> runCatching { Instant.parse(d) }.getOrNull() ?: runCatching { Instant.parse(d.replace("Z", ":00Z")) }.getOrNull() } ?: continue
-            val comp0 = (ev["competitions"] as? List<*>)?.firstOrNull() as? Map<*, *> ?: continue
-            var home: String? = null
-            var away: String? = null
-            for (t in comp0["competitors"] as? List<*> ?: emptyList<Any>()) {
-                t as? Map<*, *> ?: continue
-                val name = (t["team"] as? Map<*, *>)?.get("displayName") as? String ?: continue
-                if (t["homeAway"] == "home") home = name else away = name
-            }
-            if (home == null || away == null) continue
-            out += EspnEvent(comp, home, away, date, LiveScore(state = "pre", home = null, away = null, clock = "", espnId = id))
-        }
-        return out
-    }
 }
 
 /** Küçük JSON okuyucu / yazıcı (ek kütüphane gerektirmesin diye) */

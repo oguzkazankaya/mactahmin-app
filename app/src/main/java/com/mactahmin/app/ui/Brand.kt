@@ -73,11 +73,11 @@ val LocalLogos = compositionLocalOf<Map<String, String>> { emptyMap() }
 fun ProvideLogos(logos: Map<String, String>, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalLogos provides logos, content = content)
 
-/** Oturum boyunca yüklenemeyen logo adresleri (ESPN'de görseli olmayan alt lig kulüpleri): tekrar tekrar istenmez */
+/** Oturum boyunca yüklenemeyen logo adresleri (görseli olmayan alt lig kulüpleri): tekrar tekrar istenmez */
 private val failedLogos = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
 
 /**
- * Takım logosu. Logo adresi yoksa ya da görsel yüklenemezse (ESPN'de logosu olmayan küçük kulüpler) boşluk yerine
+ * Takım logosu. Logo adresi yoksa ya da görsel yüklenemezse (logosu olmayan küçük kulüpler) boşluk yerine
  * takımın baş harfleriyle, takıma özgü renkte bir arma çizilir: hiçbir takım logosuz görünmez.
  */
 @Composable
@@ -148,27 +148,12 @@ fun MonogramCrest(team: String, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** Kupa logoları (ESPN'in lig logosu kimlikleri: UEFA kupaları, yerel kupalar); koyu temada koyu zemine uygun sürüm. */
-private val CUP_LOGO = mapOf(
-    com.mactahmin.app.core.Competition.UCL to 2,
-    com.mactahmin.app.core.Competition.UEL to 2310,
-    com.mactahmin.app.core.Competition.UECL to 20296,
-    com.mactahmin.app.core.Competition.FAC to 40,
-    com.mactahmin.app.core.Competition.EFL to 41,
-    com.mactahmin.app.core.Competition.CDR to 80,
-    com.mactahmin.app.core.Competition.DFB to 2061,
-    com.mactahmin.app.core.Competition.CIT to 2192,
-    com.mactahmin.app.core.Competition.CDF to 182,
-)
-
-/** Kupa logosu; lig ise (ya da logo yoksa) hiçbir şey çizmez. */
+/** Kupa logosu (lisanslı veri kaynağının lig logosu); lig ise hiçbir şey çizmez. */
 @Composable
 fun CupLogo(comp: com.mactahmin.app.core.Competition, size: Dp, modifier: Modifier = Modifier) {
-    if (!com.mactahmin.app.BuildConfig.TEAM_LOGOS) return
-    val id = CUP_LOGO[comp] ?: return
-    val dir = if (isDarkTheme()) "500-dark" else "500"
+    if (!com.mactahmin.app.BuildConfig.TEAM_LOGOS || comp.domestic) return
     AsyncImage(
-        model = "https://a.espncdn.com/i/leaguelogos/soccer/$dir/$id.png",
+        model = com.mactahmin.app.core.Media.league(comp.apiId),
         contentDescription = null,
         contentScale = ContentScale.Fit,
         modifier = modifier.size(size),

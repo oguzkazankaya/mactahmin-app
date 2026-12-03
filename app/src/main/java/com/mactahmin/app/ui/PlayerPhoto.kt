@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.mactahmin.app.data.PlayerPhotos
 import java.util.concurrent.ConcurrentHashMap
 
 /** Bu oturumda yüklenemeyen fotoğraflar (ör. internet yok): oturum boyunca tekrar istenmez. */
@@ -99,8 +98,8 @@ fun PlayerAvatar(
             when {
                 !com.mactahmin.app.BuildConfig.PLAYER_PHOTOS -> null // Play sürümü: lisanssız fotoğraf yok
                 photo == null || photo in PhotoMisses -> null // sunucuda yok: asıl dosya da denenmez
-                !blocked(photo) -> photo
-                else -> PlayerPhotos.espnFull(photo)?.takeIf { !blocked(it) }
+                blocked(photo) -> null
+                else -> photo
             },
         )
     }
@@ -139,7 +138,7 @@ fun PlayerAvatar(
                         url = null // fotoğraf yok: küçültülmüş adres de asıl dosya da aynı yanıtı verir
                     } else {
                         failedPhotos.add(u)
-                        url = PlayerPhotos.espnFull(u)?.takeIf { it != u && !blocked(it) }
+                        url = null
                     }
                 },
             )

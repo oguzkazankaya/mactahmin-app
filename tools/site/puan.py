@@ -123,16 +123,16 @@ SCRIPT = r"""
   var LAND = __COMP_LAND__;
   var CUPLOGO = __COMP_CUPLOGO__;
   var KIND = __COMP_KIND__;
+  // kupa logosu: lisanslı veri kaynağının lig logosu
   function cupLogo(c) {
-    var u = 'https://a.espncdn.com/i/leaguelogos/soccer/';
-    return '<img class="cl cl-l" alt="" src="' + u + '500/' + CUPLOGO[c] + '.png"><img class="cl cl-d" alt="" src="' + u + '500-dark/' + CUPLOGO[c] + '.png">';
+    return '<img class="cl" alt="" src="https://media.api-sports.io/football/leagues/' + CUPLOGO[c] + '.png">';
   }
   var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // kupalarda kupa logosu, liglerde bayrak; ülkesi olanlarda (ligler, yerel kupalar) "Ülke - Ad"
   function mark(c) { return CUPLOGO[c] ? cupLogo(c) : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span>' : ''; }
   function label(c) { return mark(c) + '<span class="tt">' + (LAND[c] ? LAND[c][1] + ' - ' : '') + esc(NAMES[c]) + '</span>'; }
-  // takım logosu (ESPN); yoksa ya da yüklenemezse aynı boyutta takımın arması (adlar hizalı kalır)
+  // takım logosu (lisanslı veri kaynağı); yoksa ya da yüklenemezse aynı boyutta takımın arması (adlar hizalı kalır)
   function logo(u, name, key) { return CREST.img(u, name, key, 'tl'); }
   function gd(r) { var d = r.gf - r.ga; return d > 0 ? '+' + d : '' + d; }
   function pc(x) { return x >= 99.95 ? '100' : x < 0.05 ? '0' : x >= 10 ? '' + Math.round(x) : x.toFixed(1).replace('.', ','); }

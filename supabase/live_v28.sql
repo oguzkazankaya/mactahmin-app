@@ -2,7 +2,8 @@
 --  * Bütün ligler ve kupalar (22 yarışma) canlı izlenir.
 --  * İstek bütçesi: canlı / başlamak üzere / yeni biten maçlar 20'li paketlerle 15 sn'de bir sorulur. Aynı anda
 --    20'den çok maç varsa paket başına aralık uzar (dakikada en çok ~6 ayrıntı isteği). Maçtan 75-15 dakika önce
---    kadrolar 5 dakikada bir. Geçen sezonun en yoğun günleriyle hesap: günde ~2.500-4.000 istek (Pro: 7.500).
+--    kadrolar 5 dakikada bir. Önümüzdeki 7 günün listesi 6 saatte bir. Geçen sezonun en yoğun günleriyle hesap:
+--    günde ~2.500-4.000 istek (Pro: 7.500).
 --  * Olaylar: gol, kart, VAR kararı, oyuncu değişikliği. Dakika "45'+2'" biçiminde.
 --  * Favori bildirimleri yeni tablodan (live_fx_push). favorites.espn_id sütunu adını korur (eski sürümler
 --    bozulmasın) ama artık API maç kimliğini 'a<kimlik>' biçiminde tutar.
@@ -112,9 +113,10 @@ begin
     end loop;
   end loop;
 
-  -- günün listesi (bütün ligler tek istek): bugün 10 dakikada bir, dün saatte bir
-  foreach d in array array[today, today - 1] loop
-    every := case when d = today then interval '10 minutes' else interval '60 minutes' end;
+  -- günün listesi (bütün ligler tek istek): bugün 10 dakikada bir, dün saatte bir, önümüzdeki 7 gün 6 saatte bir
+  -- (ileri tarihli favori maçların kimliği önceden bilinsin: bildirimler maç günü uygulama açılmasa da çalışır)
+  foreach d in array array[today, today - 1, today + 1, today + 2, today + 3, today + 4, today + 5, today + 6, today + 7] loop
+    every := case when d = today then interval '10 minutes' when d = today - 1 then interval '60 minutes' else interval '6 hours' end;
     select * into p from public.live_fx_polls where k = 'day:' || d;
     if found and (p.request_id is not null or p.last_request > now() - every) then continue; end if;
     insert into public.live_fx_polls (k, last_request, request_id)
@@ -172,7 +174,8 @@ begin
   end if;
 
   -- temizlik
-  delete from public.live_fx where day < today - 3;
+  -- biten maçların olayları / kadroları 14 gün tutulur (maç sayfası)
+  delete from public.live_fx where day < today - 14;
   delete from public.live_fx_polls where last_request < now() - interval '1 day';
 end; $$;
 revoke all on function public.live_tick_api() from public, anon, authenticated;

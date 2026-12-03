@@ -629,7 +629,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 vm.refreshLive(engine, today)
                                 // veri deposu (ve site bülteni) güncellendiyse veriler sessizce yenilenir (5 dakikada bir bakılır)
                                 vm.checkDataUpdate(engine)
-                                vm.fixFavoriteEspn(engine)
+                                vm.fixFavoriteIds(engine)
                                 vm.fixFavoriteKeys(engine)
                                 vm.syncFollowed(engine)
                                 kotlinx.coroutines.delay(10_000)

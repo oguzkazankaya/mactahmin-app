@@ -142,6 +142,13 @@ class Engine(val data: DataSet, val today: LocalDate) {
         out
     }
 
+    /** Canlı veri kaynağının (API-Football) takım kimliği -> veri adı (canlı skor eşleştirmesi) */
+    val apiTeams: Map<Int, String> by lazy {
+        val out = HashMap<Int, String>()
+        for ((name, info) in data.teamInfo) info.apiId?.let { id -> if (name in knownTeams || id !in out) out[id] = name }
+        out
+    }
+
     val knownTeams: Set<String> = allDomestic.flatMap { listOf(it.home, it.away) }.toSet()
 
     /** Yalnızca üst lig maçlarından hesaplanan Elo. */

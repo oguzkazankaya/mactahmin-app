@@ -184,36 +184,21 @@ class ScreenshotTest {
     @Test
     fun lineups() {
         val e = engine
-        // maç kadroları: kaydedilmiş gerçek ESPN maç özetleri (SANTRA_LINEUPS klasörü), uzun ekranda
+        // maç kadroları: kaydedilmiş gerçek canlı veri satırları (live_fx, SANTRA_LINEUPS klasörü), uzun ekranda
         System.getenv("SANTRA_LINEUPS")?.let { java.io.File(it) }?.listFiles { f -> f.name.endsWith(".json") }?.sorted()?.forEach { f ->
             val js = org.json.JSONObject(f.readText())
             val sum = com.mactahmin.app.data.LiveService().parseSummary(js)
-            val comps = js.getJSONObject("header").getJSONArray("competitions").getJSONObject(0).getJSONArray("competitors")
-            val homeC = (0 until comps.length()).map { comps.getJSONObject(it) }.first { it.optString("homeAway") == "home" }
-            val awayC = (0 until comps.length()).map { comps.getJSONObject(it) }.first { it.optString("homeAway") == "away" }
-            fun nameOf(c: org.json.JSONObject): String {
-                val id = c.getJSONObject("team").getString("id")
-                return e.data.teamInfo.entries.firstOrNull { it.value.id == id }?.key ?: c.getJSONObject("team").getString("displayName")
-            }
-            val homeId = homeC.getJSONObject("team").getString("id")
-            val ke = js.optJSONArray("keyEvents") ?: org.json.JSONArray()
-            val events = (0 until ke.length()).mapNotNull { k ->
-                val ev = ke.getJSONObject(k)
-                val kind = when (ev.optJSONObject("type")?.optString("type")) {
-                    "goal", "goal---header", "goal---free-kick" -> com.mactahmin.app.core.EventKind.GOAL
-                    "penalty---scored" -> com.mactahmin.app.core.EventKind.PENALTY
-                    "yellow-card" -> com.mactahmin.app.core.EventKind.YELLOW
-                    "red-card" -> com.mactahmin.app.core.EventKind.RED
-                    else -> null
-                } ?: return@mapNotNull null
-                val who = ev.optJSONArray("participants")?.optJSONObject(0)?.optJSONObject("athlete")?.optString("displayName")
-                com.mactahmin.app.core.MatchEvent(kind, ev.optJSONObject("team")?.optString("id") == homeId, "", 0, who)
-            }
+            fun nameOf(idKey: String, nameKey: String): String =
+                e.apiTeams[js.optInt(idKey)] ?: js.optString(nameKey)
+            val homeName = nameOf("home_id", "home_name")
+            val awayName = nameOf("away_id", "away_name")
+            val row = org.json.JSONArray().put(js.put("comp", "E0").put("kickoff", "2026-01-01T15:00:00+00:00").put("state", "post"))
+            val events = com.mactahmin.app.data.LiveService().parseRows(row.toString()).firstOrNull()?.live?.events.orEmpty()
             for (dark in listOf(false, true)) {
                 org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1900dp-xxhdpi")
                 shot("dizilis_" + f.nameWithoutExtension + if (dark) "_koyu" else "", dark) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
-                        com.mactahmin.app.ui.LineupsSection(nameOf(homeC), nameOf(awayC), false, sum.lineups, events)
+                        com.mactahmin.app.ui.LineupsSection(homeName, awayName, false, sum.lineups, events)
                     }
                 }
                 org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
