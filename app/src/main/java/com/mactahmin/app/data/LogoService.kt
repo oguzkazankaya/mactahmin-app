@@ -20,7 +20,7 @@ class LogoService(context: Context) {
     private val dataCache = File(context.filesDir, "logos_veri.json")
 
     init {
-        // eski sürümün ESPN logo önbelleği
+        // eski sürümün logo önbelleği
         runCatching { File(context.filesDir, "logos.json").delete() }
     }
 

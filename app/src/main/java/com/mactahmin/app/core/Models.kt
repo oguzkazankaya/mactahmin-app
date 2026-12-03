@@ -123,7 +123,7 @@ data class Match(
     val cup: CupInfo? = null,
     /** Doğrulamada yapılan düzeltmenin açıklaması (ör. "Skor düzeltildi ...") */
     val note: String? = null,
-    /** Saat (ve tarih) henüz kesinleşmedi (ESPN fikstürü) */
+    /** Saat (ve tarih) henüz kesinleşmedi */
     val timeTbd: Boolean = false,
     /** Uzatmaya giden kupa maçında 90 dakikanın skoru (tahminler buna göre değerlendirilir); [homeGoals] uzatmalar dahildir */
     val regHomeGoals: Int? = null,
@@ -171,7 +171,7 @@ object Seasons {
 
 /** Takım kütüphanesindeki bilgiler (veri deposundaki data/teams.json). */
 data class TeamInfo(
-    /** ESPN'deki tam ad (ör. "Sheffield Wednesday") */
+    /** Görünen tam ad (ör. "Sheffield Wednesday"; dosyada tarihsel olarak "Espn" sütunu) */
     val espn: String,
     val id: String?,
     val short: String?,
@@ -182,7 +182,7 @@ data class TeamInfo(
     val apiId: Int? = null,
 )
 
-/** Kupa maçının tur bilgisi (ESPN). */
+/** Kupa maçının tur bilgisi. */
 data class CupInfo(
     /** league-phase, knockout-round-playoffs, round-of-16, quarterfinals, semifinals, final ... */
     val stage: String,
@@ -199,7 +199,7 @@ data class CupInfo(
 object Stages {
     const val LEAGUE_PHASE = "league-phase"
 
-    /** Tur sırası (Avrupa kupaları ve yerel kupalar; ESPN tur kısaltmaları) */
+    /** Tur sırası (Avrupa kupaları ve yerel kupalar; tur kodları) */
     private val ORDER = listOf(
         LEAGUE_PHASE, "preliminary-round", "qualifying-round", "first-round", "second-round", "third-round",
         "fourth-round", "fifth-round", "sixth-round", "seventh-round", "eighth-round", "round-of-64", "round-of-32", "knockout-round-playoffs", "round-of-16", "quarterfinals",

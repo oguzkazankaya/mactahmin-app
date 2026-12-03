@@ -80,7 +80,7 @@ object Parser {
             )
         }
 
-    /** Avrupa kupası dosyası (ESPN'den üretilen). Takım adları lig adlarına eşlenir. */
+    /** Avrupa / yerel kupa dosyası. Takım adları lig adlarına eşlenir. */
     fun euro(text: String, season: String, knownDomestic: Set<String>): List<Match> =
         Csv.parse(text).mapNotNull { r ->
             val comp = Competition.of(r["Div"])?.takeIf { !it.domestic } ?: return@mapNotNull null
@@ -113,7 +113,7 @@ object Parser {
             )
         }
 
-    /** Lig aşaması resmi puan tablosu (ESPN). */
+    /** Lig aşaması resmi puan tablosu. */
     fun euroTable(text: String, knownDomestic: Set<String>): List<EuroTableRow> =
         Csv.parse(text).mapNotNull { r ->
             val team = r["Team"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -164,7 +164,7 @@ object Parser {
             if (d == 0) null else Names.canonical(team, knownDomestic) to d
         }.toMap()
 
-    /** ESPN sezon fikstürü (data/schedule/<sezon>/<KOD>.csv): yalnızca oynanmamış maçlar */
+    /** Sezon fikstürü (data/schedule/<sezon>/<KOD>.csv): yalnızca oynanmamış maçlar */
     fun schedule(text: String, comp: Competition, season: String, knownDomestic: Set<String>): List<Match> =
         Csv.parse(text).mapNotNull { r ->
             val status = r["Status"].orEmpty()

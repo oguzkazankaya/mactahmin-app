@@ -50,7 +50,7 @@ import com.mactahmin.app.core.TeamLineup
 import kotlin.math.sqrt
 
 // ---------------------------------------------------------------------------------------------
-// Forma renkleri: takımın ESPN renkleri; iki takım birbirine çok yakınsa deplasman ikinci rengine geçer.
+// Forma renkleri: takımın veri kaynağındaki forma renkleri; iki takım birbirine çok yakınsa deplasman ikinci rengine geçer.
 
 private class Kit(val fill: Color, val text: Color)
 

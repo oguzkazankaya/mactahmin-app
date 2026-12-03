@@ -20,7 +20,7 @@ class PlayerGame(
     val event: String,
     val date: LocalDate,
     val compCode: String,
-    /** maçı oynadığı takım ve rakip (ESPN takım kimlikleri) */
+    /** maçı oynadığı takım ve rakip (veri kaynağının takım kimlikleri) */
     val team: String,
     val opp: String,
     val home: Boolean,
@@ -47,7 +47,7 @@ class PlayerInfo(
     val id: String,
     val name: String,
     val short: String?,
-    /** ESPN mevkii: kadroda G / D / M / F, maç kadrosunda ayrıntılı (CD-L, AM-R ...) */
+    /** mevki: G / D / M / F (kaleci, savunma, orta saha, forvet) */
     val pos: String?,
     val no: String?,
     val age: Int?,

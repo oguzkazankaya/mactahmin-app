@@ -25,7 +25,7 @@ import com.mactahmin.app.core.Names
  *  - [row]    liste satırı (maç listesi, kupa eşleşmesi, kadro başlığı içi sütunlar): 13 sp
  *  - [compact] sıkışık tablo (karşılaştırma sütunları, aralarındaki maçlar): 12 sp
  * Kural: ad hiçbir zaman küçülmez; aynı kademedeki bütün adlar aynı boyda. Sırasıyla denenir:
- *   tam ad tek satırda -> ESPN kısa adı tek satırda ("Manchester City" -> "Man City") ->
+ *   tam ad tek satırda -> kısa ad tek satırda ("Manchester City" -> "Man City") ->
  *   (izin varsa) kelime bölmeden iki satır -> sonu "…" ile kısaltılmış kısa ad.
  * Vurgu (ör. maçı kazanan) yalnızca kalınlıkla verilir: [emphasis].
  */

@@ -41,7 +41,7 @@ object DataAssembler {
         add("corrections.csv" to Fresh.HOURS)
         add("verify.txt" to Fresh.HOURS)
         for (c in Competition.DOMESTIC) add("standings/$cur/${c.code}.csv" to Fresh.HOURS)
-        // sezonun bütün lig fikstürü (ESPN)
+        // sezonun bütün lig fikstürü
         for (c in Competition.DOMESTIC) add("schedule/$cur/${c.code}.csv" to Fresh.HOURS)
     }
 
@@ -50,7 +50,7 @@ object DataAssembler {
         val euroSeasons = p.euroSeasons
         val cur = p.cur
         val corrections = text("corrections.csv")?.let { Parser.corrections(it) }.orEmpty()
-        // takım kütüphanesi: ESPN adlarının eşlenmesi (takvim, kupalar, canlı skor) ve ekran adları bundan önce kurulmalı
+        // takım kütüphanesi: tam adların eşlenmesi (takvim, kupalar, canlı skor) ve ekran adları bundan önce kurulmalı
         val teamInfo = text("teams.csv")?.let { runCatching { Parser.teams(it) }.getOrNull() }.orEmpty()
         // kütüphane alınamadıysa öncekisi korunur (ekrandaki adlar ve canlı skor eşleşmesi değişmesin)
         if (teamInfo.isNotEmpty()) Names.setLibrary(teamInfo)
@@ -82,11 +82,11 @@ object DataAssembler {
             val keys = ms.map { "${it.home}|${it.away}|${it.date}" }.toHashSet()
             ms + fixturesAll.filter { it.played && it.comp == c && "${it.home}|${it.away}|${it.date}" !in keys }
         }
-        // fikstürdeki adlar da bilinen sayılır: sezon başında yeni çıkan takımın henüz sonucu yokken de ESPN adı eşlenebilsin
+        // fikstürdeki adlar da bilinen sayılır: sezon başında yeni çıkan takımın henüz sonucu yokken de tam adı eşlenebilsin
         val known = (league.values.flatten() + fixturesAll).flatMap { listOf(it.home, it.away) }.toSet()
         val scheduleAll = Competition.DOMESTIC.flatMap { c ->
             val rows = text("schedule/$cur/${c.code}.csv")?.let { Parser.schedule(it, c, cur, known) }.orEmpty()
-            // bu sezonun takımları biliniyorsa eşlenemeyen ESPN adı atılır: yoksa tabloda 0 puanlı hayalet takım
+            // bu sezonun takımları biliniyorsa eşlenemeyen ad atılır: yoksa tabloda 0 puanlı hayalet takım
             // ve gerçek maçın yanında ikinci bir fikstür oluşur
             val teams = (league[c].orEmpty().filter { it.season == cur } + fixturesAll.filter { it.comp == c })
                 .flatMap { listOf(it.home, it.away) }.toSet()
@@ -98,7 +98,7 @@ object DataAssembler {
                 }
             }
         }
-        // başka güne taşınan maç: fikstür dosyası eski tarihte kalmışsa ESPN takvimindeki yeni tarih ve saat kullanılır
+        // başka güne taşınan maç: fikstür dosyası eski tarihte kalmışsa sezon fikstüründeki yeni tarih ve saat kullanılır
         // (yoksa maç eski günde görünür, canlı skoru hiç eşleşmez)
         val schedByPair = scheduleAll.associateBy { "${it.comp.code}|${it.home}|${it.away}" }
         val fixtures = fixturesAll.filter { !it.played }.map { f ->

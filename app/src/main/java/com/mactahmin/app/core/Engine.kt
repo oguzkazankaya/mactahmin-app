@@ -17,13 +17,13 @@ class DataSet(
     val deductions: Map<Competition, Map<String, Int>> = emptyMap(),
     /** Resmi puan tablosundaki sıralar (puan eşitliğinde ikili averaj vb. için): lig -> (takım -> sıra) */
     val officialRanks: Map<Competition, Map<String, Int>> = emptyMap(),
-    /** Son veri doğrulamasının özeti (ör. "725 maç ESPN ile karşılaştırıldı | 1 düzeltme") */
+    /** Son veri doğrulamasının özeti (ör. veri kaynağı ve son güncelleme) */
     val verifySummary: String? = null,
     /** Doğrulamada düzeltilen maç sayısı */
     val correctionCount: Int = 0,
-    /** Yerel kupa maçları (FA Cup, Lig Kupası, Kral Kupası; ESPN) */
+    /** Yerel kupa maçları (Türkiye Kupası, FA Cup, Lig Kupası, Kral Kupası ...) */
     val cup: List<Match> = emptyList(),
-    /** Takım kütüphanesi: veri adı -> ESPN bilgisi (ad, kimlik, logo) */
+    /** Takım kütüphanesi: veri adı -> görünen ad, kısa ad, kaynak kimliği */
     val teamInfo: Map<String, TeamInfo> = emptyMap(),
 )
 
@@ -134,7 +134,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
     }
 
     /** Lig verisindeki bütün takım adları (ad eşleştirmesi için) */
-    /** ESPN takım kimliği -> veri adı (oyuncu verisi takımları kimlikle anar) */
+    /** Takım kimliği (veri kaynağı) -> veri adı (oyuncu verisi takımları kimlikle anar) */
     val teamById: Map<String, String> by lazy {
         val out = HashMap<String, String>()
         // aynı kimliğe birden çok ad düşerse maç verisinde geçen ad seçilir

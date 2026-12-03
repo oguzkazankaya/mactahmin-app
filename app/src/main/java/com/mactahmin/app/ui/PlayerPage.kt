@@ -81,7 +81,7 @@ fun rememberSquad(season: String, teamId: String?): State<SquadLoad> {
 
 private val GAME_DAY = DateTimeFormatter.ofPattern("dd.MM", TR)
 
-/** ESPN mevkii -> Türkçe */
+/** Mevki kodu -> Türkçe */
 fun positionLabel(pos: String?): String? {
     val p = (pos ?: return null).uppercase()
     return when {

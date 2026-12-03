@@ -3,11 +3,11 @@ package com.mactahmin.app.core
 import java.text.Normalizer
 
 /**
- * Takım adları: Avrupa kupası verisindeki (ESPN) adları lig verisindeki (football-data) adlara eşler
+ * Takım adları: kupa verisindeki ve kaynaktaki tam adları lig verisindeki adlara eşler
  * ve ekranda gösterilecek okunaklı adları üretir.
  */
 object Names {
-    /** ESPN adı -> football-data adı */
+    /** tam ad -> lig verisindeki ad */
     private val EURO_ALIAS = mapOf(
         "AC Milan" to "Milan",
         "AFC Bournemouth" to "Bournemouth",
@@ -52,7 +52,7 @@ object Names {
         "Mallorca" to "Mallorca",
         "Espanyol" to "Espanol",
         "1. FC Heidenheim 1846" to "Heidenheim",
-        // ESPN lig adları (canlı skor eşleştirmesi için)
+        // kaynaktaki lig adları (canlı skor eşleştirmesi için)
         "Amed SFK" to "Amedspor",
         "Caykur Rizespor" to "Rizespor",
         "Çaykur Rizespor" to "Rizespor",
@@ -412,7 +412,7 @@ object Names {
         return knownIndex
     }
 
-    /** Takım kütüphanesi (data/teams.csv): ESPN adı -> veri adı ve veri adı -> ESPN tam adı */
+    /** Takım kütüphanesi (data/teams.csv): tam ad -> veri adı ve veri adı -> tam ad */
     @Volatile private var libByEspn: Map<String, String> = emptyMap()
     @Volatile private var libDisplay: Map<String, String> = emptyMap()
     @Volatile private var libShort: Map<String, String> = emptyMap()
@@ -426,7 +426,7 @@ object Names {
         libShort = info.mapNotNull { (n, t) -> t.short?.takeIf { it.isNotBlank() }?.let { n to it } }.toMap()
     }
 
-    /** ESPN / Avrupa kupası adını lig verisindeki ada çevirir (bilinmiyorsa aynen bırakır). */
+    /** Kupa / kaynaktaki tam adı lig verisindeki ada çevirir (bilinmiyorsa aynen bırakır). */
     fun canonical(euroName: String, knownDomestic: Set<String> = emptySet()): String {
         EURO_ALIAS[euroName]?.let { return it }
         // kütüphane adı lig verisinde yoksa (kütüphane lig verisinden önce üretilmiş) aksan / yazım eşleştirmesine düşülür
@@ -437,14 +437,14 @@ object Names {
         return euroName
     }
 
-    /** Ekranda gösterilecek ad: elle yazılmış Türkçe / tam ad, yoksa kütüphanedeki ESPN tam adı. */
+    /** Ekranda gösterilecek ad: elle yazılmış Türkçe / tam ad, yoksa kütüphanedeki tam ad. */
     fun display(name: String): String = DISPLAY[name] ?: libDisplay[name] ?: name
 
     /**
      * Tek satırlık sıkışık listeler için ad (takım sayfası fikstürü, aralarındaki maçlar): ekrandaki ad uzunsa
-     * kütüphanedeki ESPN kısa adı ("Manchester City" -> "Man City", "Tottenham Hotspur" -> "Spurs").
+     * kütüphanedeki kısa ad ("Manchester City" -> "Man City", "Tottenham Hotspur" -> "Spurs").
      */
-    /** En kısa bilinen ad (ESPN kısa adı; yoksa ekrandaki ad): tam ad sığmadığında kullanılır */
+    /** En kısa bilinen ad (kısa ad; yoksa ekrandaki ad): tam ad sığmadığında kullanılır */
     fun shortest(name: String): String {
         val d = display(name)
         return libShort[name]?.takeIf { it.isNotBlank() && it.length < d.length } ?: DISPLAY_SHORT[d] ?: d

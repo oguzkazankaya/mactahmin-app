@@ -245,7 +245,7 @@ object Forum {
     }
 
     /** Favori maçların anahtarları */
-    /** favori maç anahtarı -> canlı veri maç kimliği ("a<kimlik>"; eski kayıtlarda ESPN kimliği; bilinmiyorsa null) */
+    /** favori maç anahtarı -> canlı veri maç kimliği ("a<kimlik>"; eski sürümlerin kayıtlarında başka bir kimlik; bilinmiyorsa null) */
     suspend fun favoriteKeys(): Map<String, String?> {
         val arr = arr(call("GET", "/rest/v1/favorites?select=match_key,espn_id&limit=2000", null, token()))
         return (0 until arr.length()).mapNotNull {

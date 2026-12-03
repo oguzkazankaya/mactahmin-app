@@ -58,7 +58,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // yazılması süren değişiklikler sunucudaki eski hâlle ezilmesin
                 val pending = favSeq.keys.filter { it in favBusy }.toSet()
                 favorites = (map.keys - pending) + favorites.filter { it in pending }
-                // API maç kimliği (a<kimlik>) olmayanlar (eski ESPN kimlikli ya da boş) yeniden eşlenir
+                // API maç kimliği (a<kimlik>) olmayanlar (eski sürümlerden kalan ya da boş) yeniden eşlenir
                 favNoFx = map.filterValues { it == null || !it.startsWith("a") }.keys
                 favKeysChecked = false
                 favLoaded = true
