@@ -113,8 +113,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
         )
     }
 
-    @Synchronized
-    fun standings(comp: Competition): List<StandingRow> = standingsCache.getOrPut(comp) {
+    // ayrı kilit: tablo ekranı (ana iş parçacığı), arka planda süren gün analizini (motor kilidi) beklemesin
+    fun standings(comp: Competition): List<StandingRow> = synchronized(standingsCache) { standingsCache.getOrPut(comp) {
         // oynanmamış fikstür maçları da verilir: henüz maç yapmamış takım (açılış haftası, ertelenen ilk maç) tabloda 0 puanla görünür
         val rows = Stats.standings(
             data.league[comp].orEmpty().filter { it.season == currentSeason } +
@@ -130,7 +130,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
                 .thenByDescending { it.goalDiff }
                 .thenByDescending { it.goalsFor }
         )
-    }
+    } }
 
     fun teams(comp: Competition): List<String> =
         standings(comp).map { it.team }.sortedBy { Names.display(it) }
@@ -300,9 +300,19 @@ class Engine(val data: DataSet, val today: LocalDate) {
     }
 
     /** Bir günün bütün maçlarının analizleri (önbellekli; arka planda çağrılması önerilir). */
+    /**
+     * [cancelled] true dönerse hesap yarıda bırakılır (önbelleğe yazılmaz): kullanıcı hızla gün değiştirirse
+     * eski günlerin hesabı yenisini bekletmesin.
+     */
     @Synchronized
-    fun dayAnalyses(day: LocalDate): List<Analysis> = dayCache.getOrPut(day) {
-        calendar[day].orEmpty().map { analyze(it) }
+    fun dayAnalyses(day: LocalDate, cancelled: () -> Boolean = { false }): List<Analysis> {
+        dayCache[day]?.let { return it }
+        val list = calendar[day].orEmpty().map {
+            if (cancelled()) throw java.util.concurrent.CancellationException("gün değişti")
+            analyze(it)
+        }
+        dayCache[day] = list
+        return list
     }
 
     fun analyze(m: Match): Analysis = analyze(m.comp, m.home, m.away, m)

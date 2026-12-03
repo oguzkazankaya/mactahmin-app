@@ -494,6 +494,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // ağdan güncel veri alındı (değişmediyse kayıtlı kopya zaten günceldir)
                 if (!res.data.offline) cachedEngine = null
                 val data = res.data
+                // açılışta internet yoksa bir kez söylenir (alt bilgi satırı kaldırıldı)
+                if (first && !force && !silent && data.offline) message = "İnternete ulaşılamadı, kayıtlı veriler gösteriliyor"
                 if (force && !silent) {
                     message = if (data.offline) "İnternete ulaşılamadı, kayıtlı veriler gösteriliyor" else "Veriler güncellendi"
                 }
@@ -543,8 +545,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     val d = e.defaultDay()
                     e.dayAnalyses(d)
-                    // bugünün listesi dünün (gece yarısını geçen) maçlarına da bakar: o da hazır olsun, liste ikinci kez beklemesin
-                    if (d == e.today) e.dayAnalyses(d.minusDays(1))
+                    // bugünün listesi (bugün maç yoksa açılış günü) dünün gece yarısını geçen maçlarına da bakar:
+                    // o da hazır olsun, liste ikinci kez beklemesin
+                    if (d == e.today || !e.calendar.containsKey(e.today)) e.today.minusDays(1).let { y -> if (y != d) e.dayAnalyses(y) }
                 }
             }
         }

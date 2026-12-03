@@ -106,9 +106,15 @@ fun MatchesScreen(
         scope.launch { listState.scrollToItem(0) }
     }
     // bugünse dünün maçları da hazırlanır: gece yarısını geçen ve hâlâ süren maçlar bugünün listesinde de görünür
+    // bugünün maçı yoksa açılış günü sonraki maç günüdür: dünden süren maçlar o zaman orada görünür
+    val carryDay = engine.today.minusDays(1)
+    val carries = day != carryDay &&
+        (day == engine.today || (!engine.calendar.containsKey(engine.today) && day == engine.defaultDay()))
     val loaded by produceState<Triple<LocalDate, List<Analysis>, List<Analysis>>?>(null, engine, day) {
         value = withContext(Dispatchers.Default) {
-            Triple(day, engine.dayAnalyses(day), if (day == engine.today) engine.dayAnalyses(day.minusDays(1)) else emptyList())
+            val job = coroutineContext[kotlinx.coroutines.Job]
+            val cancelled = { job?.isActive == false }
+            Triple(day, engine.dayAnalyses(day, cancelled), if (carries) engine.dayAnalyses(carryDay, cancelled) else emptyList())
         }
     }
     val analyses = loaded?.takeIf { it.first == day }?.second

@@ -90,8 +90,13 @@ fun DetailScreen(
     val m0 = a.match
     val started = m0 != null && (m0.played || (live != null && live.state != "pre"))
     // Geçmiş maçın olayları (canlı maçta canlı veriden gelir)
+    var pastLoading by remember(a.key) { mutableStateOf(m0?.played == true) }
     val past by produceState<LiveScore?>(null, a.key) {
-        if (m0 != null && m0.played) value = loadEvents(m0)
+        try {
+            if (m0 != null && m0.played) value = loadEvents(m0)
+        } finally {
+            pastLoading = false
+        }
     }
     val info: LiveScore? = if (live != null && live.state != "pre") live else past
     // canlı tahmin hazır değilse (ör. ilk yoklama) burada, ana iş parçacığını bekletmeden simüle edilir
@@ -163,7 +168,7 @@ fun DetailScreen(
                 )
                 when (tabs[page]) {
                     "Maç Olayları" -> {
-                        item { EventsCard(a.home, a.away, a.match, info, live) }
+                        item { EventsCard(a.home, a.away, a.match, info, live, loading = pastLoading) }
                     }
                     "İstatistikler" -> {
                         item(key = "stats") {
@@ -471,7 +476,7 @@ private fun CompareRow(label: String, home: String, away: String) {
 /** Skor tabelasıyla birlikte çalışan olay tablosu: goller ve kartlar, dakikalarıyla, iki taraflı. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: LiveScore?) {
+fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: LiveScore?, loading: Boolean = false) {
     val isLive = live?.state == "in"
     SectionCard(if (isLive) "Maç Olayları · CANLI ${live!!.clock}" else "Maç Olayları") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -483,7 +488,7 @@ fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: Li
         val events = info?.events.orEmpty()
         if (info == null) {
             Text(
-                if (m?.played == true) "Gol ve kart bilgisi alınamadı (internet bağlantısını kontrol et)." else "Bilgi bekleniyor…",
+                if (m?.played == true && !loading) "Gol ve kart bilgisi alınamadı (internet bağlantısını kontrol et)." else "Bilgi bekleniyor…",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 10.dp),

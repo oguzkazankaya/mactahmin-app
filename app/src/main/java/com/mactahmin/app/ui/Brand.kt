@@ -228,7 +228,8 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> 
         }
     }
     LaunchedEffect(Unit) {
-        val start = System.currentTimeMillis()
+        // monoton saat: telefonun saati düzeltilirse (geri alınırsa) animasyon takılı kalmasın
+        val start = android.os.SystemClock.uptimeMillis()
         launch { ball.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
         launch { ring.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
         launch { kotlinx.coroutines.delay(250); text.animateTo(1f, tween(400)) }
@@ -241,7 +242,7 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> 
         phase[0] = 2
         // her şey hazır olduktan sonra yarım saniye daha döner; toplam süre (kaybolma dahil) ortalama 1,5–2 sn:
         // kaybolma en erken 1,2. saniyede başlar, 0,4 sn sürer
-        val now = System.currentTimeMillis()
+        val now = android.os.SystemClock.uptimeMillis()
         val fadeAt = maxOf(start + 1200, now + 500)
         kotlinx.coroutines.delay(fadeAt - now)
         // kaybolma, ekran kareleri takılmadan akarken başlasın (arkadaki liste kendini kurarken değil): en az 0,25 sn
@@ -261,7 +262,7 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> 
         spinning.cancel()
         val names = arrayOf("giriş", "bekleme", "dönüş", "kaybolma")
         onStats(
-            "Animasyon ${String.format(java.util.Locale("tr"), "%.1f", (System.currentTimeMillis() - start) / 1000.0)} sn; takılan kare: " +
+            "Animasyon ${String.format(java.util.Locale("tr"), "%.1f", (android.os.SystemClock.uptimeMillis() - start) / 1000.0)} sn; takılan kare: " +
                 names.indices.joinToString(", ") { i -> "${names[i]} ${frames[i][1]}/${frames[i][0]} (en uzun ${frames[i][2]} ms)" },
         )
         onDone()

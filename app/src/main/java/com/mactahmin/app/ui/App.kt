@@ -403,7 +403,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             }
                         }
                         null -> {
-                        val favState = FavState(
+                        // her canlı skor turunda yeni nesne olmasın: yoksa bütün maç satırları her 10 sn'de yeniden çizilir
+                        val favState = remember(vm.favorites, engine) { FavState(
                             vm.favorites,
                             { a ->
                                 if (com.mactahmin.app.data.Forum.session == null) {
@@ -420,7 +421,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 vm.toggleFavorite(engine, a)
                                 }
                             },
-                        )
+                        ) }
                         androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState) {
                         MatchesScreen(
                             engine = engine,

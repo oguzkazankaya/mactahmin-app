@@ -35,7 +35,7 @@ class ChangelogService(context: Context) {
         val extra = CURATED.filterKeys { "1.0.$it" !in known }.map { (code, n) ->
             ReleaseNote("1.0.$code", Versions.order("1.0.$code") ?: 0L, null, n.first, n.second)
         }
-        (fromGithub + extra).sortedByDescending { it.order }
+        (fromGithub + extra).distinctBy { it.version }.sortedByDescending { it.order }
     }
 
     private fun download(): String {

@@ -45,7 +45,14 @@ fun MatchInfoScreen(
     loadSummary: suspend (Match) -> com.mactahmin.app.core.MatchSummary?,
     onTeam: (String) -> Unit,
 ) {
-    val info by produceState<LiveScore?>(null, m.key) { value = loadEvents(m) }
+    var infoLoading by remember(m.key) { mutableStateOf(true) }
+    val info by produceState<LiveScore?>(null, m.key) {
+        try {
+            value = loadEvents(m)
+        } finally {
+            infoLoading = false
+        }
+    }
     var summaryLoaded by remember(m.key) { mutableStateOf(false) }
     val summary by produceState<com.mactahmin.app.core.MatchSummary?>(null, m.key) {
         value = loadSummary(m)
@@ -96,7 +103,7 @@ fun MatchInfoScreen(
                 }
             }
         }
-        item { EventsCard(m.home, m.away, m, info, null) }
+        item { EventsCard(m.home, m.away, m, info, null, loading = infoLoading) }
         item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }
         item {
             SectionCard("O Tarihe Kadarki Karşılaşmalar") {
