@@ -43,11 +43,14 @@ object DataAssembler {
         val euroSeasons = p.euroSeasons
         val cur = p.cur
         val corrections = text("corrections.csv")?.let { Parser.corrections(it) }.orEmpty()
+        // lig dosyaları (lig x sezon) bütün çekirdeklerde paralel okunur: açılıştaki en uzun iş
+        val jobs = Competition.DOMESTIC.flatMap { c -> seasons.map { s -> c to s } }
+        val parsed: List<List<Match>> = jobs.parallelStream()
+            .map { (c, s) -> text("$s/${c.code}.csv")?.let { Parser.league(it, s) }.orEmpty() }
+            .collect(java.util.stream.Collectors.toList())
+        val bySeason = jobs.zip(parsed).toMap()
         val leagueRaw = Competition.DOMESTIC.associateWith { c ->
-            Parser.applyCorrections(
-                seasons.flatMap { s -> text("$s/${c.code}.csv")?.let { Parser.league(it, s) }.orEmpty() },
-                corrections,
-            )
+            Parser.applyCorrections(seasons.flatMap { s -> bySeason[c to s].orEmpty() }, corrections)
         }
         if (leagueRaw.values.all { it.isEmpty() }) {
             throw java.io.IOException("Veriler indirilemedi. İnternet bağlantını kontrol edip tekrar dene.")

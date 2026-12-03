@@ -34,7 +34,7 @@ private val NOTE_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", TR)
 
 /** Sürüm geçmişi: her sürümde yapılan iyileştirmeler, en yeniden eskiye. */
 @Composable
-fun ChangelogPage(currentVersion: String, load: suspend () -> List<ReleaseNote>) {
+fun ChangelogPage(currentVersion: String, startup: String? = null, load: suspend () -> List<ReleaseNote>) {
     val notes by produceState<List<ReleaseNote>?>(null) { value = runCatching { load() }.getOrDefault(emptyList()) }
     val list = notes
     if (list == null) {
@@ -92,6 +92,15 @@ fun ChangelogPage(currentVersion: String, load: suspend () -> List<ReleaseNote>)
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            )
+        }
+        // son açılışın süreleri (açılış yavaşlığını incelemek için)
+        if (startup != null) item(key = "startup") {
+            Text(
+                startup,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             )
         }
     }

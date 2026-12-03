@@ -382,7 +382,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             loadSummary = { m -> vm.loadSummary(engine, m) },
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
                         )
-                        is Page.Changelog -> ChangelogPage(vm.currentVersion) { vm.loadChangelog() }
+                        is Page.Changelog -> ChangelogPage(vm.currentVersion, vm.startupInfo) { vm.loadChangelog() }
                         is Page.Auth -> AuthPage(onMyComments = { if (stack.lastOrNull() == Page.Auth) stack.add(Page.MyComments) }) {
                             if (stack.lastOrNull() == Page.Auth) stack.removeAt(stack.lastIndex)
                         }

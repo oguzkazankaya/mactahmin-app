@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -194,16 +195,18 @@ fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
     val spin = remember { Animatable(0f) }
     val readyState = androidx.compose.runtime.rememberUpdatedState(ready)
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.coroutineScope {
-            launch { ball.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
-            launch { ring.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
-            launch { kotlinx.coroutines.delay(250); text.animateTo(1f, tween(400)) }
-        }
-        // maçlar hazır olana kadar yörünge döner
-        while (!readyState.value) {
-            spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing))
-        }
-        fade.animateTo(0f, tween(300))
+        val start = System.currentTimeMillis()
+        launch { ball.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
+        launch { ring.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
+        launch { kotlinx.coroutines.delay(250); text.animateTo(1f, tween(400)) }
+        // maçlar hazır olana kadar yörünge döner; hazır olunca turun bitmesi beklenmez
+        val spinning = launch { kotlinx.coroutines.delay(650); while (true) spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing)) }
+        androidx.compose.runtime.snapshotFlow { readyState.value }.first { it }
+        spinning.cancel()
+        // logo bir an görünüp kaybolmasın diye en az 0,4 sn
+        val shown = System.currentTimeMillis() - start
+        if (shown < 400) kotlinx.coroutines.delay(400 - shown)
+        fade.animateTo(0f, tween(200))
         onDone()
     }
     Box(

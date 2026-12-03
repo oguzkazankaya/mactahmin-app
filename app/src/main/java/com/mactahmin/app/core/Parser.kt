@@ -40,9 +40,17 @@ object Parser {
         return if (s.homeShots == null && s.homeCorners == null && s.homeYellow == null) null else s
     }
 
+    /** lig / fikstür dosyasında kullanılan sütunlar (dosyada 130'dan fazla sütun var) */
+    private val LEAGUE_COLS = setOf(
+        "Div", "Date", "Time", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "HxG", "AxG",
+        "HS", "AS", "HST", "AST", "HC", "AC", "HY", "AY", "HR", "AR",
+        "AvgH", "B365H", "AvgD", "B365D", "AvgA", "B365A", "Avg>2.5", "B365>2.5", "Avg<2.5", "B365<2.5",
+        "AHh", "AvgAHH", "B365AHH", "AvgAHA", "B365AHA",
+    )
+
     /** football-data.co.uk biçimindeki lig ya da fikstür dosyası. */
     fun league(text: String, season: String): List<Match> =
-        Csv.parse(text).mapNotNull { r ->
+        Csv.parse(text, LEAGUE_COLS).mapNotNull { r ->
             val comp = Competition.of(r["Div"])?.takeIf { it.domestic } ?: return@mapNotNull null
             val date = date(r["Date"]) ?: return@mapNotNull null
             val home = r["HomeTeam"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null

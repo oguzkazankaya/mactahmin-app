@@ -438,23 +438,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // açılış: telefondaki son kopyadan liste hemen gösterilir, yenisi arka planda indirilir
             var fromCache = false
+            val first = state !is UiState.Ready
             try {
                 if (!force && state !is UiState.Ready) {
+                    val t0 = android.os.SystemClock.elapsedRealtime()
                     val cached = runCatching { repo.cached() }.getOrNull()
                     if (cached != null) {
+                        val t1 = android.os.SystemClock.elapsedRealtime()
                         val engine = runCatching { buildEngine(cached) }.getOrNull()
                         if (engine != null && state !is UiState.Ready) {
                             state = UiState.Ready(engine)
                             fromCache = true
+                            noteStartup("kayıtlı veri", t1 - t0, android.os.SystemClock.elapsedRealtime() - t1)
                             loadLogos(engine)
                         }
                     }
                 }
+                val t0 = android.os.SystemClock.elapsedRealtime()
                 val res = repo.load(force)
                 // veri değişmediyse (ve önbellekten açıldıysa) aynı hesap boşuna tekrarlanmaz
                 if (!fromCache || res.changed || res.data.updated != (state as? UiState.Ready)?.engine?.data?.updated) {
+                    val t1 = android.os.SystemClock.elapsedRealtime()
                     val engine = buildEngine(res.data)
                     state = UiState.Ready(engine)
+                    if (first && !fromCache) noteStartup("indirme", t1 - t0, android.os.SystemClock.elapsedRealtime() - t1)
                     if (logos.isEmpty() || force) loadLogos(engine)
                 }
                 val data = res.data
@@ -476,9 +483,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (force && !silent) checkUpdate(manual = false)
     }
 
+    /** Son açılışın süreleri: Sürüm geçmişi sayfasının altında gösterilir */
+    var startupInfo by mutableStateOf<String?>(null)
+        private set
+
+    private fun noteStartup(source: String, dataMs: Long, calcMs: Long) {
+        // süreç başlangıcından liste hazır olana kadar (uygulamanın kendi açılışı dahil)
+        val total = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+        fun s(ms: Long) = String.format(java.util.Locale("tr"), "%.1f sn", ms / 1000.0)
+        startupInfo = "Son açılış: ${s(total)} (veri: $source ${s(dataMs)}, hesap ${s(calcMs)})"
+    }
+
     /** açılış gününün maçları da hazırlanır: açılış animasyonu kalktığında liste dolu gelir */
     private suspend fun buildEngine(data: com.mactahmin.app.core.DataSet): Engine = withContext(Dispatchers.Default) {
-        Engine(data, LocalDate.now(ISTANBUL)).also { e -> runCatching { e.dayAnalyses(e.defaultDay()) } }
+        Engine(data, LocalDate.now(ISTANBUL)).also { e ->
+            runCatching {
+                val d = e.defaultDay()
+                e.dayAnalyses(d)
+                // bugünün listesi dünün (gece yarısını geçen) maçlarına da bakar: o da hazır olsun, liste ikinci kez beklemesin
+                if (d == e.today) e.dayAnalyses(d.minusDays(1))
+            }
+        }
     }
 
     private fun loadLogos(engine: Engine) {
