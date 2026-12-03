@@ -13,7 +13,7 @@ BODY = """
 .st { width: 100%; border-collapse: collapse; font-size: clamp(15px, 4.1vw, 17px); font-variant-numeric: tabular-nums; }
 .st td.tm { font-size: clamp(16px, 4.4vw, 18px); font-weight: 500; }
 .tl { display: inline-block; width: 24px; height: 24px; object-fit: contain; vertical-align: -6px; margin-right: 8px; }
-.tie .tl { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }
+.tie .tl { width: 20px; height: 20px; vertical-align: -4px; margin-right: 6px; }
 .st th { color: var(--muted); font-weight: 600; font-size: clamp(13px, 3.6vw, 15px); text-align: right; padding: 8px 5px; border-bottom: 1px solid var(--line); }
 .st td { text-align: right; padding: 10px 5px; border-bottom: 1px solid var(--line); }
 .st th.tm, .st td.tm { text-align: left; width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -27,39 +27,31 @@ BODY = """
 .rounds { display: grid; gap: 14px; }
 @media (min-width: 760px) { .rounds { grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; align-items: start; } }
 .round h4 { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
-.tie { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin-bottom: 8px; font-size: 14px; }
+.tie { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 13px; margin-bottom: 8px; font-size: 16px; }
 .tie .r { display: flex; justify-content: space-between; gap: 8px; }
 .tie .r span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tie .w { font-weight: 800; } .tie .l { color: var(--muted); }
-.tie .legs { margin-top: 6px; font-size: 12px; color: var(--muted); }
-.leg-note { font-size: 14px; color: var(--muted); margin: 0 0 10px; }
+.tie .legs { margin-top: 6px; font-size: 13.5px; color: var(--muted); }
+.leg-note { font-size: 15px; color: var(--muted); margin: 0 0 10px; }
 .flag { font-family: "Noto Color Emoji", sans-serif; font-weight: 400; }
-#comps { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px; overflow: visible; padding-bottom: 16px; }
-#comps button { width: auto; min-width: 0; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 6px; border-radius: 16px; }
-#comps button b { font-size: 15px; line-height: 1.2; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+#comps { gap: 10px; padding-bottom: 16px; }
+#comps button { flex: 0 0 132px; width: 132px; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; border-radius: 16px; }
+#comps button b { font-size: 15px; line-height: 1.2; white-space: normal; text-align: center; }
 #comps .flag { font-size: 38px; line-height: 1; height: 42px; display: flex; align-items: center; }
 #comps img.cl { width: 42px; height: 42px; margin: 0; }
-/* tablet: 5 + 4; telefon: 3 x 3 — hepsi ekrana sığar, yana kaydırma gerekmez */
-@media (max-width: 1099px) { #comps { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-@media (max-width: 640px) {
-  #comps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  #comps button { height: 92px; gap: 6px; padding: 8px 4px; border-radius: 14px; }
-  #comps button b { font-size: 13.5px; }
-  #comps .flag { font-size: 30px; height: 34px; }
-  #comps img.cl { width: 34px; height: 34px; }
-}
-@media (max-width: 360px) { #comps button { height: 84px; } #comps button b { font-size: 12.5px; } #comps .flag { font-size: 26px; height: 30px; } #comps img.cl { width: 30px; height: 30px; } }
+@media (min-width: 1100px) { #comps { display: grid; grid-template-columns: repeat(9, 1fr); overflow: visible; } #comps button { width: auto; } }
 .st th { white-space: nowrap; }
-.tree { display: grid; grid-template-columns: repeat(5, minmax(190px, 1fr)); gap: 14px; overflow-x: auto; padding-bottom: 8px; }
-.tree .col { display: flex; flex-direction: column; min-width: 190px; }
-.tree h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-align: center; }
-.tree .ms { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
-.tree .mt { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.tree .col:not(:last-child) .mt::after { content: ""; position: absolute; right: -15px; top: 50%; width: 14px; border-top: 2px solid var(--line); }
-.tree .sl { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 7px 10px; font-size: 14px; }
+.tree { display: grid; grid-template-columns: repeat(5, minmax(230px, 1fr)); gap: 18px; overflow-x: auto; padding-bottom: 8px;
+  width: max(100%, min(1360px, calc(100vw - 32px))); position: relative; left: 50%; transform: translateX(-50%); }
+.tree .col { display: flex; flex-direction: column; min-width: 230px; }
+.tree h4 { margin: 0 0 10px; font-size: 16px; color: var(--muted); text-align: center; }
+.tree .ms { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+.tree .mt { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.tree .col:not(:last-child) .mt::after { content: ""; position: absolute; right: -19px; top: 50%; width: 18px; border-top: 2px solid var(--line); }
+.tree .sl { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 12px; font-size: 16.5px; }
 .tree .sl + .sl { border-top: 1px solid var(--line); }
 .tree .sl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tree .sl small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.tree .sl small { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .tree .tbd span { color: var(--muted); font-style: italic; }
 .tree .two span { white-space: normal; line-height: 1.3; }
 .tree .two { align-items: center; }
@@ -170,6 +162,7 @@ SCRIPT = r"""
       b.innerHTML = (LAND[k] ? '<span class="flag">' + LAND[k][0] + '</span>' : cupLogo(k)) + '<b>' + esc(NAMES[k]) + '</b>';
       b.onclick = function () { location.hash = k; };
       box.appendChild(b);
+      if (k === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
     });
     var c = data.comps[sel];
     document.getElementById('ttl').innerHTML = label(sel);
