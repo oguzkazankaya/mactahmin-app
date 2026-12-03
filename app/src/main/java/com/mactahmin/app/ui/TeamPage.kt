@@ -30,6 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,17 +112,20 @@ fun TeamPage(
                             modifier = Modifier.weight(1f),
                         )
                         if (followed != null) {
-                            if (followed) {
-                                androidx.compose.material3.FilledTonalButton(
-                                    onClick = onFollow,
-                                    contentPadding = PaddingValues(horizontal = 12.dp),
-                                ) { Text("Takipte ✓") }
-                            } else {
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = onFollow,
-                                    contentPadding = PaddingValues(horizontal = 12.dp),
-                                ) { Text("Takip et") }
-                            }
+                            // favori yıldızıyla aynı dil: takipteyken dolu yıldız, yeşile çalan çip
+                            SoftChip(
+                                if (followed) "Takipte" else "Takip et",
+                                onFollow,
+                                leading = {
+                                    androidx.compose.material3.Icon(
+                                        androidx.compose.material.icons.Icons.Filled.Star,
+                                        contentDescription = null,
+                                        tint = if (followed) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                selected = followed,
+                            )
                         }
                     }
                     if (followed == true) {
@@ -222,7 +227,8 @@ fun TeamPage(
                             maxLines = 1,
                             softWrap = false,
                         )
-                        Text(if (isClosed) "  ▾" else "  ▴", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(6.dp))
+                        ExpandChevron(isClosed)
                     }
                 }
             }

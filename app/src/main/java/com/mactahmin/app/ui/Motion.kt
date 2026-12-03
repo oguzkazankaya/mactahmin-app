@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
@@ -340,4 +341,16 @@ fun SkeletonCard(rows: Int = 3) {
             }
         }
     }
+}
+
+/** Açılır bölüm oku: kapanınca yumuşakça döner (yazı oku ▴ / ▾ yerine) */
+@Composable
+fun ExpandChevron(closed: Boolean, modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    val turn by animateFloatAsState(if (closed) 180f else 0f, Motion.softSpring(), label = "ok")
+    androidx.compose.material3.Icon(
+        androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp,
+        contentDescription = null,
+        tint = if (tint == Color.Unspecified) androidx.compose.material3.LocalContentColor.current else tint,
+        modifier = modifier.size(22.dp).graphicsLayer { rotationZ = turn },
+    )
 }

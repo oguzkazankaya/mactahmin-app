@@ -293,10 +293,11 @@ private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false) {
                 )
                 if (collapsible) {
                     Text(
-                        "${list.size} eşleşme " + if (shown) "▴" else "▾",
+                        "${list.size} eşleşme",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    ExpandChevron(!shown, Modifier.padding(start = 4.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (shown) list.forEach { t ->
