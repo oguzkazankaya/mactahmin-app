@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -534,8 +535,27 @@ fun MatchRow(
                         modifier = Modifier.alpha(1f - golAlpha.value),
                     )
                 } else {
-                    // başlamamış maç: takımlar arasında "v"
-                    Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // başlamamış maç: takımlar arasında "v", altında en olası sonuç (ör. "1 %52"; sitedeki rozet gibi)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!a.limited && !postponed && !isLive && !liveDone) {
+                            val p = a.prediction
+                            val (sym, pr) = when {
+                                p.home >= p.draw && p.home >= p.away -> "1" to p.home
+                                p.away > p.draw -> "2" to p.away
+                                else -> "X" to p.draw
+                            }
+                            Text(
+                                "$sym %${(pr * 100).roundToInt()}",
+                                fontSize = 10.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
                 }
                 if (golAlpha.value > 0f) {
                     Surface(
