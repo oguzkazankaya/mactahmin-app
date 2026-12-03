@@ -17,9 +17,10 @@ object DataAssembler {
 
     fun plan(today: LocalDate): Plan {
         val start = Seasons.startYear(today)
-        // lig: son 4 sezon, Avrupa ve yerel kupalar: son 3 sezon (veri deposunda olan)
+        // lig, Avrupa ve yerel kupalar: son 4 sezon (bu sezon + 3 yıllık arşiv). Kupa modelleri yine son 3 sezonla
+        // kurulur (KNOCKOUT_MODEL_SEASONS); en eski sezon kupalarda yalnızca arşiv içindir (takım sayfası, geçmiş maçlar)
         val seasons = (0 until 4).map { Seasons.code(start - it) }
-        return Plan(today, seasons, seasons.take(3), seasons[0])
+        return Plan(today, seasons, seasons, seasons[0])
     }
 
     /** Okunacak dosyalar (veri deposundaki data/ klasörüne göre yol) */

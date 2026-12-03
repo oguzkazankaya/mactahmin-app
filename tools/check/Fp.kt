@@ -16,7 +16,11 @@ fun main(args: Array<String>) {
     val e = Engine(data, today)
     val sb = StringBuilder()
     sb.append(data.league.toString()).append(data.fixtures).append(data.euro).append(data.euroTables).append(data.deductions).append(data.officialRanks)
-    for (d in listOf(today.plusDays(3), today.plusDays(6), today.minusDays(4))) for (a in e.dayAnalyses(d)) sb.append(describe(a))
+    val lines = StringBuilder()
+    for (d in listOf(today.plusDays(3), today.plusDays(6), today.minusDays(4))) for (a in e.dayAnalyses(d)) lines.append(describe(a))
+    sb.append(lines)
+    // FP_DUMP=dosya: maç başına satırlar yazılır (iki çalıştırmayı satır satır karşılaştırmak için)
+    System.getenv("FP_DUMP")?.let { File(it).writeText(lines.toString()) }
     println("build ${bt} ms, matches ${data.league.values.sumOf { it.size }}, hash ${sb.toString().hashCode()} len ${sb.length}")
 }
 

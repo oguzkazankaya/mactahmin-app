@@ -83,6 +83,9 @@ class Analysis(
 /** Belirli bir tarihteki bilgiyle kurulmuş modeller. */
 class MatchModels(val goals: LeagueModel?, val corners: RateModel?, val cards: RateModel?)
 
+/** Kupa modellerinin kurulduğu sezon sayısı (bu sezon dahil); veride tutulan kupa arşivi bundan uzun olabilir. */
+const val KNOCKOUT_MODEL_SEASONS = 3
+
 class Engine(val data: DataSet, val today: LocalDate) {
     val currentSeason = Seasons.current(today)
     val previousSeason = Seasons.previous(today)
@@ -158,11 +161,20 @@ class Engine(val data: DataSet, val today: LocalDate) {
     /** Takımın bu sezon oynadığı ligin reytingindeki puanı (ligde değilse null) */
     fun leagueRating(team: String): Double? = teamLeague(team)?.let { leagueElo(it)[team] }
 
+    /**
+     * Kupa modellerinin (Elo, gol ortalaması, gol / korner / kart modelleri) kurulduğu sezonlar: son 3 sezon.
+     * Veride daha eski sezon da var (3 yıllık arşiv); o yalnızca takım sayfasında, formda ve ikili rekabette görünür.
+     */
+    private val knockoutModelSeasons: Set<String> =
+        (0 until KNOCKOUT_MODEL_SEASONS).map { Seasons.code(Seasons.startYear(today) - it) }.toSet()
+    private val modelEuro: List<Match> = data.euro.filter { it.season in knockoutModelSeasons }
+    private val modelCup: List<Match> = data.cup.filter { it.season in knockoutModelSeasons }
+
     /** Yalnızca Avrupa kupası maçlarından hesaplanan Elo (lig Elo'sundan tamamen bağımsız). */
-    val euroElo: EloRatings = EloRatings.euro(data.euro)
+    val euroElo: EloRatings = EloRatings.euro(modelEuro)
 
     /** Yalnızca yerel kupa maçlarından hesaplanan kupa reytingi (lig ve Avrupa Elo'sundan bağımsız). */
-    val cupElo: EloRatings = EloRatings.cup(data.cup, currentSeason) { t, s -> tierOf(t, s) }
+    val cupElo: EloRatings = EloRatings.cup(modelCup, currentSeason) { t, s -> tierOf(t, s) }
 
     /** Kupa yarışmasının reytingi (Avrupa ya da yerel kupa) */
     fun knockoutElo(comp: Competition): EloRatings = if (comp.localCup) cupElo else euroElo
@@ -191,8 +203,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
         return if (p.size < 30) 1.4 else p.sumOf { it.homeGoals!! + it.awayGoals!! }.toDouble() / p.size / 2
     }
 
-    private val euroBaseGoals: Double = baseGoals(data.euro)
-    private val cupBaseGoals: Double = baseGoals(data.cup)
+    private val euroBaseGoals: Double = baseGoals(modelEuro)
+    private val cupBaseGoals: Double = baseGoals(modelCup)
 
     private fun knockoutBaseGoals(comp: Competition): Double = if (comp.localCup) cupBaseGoals else euroBaseGoals
 
@@ -416,7 +428,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
             MatchModels(goals, RateModel.fit(ms, asOf, norm, corners), RateModel.fit(ms, asOf, norm, cards, RateModel.CARD_PRIOR_MATCHES))
         } else {
             // Avrupa / yerel kupa: gol / korner / kart istatistik modelleri yalnızca o tür kupa maçlarından
-            val ms = if (comp.localCup) data.cup else data.euro
+            val ms = if (comp.localCup) modelCup else modelEuro
             MatchModels(
                 LeagueModel.fit(comp, ms, asOf, "", ""),
                 RateModel.fit(ms, asOf, emptySet(), corners),
