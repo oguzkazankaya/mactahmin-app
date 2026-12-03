@@ -164,7 +164,11 @@ fun DetailScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 val footNotes = listOfNotNull(
-                    a.match?.note?.let { "Doğrulandı: $it" },
+                    a.match?.note?.let {
+                        // veri kaynağı gecikince sonuç ESPN'den alınır: "Doğrulandı: … henüz girmemiş" çelişkili okunuyordu
+                        if (it.startsWith("Sonuç veri kaynağına henüz girmemiş")) "Sonuç ESPN'den alındı (ana veri kaynağına henüz girmedi)."
+                        else "Doğrulandı: $it"
+                    },
                     if (a.preMatch) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
                 )
                 when (tabs[page]) {

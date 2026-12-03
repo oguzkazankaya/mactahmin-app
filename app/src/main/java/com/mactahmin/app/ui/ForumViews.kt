@@ -489,7 +489,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
-                supportingText = { if (tab == 1) Text("Onay bağlantısı bu adrese gönderilir. Başka üyelere gösterilmez.") },
+                supportingText = if (tab == 1) { { Text("Onay bağlantısı bu adrese gönderilir. Başka üyelere gösterilmez.") } } else null,
             )
             OutlinedTextField(
                 value = password,
@@ -499,7 +499,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
-                supportingText = { if (tab == 1) Text("En az 6 karakter") },
+                supportingText = if (tab == 1) { { Text("En az 6 karakter") } } else null,
             )
             if (tab == 1) {
                 OutlinedTextField(

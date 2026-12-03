@@ -78,5 +78,15 @@ class ScreenshotTest {
                 com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(e.calendar[day].orEmpty().take(3).map { it.key }.toSet(), null),
             ) { com.mactahmin.app.ui.FavoritesPage(e, emptyMap(), emptyMap(), emptyMap(), followed = setOf(m.home, m.away)) {} }
         }
+        // oynanmış maç (dün ve öncesi)
+        e.calendar.headMap(today).entries.reversed().asSequence().flatMap { it.value.asSequence() }
+            .firstOrNull { it.played && e.predictable(it) }?.let { pm ->
+                val pa = e.analyze(pm)
+                shot("detay_oynandi") { DetailScreen(e, pa) }
+            }
+        shot("arama") { com.mactahmin.app.ui.SearchPage(e, "gala", {}) {} }
+        shot("puan_sl") { StandingsPage(e, Competition.UCL, emptyMap(), onTeam = {}) }
+        shot("puan_kupa") { StandingsPage(e, Competition.FAC, emptyMap(), onTeam = {}) }
+        shot("auth") { com.mactahmin.app.ui.AuthPage {} }
     }
 }
