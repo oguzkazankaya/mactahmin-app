@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -92,7 +93,20 @@ fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
  */
 @Composable
 fun LogoMark(size: Dp, ring: Float = 1f, spin: Float = 0f, ballScale: Float = 1f) {
-    Canvas(Modifier.size(size)) {
+    Canvas(Modifier.size(size)) { drawLogo(ring, spin, ballScale) }
+}
+
+/**
+ * Hareketli logo: değerler yalnızca çizim aşamasında okunur. Her karede ekran yeniden kurulmaz,
+ * sadece logo yeniden çizilir (açılış animasyonu akıcı kalsın).
+ */
+@Composable
+fun AnimatedLogoMark(size: Dp, ring: () -> Float, spin: () -> Float, ballScale: () -> Float) {
+    Canvas(Modifier.size(size)) { drawLogo(ring(), spin(), ballScale()) }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(ring: Float, spin: Float, ballScale: Float) {
+    run {
         val w = this.size.width
         val c = Offset(w / 2, w / 2)
         val rRing = w * 0.40f
@@ -165,14 +179,14 @@ fun AppBarLogo(size: Dp = 34.dp) {
 @Composable
 fun LoadingLogo() {
     val t = rememberInfiniteTransition(label = "load")
-    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
-    val pulse by t.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
+    val spin = t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
+    val pulse = t.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
     Box(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK))),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LogoMark(132.dp, ring = 1f, spin = spin, ballScale = pulse)
+            AnimatedLogoMark(132.dp, ring = { 1f }, spin = { spin.value }, ballScale = { pulse.value })
             Spacer(Modifier.height(18.dp))
             Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
             Spacer(Modifier.height(6.dp))
@@ -217,15 +231,15 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onDone: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .alpha(fade.value)
+            .graphicsLayer { alpha = fade.value }
             .background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            LogoMark(150.dp, ring = ring.value, spin = spin.value, ballScale = ball.value)
+            AnimatedLogoMark(150.dp, ring = { ring.value }, spin = { spin.value }, ballScale = { ball.value })
             Spacer(Modifier.height(20.dp))
-            Column(Modifier.alpha(text.value), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.graphicsLayer { alpha = text.value }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Spacer(Modifier.height(18.dp))
                 Text(
@@ -242,7 +256,7 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onDone: () -> Unit) {
             color = Color.White.copy(alpha = 0.7f),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .alpha(text.value)
+                .graphicsLayer { alpha = text.value }
                 .navigationBarsPadding()
                 .padding(bottom = 20.dp),
         )

@@ -45,9 +45,19 @@ object DataAssembler {
         val corrections = text("corrections.csv")?.let { Parser.corrections(it) }.orEmpty()
         // lig dosyaları (lig x sezon) bütün çekirdeklerde paralel okunur: açılıştaki en uzun iş
         val jobs = Competition.DOMESTIC.flatMap { c -> seasons.map { s -> c to s } }
-        val parsed: List<List<Match>> = jobs.parallelStream()
-            .map { (c, s) -> text("$s/${c.code}.csv")?.let { Parser.league(it, s) }.orEmpty() }
-            .collect(java.util.stream.Collectors.toList())
+        // çekirdeklerin en fazla yarısı: telefonda açılış animasyonunu çizen ana iş parçacığına yer kalsın
+        val pool = java.util.concurrent.ForkJoinPool(maxOf(1, Runtime.getRuntime().availableProcessors() / 2))
+        val parsed: List<List<Match>> = try {
+            pool.submit(java.util.concurrent.Callable {
+                jobs.parallelStream()
+                    .map { (c, s) -> text("$s/${c.code}.csv")?.let { Parser.league(it, s) }.orEmpty() }
+                    .collect(java.util.stream.Collectors.toList())
+            }).get()
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw e.cause ?: e
+        } finally {
+            pool.shutdown()
+        }
         val bySeason = jobs.zip(parsed).toMap()
         val leagueRaw = Competition.DOMESTIC.associateWith { c ->
             Parser.applyCorrections(seasons.flatMap { s -> bySeason[c to s].orEmpty() }, corrections)

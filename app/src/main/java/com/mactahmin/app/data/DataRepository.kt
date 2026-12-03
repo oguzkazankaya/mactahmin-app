@@ -37,7 +37,7 @@ class DataRepository(context: Context) {
         val plan = DataAssembler.plan(LocalDate.now(ISTANBUL))
         val mark = File(dir, COMPLETE)
         if (!mark.isFile || mark.readText().trim() != plan.cur) return@withContext null
-        DataAssembler.build(plan, { p -> File(dir, p).takeIf { it.isFile }?.readText() }, offline = false)
+        lowPriority { DataAssembler.build(plan, { p -> File(dir, p).takeIf { it.isFile }?.readText() }, offline = false) }
     }
 
     suspend fun load(force: Boolean): Loaded = withContext(Dispatchers.IO) {
@@ -51,7 +51,7 @@ class DataRepository(context: Context) {
         val failed = results.values.any { it.failed }
         // eksiksiz indirme: sonraki açılışlarda liste bu kopyadan beklemeden açılır
         if (!failed) runCatching { dir.mkdirs(); File(dir, COMPLETE).writeText(plan.cur) }
-        Loaded(DataAssembler.build(plan, { p -> results[p]?.text }, offline = failed), results.values.any { it.changed })
+        Loaded(lowPriority { DataAssembler.build(plan, { p -> results[p]?.text }, offline = failed) }, results.values.any { it.changed })
     }
 
     /** Veri deposundaki son güncelleme zamanı (küçük dosya; yeni veri var mı diye bakmak için) */
@@ -100,5 +100,20 @@ class DataRepository(context: Context) {
         private const val FRESH_MS = 3L * 60 * 60 * 1000
         private const val COMPLETE = "complete.txt"
         private const val DAY_MS = 24L * 60 * 60 * 1000
+    }
+}
+
+/**
+ * Ağır hesabı arka plan önceliğinde çalıştırır (ana iş parçacığı, yani animasyon ve kaydırma öncelikli kalsın).
+ * İş parçacığının eski önceliği sonra geri verilir.
+ */
+inline fun <T> lowPriority(block: () -> T): T {
+    val tid = android.os.Process.myTid()
+    val old = runCatching { android.os.Process.getThreadPriority(tid) }.getOrNull()
+    runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
+    try {
+        return block()
+    } finally {
+        if (old != null) runCatching { android.os.Process.setThreadPriority(old) }
     }
 }

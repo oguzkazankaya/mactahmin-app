@@ -510,12 +510,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** açılış gününün maçları da hazırlanır: açılış animasyonu kalktığında liste dolu gelir */
     private suspend fun buildEngine(data: com.mactahmin.app.core.DataSet): Engine = withContext(Dispatchers.Default) {
-        Engine(data, LocalDate.now(ISTANBUL)).also { e ->
-            runCatching {
-                val d = e.defaultDay()
-                e.dayAnalyses(d)
-                // bugünün listesi dünün (gece yarısını geçen) maçlarına da bakar: o da hazır olsun, liste ikinci kez beklemesin
-                if (d == e.today) e.dayAnalyses(d.minusDays(1))
+        // arka plan önceliğinde: açılış animasyonu takılmasın
+        com.mactahmin.app.data.lowPriority {
+            Engine(data, LocalDate.now(ISTANBUL)).also { e ->
+                runCatching {
+                    val d = e.defaultDay()
+                    e.dayAnalyses(d)
+                    // bugünün listesi dünün (gece yarısını geçen) maçlarına da bakar: o da hazır olsun, liste ikinci kez beklemesin
+                    if (d == e.today) e.dayAnalyses(d.minusDays(1))
+                }
             }
         }
     }
