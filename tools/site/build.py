@@ -975,14 +975,15 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var isLive = L && L.state === 'in', done = m.played || (L && L.state === 'post');
     var hs = m.played ? m.hg : (L && (isLive || done) ? +L.hs : null), as = m.played ? m.ag : (L && (isLive || done) ? +L.as : null);
     var t = L && L.state === 'off' ? 'Ertelendi' : isLive ? L.clock : done ? 'MS' : (m.timeTbd ? 'Saat ?' : new Date(m.kickoff).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }));
-    var score = hs != null ? hs + ' - ' + as : 'v';
+    // skor iki parça: masaüstünde "1 - 2", mobilde takımların hizasında alt alta
+    var score = hs != null ? '<i>' + esc(hs) + '</i><em> - </em><i>' + esc(as) + '</i>' : '<em>v</em>';
     function team(name, logo, home, win) {
       var img = logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy">' : '';
       var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
       return home ? nm + img : img + nm;
     }
     var html = '<div class="fx' + (isLive ? ' live' : '') + '" data-k="' + esc(m.key) + '" style="cursor:pointer"><span class="t">' + esc(t) + '</span>' +
-      '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as) + '</span><span class="s">' + esc(score) + '</span>' +
+      '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as) + '</span><span class="s' + (hs != null ? ' sc' : '') + '">' + score + '</span>' +
       '<span class="a">' + team(m.away, (L && L.al) || m.awayLogo || TLOGO[m.awayRaw], false, hs != null && as > hs) + '</span></div>';
     if (open[m.key]) html += detail(m, hs, as);
     return html;

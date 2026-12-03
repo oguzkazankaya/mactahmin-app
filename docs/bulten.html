@@ -12,7 +12,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=23086679">
+<link rel="stylesheet" href="/assets/style.css?v=488c77ed">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap{zoom:1.25}}@media (min-width:1400px){.bwrap{zoom:1.35}}</style>
 </head>
 <body>
@@ -249,14 +249,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var isLive = L && L.state === 'in', done = m.played || (L && L.state === 'post');
     var hs = m.played ? m.hg : (L && (isLive || done) ? +L.hs : null), as = m.played ? m.ag : (L && (isLive || done) ? +L.as : null);
     var t = L && L.state === 'off' ? 'Ertelendi' : isLive ? L.clock : done ? 'MS' : (m.timeTbd ? 'Saat ?' : new Date(m.kickoff).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }));
-    var score = hs != null ? hs + ' - ' + as : 'v';
+    // skor iki parça: masaüstünde "1 - 2", mobilde takımların hizasında alt alta
+    var score = hs != null ? '<i>' + esc(hs) + '</i><em> - </em><i>' + esc(as) + '</i>' : '<em>v</em>';
     function team(name, logo, home, win) {
       var img = logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy">' : '';
       var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
       return home ? nm + img : img + nm;
     }
     var html = '<div class="fx' + (isLive ? ' live' : '') + '" data-k="' + esc(m.key) + '" style="cursor:pointer"><span class="t">' + esc(t) + '</span>' +
-      '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as) + '</span><span class="s">' + esc(score) + '</span>' +
+      '<span class="h">' + team(m.home, (L && L.hl) || m.homeLogo || TLOGO[m.homeRaw], true, hs != null && hs > as) + '</span><span class="s' + (hs != null ? ' sc' : '') + '">' + score + '</span>' +
       '<span class="a">' + team(m.away, (L && L.al) || m.awayLogo || TLOGO[m.awayRaw], false, hs != null && as > hs) + '</span></div>';
     if (open[m.key]) html += detail(m, hs, as);
     return html;

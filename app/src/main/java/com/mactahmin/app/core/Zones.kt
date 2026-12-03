@@ -31,7 +31,13 @@ object Zones {
         "ve küme düşen takımlar (play-off / play-out sonuçlarına göre değişebilir)."
 
     /** Ligin bölge açıklaması (üst ligde Avrupa kupaları, ikinci ligde yükselme) */
-    fun note(comp: Competition): String = if (comp.tier == 2) NOTE_SECOND else NOTE
+    fun note(comp: Competition): String = when (comp) {
+        // B takımları (ör. Real Sociedad B) üst lige çıkamaz: yükselme / play-off yeri bir sonraki takıma geçer
+        Competition.SP2 -> "$NOTE_SECOND B takımları üst lige çıkamaz; bu sıralardaki B takımının yeri bir sonraki takıma geçer."
+        // Serie B: 16.-17. arası 4 puandan fazlaysa play-out oynanmaz, 17. doğrudan düşer
+        Competition.I2 -> "$NOTE_SECOND 16. ile 17. arasında 4 puandan fazla fark varsa play-out oynanmaz, 17. doğrudan düşer."
+        else -> if (comp.tier == 2) NOTE_SECOND else NOTE
+    }
 
     /** [top]: 1., 2., … sıranın bölgesi; [bottom]: sondan başa (son, sondan ikinci, …). */
     private class Rule(val top: List<Zone>, val bottom: List<Zone>)
@@ -44,7 +50,8 @@ object Zones {
         Competition.F1 to Rule(listOf(Zone.UCL, Zone.UCL, Zone.UCL_Q, Zone.UEL, Zone.UECL_Q), listOf(Zone.REL, Zone.REL, Zone.REL_PO)),
         Competition.T1 to Rule(listOf(Zone.UCL, Zone.UCL_Q, Zone.UEL_Q, Zone.UECL_Q), listOf(Zone.REL, Zone.REL, Zone.REL)),
         // ikinci ligler: yükselme (doğrudan / play-off), küme düşme (doğrudan / play-off, play-out)
-        Competition.E1 to Rule(listOf(Zone.PRO, Zone.PRO) + List(4) { Zone.PRO_PO }, List(3) { Zone.REL }),
+        // 2026-27'den itibaren Championship play-off'u 6 takımlı (3.-8.)
+        Competition.E1 to Rule(listOf(Zone.PRO, Zone.PRO) + List(6) { Zone.PRO_PO }, List(3) { Zone.REL }),
         Competition.SP2 to Rule(listOf(Zone.PRO, Zone.PRO) + List(4) { Zone.PRO_PO }, List(4) { Zone.REL }),
         Competition.D2 to Rule(listOf(Zone.PRO, Zone.PRO, Zone.PRO_PO), listOf(Zone.REL, Zone.REL, Zone.REL_PO)),
         Competition.I2 to Rule(listOf(Zone.PRO, Zone.PRO) + List(6) { Zone.PRO_PO }, listOf(Zone.REL, Zone.REL, Zone.REL, Zone.REL_PO, Zone.REL_PO)),
