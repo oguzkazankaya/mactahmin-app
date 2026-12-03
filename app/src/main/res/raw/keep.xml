@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kaynak küçültme (R8): bildirim sesleri koddan adlarıyla (android.resource://…/raw/ad) çağrılır, silinmesin -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/gol_sevinci,@raw/bitis_dudugu" />

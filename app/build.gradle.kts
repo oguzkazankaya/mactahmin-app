@@ -57,7 +57,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: kullanılmayan kod ve kaynaklar atılır, kod iyileştirilir (APK küçülür, Compose daha akıcı çalışır).
+            // Adlar karıştırılmaz (proguard-rules.pro: -dontobfuscate): hata bildirimlerindeki yığın izleri okunur kalır.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
     }
