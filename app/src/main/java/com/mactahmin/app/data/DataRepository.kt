@@ -56,7 +56,7 @@ class DataRepository(context: Context) {
 
     /** Veri deposundaki son güncelleme zamanı (küçük dosya; yeni veri var mı diye bakmak için) */
     suspend fun remoteUpdated(): String? = withContext(Dispatchers.IO) {
-        runCatching { download(BASE + "updated.txt")?.trim() }.getOrNull()
+        runCatching { download(BASE + "updated.txt")?.text?.trim() }.getOrNull()
     }
 
     private fun fetch(r: Req, force: Boolean): Res {
@@ -73,7 +73,15 @@ class DataRepository(context: Context) {
             if (System.currentTimeMillis() - missing.lastModified() < window) return Res(null, false)
         }
         return try {
-            val text = download(BASE + r.path)
+            // dosyanın sunucudaki sürüm etiketi (ETag): değişmediyse sunucu içeriği yeniden göndermez (304)
+            val tag = File(file.path + ".etag")
+            val have = file.exists()
+            val got = download(BASE + r.path, if (have) runCatching { tag.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() } else null)
+            if (got === NOT_MODIFIED) {
+                file.setLastModified(System.currentTimeMillis())
+                return Res(file.readText(), false)
+            }
+            val text = got?.text
             val old = file.takeIf { it.exists() }?.readText()
             if (text != null) {
                 file.parentFile?.mkdirs()
@@ -81,6 +89,7 @@ class DataRepository(context: Context) {
                 tmp.writeText(text)
                 tmp.renameTo(file)
                 missing.delete()
+                runCatching { if (got.etag != null) tag.writeText(got.etag) else tag.delete() }
             } else if (old == null) {
                 runCatching { missing.parentFile?.mkdirs(); missing.writeText("") }
             }
@@ -90,17 +99,21 @@ class DataRepository(context: Context) {
         }
     }
 
-    /** 404 ise null döner (ör. henüz oluşmamış sezon dosyası). */
-    private fun download(url: String): String? {
+    private class Body(val text: String, val etag: String?)
+
+    /** 404 ise null, sunucudaki dosya [etag] ile aynıysa [NOT_MODIFIED] döner. */
+    private fun download(url: String, etag: String? = null): Body? {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
             c.setRequestProperty("Cache-Control", "no-cache")
+            if (etag != null) c.setRequestProperty("If-None-Match", etag)
             val code = c.responseCode
+            if (code == 304 && etag != null) return NOT_MODIFIED
             if (code == 404) return null
             if (code != 200) throw IOException("HTTP $code")
-            return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            return Body(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }, c.getHeaderField("ETag")?.takeIf { it.length in 1..200 })
         } finally {
             c.disconnect()
         }
@@ -111,6 +124,7 @@ class DataRepository(context: Context) {
         private const val FRESH_MS = 3L * 60 * 60 * 1000
         private const val COMPLETE = "complete.txt"
         private const val DAY_MS = 24L * 60 * 60 * 1000
+        private val NOT_MODIFIED = Body("", null)
     }
 }
 
