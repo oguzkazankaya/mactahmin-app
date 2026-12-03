@@ -30,7 +30,7 @@ fun main(args: Array<String>) {
 
     // takım logoları (bülten ve puan durumu): lisanslı veri kaynağının görselleri, takım kütüphanesindeki
     // (data/teams.csv) kaynak kimliğinden
-    val logos = teamLogos(data.teamInfo)
+    val logos = teamLogos(data.teamInfo, dataDir)
     val days = (-2L..7L).map { today.plusDays(it) }
     val index = ArrayList<Map<String, Any?>>()
     for (day in days) {
@@ -60,8 +60,13 @@ fun main(args: Array<String>) {
 }
 
 /** Takım adı (verideki ad) -> logo adresi: takım kütüphanesindeki kaynak kimliğinden (uygulamanın LogoService'iyle aynı). */
-internal fun teamLogos(library: Map<String, com.mactahmin.app.core.TeamInfo>): Map<String, String> =
-    library.entries.mapNotNull { (name, t) -> t.apiId?.let { name to Media.team(it) } }.toMap()
+/** Takım adı -> logo: veri deposunun logo önbelleğinde varsa oradan, yoksa veri kaynağının görsel sunucusundan */
+internal fun teamLogos(library: Map<String, com.mactahmin.app.core.TeamInfo>, dataDir: File? = null): Map<String, String> {
+    val mirror = dataDir?.absoluteFile?.parentFile?.let { File(it, "logos/t") }
+    return library.entries.mapNotNull { (name, t) ->
+        t.apiId?.let { id -> name to if (mirror != null && File(mirror, "$id.png").isFile) Media.teamMirror(id) else Media.team(id) }
+    }.toMap()
+}
 
 /** Lig: puan durumu (son 5 maç formuyla). Kupa: lig aşaması tablosu + eleme turu eşleşmeleri. */
 internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap()): Map<String, Any?> {

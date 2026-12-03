@@ -271,4 +271,8 @@ object Media {
     fun team(apiId: Int) = "https://media.api-sports.io/football/teams/$apiId.png"
     fun league(apiId: Int) = "https://media.api-sports.io/football/leagues/$apiId.png"
     fun player(apiId: Int) = "https://media.api-sports.io/football/players/$apiId.png"
+
+    /** Veri deposundaki logo önbelleği (logos/t/<kimlik>.png): veri güncellemesi her logoyu bir kez indirir */
+    const val MIRROR = "https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/"
+    fun teamMirror(apiId: Int) = "${MIRROR}t/$apiId.png"
 }

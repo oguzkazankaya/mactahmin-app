@@ -1,5 +1,5 @@
 // Santra Live — seyrek değişen dosyalar tarayıcıda saklanır, her açılışta yeniden indirilmez.
-//  - Takım ve kupa logoları (media.api-sports.io, lisanslı veri kaynağı): saklanan kopya hemen gösterilir; 30 günden eskiyse arka planda
+//  - Takım ve kupa logoları (veri deposundaki logo önbelleği ve media.api-sports.io, lisanslı veri kaynağı): saklanan kopya hemen gösterilir; 30 günden eskiyse arka planda
 //    güncel mi diye bakılır ve gerekirse yenisiyle değiştirilir.
 //  - Sürüm etiketli site dosyaları (/assets/...?v=...): içerik değişince etiket de değiştiği için kalıcı saklanır;
 //    eski sürümleri silinir.
@@ -84,6 +84,7 @@ self.addEventListener('fetch', function (e) {
   var url;
   try { url = new URL(req.url); } catch (x) { return; }
   if (url.hostname === 'media.api-sports.io' && /\.(png|svg|jpe?g|webp)$/i.test(url.pathname)) return logo(e, url);
+  if (url.hostname === 'raw.githubusercontent.com' && url.pathname.indexOf('/oguzkazankaya/mactahmin-data/main/logos/') === 0) return logo(e, url);
   if (url.origin === self.location.origin && url.pathname.indexOf('/assets/') === 0 && url.searchParams.has('v')) return immutable(e, url, true);
   if (url.hostname === 'fonts.gstatic.com') return immutable(e, url, false);
 });

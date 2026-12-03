@@ -10,10 +10,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Takım logoları: lisanslı veri kaynağının (API-Football) görselleri. Takım kütüphanesi (veri deposundaki
- * data/teams.csv, veriyle birlikte indirilir) her takımın kaynak kimliğini tutar; logo adresi kimlikten kurulur.
- * Kütüphanede kimliği olmayan takımlar için veri güncellemesinin ürettiği logo listesi (sitenin de kullandığı)
- * yedektir. Logo görsellerini Coil bir kez indirir ve 30 gün önbellekte tutar.
+ * Takım logoları: lisanslı veri kaynağının (API-Football) görselleri. Veri güncellemesi her logoyu bir kez veri
+ * deposuna indirir (logos/t/<kimlik>.png); bültenin logo listesi (sitenin de kullandığı) önbellekteki adresleri verir.
+ * Listede olmayan takımın adresi takım kütüphanesindeki (data/teams.csv) kaynak kimliğinden kurulur. Logo görsellerini Coil bir kez indirir ve 30 gün önbellekte tutar.
  * Dönüş: uygulamadaki takım adı -> logo adresi.
  */
 class LogoService(context: Context) {
@@ -27,9 +26,9 @@ class LogoService(context: Context) {
     @Suppress("UNUSED_PARAMETER")
     suspend fun load(known: Set<String>, library: Map<String, com.mactahmin.app.core.TeamInfo> = emptyMap()): Map<String, String> = withContext(Dispatchers.IO) {
         val out = HashMap<String, String>()
-        out.putAll(dataLogos())
-        // en güvenilir: takım kütüphanesindeki kaynak kimliği
+        // takım kütüphanesindeki kaynak kimliği; bültenin logo listesi (veri deposundaki logo önbelleği) varsa onu kullanır
         for ((name, t) in library) t.apiId?.let { out[name] = Media.team(it) }
+        out.putAll(dataLogos())
         out
     }
 
@@ -42,7 +41,7 @@ class LogoService(context: Context) {
             ?: return emptyMap()
         return runCatching {
             val o = JSONObject(text)
-            o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.startsWith(MEDIA) }?.let { k to it } }.toMap()
+            o.keys().asSequence().mapNotNull { k -> o.optString(k).takeIf { it.startsWith(MEDIA) || it.startsWith(Media.MIRROR) }?.let { k to it } }.toMap()
         }.getOrDefault(emptyMap())
     }
 
