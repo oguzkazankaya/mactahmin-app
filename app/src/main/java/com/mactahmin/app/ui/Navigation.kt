@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 enum class MainTab(val label: String, val icon: ImageVector) {
     Matches("Maçlar", Icons.Filled.Home),
     Favorites("Favoriler", Icons.Filled.Star),
-    Table("Puan Durumu", Icons.AutoMirrored.Filled.List),
+    Table("Puan durumu", Icons.AutoMirrored.Filled.List),
     Record("Karne", Icons.Filled.CheckCircle),
 }
 

@@ -318,16 +318,16 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             text = when (page) {
-                                is Page.Detail -> "Maç Analizi"
+                                is Page.Detail -> "Maç analizi"
                                 is Page.Table -> page.comp.label
                                 is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
-                                is Page.Changelog -> "Sürüm Geçmişi"
+                                is Page.Changelog -> "Sürüm geçmişi"
                                 is Page.Auth -> "Üyelik"
                                 is Page.MyComments -> "Yorumlarım"
-                                is Page.Info -> "Maç Bilgisi"
-                                is Page.Search -> "Takım Ara"
-                                is Page.Favorites -> "Favori Maçlarım"
-                                is Page.Record -> "Tahmin Karnesi"
+                                is Page.Info -> "Maç bilgisi"
+                                is Page.Search -> "Takım ara"
+                                is Page.Favorites -> "Favori maçlarım"
+                                is Page.Record -> "Tahmin karnesi"
                                 null -> APP_NAME
                             }
                         )

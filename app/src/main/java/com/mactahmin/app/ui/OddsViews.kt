@@ -56,7 +56,7 @@ fun OddsSection(a: Analysis) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OddsMarketCard(
-            title = "Maç Sonucu",
+            title = "Maç sonucu",
             columns = listOf("1", "X", "2"),
             source = if (odds != null) Source.MARKET else Source.MODEL,
             prices = if (odds != null) listOf(odds.home, odds.draw, odds.away) else listOf(p.home, p.draw, p.away).map(::fair),
@@ -74,7 +74,7 @@ fun OddsSection(a: Analysis) {
             )
         }
         OddsMarketCard(
-            title = "Karşılıklı Gol",
+            title = "Karşılıklı gol",
             columns = listOf("Var", "Yok"),
             source = Source.MODEL,
             prices = listOf(fair(p.btts), fair(1 - p.btts)),

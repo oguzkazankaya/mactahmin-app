@@ -106,7 +106,7 @@ fun MatchInfoScreen(
         item { EventsCard(m.home, m.away, m, info, null, loading = infoLoading) }
         item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }
         item {
-            SectionCard("O Tarihe Kadarki Karşılaşmalar") {
+            SectionCard("O tarihe kadarki karşılaşmalar") {
                 if (h2h.isEmpty()) {
                     Text("Kayıtlı maç yok.", style = MaterialTheme.typography.bodyMedium)
                 } else {

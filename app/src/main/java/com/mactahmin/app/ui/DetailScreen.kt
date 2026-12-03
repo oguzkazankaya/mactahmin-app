@@ -116,12 +116,12 @@ fun DetailScreen(
     val p = a.prediction
     val tabs = remember(a, started) {
         buildList {
-            if (started) add("Maç Olayları")
+            if (started) add("Maç olayları")
             if (started) add("İstatistikler")
             add(RECS_TAB)
             if (currentSeason) add("Kadrolar")
             // yerel kupada puan tablosu yok (yalnızca eleme turları)
-            if (!a.comp.localCup) add("Canlı Puan Durumu")
+            if (!a.comp.localCup) add("Canlı puan durumu")
             add("Karşılaştırma")
             if (ODDS_VISIBLE) add("Oranlar")
             add(FORUM_TAB)
@@ -163,7 +163,7 @@ fun DetailScreen(
                     if (a.preMatch) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
                 )
                 when (tabs[page]) {
-                    "Maç Olayları" -> {
+                    "Maç olayları" -> {
                         item { EventsCard(a.home, a.away, a.match, info, live, loading = pastLoading) }
                     }
                     "İstatistikler" -> {
@@ -219,13 +219,13 @@ fun DetailScreen(
                             )
                         }
                     }
-                    "Canlı Puan Durumu" -> {
+                    "Canlı puan durumu" -> {
                         item { SectionCard(tableTitle(a.comp, live = true)) { LeagueTable(engine, a.comp, setOf(a.home, a.away), liveAll, onTeam) } }
                     }
                     "Karşılaştırma" -> {
                         item(key = "cmp") { SeasonComparison(engine, a) }
                         item {
-                            SectionCard("Son 5 Maç") {
+                            SectionCard("Son 5 maç") {
                                 TeamForm(Names.display(a.home), a.homeForm)
                                 HorizontalDivider(Modifier.padding(vertical = 10.dp))
                                 TeamForm(Names.display(a.away), a.awayForm)
@@ -518,7 +518,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
                                 modifier = Modifier.alpha(blink),
                             )
                             Text(
-                                if (live.state == "in") "CANLI ${live.clock}" else "MS",
+                                if (live.state == "in") "Canlı ${live.clock}" else "MS",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (live.state == "in") red else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold,
@@ -672,7 +672,7 @@ private fun CompareRow(label: String, home: String, away: String) {
 @Composable
 fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: LiveScore?, loading: Boolean = false) {
     val isLive = live?.state == "in"
-    SectionCard(if (isLive) "Maç Olayları · CANLI ${live!!.clock}" else "Maç Olayları") {
+    SectionCard(if (isLive) "Maç olayları · canlı ${live!!.clock}" else "Maç olayları") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(Names.display(home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("dk", Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -894,7 +894,7 @@ private fun StatsCard(home: String, away: String, m: Match?, info: LiveScore?, s
         else InfoCard("Bu maç için istatistik bulunamadı.")
         return
     }
-    SectionCard("Maç İstatistikleri") {
+    SectionCard("Maç istatistikleri") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             Text(Names.display(home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(Names.display(away), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)

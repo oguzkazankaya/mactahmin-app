@@ -347,11 +347,10 @@ private fun TieTeam(team: String, goals: Int?, winner: String?, won: Boolean) {
 }
 
 fun tableTitle(comp: Competition, live: Boolean = false): String {
-    val prefix = if (live) "Canlı " else ""
     return when {
-        comp.domestic -> "${comp.label} · ${prefix}Puan Durumu"
-        comp.localCup -> "${comp.title} · Turnuva Ağacı"
-        else -> "${comp.title} · ${prefix}Lig Aşaması"
+        comp.domestic -> "${comp.label} · " + (if (live) "Canlı puan durumu" else "Puan durumu")
+        comp.localCup -> "${comp.title} · Turnuva ağacı"
+        else -> "${comp.title} · " + (if (live) "Canlı lig aşaması" else "Lig aşaması")
     }
 }
 
