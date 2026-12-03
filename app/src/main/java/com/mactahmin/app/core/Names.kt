@@ -415,6 +415,7 @@ object Names {
     /** Takım kütüphanesi (data/teams.csv): ESPN adı -> veri adı ve veri adı -> ESPN tam adı */
     @Volatile private var libByEspn: Map<String, String> = emptyMap()
     @Volatile private var libDisplay: Map<String, String> = emptyMap()
+    @Volatile private var libShort: Map<String, String> = emptyMap()
 
     /** Takım kütüphanesini yükler (veri her kurulduğunda; adlar ve logolar bu kaynaktan eşlenir). */
     fun setLibrary(info: Map<String, TeamInfo>) {
@@ -422,6 +423,7 @@ object Names {
         for ((name, t) in info) byEspn.putIfAbsent(t.espn, name)
         libByEspn = byEspn
         libDisplay = info.mapValues { it.value.espn }
+        libShort = info.mapNotNull { (n, t) -> t.short?.takeIf { it.isNotBlank() }?.let { n to it } }.toMap()
     }
 
     /** ESPN / Avrupa kupası adını lig verisindeki ada çevirir (bilinmiyorsa aynen bırakır). */
@@ -437,4 +439,14 @@ object Names {
 
     /** Ekranda gösterilecek ad: elle yazılmış Türkçe / tam ad, yoksa kütüphanedeki ESPN tam adı. */
     fun display(name: String): String = DISPLAY[name] ?: libDisplay[name] ?: name
+
+    /**
+     * Tek satırlık sıkışık listeler için ad (takım sayfası fikstürü, aralarındaki maçlar): ekrandaki ad uzunsa
+     * kütüphanedeki ESPN kısa adı ("Manchester City" -> "Man City", "Tottenham Hotspur" -> "Spurs").
+     */
+    fun short(name: String): String {
+        val d = display(name)
+        if (d.length <= 14) return d
+        return libShort[name]?.takeIf { it.length < d.length } ?: d
+    }
 }

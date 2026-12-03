@@ -309,7 +309,7 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
             }
         }
         Text(
-            Names.display(m.home),
+            Names.short(m.home),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (m.home == team) FontWeight.Bold else FontWeight.Normal,
@@ -338,7 +338,7 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
         TeamLogo(m.away, 14.dp)
         Spacer(Modifier.width(4.dp))
         Text(
-            Names.display(m.away),
+            Names.short(m.away),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (m.away == team) FontWeight.Bold else FontWeight.Normal,

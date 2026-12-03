@@ -578,7 +578,7 @@ private fun ResultLine(m: Match, result: Char? = null) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            Names.display(m.home),
+            Names.short(m.home),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.End,
@@ -592,7 +592,7 @@ private fun ResultLine(m: Match, result: Char? = null) {
             color = result?.let { resultColor(it) } ?: Color.Unspecified,
         )
         Text(
-            Names.display(m.away),
+            Names.short(m.away),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,

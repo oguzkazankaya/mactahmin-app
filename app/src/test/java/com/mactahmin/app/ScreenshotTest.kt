@@ -80,6 +80,7 @@ class ScreenshotTest {
             shot("karsilastirma_avrupa") { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, ea) } }
         }
         shot("puan") { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) }
+        if ("Man City" in e.knownTeams) shot("takim_ing") { TeamPage(e, "Man City", "2324", emptyMap(), followed = false, onMatch = {}) }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
         shot("favoriler") {
             androidx.compose.runtime.CompositionLocalProvider(
