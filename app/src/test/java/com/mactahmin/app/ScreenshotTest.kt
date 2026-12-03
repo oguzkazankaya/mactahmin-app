@@ -99,17 +99,17 @@ class ScreenshotTest {
                 shot("detay_oynandi") { DetailScreen(e, pa) }
             }
         // oyuncu verisi: veri kopyasındaki takım dosyası belleğe yüklenir (ağ yok)
-        val spurs = e.data.teamInfo.entries.firstOrNull { it.value.id == "367" }?.key
-        val pf = java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/team/367.json")
+        val spurs = e.data.teamInfo.entries.firstOrNull { it.value.id == "47" }?.key
+        val pf = java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/team/47.json")
         if (spurs != null && pf.isFile) {
-            com.mactahmin.app.data.Players.prime(e.currentSeason, "367", pf.readText())
+            com.mactahmin.app.data.Players.prime(e.currentSeason, "47", pf.readText())
             shot("kadro") { TeamPage(e, spurs, e.currentSeason, emptyMap(), followed = false, initialTab = 1, onMatch = {}) }
-            shot("oyuncu") { com.mactahmin.app.ui.PlayerPage(e, "194450", "367", "James Maddison", {}, {}) }
-            shot("oyuncu_koyu", dark = true) { com.mactahmin.app.ui.PlayerPage(e, "194450", "367", "James Maddison", {}, {}) }
-            val gk = java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/team/367.json").readText()
+            shot("oyuncu") { com.mactahmin.app.ui.PlayerPage(e, "18784", "47", "James Maddison", {}, {}) }
+            shot("oyuncu_koyu", dark = true) { com.mactahmin.app.ui.PlayerPage(e, "18784", "47", "James Maddison", {}, {}) }
+            val gk = java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/team/47.json").readText()
                 .let { org.json.JSONObject(it).getJSONArray("players") }
                 .let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("pos") == "G" }.maxByOrNull { it.getJSONArray("log").length() } }
-            if (gk != null) shot("oyuncu_kaleci") { com.mactahmin.app.ui.PlayerPage(e, gk.getString("id"), "367", gk.getString("name"), {}, {}) }
+            if (gk != null) shot("oyuncu_kaleci") { com.mactahmin.app.ui.PlayerPage(e, gk.getString("id"), "47", gk.getString("name"), {}, {}) }
         }
         shot("arama") { com.mactahmin.app.ui.SearchPage(e, "gala", {}) {} }
         shot("puan_sl") { StandingsPage(e, Competition.UCL, emptyMap(), onTeam = {}) }
@@ -159,7 +159,7 @@ class ScreenshotTest {
         shot("buyuk_puan") { big { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) } }
         shot("buyuk_takim") { big { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = true, onMatch = {}) } }
         shot("buyuk_karne") { big { com.mactahmin.app.ui.RecordPage(e) {} } }
-        if (com.mactahmin.app.data.Players.peek(e.currentSeason, "367") != null) shot("buyuk_oyuncu") { big { com.mactahmin.app.ui.PlayerPage(e, "194450", "367", "James Maddison", {}, {}) } }
+        if (com.mactahmin.app.data.Players.peek(e.currentSeason, "47") != null) shot("buyuk_oyuncu") { big { com.mactahmin.app.ui.PlayerPage(e, "18784", "47", "James Maddison", {}, {}) } }
         // büyük sistem yazı boyutu: "Puan durumu" sığmazsa küçülür / kısalır, her zaman ortalı
         for (fs in listOf(1.0f, 1.3f, 1.6f)) shot("altcubuk_yazi" + (fs * 10).toInt()) {
             val d = androidx.compose.ui.platform.LocalDensity.current

@@ -499,6 +499,7 @@ fun LazyListScope.squadItems(load: SquadLoad, onPlayer: (PlayerInfo) -> Unit) {
             }
             val current = all.filter { !it.left }
             val order = compareByDescending<PlayerInfo> { it.minutes }.thenBy { it.name }
+            if (current.any { it.apps > 0 }) item(key = "squad-top") { SquadHighlights(current, onPlayer) }
             for (gi in 0..3) {
                 val list = current.filter { it.group == gi }.sortedWith(order)
                 if (list.isEmpty()) continue
@@ -506,6 +507,50 @@ fun LazyListScope.squadItems(load: SquadLoad, onPlayer: (PlayerInfo) -> Unit) {
             }
             val gone = all.filter { it.left }.sortedWith(order)
             if (gone.isNotEmpty()) item(key = "squad-left") { SquadGroup("Bu sezon oynayıp ayrılanlar", gone, onPlayer) }
+        }
+    }
+}
+
+/** Kadronun öne çıkanları: en golcü, en çok asist yapan, en çok süre alan (bu sezon, bütün turnuvalar) */
+@Composable
+private fun SquadHighlights(players: List<PlayerInfo>, onPlayer: (PlayerInfo) -> Unit) {
+    val tiles = remember(players) {
+        listOfNotNull(
+            players.filter { it.goals > 0 }.maxWithOrNull(compareBy<PlayerInfo> { it.goals }.thenBy { -it.minutes })?.let { Triple("En golcü", it, "${it.goals} gol") },
+            players.filter { it.assists > 0 }.maxWithOrNull(compareBy<PlayerInfo> { it.assists }.thenBy { -it.minutes })?.let { Triple("En çok asist", it, "${it.assists} asist") },
+            players.maxByOrNull { it.minutes }?.takeIf { it.minutes > 0 }?.let { Triple("En çok süre", it, "${it.minutes} dk") },
+        )
+    }
+    if (tiles.isEmpty()) return
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.forEach { (label, p, value) ->
+            SoftCard(Modifier.weight(1f)) {
+                Column(
+                    Modifier.fillMaxWidth().clickable { onPlayer(p) }.padding(horizontal = 8.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Spacer(Modifier.height(8.dp))
+                    PlayerAvatar(
+                        p.photo,
+                        p.no?.takeIf { it.isNotBlank() } ?: initialsOf(p.name),
+                        48.dp,
+                        background = MaterialTheme.colorScheme.secondaryContainer,
+                        content = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ring = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        p.short?.takeIf { it.length < p.name.length } ?: p.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                }
+            }
         }
     }
 }
