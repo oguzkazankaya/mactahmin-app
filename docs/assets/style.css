@@ -590,3 +590,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
   .nav { border-radius: 0 0 22px 22px; box-shadow: var(--shadow); background: var(--surface); }
   .nav a { border-radius: 14px; }
 }
+/* bülten lig başlığı: uygulamadaki açma / kapama oku */
+.league-card h3 .chev { width: 20px; height: 20px; vertical-align: -5px; transition: transform .3s var(--ease); }
+.league-card h3[aria-expanded="false"] .chev { transform: rotate(180deg); }
+.league-card h3 .flag { margin-right: 3px; }

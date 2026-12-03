@@ -1194,7 +1194,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var rowsHtml = closed[c] ? '' : ms.map(row).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
       html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3 data-c="' + c + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc((TITLES[c] || ms[0].compTitle).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
-        (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
+        (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" fill="currentColor"/></svg></small></h3>' +
         rowsHtml + '</div>';
     });
     var list = document.getElementById('list');
