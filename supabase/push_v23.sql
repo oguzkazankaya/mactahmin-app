@@ -37,3 +37,4 @@ begin
   end if;
 end $$;
 create index if not exists bug_reports_anon_created on public.bug_reports (created_at) where user_id is null;
+create index if not exists comment_reports_user on public.comment_reports (user_id);
