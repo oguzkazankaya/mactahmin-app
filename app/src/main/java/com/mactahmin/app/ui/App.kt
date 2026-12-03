@@ -56,6 +56,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -231,10 +233,24 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             backGesture = 0f
             if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-            // vazgeçildi: sayfa yumuşakça eski hâline döner
+            // vazgeçildi: sayfa yumuşakça eski hâline döner (iptal edilmiş eşyordamda da çalışsın)
             val from = backGesture
-            androidx.compose.animation.core.animate(from, 0f, animationSpec = Motion.softSpring()) { v, _ -> backGesture = v }
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    androidx.compose.animation.core.animate(from, 0f, animationSpec = Motion.softSpring()) { v, _ -> backGesture = v }
+                }
+            } finally {
+                backGesture = 0f
+            }
             throw e
+        }
+    }
+
+    // geri onaylanan sayfanın donmuş hâli yalnızca çıkış geçişi boyunca geçerli (aynı sayfa sonra yeniden açılınca küçük görünmesin)
+    LaunchedEffect(backFrozen) {
+        if (backFrozen.first != null) {
+            kotlinx.coroutines.delay(Motion.PAGE_IN + 200L)
+            backFrozen = null to 0f
         }
     }
 
@@ -335,7 +351,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     if (page is Page.Detail) {
                         val a = page.analysis
                         val fav = a.key in favState.keys
-                        FavStar(fav, Modifier, 24.dp, Color.White, onColor = Color(0xFFFFD54F)) { favState.toggle?.invoke(a) }
+                        // maçtan maça geçişte yıldız kendiliğinden zıplamasın
+                        key(a.key) { FavStar(fav, Modifier, 24.dp, Color.White, onColor = Color(0xFFFFD54F)) { favState.toggle?.invoke(a) } }
                         IconButton(onClick = { shareMatch(ctx, a) }) {
                             Icon(Icons.Filled.Share, contentDescription = "Paylaş")
                         }
@@ -497,6 +514,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         // ana bölümler (maçlar, favoriler, puan durumu, karne) alt çubukta: bölümün ilk sayfasındayken görünür
         bottomBar = {
             val tab = mainTab(stack)
+            // çubuk gizlenirken seçili sekme "Maçlar"a kaymasın: son sekme hatırlanır
+            val shownTab = remember { arrayOf(MainTab.Matches) }
+            if (tab != null) shownTab[0] = tab
             androidx.compose.animation.AnimatedVisibility(
                 visible = vm.state is UiState.Ready && tab != null,
                 enter = androidx.compose.animation.expandVertically(Motion.softSpring(), expandFrom = Alignment.Top) +
@@ -504,8 +524,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.SHORT, easing = Motion.Emphasized), shrinkTowards = Alignment.Top) +
                     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
             ) {
-                MainNavBar(tab ?: MainTab.Matches) { t ->
-                    val now = mainTab(stack)
+                MainNavBar(tab ?: shownTab[0]) { t ->
+                    // gizlenmekte olan çubuğa dokunuş yeni açılan sayfayı silmesin
+                    val now = mainTab(stack) ?: return@MainNavBar
                     if (t == now) {
                         // aynı sekmeye tekrar dokununca maç listesi başa döner
                         if (t == MainTab.Matches) appScope.launch { matchesList.animateScrollToItem(0) }
@@ -591,17 +612,20 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         label = "sayfa",
                     ) { nav ->
                     val page = nav.page
-                    // geri hareketi sürerken üstteki sayfa parmağa göre küçülür ve köşeleri yuvarlanır;
-                    // geri onaylanınca bu hâliyle çıkış geçişine devam eder
-                    val g = when {
-                        page != null && page == stack.lastOrNull() -> backGesture
-                        page != null && page == backFrozen.first -> backFrozen.second
-                        else -> 0f
-                    }
+                    val isTop = page != null && page == stack.lastOrNull()
+                    // çıkmakta olan sayfa dokunuş almaz (hızlı dokunuş alttaki yığını değiştirmesin)
+                    val exiting = transition.targetState == androidx.compose.animation.EnterExitState.PostExit
                     Box(
                         Modifier
                             .fillMaxSize()
+                            // geri hareketi sürerken üstteki sayfa parmağa göre küçülür ve köşeleri yuvarlanır;
+                            // geri onaylanınca bu hâliyle çıkış geçişine devam eder (yalnızca katman yeniden çizilir)
                             .graphicsLayer {
+                                val g = when {
+                                    isTop -> backGesture
+                                    page != null && page == backFrozen.first -> backFrozen.second
+                                    else -> 0f
+                                }
                                 if (g > 0f) {
                                     val s = 1f - 0.1f * g
                                     scaleX = s; scaleY = s
@@ -699,6 +723,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         )
                         }
                     }
+                    if (exiting) Box(
+                        Modifier.matchParentSize().pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() }
+                            }
+                        },
+                    )
                     }
                     }
                     }
@@ -806,15 +837,20 @@ private fun pullable(page: Page?): Boolean =
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun PullRefresh(enabled: Boolean, refreshing: Boolean, onRefresh: () -> Unit, content: @Composable () -> Unit) {
-    if (!enabled) {
-        Box(Modifier.fillMaxSize()) { content() }
-        return
+    // tek çağrı yeri: yenilenebilen / yenilenemeyen sayfa arasında geçerken içerik (sayfa geçişi) yeniden kurulmaz
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pullToRefresh(isRefreshing = refreshing, state = state, enabled = enabled, onRefresh = onRefresh),
+    ) {
+        content()
+        if (enabled) androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+            state = state,
+            isRefreshing = refreshing,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
-    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize(),
-    ) { content() }
 }
 
 /** Sayfa geçişinin yönü için: gösterilen sayfa ve yığın derinliği */

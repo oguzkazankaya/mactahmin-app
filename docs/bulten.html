@@ -12,7 +12,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=46aa1809">
+<link rel="stylesheet" href="/assets/style.css?v=b26e8ed7">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -114,6 +114,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   <p id="foot" class="note"></p>
 </div>
 
+<nav class="tabbar" aria-label="Ana bölümler"><a href="/"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 3 10.4V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.6z" fill="currentColor"/></svg></span>Ana sayfa</a><a href="/bulten" class="on" aria-current="page"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m12 7.6 3.3 2.4-1.3 3.9H10L8.7 10z" fill="currentColor"/></svg></span>Bülten</a><a href="/puan"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z" fill="currentColor"/></svg></span>Puan</a><a href="/hesap"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20.5c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z" fill="currentColor"/></svg></span>Hesap</a></nav>
 <footer>
   <div class="wrap">
     <div>
@@ -135,7 +136,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var ODDS = false; // oranlar şimdilik gizli (tekrar göstermek için true)
   var closed = {}, open = {};
   // maç bağlantısı (#YYYY-MM-DD/<anahtar>): açılacak maç, kısa vurgu ve "Bağlantı kopyalandı" notu
-  var pendingK = null, scrollK = null, flashK = null, flashUntil = 0, copiedK = null, missK = false;
+  var animK = null, animC = null, pendingK = null, scrollK = null, flashK = null, flashUntil = 0, copiedK = null, missK = false;
   var REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   try { closed = JSON.parse(localStorage.getItem('bulten-kapali') || '{}'); } catch (e) {}
   function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
@@ -362,7 +363,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   }
 
   function detail(m, hs, as) {
-    var p = m.pred, out = '<div style="padding:4px 14px 14px;border-top:1px dashed var(--line)">';
+    var p = m.pred, out = '<div class="det' + (animK === m.key ? ' anim' : '') + '">';
     out += '<div class="dshare">' + (copiedK === m.key ? '<span class="note" role="status">Bağlantı kopyalandı</span>' : '') +
       '<button type="button" class="share-btn" data-share="' + esc(m.key) + '">Paylaş</button></div>';
     out += liveBlock(m);
@@ -373,12 +374,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // yerel kupada lig verisi olmayan (alt lig) takım: olasılık ve öneri gösterilmez
     if (m.limited) return out + '<p class="note" style="margin:10px 0 0">Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor.</p>' + cmpBlock(m) + '</div>';
     // başlamamış maçta olasılık çubuğu ve kartlar; oynanan / canlı maçta tahmin listesi tek başına yeterli (uygulamadaki gibi)
-    if (!(liveBlock(m) || m.played)) {
+    // başlamış mı: olay / istatistik henüz gelmemiş canlı maç da başlamış sayılır (uygulamadaki RecMode gibi)
+    var Lr = m.espnId && live[m.espnId], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
+    if (!(ended || running)) {
       out += '<div class="note" style="margin:14px 0 0">' + 'Maç tahmini' + '</div>';
       // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
       var tot = (p.h + p.d + p.a) || 1;
-      out += '<div class="pbar"><i style="width:' + (100 * p.h / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.d / tot).toFixed(1) + '%"></i><i style="width:' + (100 * p.a / tot).toFixed(1) + '%"></i></div>' +
-        '<div class="plabels"><b>1 &nbsp;' + esc(pct(p.h)) + '</b><b>X &nbsp;' + esc(pct(p.d)) + '</b><b>2 &nbsp;' + esc(pct(p.a)) + '</b></div>';
+      // uygulamadaki kalın çubuk: her parça olasılığı kadar geniş, yazısı içinde
+      out += '<div class="pbar2" role="img" aria-label="Ev sahibi ' + esc(pct(p.h)) + ', beraberlik ' + esc(pct(p.d)) + ', deplasman ' + esc(pct(p.a)) + '">' +
+        [['1', p.h], ['X', p.d], ['2', p.a]].map(function (x) { return '<i style="flex-grow:' + (100 * x[1] / tot).toFixed(1) + '">' + x[0] + ' ' + esc(pct(x[1])) + '</i>'; }).join('') + '</div>';
       out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' +
         [['1,5 Üst', p.over15 != null ? p.over15 : overXg(p, 1)], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35 != null ? p.over35 : overXg(p, 3)], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
           // kart, olasılık kadar alttan dolar
@@ -387,14 +391,18 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         }).join('') + '</div>';
     }
     if (m.recs.length) {
-      var Lr = m.espnId && live[m.espnId], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
-      out += '<div class="note" style="margin:8px 0 4px">' + (ended || running ? 'Maç öncesi tahminler' : 'Tahminler') + '</div>';
+      out += '<div class="note" style="margin:14px 0 8px">' + (ended || running ? 'Maç öncesi tahminler' : 'Tahminler') + '</div><div class="recs">';
+      // uygulamadaki gibi: en güçlü tahmin vurgulu kart (halkada olasılık), ötekiler sıra numarası ve çubukla
       out += m.recs.map(function (r, i) {
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
-        var hit = r.hit === true ? ' <span style="color:var(--accent)">✓</span>' : r.hit === false ? ' <span style="color:var(--red)">✗</span>' : '';
-        return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><span>' + (i + 1) + '. ' + esc(r.label) + hit +
-          '</span><span class="note" style="white-space:nowrap">' + pct(r.p) + (ODDS ? ' · ' + odd(r.odds) : '') + '</span></div>';
-      }).join('');
+        var hit = r.hit === true ? '<span class="hit ok" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
+        var meta = esc(r.family || '') + (ODDS ? (r.family ? ' · ' : '') + odd(r.odds) : '');
+        var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
+        if (i === 0) return '<div class="rec top"><div class="rx"><small>' + (ended || running ? 'Maç öncesi en güçlü tahmin' : 'En güçlü tahmin') + '</small><b>' + esc(r.label) + '</b>' +
+          (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>';
+        return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') +
+          '<span class="bar"><i style="width:' + v + '%"></i></span></div><b class="rp">' + pct(r.p) + '</b>' + hit + '</div>';
+      }).join('') + '</div>';
     }
     out += cmpBlock(m);
     return out + '<p class="note" style="margin-top:12px">Canlı tahminler, gol bildirimleri, istatistikler, kadrolar ve maç forumu uygulamada. <a href="/indir">Ücretsiz indir →</a></p></div>';
@@ -459,7 +467,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       var land = (CUPLOGO[c] ? cupLogo(c) + ' ' : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' : '') + (LAND[c] ? LAND[c][1] + ' - ' : '');
       var rowsHtml = closed[c] ? '' : ms.map(row).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
-      html += '<div class="league-card"><h3 data-c="' + c + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(TITLES[c] || ms[0].compTitle) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
+      html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3 data-c="' + c + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(TITLES[c] || ms[0].compTitle) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
         (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
         rowsHtml + '</div>';
     });
@@ -469,17 +477,19 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       (html || '<p class="note">Bu tarihte listelenmiş maç yok.</p>');
     // tahmin rozeti olan günde masaüstü satırlarına dar bir 5. sütun eklenir (bütün satırlar hizalı kalır)
     list.classList.toggle('pk', anyPk);
+    // açılış hareketi yalnızca bir kez: canlı skorla yeniden çizimde tekrar oynamaz
+    animK = animC = null;
     // Enter / Boşluk tıklama gibi çalışır (iç bağlantıda değil)
     function keys(el) { el.onkeydown = function (ev) { if (ev.target !== el || (ev.key !== 'Enter' && ev.key !== ' ')) return; ev.preventDefault(); el.click(); }; }
     list.querySelectorAll('h3[data-c]').forEach(function (h) {
-      h.onclick = function (ev) { if (ev.target.closest("a")) return; var c = h.getAttribute('data-c'); closed[c] = !closed[c]; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} render(); };
+      h.onclick = function (ev) { if (ev.target.closest("a")) return; var c = h.getAttribute('data-c'); closed[c] = !closed[c]; animC = closed[c] ? null : c; try { localStorage.setItem('bulten-kapali', JSON.stringify(closed)); } catch (e) {} render(); };
       keys(h);
       if (fc && h.getAttribute('data-c') === fc) h.focus({ preventScroll: true });
     });
     list.querySelectorAll('.fx[data-k]').forEach(function (r) {
       r.onclick = function () {
         if (fallback) return;
-        var k = r.getAttribute('data-k'); open[k] = !open[k];
+        var k = r.getAttribute('data-k'); open[k] = !open[k]; animK = open[k] ? k : null;
         // açılan maç adreste: bağlantısı paylaşılabilir; kapanınca adres yalnızca güne döner
         if (open[k]) history.replaceState(null, '', '#' + sel + '/' + encodeURIComponent(k));
         else if (hashKey() === k) history.replaceState(null, '', '#' + sel);

@@ -84,6 +84,22 @@ BODY = """
 #ttl img.cl { width: 64px; height: 64px; margin-right: 14px; vertical-align: middle; }
 @media (max-width: 640px) { #ttl img.cl { width: 44px; height: 44px; margin-right: 10px; } }
 #ttl img.cl-l { display: none !important; } #ttl img.cl-d { display: inline !important; }
+/* uygulamadaki gibi: tablo ve eşleşmeler yumuşak gölgeli beyaz kartlarda */
+.st { border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--soft-line); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; }
+.st th, .st td { border-bottom-color: var(--soft-line); }
+.st tr:last-child td { border-bottom: 0; }
+.st th:first-child, .st td.rk { padding-left: 12px; }
+.st th:last-child, .st td:last-child { padding-right: 14px; }
+.st tr:not(:first-child) { transition: background-color .2s var(--ease); }
+.st tr:not(:first-child):hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+@media (max-width: 640px) { .st th:first-child, .st td.rk { padding-left: 8px; } .st th:last-child, .st td:last-child { padding-right: 10px; } }
+.st .fm span { border-radius: 7px; }
+.tie, .tree .mt { border-color: var(--soft-line); border-radius: var(--r-md); box-shadow: var(--shadow-sm); }
+.tree .sl + .sl { border-top-color: var(--soft-line); }
+#comps button { border-radius: var(--r-md); }
+/* harfli arma (logosu olmayan takım) ad ile aynı hizada */
+.crest.tl { vertical-align: middle; position: relative; top: -1px; }
+#body > :not(.tree) { animation: det-in .4s var(--ease-dec) both; }
 </style>
 """
 
