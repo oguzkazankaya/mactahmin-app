@@ -12,6 +12,8 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - `tools/check/check.sh ../mactahmin-data/data` — tahmin motoru (`core/`) ve bülten üreticisi Kotlin ile derlenir (Android SDK gerekmez, ~15 sn), parmak izi yazdırılır.
 - Davranışı değiştirmemesi gereken düzenlemede (hızlandırma, yeniden düzenleme) hash önce ve sonra aynı olmalı.
 - `ui/` ve `data/` Android'e bağlı: yalnızca CI derler.
+- Tahmin motorunda davranış değiştiren bir değişiklikten sonra isabet ölçümü: `tools/check/backtest.sh ../mactahmin-data/data` (~35 sn; 2024-25'ten beri üst lig maçları maç öncesi tahminle yeniden değerlendirilir, piyasa oranlarıyla karşılaştırılır). Değişiklikten önce ve sonra log-loss / RPS karşılaştırılır.
+- Uygulama bu ortamda da derlenebilir: `ANDROID_HOME=$HOME/android-sdk ./gradlew assembleDebug --no-daemon -q` (SDK yoksa önce kurulmalı).
 
 ## Site
 - Sayfalar `tools/site/build.py` ile üretilir (`python3 tools/site/build.py` → `docs/*.html`); `docs/*.html` elle düzenlenmez (`onay.html` hariç).
