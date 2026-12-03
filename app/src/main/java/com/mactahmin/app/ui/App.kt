@@ -87,6 +87,8 @@ sealed interface Page {
     data object Search : Page
     /** Favori maçlarım (bütün günler) */
     data object Favorites : Page
+    /** Tahmin karnesi (son günlerde tahminlerin isabeti) */
+    data object Record : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -277,6 +279,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.Info -> "Maç Bilgisi"
                             is Page.Search -> "Takım Ara"
                             is Page.Favorites -> "Favori Maçlarım"
+                            is Page.Record -> "Tahmin Karnesi"
                             null -> APP_NAME
                         }
                     )
@@ -387,6 +390,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                     onClick = {
                                         menu = false
                                         if (stack.lastOrNull() != Page.Favorites) stack.add(Page.Favorites)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Tahmin karnesi") },
+                                    onClick = {
+                                        menu = false
+                                        if (stack.lastOrNull() != Page.Record) stack.add(Page.Record)
                                     },
                                 )
                                 DropdownMenuItem(
@@ -565,6 +575,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             followed = vm.followedTeams,
                             onTeam = { stack.add(Page.Team(it)) },
                         ) { stack.add(Page.Detail(it)) }
+                        is Page.Record -> RecordPage(engine) { d ->
+                            // o günün maç listesi: ana sayfaya dönülür
+                            onlyLive = false
+                            matchDay = d.toString()
+                            stack.clear()
+                        }
                         is Page.Search -> SearchPage(engine, searchQuery, { searchQuery = it }) { stack.add(Page.Team(it)) }
                         is Page.Team -> TeamPage(
                             engine = engine,
@@ -719,7 +735,8 @@ private fun shareMatch(ctx: android.content.Context, a: com.mactahmin.app.core.A
 
 /** Aşağı çekerek yenilenebilen sayfalar (giriş, yorumlarım, arama ve sürüm geçmişi hariç) */
 private fun pullable(page: Page?): Boolean =
-    page == null || page is Page.Detail || page is Page.Table || page is Page.Favorites || page is Page.Team || page is Page.Info
+    page == null || page is Page.Detail || page is Page.Table || page is Page.Favorites || page is Page.Team || page is Page.Info ||
+        page is Page.Record
 
 /** Sayfa en üstteyken aşağı çekince yenileme (iç içe kaydırma: liste, sekmeler, takvim hepsi altında çalışır). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

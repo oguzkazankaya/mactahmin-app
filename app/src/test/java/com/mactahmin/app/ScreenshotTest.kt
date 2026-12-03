@@ -96,6 +96,12 @@ class ScreenshotTest {
         shot("arama") { com.mactahmin.app.ui.SearchPage(e, "gala", {}) {} }
         shot("puan_sl") { StandingsPage(e, Competition.UCL, emptyMap(), onTeam = {}) }
         shot("puan_kupa") { StandingsPage(e, Competition.FAC, emptyMap(), onTeam = {}) }
+        run {
+            val t0 = System.currentTimeMillis()
+            (0L..6L).forEach { e.dayAnalyses(today.minusDays(it)) }
+            println("karne 7 gün hesap: ${System.currentTimeMillis() - t0} ms")
+        }
+        shot("karne") { com.mactahmin.app.ui.RecordPage(e) {} }
         shot("auth") { com.mactahmin.app.ui.AuthPage {} }
     }
 }
