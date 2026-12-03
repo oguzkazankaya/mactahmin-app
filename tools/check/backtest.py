@@ -51,3 +51,29 @@ def mko(r):
     a,b=1/float(r['oO']),1/float(r['oU']); return a/(a+b)
 lk=sum(-math.log(mko(r) if o25(r) else 1-mko(r)) for r in R)/len(R)
 print(f"Over2.5 n={len(R)} logloss model {lm:.4f} market {lk:.4f}; mean pred {sum(float(r['pO25']) for r in R)/len(R):.3f} mk {sum(mko(r) for r in R)/len(R):.3f} actual {sum(o25(r) for r in R)/len(R):.3f}")
+
+# maç listesindeki kısa öneri (uygulama/sitedeki "v" altı): MS 1 / X / 2 ve 2,5 Üst / Alt içinden olasılığı en yüksek olan
+def quick(r):
+    o = float(r['pO25'])
+    c = [('MS1', float(r['pH'])), ('MSX', float(r['pD'])), ('MS2', float(r['pA'])), ('U25', o), ('A25', 1 - o)]
+    return max(c, key=lambda x: x[1])
+def quick_hit(r, k):
+    hg, ag = int(r['hg']), int(r['ag'])
+    return {'MS1': hg > ag, 'MSX': hg == ag, 'MS2': hg < ag, 'U25': hg + ag > 2, 'A25': hg + ag <= 2}[k]
+def quick_odd(r, k):
+    v = r[{'MS1': 'oH', 'MSX': 'oD', 'MS2': 'oA', 'U25': 'oO', 'A25': 'oU'}[k]]
+    return float(v) if v else None
+Q = {}
+for r in rows:
+    k, p = quick(r)
+    q = Q.setdefault(k, [0, 0, 0.0, 0, 0.0])  # n, tutan, beklenen, oranlı n, oranlı getiri
+    h = quick_hit(r, k)
+    q[0] += 1; q[1] += h; q[2] += p
+    od = quick_odd(r, k)
+    if od:
+        q[3] += 1; q[4] += (od - 1) if h else -1
+tn = sum(q[0] for q in Q.values()); th = sum(q[1] for q in Q.values())
+print(f"Kısa öneri n={tn} tuttu %{100 * th / tn:.1f}")
+for k, q in sorted(Q.items(), key=lambda x: -x[1][0]):
+    roi = f"getiri (piyasa oranıyla) %{100 * q[4] / q[3]:+.1f} (n={q[3]})" if q[3] else ""
+    print(f"  {k}: n={q[0]:5d} tuttu %{100 * q[1] / q[0]:.1f}  beklenen %{100 * q[2] / q[0]:.1f}  {roi}")
