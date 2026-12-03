@@ -1,6 +1,7 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -90,20 +91,27 @@ private fun TeamLineupCard(team: String, l: TeamLineup, events: List<MatchEvent>
         }
         Text("İlk 11", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
-        l.starters.forEach { PlayerRow(it, events) }
+        l.starters.forEach { PlayerRow(it, l.teamId, events) }
         if (l.subs.isNotEmpty()) {
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Yedekler", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            l.subs.sortedByDescending { it.subbedIn }.forEach { PlayerRow(it, events) }
+            l.subs.sortedByDescending { it.subbedIn }.forEach { PlayerRow(it, l.teamId, events) }
         }
     }
 }
 
 @Composable
-private fun PlayerRow(p: LineupPlayer, events: List<MatchEvent>) {
+private fun PlayerRow(p: LineupPlayer, teamId: String?, events: List<MatchEvent>) {
     val mine = events.filter { it.player != null && it.player == p.name }
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    val open = LocalOpenPlayer.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (open != null && p.id.isNotBlank()) Modifier.clickable { open(p.id, teamId, p.name) } else Modifier)
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             Modifier.size(26.dp).background(
                 if (p.starter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -183,7 +191,7 @@ private fun PitchView(
                         val y = h * (0.045f + r * (0.375f / (homeRows.size - 1).coerceAtLeast(1)))
                         row.reversed().forEachIndexed { i, p ->
                             val x = w * ((i + 1f) / (row.size + 1f))
-                            PlayerMarker(p, playerEvents(events, true), HOME_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
+                            PlayerMarker(p, lineups.home.teamId, playerEvents(events, true), HOME_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
                         }
                     }
                     // deplasman: kaleci en altta; yukarı hücum eder, oyuncunun solu ekranın solunda
@@ -191,7 +199,7 @@ private fun PitchView(
                         val y = h * (0.955f - r * (0.375f / (awayRows.size - 1).coerceAtLeast(1)))
                         row.forEachIndexed { i, p ->
                             val x = w * ((i + 1f) / (row.size + 1f))
-                            PlayerMarker(p, playerEvents(events, false), AWAY_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
+                            PlayerMarker(p, lineups.away.teamId, playerEvents(events, false), AWAY_KIT, x, y, slotWidth(w, row.size), row.size >= 4)
                         }
                     }
                 }
@@ -253,6 +261,7 @@ private fun PitchCanvas(modifier: Modifier) {
 @Composable
 private fun PlayerMarker(
     p: LineupPlayer,
+    teamId: String?,
     events: List<MatchEvent>,
     kit: Color,
     x: androidx.compose.ui.unit.Dp,
@@ -266,10 +275,12 @@ private fun PlayerMarker(
     val red = mine.any { it.kind == EventKind.RED }
     // isim kutusu hattaki oyuncu sayısına göre daralır: komşu isimler birbirine girmez
     val boxW = slot
+    val open = LocalOpenPlayer.current
     Column(
         Modifier
             .offset(x = x - boxW / 2, y = y - 16.dp)
-            .width(boxW),
+            .width(boxW)
+            .then(if (open != null && p.id.isNotBlank()) Modifier.clickable { open(p.id, teamId, p.name) } else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
@@ -316,7 +327,7 @@ private fun surname(short: String): String =
 private fun SubsCard(team: String, l: TeamLineup, events: List<MatchEvent>) {
     if (l.subs.isEmpty()) return
     SectionCard("$team · Yedekler") {
-        l.subs.sortedByDescending { it.subbedIn }.forEach { PlayerRow(it, events) }
+        l.subs.sortedByDescending { it.subbedIn }.forEach { PlayerRow(it, l.teamId, events) }
     }
 }
 

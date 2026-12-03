@@ -61,11 +61,20 @@ fun TeamPage(
     /** takım takip ediliyor mu (maçları favorilere kendiliğinden eklenir); null ise düğme gösterilmez */
     followed: Boolean? = null,
     onFollow: () -> Unit = {},
+    /** kadrodan oyuncu seçildi: (oyuncu, takım kimliği) */
+    onPlayer: (com.mactahmin.app.data.PlayerInfo, String) -> Unit = { _, _ -> },
+    /** açılışta gösterilen sekme (0 maçlar, 1 kadro) */
+    initialTab: Int = 0,
     onMatch: (Match) -> Unit,
 ) {
     val matches = remember(engine, team, season) { engine.teamSeasonMatches(team, season) }
     val isCurrent = season == engine.currentSeason
     val league = remember(engine, team) { engine.teamLeague(team) }
+    // kadro sekmesi: oyuncu verisi yalnızca güncel sezon için var
+    val teamId = engine.data.teamInfo[team]?.id
+    val hasSquad = isCurrent && teamId != null
+    var tab by androidx.compose.runtime.saveable.rememberSaveable(team, season) { mutableStateOf(initialTab) }
+    val squad = if (hasSquad && tab == 1) rememberSquad(season, teamId).value else null
 
     // oynanmış (veri ya da canlı sonuç) maçlar
     fun scoreOf(m: Match): Pair<Int, Int>? = when {
@@ -81,7 +90,8 @@ fun TeamPage(
     var closed by remember(team, season) { mutableStateOf(emptySet<com.mactahmin.app.core.Competition>()) }
     // sıradaki maça kaydır: özet + başlık + (bölüm başlıkları ve maçlar)
     LaunchedEffect(team, season) {
-        var idx = 2
+        if (tab != 0) return@LaunchedEffect
+        var idx = if (hasSquad) 3 else 2
         for ((_, list) in groups) {
             idx++ // bölüm başlığı
             val next = list.indexOfFirst { scoreOf(it) == null }
@@ -185,6 +195,16 @@ fun TeamPage(
                     }
                 }
             }
+        }
+        if (hasSquad) item(key = "tabs") {
+            Row(Modifier.padding(start = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftChip("Maçlar", { tab = 0 }, selected = tab == 0)
+                SoftChip("Kadro", { tab = 1 }, selected = tab == 1)
+            }
+        }
+        if (squad != null) {
+            squadItems(squad) { p -> onPlayer(p, teamId!!) }
+            return@LazyColumn
         }
         item(key = "title") {
             Text(

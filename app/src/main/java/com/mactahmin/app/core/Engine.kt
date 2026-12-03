@@ -129,6 +129,14 @@ class Engine(val data: DataSet, val today: LocalDate) {
     }
 
     /** Lig verisindeki bütün takım adları (ad eşleştirmesi için) */
+    /** ESPN takım kimliği -> veri adı (oyuncu verisi takımları kimlikle anar) */
+    val teamById: Map<String, String> by lazy {
+        val out = HashMap<String, String>()
+        // aynı kimliğe birden çok ad düşerse maç verisinde geçen ad seçilir
+        for ((name, info) in data.teamInfo) info.id?.let { id -> if (name in knownTeams || id !in out) out[id] = name }
+        out
+    }
+
     val knownTeams: Set<String> = allDomestic.flatMap { listOf(it.home, it.away) }.toSet()
 
     /** Yalnızca üst lig maçlarından hesaplanan Elo. */

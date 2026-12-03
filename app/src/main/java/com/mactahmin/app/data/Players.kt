@@ -1,0 +1,234 @@
+package com.mactahmin.app.data
+
+import android.content.Context
+import android.util.LruCache
+import com.mactahmin.app.core.Competition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalDate
+
+/** Oyuncunun bir maçı (veri deposundaki data/players/<sezon>/team/<id>.json, "log" satırı). */
+class PlayerGame(
+    val event: String,
+    val date: LocalDate,
+    val compCode: String,
+    /** maçı oynadığı takım ve rakip (ESPN takım kimlikleri) */
+    val team: String,
+    val opp: String,
+    val home: Boolean,
+    val gf: Int,
+    val ga: Int,
+    val starter: Boolean,
+    /** oynadığı dakika (değişiklik / kırmızı kart dakikalarından); bilinmiyorsa null */
+    val minutes: Int?,
+    val goals: Int,
+    val assists: Int,
+    val shots: Int,
+    val onTarget: Int,
+    val yellow: Int,
+    val red: Int,
+    val saves: Int,
+    val conceded: Int,
+) {
+    val comp: Competition? get() = Competition.entries.firstOrNull { it.code == compCode }
+    /** 'W' / 'D' / 'L' */
+    val result: Char get() = when { gf > ga -> 'W'; gf == ga -> 'D'; else -> 'L' }
+}
+
+class PlayerInfo(
+    val id: String,
+    val name: String,
+    val short: String?,
+    /** ESPN mevkii: kadroda G / D / M / F, maç kadrosunda ayrıntılı (CD-L, AM-R ...) */
+    val pos: String?,
+    val no: String?,
+    val age: Int?,
+    val dob: LocalDate?,
+    val heightCm: Int?,
+    val weightKg: Int?,
+    val nation: String?,
+    /** bu sezon takımda oynadı ama artık kadroda değil */
+    val left: Boolean,
+    /** şu anki takımı (başka takımın kadrosundaysa) */
+    val nowTeam: String?,
+    /** bu sezonki bütün maçları (bütün takımlarıyla), tarih sırasıyla */
+    val games: List<PlayerGame>,
+) {
+    val apps get() = games.size
+    val starts get() = games.count { it.starter }
+    val minutes get() = games.sumOf { it.minutes ?: 0 }
+    val goals get() = games.sumOf { it.goals }
+    val assists get() = games.sumOf { it.assists }
+    val yellow get() = games.sumOf { it.yellow }
+    val red get() = games.sumOf { it.red }
+    val isKeeper get() = (pos ?: "").uppercase().startsWith("G")
+
+    /** Kadro grubu: 0 kaleci, 1 savunma, 2 orta saha, 3 forvet */
+    val group: Int get() {
+        val p = (pos ?: "").uppercase()
+        return when {
+            p.startsWith("G") -> 0
+            p == "D" || p.startsWith("CD") || p.endsWith("B") || p.startsWith("SW") -> 1
+            p == "F" || p.startsWith("CF") || p.startsWith("S") || p == "LW" || p == "RW" -> 3
+            else -> 2
+        }
+    }
+}
+
+class Squad(val teamId: String, val season: String, val players: List<PlayerInfo>) {
+    fun player(id: String) = players.firstOrNull { it.id == id }
+}
+
+/** Oyuncu arama dizini satırı */
+class PlayerHit(val id: String, val name: String, val teamId: String, val pos: String, val key: String)
+
+/**
+ * Oyuncu verisi: takım dosyaları isteğe bağlı indirilir (takım sayfasında kadro, oyuncu sayfası).
+ * Önbellek üç katmanlı: bellekte son açılan takımlar (anında), telefonda dosya (internet yoksa da açılır),
+ * ağdan tazeleme yalnızca dosya [STALE_MS]'den eskiyse. Veri deposu 3 saatte bir güncellenir.
+ */
+object Players {
+    private const val STALE_MS = 60L * 60 * 1000
+    private const val INDEX_STALE_MS = 12L * 60 * 60 * 1000
+    private val memory = LruCache<String, Squad>(16)
+    @Volatile private var indexCache: Pair<String, List<PlayerHit>>? = null
+    private val locks = HashMap<String, Mutex>()
+
+    private fun lock(key: String): Mutex = synchronized(locks) { locks.getOrPut(key) { Mutex() } }
+    private fun dir(ctx: Context) = File(ctx.filesDir, "data/players")
+    private fun teamPath(season: String, teamId: String) = "players/$season/team/$teamId.json"
+
+    /** Hazır metinden belleğe yükler (ekran görüntüsü testleri için) */
+    fun prime(season: String, teamId: String, text: String) {
+        memory.put("$season/$teamId", parse(text, teamId, season))
+    }
+
+    /** Bellekteki kopya (ağ ve disk beklenmez); yoksa null */
+    fun peek(season: String, teamId: String): Squad? = memory.get("$season/$teamId")
+
+    /**
+     * Takım kadrosu. [allowNetwork] false ise yalnızca telefondaki kopya. Dosya yoksa ya da bozuksa,
+     * internet de yoksa null.
+     */
+    suspend fun squad(ctx: Context, season: String, teamId: String, allowNetwork: Boolean = true): Squad? =
+        withContext(Dispatchers.IO) {
+            val key = "$season/$teamId"
+            lock(key).withLock {
+                val file = File(dir(ctx), "$season/team/$teamId.json")
+                val age = if (file.isFile) System.currentTimeMillis() - file.lastModified() else Long.MAX_VALUE
+                memory.get(key)?.let { if (!allowNetwork || age < STALE_MS) return@withLock it }
+                if (!allowNetwork || age < STALE_MS) {
+                    parseFile(file, teamId, season)?.let { memory.put(key, it); return@withLock it }
+                    if (!allowNetwork) return@withLock null
+                }
+                val text = runCatching { download(DataRepository.BASE + teamPath(season, teamId)) }.getOrNull()
+                if (text != null) {
+                    val sq = lowPriority { runCatching { parse(text, teamId, season) }.getOrNull() }
+                    if (sq != null) {
+                        runCatching {
+                            file.parentFile?.mkdirs()
+                            val tmp = File(file.path + ".tmp")
+                            tmp.writeText(text)
+                            if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+                        }
+                        memory.put(key, sq)
+                        return@withLock sq
+                    }
+                }
+                // ağ yok / hata: eski kopya (eskimiş olsa da) gösterilir
+                memory.get(key) ?: parseFile(file, teamId, season)?.also { memory.put(key, it) }
+            }
+        }
+
+    /** Oyuncu arama dizini (bütün takımlar); günde birkaç kez tazelenir */
+    suspend fun index(ctx: Context, season: String): List<PlayerHit> = withContext(Dispatchers.IO) {
+        indexCache?.takeIf { it.first == season }?.let { return@withContext it.second }
+        lock("index/$season").withLock {
+            indexCache?.takeIf { it.first == season }?.let { return@withLock it.second }
+            val file = File(dir(ctx), "$season/index.csv")
+            val age = if (file.isFile) System.currentTimeMillis() - file.lastModified() else Long.MAX_VALUE
+            var text: String? = null
+            if (age >= INDEX_STALE_MS) {
+                text = runCatching { download(DataRepository.BASE + "players/$season/index.csv") }.getOrNull()
+                if (text != null) runCatching { file.parentFile?.mkdirs(); file.writeText(text) }
+            }
+            if (text == null) text = runCatching { file.takeIf { it.isFile }?.readText() }.getOrNull()
+            val list = text?.let { t -> lowPriority { runCatching { parseIndex(t) }.getOrNull() } }.orEmpty()
+            if (list.isNotEmpty()) indexCache = season to list
+            list
+        }
+    }
+
+    private fun parseFile(file: File, teamId: String, season: String): Squad? =
+        if (!file.isFile) null else runCatching { lowPriority { parse(file.readText(), teamId, season) } }.getOrNull()
+
+    private fun parseIndex(text: String): List<PlayerHit> =
+        com.mactahmin.app.core.Csv.parse(text).mapNotNull { r ->
+            val id = r["Player"].orEmpty()
+            val name = r["Name"].orEmpty()
+            val team = r["Team"].orEmpty()
+            if (id.isBlank() || name.isBlank() || team.isBlank()) null
+            else PlayerHit(id, name, team, r["Pos"].orEmpty(), com.mactahmin.app.core.Names.normalize(name))
+        }
+
+    private fun parse(text: String, teamId: String, season: String): Squad {
+        val js = JSONObject(text)
+        val arr = js.optJSONArray("players") ?: JSONArray()
+        val players = ArrayList<PlayerInfo>(arr.length())
+        for (i in 0 until arr.length()) {
+            val p = arr.optJSONObject(i) ?: continue
+            val id = p.optString("id")
+            val name = p.optString("name")
+            if (id.isBlank() || name.isBlank()) continue
+            val log = p.optJSONArray("log") ?: JSONArray()
+            val games = ArrayList<PlayerGame>(log.length())
+            for (j in 0 until log.length()) {
+                val g = log.optJSONArray(j) ?: continue
+                if (g.length() < 18) continue
+                val date = runCatching { LocalDate.parse(g.optString(1)) }.getOrNull() ?: continue
+                games += PlayerGame(
+                    event = g.optString(0), date = date, compCode = g.optString(2),
+                    team = g.optString(3), opp = g.optString(4), home = g.optString(5) == "H",
+                    gf = g.optInt(6), ga = g.optInt(7), starter = g.optInt(8) == 1,
+                    minutes = if (g.isNull(9)) null else g.optInt(9).takeIf { it in 1..130 },
+                    goals = g.optInt(10), assists = g.optInt(11), shots = g.optInt(12), onTarget = g.optInt(13),
+                    yellow = g.optInt(14), red = g.optInt(15), saves = g.optInt(16), conceded = g.optInt(17),
+                )
+            }
+            games.sortWith(compareBy({ it.date }, { it.event }))
+            fun str(k: String) = if (p.isNull(k)) null else p.optString(k).takeIf { it.isNotBlank() }
+            fun int(k: String) = if (p.isNull(k)) null else p.optInt(k).takeIf { it > 0 }
+            players += PlayerInfo(
+                id = id, name = name, short = str("short"), pos = str("pos"), no = str("no"),
+                age = int("age"), dob = str("dob")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                heightCm = int("h")?.takeIf { it in 140..220 }, weightKg = int("w")?.takeIf { it in 40..130 },
+                nation = str("nat"), left = p.optBoolean("left"), nowTeam = str("now"), games = games,
+            )
+        }
+        return Squad(teamId, season, players)
+    }
+
+    /** 404 ise null; diğer hatalarda IOException */
+    private fun download(url: String): String? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15_000
+            c.readTimeout = 30_000
+            c.setRequestProperty("Cache-Control", "no-cache")
+            val code = c.responseCode
+            if (code == 404) return null
+            if (code != 200) throw IOException("HTTP $code")
+            return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        } finally {
+            c.disconnect()
+        }
+    }
+}

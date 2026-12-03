@@ -93,8 +93,10 @@ sealed interface Page {
     data object MyComments : Page
     /** Eski sezon maçı: tahminsiz maç bilgisi */
     data class Info(val match: com.mactahmin.app.core.Match) : Page
-    /** Takım arama */
+    /** Takım ve oyuncu arama */
     data object Search : Page
+    /** Oyuncu profili ([teamId]: verisinin okunacağı takım dosyası) */
+    data class Player(val id: String, val teamId: String?, val name: String) : Page
     /** Favori maçlarım (bütün günler) */
     data object Favorites : Page
     /** Tahmin karnesi (son günlerde tahminlerin isabeti) */
@@ -290,7 +292,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     LaunchedEffect(page) { if (page is Page.Table) vm.lastTableComp = page.comp }
     var intro by rememberSaveable { mutableStateOf(true) }
     ProvideLogos(vm.logos) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState) {
+    val openPlayer: (String, String?, String) -> Unit = remember(stack) { { id, teamId, name -> stack.add(Page.Player(id, teamId, name)) } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
@@ -333,7 +336,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.Auth -> "Üyelik"
                                 is Page.MyComments -> "Yorumlarım"
                                 is Page.Info -> "Maç bilgisi"
-                                is Page.Search -> "Takım ara"
+                                is Page.Search -> "Ara"
+                                is Page.Player -> page.name
                                 is Page.Favorites -> "Favori maçlarım"
                                 is Page.Record -> "Tahmin karnesi"
                                 null -> APP_NAME
@@ -688,7 +692,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             matchDay = d.toString()
                             stack.clear()
                         }
-                        is Page.Search -> SearchPage(engine, searchQuery, { searchQuery = it }) { stack.add(Page.Team(it)) }
+                        is Page.Search -> SearchPage(engine, searchQuery, { searchQuery = it }, onPlayer = openPlayer) { stack.add(Page.Team(it)) }
+                        is Page.Player -> PlayerPage(
+                            engine = engine,
+                            playerId = page.id,
+                            teamId = page.teamId,
+                            fallbackName = page.name,
+                            onTeam = { stack.add(Page.Team(it)) },
+                        ) { m -> openMatch(engine, m, null) }
                         is Page.Team -> TeamPage(
                             engine = engine,
                             team = page.name,
@@ -705,6 +716,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 }
                                 vm.toggleFollow(engine, page.name)
                             },
+                            onPlayer = { p, teamId -> stack.add(Page.Player(p.id, teamId, p.name)) },
                         ) { m -> openMatch(engine, m, null) }
                         is Page.Info -> MatchInfoScreen(
                             engine = engine,

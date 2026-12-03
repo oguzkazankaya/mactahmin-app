@@ -184,9 +184,13 @@ class LiveService {
                         subbedOut = p.optBoolean("subbedOut"),
                         formationPlace = p.optString("formationPlace").toIntOrNull() ?: 99,
                         shortName = short,
+                        id = ath?.optString("id").orEmpty(),
                     )
                 }
-                val tl = com.mactahmin.app.core.TeamLineup(r.optString("formation").takeIf { it.isNotBlank() && it != "null" }, list)
+                val tl = com.mactahmin.app.core.TeamLineup(
+                    r.optString("formation").takeIf { it.isNotBlank() && it != "null" }, list,
+                    r.optJSONObject("team")?.optString("id")?.takeIf { it.isNotBlank() },
+                )
                 if (r.optString("homeAway") == "home") home = tl else away = tl
             }
             // istatistikler (boxscore)

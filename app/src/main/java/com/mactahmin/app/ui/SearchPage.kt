@@ -44,7 +44,18 @@ private class TeamHit(val name: String, val display: String, val key: String, va
  * Sonuca dokununca takım sayfası açılır.
  */
 @Composable
-fun SearchPage(engine: Engine, query: String, onQuery: (String) -> Unit, onTeam: (String) -> Unit) {
+fun SearchPage(
+    engine: Engine,
+    query: String,
+    onQuery: (String) -> Unit,
+    onPlayer: (String, String?, String) -> Unit = { _, _, _ -> },
+    onTeam: (String) -> Unit,
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // oyuncu dizini sayfa açılınca arka planda yüklenir (telefondaki kopya varsa ağ beklenmez)
+    val players by androidx.compose.runtime.produceState(emptyList<com.mactahmin.app.data.PlayerHit>(), engine.currentSeason) {
+        value = com.mactahmin.app.data.Players.index(ctx, engine.currentSeason)
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val all = remember(engine) {
@@ -64,6 +75,12 @@ fun SearchPage(engine: Engine, query: String, onQuery: (String) -> Unit, onTeam:
             .sortedBy { if (Names.normalize(it.display).startsWith(q)) 0 else 1 }
             .take(60)
     }
+    val playerHits = remember(q, players) {
+        if (q.length < 3) emptyList()
+        else players.asSequence().filter { q in it.key }
+            .sortedBy { if (it.key.startsWith(q) || it.key.contains(" $q")) 0 else 1 }
+            .take(40).toList()
+    }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query,
@@ -71,22 +88,22 @@ fun SearchPage(engine: Engine, query: String, onQuery: (String) -> Unit, onTeam:
             modifier = Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),
             singleLine = true,
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            placeholder = { Text("Takım adı (ör. Galatasaray)") },
+            placeholder = { Text("Takım ya da oyuncu adı") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-            if (q.length >= 2 && hits.isEmpty()) {
+            if (q.length >= 2 && hits.isEmpty() && playerHits.isEmpty()) {
                 item {
                     EmptyState(
                         Icons.Filled.Search,
-                        "Takım bulunamadı",
+                        "Sonuç bulunamadı",
                         "Adın bir kısmını yazmayı dene (ör. \"Gala\" ya da \"United\").",
                     )
                 }
             } else if (q.length < 2) {
                 item {
                     Text(
-                        "En az iki harf yaz. Lig ve kupa maçlarında yer alan bütün takımlar aranır.",
+                        "En az iki harf yaz. Lig ve kupa maçlarında yer alan bütün takımlar ve oyuncular (en az üç harfle) aranır.",
                         Modifier.padding(8.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -108,6 +125,35 @@ fun SearchPage(engine: Engine, query: String, onQuery: (String) -> Unit, onTeam:
                     }
                 }
                 HorizontalDivider()
+            }
+            if (playerHits.isNotEmpty()) {
+                item(key = "players-title") {
+                    Text(
+                        "Oyuncular",
+                        Modifier.padding(start = 4.dp, top = 14.dp, bottom = 4.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                items(playerHits, key = { "p" + it.id + "/" + it.teamId }) { p ->
+                    val team = engine.teamById[p.teamId]
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPlayer(p.id, p.teamId, p.name) }.padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (team != null) TeamLogo(team, 24.dp) else Spacer(Modifier.width(24.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull(team?.let { Names.display(it) }, positionLabel(p.pos)).joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    HorizontalDivider()
+                }
             }
         }
     }

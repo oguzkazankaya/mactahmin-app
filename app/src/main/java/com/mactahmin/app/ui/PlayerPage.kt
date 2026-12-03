@@ -1,0 +1,510 @@
+package com.mactahmin.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.mactahmin.app.core.Engine
+import com.mactahmin.app.core.Match
+import com.mactahmin.app.core.Names
+import com.mactahmin.app.data.PlayerGame
+import com.mactahmin.app.data.PlayerInfo
+import com.mactahmin.app.data.Players
+import com.mactahmin.app.data.Squad
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Oyuncu sayfasını açar: (oyuncu kimliği, takım kimliği, ad). Kadrolardan ve aramadan kullanılır. */
+val LocalOpenPlayer = staticCompositionLocalOf<((String, String?, String) -> Unit)?> { null }
+
+sealed interface SquadLoad {
+    data object Loading : SquadLoad
+    data object Failed : SquadLoad
+    class Ready(val squad: Squad) : SquadLoad
+}
+
+/**
+ * Takımın oyuncu verisi: önce bellekteki / telefondaki kopya anında gösterilir, sonra (eskimişse) ağdan tazelenir.
+ * Tazeleme başarısız olursa eldeki kopya kalır.
+ */
+@Composable
+fun rememberSquad(season: String, teamId: String?): State<SquadLoad> {
+    val ctx = LocalContext.current.applicationContext
+    val initial = remember(season, teamId) { teamId?.let { Players.peek(season, it) }?.let { SquadLoad.Ready(it) } ?: SquadLoad.Loading }
+    return produceState(initial, season, teamId) {
+        if (teamId == null) { value = SquadLoad.Failed; return@produceState }
+        if (value !is SquadLoad.Ready) Players.squad(ctx, season, teamId, allowNetwork = false)?.let { value = SquadLoad.Ready(it) }
+        val fresh = Players.squad(ctx, season, teamId)
+        value = when {
+            fresh != null -> SquadLoad.Ready(fresh)
+            value is SquadLoad.Ready -> value
+            else -> SquadLoad.Failed
+        }
+    }
+}
+
+private val GAME_DAY = DateTimeFormatter.ofPattern("dd.MM", TR)
+
+/** ESPN mevkii -> Türkçe */
+fun positionLabel(pos: String?): String? {
+    val p = (pos ?: return null).uppercase()
+    return when {
+        p.isBlank() -> null
+        p == "G" || p.startsWith("G") -> "Kaleci"
+        p == "D" -> "Defans"
+        p == "M" -> "Orta saha"
+        p == "F" -> "Forvet"
+        p.startsWith("CD") || p == "SW" -> "Stoper"
+        p == "LB" || p == "RB" -> "Bek"
+        p.endsWith("WB") -> "Kanat bek"
+        p.startsWith("DM") -> "Ön libero"
+        p.startsWith("AM") -> "Ofansif orta saha"
+        p == "LW" || p == "RW" || p == "LM" || p == "RM" -> "Kanat"
+        p.startsWith("CF") || p.startsWith("S") -> "Forvet"
+        p.startsWith("CM") -> "Orta saha"
+        else -> null
+    }
+}
+
+private val NATION_TR = mapOf(
+    "England" to "İngiltere", "Scotland" to "İskoçya", "Wales" to "Galler", "Northern Ireland" to "Kuzey İrlanda",
+    "Republic of Ireland" to "İrlanda", "Ireland" to "İrlanda", "Turkey" to "Türkiye", "Türkiye" to "Türkiye",
+    "Ivory Coast" to "Fildişi Sahili", "Côte d'Ivoire" to "Fildişi Sahili", "Czech Republic" to "Çekya", "Czechia" to "Çekya",
+    "DR Congo" to "Demokratik Kongo", "Congo DR" to "Demokratik Kongo", "Bosnia-Herzegovina" to "Bosna-Hersek",
+    "Bosnia and Herzegovina" to "Bosna-Hersek", "Cape Verde" to "Yeşil Burun Adaları", "Cape Verde Islands" to "Yeşil Burun Adaları",
+    "USA" to "ABD", "United States" to "ABD", "Kosovo" to "Kosova", "Curacao" to "Curaçao", "Korea Republic" to "Güney Kore",
+    "North Macedonia" to "Kuzey Makedonya", "The Gambia" to "Gambiya", "Gambia" to "Gambiya", "Guinea-Bissau" to "Gine-Bissau",
+)
+private val ISO_BY_EN: Map<String, String> by lazy {
+    Locale.getISOCountries().associateBy { Locale("", it).getDisplayCountry(Locale.ENGLISH) }
+}
+
+/** İngilizce ülke adı -> Türkçe (bilinmiyorsa olduğu gibi) */
+fun nationTr(en: String?): String? {
+    if (en.isNullOrBlank()) return null
+    NATION_TR[en]?.let { return it }
+    val iso = ISO_BY_EN[en] ?: return en
+    return Locale("", iso).getDisplayCountry(TR).ifBlank { en }
+}
+
+private fun resultTr(c: Char) = when (c) { 'W' -> 'G'; 'D' -> 'B'; else -> 'M' }
+
+/**
+ * Oyuncu sayfası: kimlik bilgisi, sezon özeti, son maçların form grafiği, turnuvalara göre döküm ve maç listesi.
+ * Veri takım dosyasından gelir (oyuncunun bu sezonki bütün maçları, takım değiştirdiyse eski takımıyla da).
+ */
+@Composable
+fun PlayerPage(
+    engine: Engine,
+    playerId: String,
+    teamId: String?,
+    fallbackName: String,
+    onTeam: (String) -> Unit,
+    onMatch: (Match) -> Unit,
+) {
+    val season = engine.currentSeason
+    val load = rememberSquad(season, teamId).value
+    val player = (load as? SquadLoad.Ready)?.squad?.player(playerId)
+    val teamName = teamId?.let { engine.teamById[it] }
+    when {
+        player != null -> PlayerContent(engine, player, teamId, teamName, onTeam, onMatch)
+        load is SquadLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else -> Column(Modifier.fillMaxSize().padding(12.dp)) {
+            InfoCard(
+                if (load is SquadLoad.Failed) "$fallbackName için oyuncu bilgisi alınamadı. İnternet bağlantını kontrol edip sayfayı yenile."
+                else "$fallbackName için bu sezon kayıtlı maç yok."
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerContent(
+    engine: Engine,
+    p: PlayerInfo,
+    teamId: String?,
+    teamName: String?,
+    onTeam: (String) -> Unit,
+    onMatch: (Match) -> Unit,
+) {
+    val games = p.games
+    fun matchOf(g: PlayerGame): Match? {
+        val team = engine.teamById[g.team] ?: return null
+        val opp = engine.teamById[g.opp] ?: return null
+        return engine.teamSeasonMatches(team, engine.currentSeason).firstOrNull { m ->
+            m.date == g.date && (m.home == opp || m.away == opp)
+        } ?: engine.teamSeasonMatches(team, engine.currentSeason).firstOrNull { m ->
+            // tarih saat farkıyla bir gün kaymış olabilir
+            (m.home == opp || m.away == opp) && kotlin.math.abs(m.date.toEpochDay() - g.date.toEpochDay()) <= 1 && m.comp.code == g.compCode
+        }
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "head") { PlayerHeader(p, teamName, onTeam) }
+        item(key = "season") { SeasonCard(engine, p) }
+        if (games.isNotEmpty()) {
+            item(key = "form") { FormChart(engine, games.takeLast(10)) { g -> matchOf(g)?.let(onMatch) } }
+            val byComp = games.groupBy { it.compCode }
+            if (byComp.size > 1) item(key = "comps") {
+                SectionCard("Turnuvalara göre") {
+                    StatHeader(if (p.isKeeper) listOf("Maç", "Dk", "Kurt.", "Yedi") else listOf("Maç", "Dk", "Gol", "Asist"))
+                    byComp.entries.sortedBy { (c, _) -> com.mactahmin.app.core.Competition.entries.indexOfFirst { it.code == c } }.forEach { (c, list) ->
+                        val comp = list.first().comp
+                        StatLine(
+                            comp?.title?.substringBefore(" (") ?: c,
+                            listOf("${list.size}", "${list.sumOf { it.minutes ?: 0 }}") + if (p.isKeeper) listOf("${list.sumOf { it.saves }}", "${list.sumOf { it.conceded }}")
+                            else listOf("${list.sumOf { it.goals }}", "${list.sumOf { it.assists }}"),
+                        )
+                    }
+                }
+            }
+            item(key = "games-title") {
+                Text(
+                    "Maçlar",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                )
+            }
+            item(key = "games") {
+                SoftCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        val rev = games.asReversed()
+                        rev.forEachIndexed { i, g ->
+                            GameRow(engine, g, otherTeam = teamId != null && g.team != teamId) { matchOf(g)?.let(onMatch) }
+                            if (i < rev.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        }
+                    }
+                }
+            }
+        } else item(key = "none") { InfoCard("Bu sezon henüz maça çıkmadı.") }
+    }
+}
+
+@Composable
+private fun PlayerHeader(p: PlayerInfo, teamName: String?, onTeam: (String) -> Unit) {
+    SoftCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    p.no?.takeIf { it.isNotBlank() } ?: "–",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(p.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                if (teamName != null) {
+                    Row(
+                        Modifier.clickable { onTeam(teamName) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TeamLogo(teamName, 18.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            Names.display(teamName) + if (p.left) " (artık kadroda değil)" else "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                val info = listOfNotNull(
+                    positionLabel(p.pos),
+                    p.age?.let { "$it yaş" },
+                    p.heightCm?.let { "$it cm" },
+                    nationTr(p.nation),
+                )
+                if (info.isNotEmpty()) {
+                    Text(info.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonCard(engine: Engine, p: PlayerInfo) {
+    SectionCard("${seasonLabel(engine.currentSeason)} sezonu (bütün turnuvalar)") {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Tile("Maç", "${p.apps}", Modifier.weight(1f))
+            Tile("Dakika", "${p.minutes}", Modifier.weight(1.2f))
+            if (p.isKeeper) {
+                val clean = p.games.count { it.starter && it.ga == 0 && (it.minutes ?: 0) >= 60 }
+                Tile("Kurtarış", "${p.games.sumOf { it.saves }}", Modifier.weight(1.2f))
+                Tile("Gol yemedi", "$clean", Modifier.weight(1.3f))
+            } else {
+                Tile("Gol", "${p.goals}", Modifier.weight(1f))
+                Tile("Asist", "${p.assists}", Modifier.weight(1f))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        val parts = ArrayList<String>()
+        if (p.apps > 0) parts += "${p.starts} maçta ilk 11, ${p.apps - p.starts} maçta sonradan girdi"
+        val mins = p.minutes
+        if (!p.isKeeper && mins >= 270 && p.goals + p.assists > 0) {
+            parts += "her ${mins / (p.goals + p.assists)} dakikada bir gol katkısı"
+        }
+        if (!p.isKeeper) {
+            val shots = p.games.sumOf { it.shots }
+            if (shots > 0) parts += "$shots şut (${p.games.sumOf { it.onTarget }} isabetli)"
+        } else {
+            val conceded = p.games.sumOf { it.conceded }
+            parts += "$conceded gol yedi"
+        }
+        if (p.yellow + p.red > 0) parts += "${p.yellow} sarı" + if (p.red > 0) ", ${p.red} kırmızı kart" else " kart"
+        if (parts.isNotEmpty()) {
+            Text(
+                parts.joinToString(" · ").replaceFirstChar { it.uppercase(TR) } + ".",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Tile(label: String, value: String, modifier: Modifier) {
+    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
+        Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+/** Son maçlar: çubuk oynadığı dakikayı gösterir (ilk 11 koyu, sonradan girdiği maç açık); üstünde gol ve asist */
+@Composable
+private fun FormChart(engine: Engine, games: List<PlayerGame>, onGame: (PlayerGame) -> Unit) {
+    SectionCard("Son ${games.size} maç") {
+        val barMax = 64.dp
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            games.forEach { g ->
+                Column(
+                    Modifier.weight(1f).clickable { onGame(g) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val mark = buildString {
+                        if (g.goals > 0) append(if (g.goals > 1) "⚽${g.goals}" else "⚽")
+                        if (g.assists > 0) { if (isNotEmpty()) append(' '); append(if (g.assists > 1) "A${g.assists}" else "A") }
+                    }
+                    Text(
+                        mark.ifEmpty { " " },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                    Box(Modifier.height(barMax).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        val frac = ((g.minutes ?: 45) / 90f).coerceIn(0.06f, 1f)
+                        Box(
+                            Modifier
+                                .fillMaxWidth(0.62f)
+                                .fillMaxHeight(frac)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = if (g.starter) 0.9f else 0.4f),
+                                    RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
+                                ),
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(g.minutes?.let { "$it'" } ?: "–", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Spacer(Modifier.height(3.dp))
+                    val opp = engine.teamById[g.opp]
+                    if (opp != null) TeamLogo(opp, 18.dp) else Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(3.dp))
+                    FormBadge(resultTr(g.result))
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Çubuk: oynadığı dakika (açık renk: sonradan girdi) · ⚽ gol · A asist",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun GameRow(engine: Engine, g: PlayerGame, otherTeam: Boolean, onClick: () -> Unit) {
+    val opp = engine.teamById[g.opp]
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.width(44.dp)) {
+            Text(g.date.format(GAME_DAY), style = MaterialTheme.typography.labelMedium)
+            Text(g.comp?.short ?: g.compCode, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        if (opp != null) TeamLogo(opp, 20.dp) else Spacer(Modifier.width(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                (if (g.home) "" else "@ ") + (opp?.let { Names.display(it) } ?: "Rakip"),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val sub = buildList {
+                if (otherTeam) engine.teamById[g.team]?.let { add(Names.display(it) + " formasıyla") }
+                add(if (g.starter) "İlk 11" else "Sonradan girdi")
+                g.minutes?.let { add("$it dk") }
+            }
+            Text(sub.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (g.goals > 0) Text("⚽" + if (g.goals > 1) "×${g.goals}" else "", style = MaterialTheme.typography.labelMedium)
+            if (g.assists > 0) Text("A" + if (g.assists > 1) "×${g.assists}" else "", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            if (g.yellow > 0 && g.red == 0) Box(Modifier.width(8.dp).height(12.dp).background(ResultColors.value, RoundedCornerShape(2.dp)))
+            if (g.red > 0) Box(Modifier.width(8.dp).height(12.dp).background(ResultColors.loss, RoundedCornerShape(2.dp)))
+        }
+        Spacer(Modifier.width(8.dp))
+        val color = when (g.result) { 'W' -> ResultColors.win; 'D' -> ResultColors.draw; else -> ResultColors.loss }
+        Box(
+            Modifier.width(44.dp).background(color.copy(alpha = 0.14f), RoundedCornerShape(6.dp)).padding(vertical = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("${g.gf}-${g.ga}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = color)
+        }
+    }
+}
+
+@Composable
+private fun StatHeader(cols: List<String>) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Spacer(Modifier.weight(1f))
+        cols.forEach {
+            Text(it, Modifier.width(44.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        }
+    }
+}
+
+@Composable
+private fun StatLine(label: String, values: List<String>) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        values.forEach {
+            Text(it, Modifier.width(44.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+        }
+    }
+}
+
+private val GROUP_TITLES = listOf("Kaleciler", "Defans", "Orta saha", "Forvet")
+
+/** Takım sayfasındaki kadro: mevkilere göre gruplar, her oyuncuda maç / gol / asist; dokununca oyuncu sayfası */
+fun LazyListScope.squadItems(load: SquadLoad, onPlayer: (PlayerInfo) -> Unit) {
+    when (load) {
+        SquadLoad.Loading -> item(key = "squad-loading") {
+            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+        SquadLoad.Failed -> item(key = "squad-failed") { InfoCard("Kadro bilgisi alınamadı. İnternet bağlantını kontrol edip sayfayı yenile.") }
+        is SquadLoad.Ready -> {
+            val all = load.squad.players
+            if (all.isEmpty()) {
+                item(key = "squad-empty") { InfoCard("Bu takımın kadro bilgisi yok.") }
+                return
+            }
+            val current = all.filter { !it.left }
+            val order = compareByDescending<PlayerInfo> { it.minutes }.thenBy { it.name }
+            for (gi in 0..3) {
+                val list = current.filter { it.group == gi }.sortedWith(order)
+                if (list.isEmpty()) continue
+                item(key = "squad-g$gi") { SquadGroup(GROUP_TITLES[gi], list, onPlayer) }
+            }
+            val gone = all.filter { it.left }.sortedWith(order)
+            if (gone.isNotEmpty()) item(key = "squad-left") { SquadGroup("Bu sezon oynayıp ayrılanlar", gone, onPlayer) }
+        }
+    }
+}
+
+@Composable
+private fun SquadGroup(title: String, list: List<PlayerInfo>, onPlayer: (PlayerInfo) -> Unit) {
+    SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        Column(Modifier.padding(vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                listOf("Maç", "Gol", "Asist").forEach {
+                    Text(it, Modifier.width(40.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+                }
+            }
+            list.forEach { p -> SquadRow(p) { onPlayer(p) } }
+        }
+    }
+}
+
+@Composable
+private fun SquadRow(p: PlayerInfo, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(28.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(p.no?.takeIf { it.isNotBlank() } ?: "–", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(p.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = listOfNotNull(p.age?.let { "$it yaş" }, nationTr(p.nation))
+            if (sub.isNotEmpty()) {
+                Text(sub.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val dim = MaterialTheme.colorScheme.onSurfaceVariant
+        listOf(p.apps, p.goals, p.assists).forEach { v ->
+            Text(
+                "$v",
+                Modifier.width(40.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (v > 0) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (v > 0) Color.Unspecified else dim.copy(alpha = 0.6f),
+                textAlign = TextAlign.End,
+            )
+        }
+    }
+}

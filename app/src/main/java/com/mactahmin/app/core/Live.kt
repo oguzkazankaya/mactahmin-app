@@ -221,9 +221,11 @@ data class LineupPlayer(
     val formationPlace: Int,
     /** Kısa ad (ör. "J. Pickford") */
     val shortName: String = name,
+    /** ESPN oyuncu kimliği (oyuncu sayfası için; bilinmiyorsa boş) */
+    val id: String = "",
 )
 
-data class TeamLineup(val formation: String?, val players: List<LineupPlayer>) {
+data class TeamLineup(val formation: String?, val players: List<LineupPlayer>, val teamId: String? = null) {
     val starters get() = players.filter { it.starter }.sortedBy { it.formationPlace }
     val subs get() = players.filter { !it.starter }
 
