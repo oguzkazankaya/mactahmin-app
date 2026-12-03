@@ -203,14 +203,14 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onDone: () -> Unit) {
         // maçlar hazır olana kadar yörünge döner; hazır olunca turun bitmesi beklenmez
         val spinning = launch { kotlinx.coroutines.delay(650); while (true) spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing)) }
         androidx.compose.runtime.snapshotFlow { readyState.value }.first { it }
-        // maçlar hazır; ilk canlı skorlar ve logolar da gelsin (ağ yavaşsa en fazla 3 sn beklenir)
-        kotlinx.coroutines.withTimeoutOrNull(3000) { androidx.compose.runtime.snapshotFlow { settledState.value }.first { it } }
-        // giriş (halka / top / yazı) tamamlansın, her şey hazır olduktan sonra yarım saniye daha dönsün,
-        // ardından dönerek saydamlaşıp kaybolsun
-        val shown = System.currentTimeMillis() - start
-        if (shown < 650) kotlinx.coroutines.delay(650 - shown)
-        kotlinx.coroutines.delay(500)
-        fade.animateTo(0f, tween(450, easing = FastOutSlowInEasing))
+        // maçlar hazır; ilk canlı skorlar ve logolar da gelsin (ağ yavaşsa en fazla 1,5 sn daha beklenir)
+        kotlinx.coroutines.withTimeoutOrNull(1500) { androidx.compose.runtime.snapshotFlow { settledState.value }.first { it } }
+        // her şey hazır olduktan sonra yarım saniye daha döner; toplam süre (kaybolma dahil) ortalama 1,5–2 sn:
+        // kaybolma en erken 1,2. saniyede başlar, 0,4 sn sürer
+        val now = System.currentTimeMillis()
+        val fadeAt = maxOf(start + 1200, now + 500)
+        kotlinx.coroutines.delay(fadeAt - now)
+        fade.animateTo(0f, tween(400, easing = FastOutSlowInEasing))
         spinning.cancel()
         onDone()
     }
