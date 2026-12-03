@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -228,7 +229,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     var backGesture by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var backEdgeLeft by remember { mutableStateOf(true) }
     var backFrozen by remember { mutableStateOf<Pair<Page?, Float>>(null to 0f) }
+    // vazgeçilen hareketin geri dönüş animasyonu; yeni hareket başlayınca durdurulur (ikisi aynı değeri yazmasın)
+    val settleScope = androidx.compose.runtime.rememberCoroutineScope()
+    val settle = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     androidx.activity.compose.PredictiveBackHandler(enabled = stack.isNotEmpty()) { events ->
+        settle[0]?.cancel()
+        settle[0] = null
         try {
             events.collect { e ->
                 backEdgeLeft = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
@@ -241,12 +247,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             // vazgeçildi: sayfa yumuşakça eski hâline döner (iptal edilmiş eşyordamda da çalışsın)
             val from = backGesture
-            try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                    androidx.compose.animation.core.animate(from, 0f, animationSpec = Motion.softSpring()) { v, _ -> backGesture = v }
-                }
-            } finally {
-                backGesture = 0f
+            settle[0] = settleScope.launch {
+                androidx.compose.animation.core.animate(from, 0f, animationSpec = Motion.softSpring()) { v, _ -> backGesture = v }
             }
             throw e
         }
@@ -369,9 +371,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         var seasonMenu by remember { mutableStateOf(false) }
                         Box {
                             TextButton(onClick = { seasonMenu = true }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
-                                Text("${seasonLabel(current)} ▾", fontWeight = FontWeight.Bold)
+                                Text(seasonLabel(current), fontWeight = FontWeight.Bold)
+                                ExpandChevron(!seasonMenu, Modifier.size(20.dp))
                             }
-                            DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
+                            DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }, shape = MaterialTheme.shapes.medium) {
                                 seasons.forEach { code ->
                                     DropdownMenuItem(
                                         text = {
@@ -380,6 +383,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                                 fontWeight = if (code == current) FontWeight.Bold else FontWeight.Normal,
                                             )
                                         },
+                                        trailingIcon = if (code == current) {
+                                            { Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary) }
+                                        } else null,
                                         onClick = {
                                             seasonMenu = false
                                             if (stack.isNotEmpty()) stack[stack.lastIndex] = Page.Team(page.name, code)

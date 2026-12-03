@@ -474,7 +474,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
         val eloBefore = if (pre) elo.ratingBefore(match!!) else null
         val before = if (pre) match!!.kickoff else null
         // son maçlar: maçtan (yoksa bugünden) önceki bir yıl
-        val formSince = (match?.kickoff ?: java.time.LocalDateTime.now()).minusDays(365)
+        val formSince = (match?.kickoff ?: today.atStartOfDay()).minusDays(365)
         return Analysis(
             comp = comp, home = home, away = away, match = match,
             prediction = prediction, method = method,
