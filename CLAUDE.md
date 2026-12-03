@@ -25,6 +25,12 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Edge function (`supabase/functions/favori-bildirim`) bu oturumlardan dağıtılamaz: kullanıcı Supabase panelinden dağıtır.
 - Gizli anahtarlar (imza anahtarı, service_role, FCM hizmet hesabı) asla sohbete ya da depoya yazılmaz.
 
+## API-Football hakkı (Pro: günde 7500, dakikada 300)
+- Anahtar yalnızca sunucuda: Supabase Vault `apisports_key`, GitHub gizli anahtarı `APISPORTS_KEY` (veri deposu), bu ortamda proxy (`x-apisports-key: proxy-injected`). Uygulama ve site API'ye hiç istek atmaz.
+- Tüketiciler: canlı skor sunucusu (`supabase/live_v29.sql`, `api_usage` tablosu günlük sayaç ve kalan hak; kalan <1500 tasarruf, <300 yalnız canlı skor) ve veri güncellemesi (`fetch_apif.py --write`, çalışma başına ≤500, 2500 hak canlı skora bırakılır; kullanım gizli depodaki `usage.csv`).
+- Ham API kaydı lisans gereği gizli depoda (`oguzkazankaya/mactahmin-apif`, veri deposunda `apif/store`); açık depoya ham veri konmaz.
+- Bitmiş maçın ayrıntısı bir kez alınır; geçmiş sezonlar yeniden istenmez. Elle deneme yaparken `status` sorgusu (kotadan düşmez) ile kalan hak kontrol edilir.
+
 ## Sezonluk güncelleme
 - Ulusal liglerde Avrupa kupası / küme düşme bölgeleri `core/Zones.kt` içinde (uygulama ve site aynı yerden okur). Sezon sonuna doğru (Mayıs) UEFA katsayı sıralamasına ve lig kurallarına göre gözden geçirilir; `SEASON` / `NEXT` güncellenir.
 
