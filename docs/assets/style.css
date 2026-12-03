@@ -352,3 +352,16 @@ img.cl-l { display: none; }
 .fx .crest { width: 20px; height: 20px; }
 @media (max-width: 600px) { .fx .crest { width: 22px; height: 22px; font-size: 9px; } }
 .crest.tl { font-size: 9px; }
+
+/* bülten maç ayrıntısı: son maçlar ve aralarındaki maçlar */
+.fm { white-space: nowrap; }
+.fm span { display: inline-block; width: 20px; height: 20px; line-height: 20px; border-radius: 5px; font-size: 12px; font-weight: 700; text-align: center; color: #fff; margin-left: 3px; }
+.fm .G { background: #2E9E5B; } .fm .B { background: #8A949B; } .fm .M { background: var(--red); }
+.cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+.cmp-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cmp-h b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-l { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.cmp-l > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-l.h2 { grid-template-columns: 64px minmax(0, 1fr) auto minmax(0, 1fr); }
+.cmp-l .rG { color: #2E9E5B; } .cmp-l .rM { color: var(--red); }
+@media (max-width: 600px) { .cmp { grid-template-columns: 1fr; } }

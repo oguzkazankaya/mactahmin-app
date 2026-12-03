@@ -1047,6 +1047,29 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     return 100 * (1 - c);
   }
 
+  // karşılaştırma: iki takımın son 5 maçı ve aralarındaki son maçlar (uygulamadaki Karşılaştırma sekmesi gibi)
+  function cmpBlock(m) {
+    var f = m.form || {}, hf = f.h || [], af = f.a || [], hh = m.h2h || [];
+    if (!hf.length && !af.length && !hh.length) return '';
+    var badge = function (x) { return '<span class="' + esc(x) + '">' + esc(x) + '</span>'; };
+    var pts = function (l) { return l.reduce(function (s, x) { return s + (x[0] === 'G' ? 3 : x[0] === 'B' ? 1 : 0); }, 0); };
+    var team = function (name, l) {
+      if (!l.length) return '<div class="cmp-t"><div class="cmp-h"><b>' + esc(name) + '</b></div><div class="note">Kayıtlı maç yok.</div></div>';
+      return '<div class="cmp-t"><div class="cmp-h"><b>' + esc(name) + '</b><span class="fm">' + l.map(function (x) { return badge(x[0]); }).join('') + '</span></div>' +
+        '<div class="note" style="margin:2px 0 4px">Son ' + l.length + ' maçta ' + pts(l) + ' puan</div>' +
+        l.map(function (x) {
+          return '<div class="cmp-l"><span class="note">' + esc(x[1]) + '</span><span>' + esc(x[2]) + ' <span class="note">(' + (x[4] ? 'E' : 'D') + ')</span></span><b class="r' + esc(x[0]) + '">' + esc(x[3]) + '</b></div>';
+        }).join('') + '</div>';
+    };
+    var out = '<div class="note" style="margin:16px 0 6px">Son maçlar</div><div class="cmp">' + team(m.home, hf) + team(m.away, af) + '</div>';
+    if (hh.length) {
+      out += '<div class="note" style="margin:14px 0 4px">Aralarındaki son ' + hh.length + ' maç</div>' + hh.map(function (x) {
+        return '<div class="cmp-l h2"><span class="note">' + esc(x[0]) + '</span><span style="text-align:right">' + esc(x[1]) + '</span><b>' + esc(x[2]) + '</b><span>' + esc(x[3]) + '</span></div>';
+      }).join('');
+    }
+    return out;
+  }
+
   function detail(m, hs, as) {
     var p = m.pred, out = '<div style="padding:4px 14px 14px;border-top:1px dashed var(--line)">';
     out += '<div class="dshare">' + (copiedK === m.key ? '<span class="note" role="status">Bağlantı kopyalandı</span>' : '') +
@@ -1055,9 +1078,9 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (m.cupNote) out += '<p class="note" style="margin:6px 0">' + esc(m.cupNote) + '</p>';
     var rk = function (r, e) { return (r ? r + '. · ' : '') + m.eloLabel.replace('reytingi', 'reyting') + ' ' + e; };
     out += '<p class="note" style="margin:6px 0">' + esc(m.home) + ': ' + esc(rk(m.homeRank, m.homeElo)) + ' &nbsp;|&nbsp; ' + esc(m.away) + ': ' + esc(rk(m.awayRank, m.awayElo)) + '</p>';
-    if (!m.predictable || !p) return out + '</div>';
+    if (!m.predictable || !p) return out + cmpBlock(m) + '</div>';
     // yerel kupada lig verisi olmayan (alt lig) takım: olasılık ve öneri gösterilmez
-    if (m.limited) return out + '<p class="note" style="margin:10px 0 0">Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor.</p></div>';
+    if (m.limited) return out + '<p class="note" style="margin:10px 0 0">Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor.</p>' + cmpBlock(m) + '</div>';
     out += '<div class="note" style="margin:14px 0 0">' + (liveBlock(m) || m.played ? 'Maç öncesi tahmin' : 'Maç tahmini') + '</div>';
     // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
     var tot = (p.h + p.d + p.a) || 1;
@@ -1079,7 +1102,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
           '</span><span class="note" style="white-space:nowrap">' + pct(r.p) + (ODDS ? ' · ' + odd(r.odds) : '') + '</span></div>';
       }).join('');
     }
-    return out + '<p class="note" style="margin-top:8px">Canlı tahminler, gol bildirimleri, istatistikler, kadrolar ve maç forumu uygulamada. <a href="/indir">Ücretsiz indir →</a></p></div>';
+    out += cmpBlock(m);
+    return out + '<p class="note" style="margin-top:12px">Canlı tahminler, gol bildirimleri, istatistikler, kadrolar ve maç forumu uygulamada. <a href="/indir">Ücretsiz indir →</a></p></div>';
   }
 
   // adres: #YYYY-MM-DD ya da #YYYY-MM-DD/<maç anahtarı>

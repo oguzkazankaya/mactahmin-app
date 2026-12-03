@@ -184,6 +184,15 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
 private fun pct(x: Double) = Math.round(x * 1000) / 10.0
 private fun r2(x: Double) = Math.round(x * 100) / 100.0
 
+private val SHORT_DAY = java.time.format.DateTimeFormatter.ofPattern("d.MM.yy")
+
+private fun formJson(f: List<com.mactahmin.app.core.FormItem>) = f.map { r ->
+    val x = r.match
+    val gf = if (r.atHome) x.homeGoals else x.awayGoals
+    val ga = if (r.atHome) x.awayGoals else x.homeGoals
+    listOf(r.result.toString(), x.kickoff.format(SHORT_DAY), Names.short(r.opponent), "$gf-$ga", if (r.atHome) 1 else 0)
+}
+
 private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<String, String>): Map<String, Any?> {
     val m = a.match
     val p = a.prediction
@@ -221,6 +230,10 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<S
             "xgH" to r2(p.lambdaHome), "xgA" to r2(p.lambdaAway),
             "over15" to pct(p.over(1.5)), "over25" to pct(p.over(2.5)), "over35" to pct(p.over(3.5)), "btts" to pct(p.btts),
         ),
+        // karşılaştırma (uygulamadaki gibi): son 5 maç [sonuç, tarih, rakip, skor (takımın golü önce), evinde mi]
+        // ve aralarındaki son maçlar [tarih, ev sahibi, skor, deplasman]; maçtan önceki maçlar
+        "form" to mapOf("h" to formJson(a.homeForm), "a" to formJson(a.awayForm)),
+        "h2h" to a.h2h.map { x -> listOf(x.kickoff.format(SHORT_DAY), Names.short(x.home), "${x.homeGoals}-${x.awayGoals}", Names.short(x.away)) },
         "recs" to a.sim.recs.map { r ->
             linkedMapOf(
                 "family" to r.family, "label" to r.label, "p" to pct(r.prob), "odds" to r2(r.odds), "realOdds" to r.realOdds, "hit" to r.hit,
