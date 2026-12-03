@@ -180,7 +180,7 @@ begin
 end; $$;
 revoke all on function public.live_tick_api() from public, anon, authenticated;
 
--- Zamanlama: yeni bir zamanlanmış görev eklenmez. Var olan 10 saniyelik 'canli-skor' görevi live_tick() çağırıyor;
--- geçiş süresince o fonksiyonun sonundan live_tick_api() de çağrılır (aşağıdaki satır, onaydan sonra çalıştırılır):
---   alter function ... yerine: live_tick() gövdesinin sonuna "perform public.live_tick_api();" eklenir.
--- Ayrı denemek için elle: select public.live_tick_api();  (birkaç saniye sonra tekrar; sonra select * from public.live_fx;)
+-- Zamanlama: ayrı bir 10 saniyelik görev (ESPN'i yoklayan 'canli-skor' görevine dokunulmaz; geçişten sonra o kaldırılacak).
+-- Fonksiyon kendi içinde sıklığı sınırlar (liste 10 dk, ayrıntı 15 sn), görev yalnızca tetikler.
+select cron.unschedule('canli-skor-api') where exists (select 1 from cron.job where jobname = 'canli-skor-api');
+select cron.schedule('canli-skor-api', '10 seconds', 'select public.live_tick_api()');
