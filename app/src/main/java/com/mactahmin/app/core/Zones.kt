@@ -1,0 +1,52 @@
+package com.mactahmin.app.core
+
+/**
+ * Ulusal liglerde sıralamanın anlamı: Avrupa kupalarına katılım ve küme düşme bölgeleri.
+ * UEFA katsayı sıralamasına ve ligin kurallarına bağlıdır; sezonda bir kez, sezon sonuna doğru güncellenir.
+ * Kupa şampiyonları ve UEFA'nın ek kontenjanları bu sıraları kaydırabilir (sayfadaki notta yazılır).
+ */
+enum class Zone(val code: String, val label: String, val color: Long) {
+    UCL("ucl", "Şampiyonlar Ligi", 0xFF13804A),
+    UCL_Q("uclq", "Şampiyonlar Ligi ön eleme", 0xFF57B87A),
+    UEL("uel", "Avrupa Ligi", 0xFF3F88C5),
+    UEL_Q("uelq", "Avrupa Ligi ön eleme", 0xFF86B6E2),
+    UECL_Q("ueclq", "Konferans Ligi ön eleme", 0xFF8E5BD0),
+    REL_PO("relpo", "Düşme play-off'u", 0xFFF0A030),
+    REL("rel", "Küme düşme", 0xFFE53935),
+}
+
+object Zones {
+    /** Bu kuralların geçerli olduğu sezon (sezon sonunda gözden geçirilir). */
+    const val SEASON = "2026-27"
+
+    /** Bölgelerin gösterdiği (gelecek) sezon. */
+    const val NEXT = "2027-28"
+
+    const val NOTE = "Renkler: sezon şu an bitse $NEXT sezonunda takımların gideceği Avrupa kupası ya da küme düşme. " +
+        "Kupa şampiyonları ve UEFA'nın ek kontenjanlarına göre sıralar kayabilir."
+
+    /** [top]: 1., 2., … sıranın bölgesi; [bottom]: sondan başa (son, sondan ikinci, …). */
+    private class Rule(val top: List<Zone>, val bottom: List<Zone>)
+
+    private val RULES: Map<Competition, Rule> = mapOf(
+        Competition.E0 to Rule(listOf(Zone.UCL, Zone.UCL, Zone.UCL, Zone.UCL, Zone.UEL, Zone.UECL_Q), listOf(Zone.REL, Zone.REL, Zone.REL)),
+        Competition.SP1 to Rule(listOf(Zone.UCL, Zone.UCL, Zone.UCL, Zone.UCL, Zone.UEL, Zone.UECL_Q), listOf(Zone.REL, Zone.REL, Zone.REL)),
+        Competition.I1 to Rule(listOf(Zone.UCL, Zone.UCL, Zone.UCL, Zone.UCL, Zone.UEL, Zone.UECL_Q), listOf(Zone.REL, Zone.REL, Zone.REL)),
+        Competition.D1 to Rule(listOf(Zone.UCL, Zone.UCL, Zone.UCL, Zone.UCL, Zone.UEL, Zone.UECL_Q), listOf(Zone.REL, Zone.REL, Zone.REL_PO)),
+        Competition.F1 to Rule(listOf(Zone.UCL, Zone.UCL, Zone.UCL_Q, Zone.UEL, Zone.UECL_Q), listOf(Zone.REL, Zone.REL, Zone.REL_PO)),
+        Competition.T1 to Rule(listOf(Zone.UCL, Zone.UCL_Q, Zone.UEL_Q, Zone.UECL_Q), listOf(Zone.REL, Zone.REL, Zone.REL)),
+    )
+
+    /** [teams] takımlı ligde [rank]. sıranın bölgesi (yoksa null). */
+    fun of(comp: Competition, rank: Int, teams: Int): Zone? {
+        val r = RULES[comp] ?: return null
+        r.top.getOrNull(rank - 1)?.let { return it }
+        return r.bottom.getOrNull(teams - rank)
+    }
+
+    /** Bu ligde kullanılan bölgeler (açıklama satırı için, sıralı). */
+    fun legend(comp: Competition): List<Zone> {
+        val r = RULES[comp] ?: return emptyList()
+        return (r.top + r.bottom).distinct().sortedBy { it.ordinal }
+    }
+}

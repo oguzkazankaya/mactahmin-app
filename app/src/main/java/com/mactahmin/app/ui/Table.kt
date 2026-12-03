@@ -52,6 +52,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.sp
 import com.mactahmin.app.core.Stages
 import com.mactahmin.app.core.Tie
+import com.mactahmin.app.core.Zones
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -286,6 +289,7 @@ private val LIVE_TEXT = Color(0xFFE53935)
  * Maçı süren takımların yazıları kırmızı; yanında skor ve dakika, sırası değişenlerde ▲ / ▼.
  * [highlight] takımları (ör. analizdeki maçın takımları) arka planla vurgulanır.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live: Map<String, LiveScore>) {
     // Avrupa kupası tablosu ilk kullanımda binlerce simülasyon çalıştırır: ana iş parçacığını bekletmesin.
@@ -328,7 +332,9 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
                     .padding(vertical = 5.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val zone = if (comp.domestic) Color.Transparent else when {
+                val zone = if (comp.domestic) {
+                    Zones.of(comp, rank, lines.size)?.let { Color(it.color) } ?: Color.Transparent
+                } else when {
                     rank <= 8 -> ResultColors.win
                     rank <= 24 -> Color(0xFF3F88C5)
                     else -> Color.Transparent
@@ -366,6 +372,21 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
             }
         }
         Spacer(Modifier.height(6.dp))
+        // sıranın anlamı (Avrupa kupaları, küme düşme): tablonun hemen altında
+        val zones = if (comp.domestic) Zones.legend(comp) else emptyList()
+        if (zones.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                zones.forEach { z ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(4.dp).height(14.dp).background(Color(z.color), RoundedCornerShape(2.dp)))
+                        Spacer(Modifier.width(5.dp))
+                        Text(z.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Text(Zones.NOTE, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+        }
         Text(
             buildString {
                 if (anyLive) append("Canlı: oynanmakta olan maçlar \"şu an bitse\" gibi işlendi. Kırmızı takımlar şu an sahada; ▲/▼ sıra değişimi. ")

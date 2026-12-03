@@ -22,6 +22,9 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Edge function (`supabase/functions/favori-bildirim`) bu oturumlardan dağıtılamaz: kullanıcı Supabase panelinden dağıtır.
 - Gizli anahtarlar (imza anahtarı, service_role, FCM hizmet hesabı) asla sohbete ya da depoya yazılmaz.
 
+## Sezonluk güncelleme
+- Ulusal liglerde Avrupa kupası / küme düşme bölgeleri `core/Zones.kt` içinde (uygulama ve site aynı yerden okur). Sezon sonuna doğru (Mayıs) UEFA katsayı sıralamasına ve lig kurallarına göre gözden geçirilir; `SEASON` / `NEXT` güncellenir.
+
 ## Dikkat
 - Bildirim zamanlayıcıları / cron değişiklikleri kullanıcı onayı ister.
 - Veri deposunun `main` dalına push her seferinde kullanıcı onayı ister.

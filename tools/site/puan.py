@@ -16,7 +16,7 @@ BODY = """
 #ttl { display: flex; align-items: center; justify-content: center; height: 64px; margin: 0; overflow: hidden; }
 #ttl .flag { font-size: 34px; margin-right: 10px; }
 #ttl .tt { min-width: 0; line-height: 1.15; }
-.sec-h { margin: 4px 0 14px; font-size: 24px; font-weight: 800; letter-spacing: .4px; text-align: center; }
+.sec-h { margin: 6px 0 16px; font-size: 32px; font-weight: 800; letter-spacing: .4px; text-align: center; }
 @media (max-width: 640px) { .page-head.fixed { height: 96px; } #ttl { height: 56px; font-size: 21px; } #ttl .flag { font-size: 28px; margin-right: 8px; } .sec-h { font-size: 20px; } }
 .st { width: 100%; border-collapse: collapse; font-size: clamp(15px, 4.1vw, 17px); font-variant-numeric: tabular-nums; }
 .st td.tm { font-size: clamp(16px, 4.4vw, 18px); font-weight: 500; }
@@ -55,6 +55,8 @@ BODY = """
 .tie .w { font-weight: 800; } .tie .l { color: var(--muted); }
 .tie .legs { margin-top: 6px; font-size: 13.5px; color: var(--muted); }
 .leg-note { font-size: 15px; color: var(--muted); margin: 0 0 10px; }
+.leg-note.zones { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 4px; }
+.zk { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .zk i { width: 4px; height: 16px; border-radius: 2px; display: inline-block; }
 .flag { font-family: "Noto Color Emoji", sans-serif; font-weight: 400; }
 #comps { gap: 10px; padding-bottom: 16px; }
 #comps button { flex: 0 0 132px; width: 132px; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; border-radius: 16px; }
@@ -106,18 +108,22 @@ SCRIPT = r"""
   function head(extra) {
     return '<table class="st"><tr><th></th><th class="tm">Takım</th><th>O</th><th class="opt">G</th><th class="opt">B</th><th class="opt">M</th><th>AV</th><th>P</th>' + extra + '</tr>';
   }
-  function cells(r, z) {
-    return '<td class="rk' + (z || '') + '">' + r.rank + '</td><td class="tm">' + logo(r.logo) + esc(r.team) + (r.ded ? ' <small style="color:var(--red)">(−' + r.ded + ')</small>' : '') +
+  function cells(r, z, zc) {
+    return '<td class="rk' + (z || '') + '"' + (zc ? ' style="border-left-color:' + zc + '"' : '') + '>' + r.rank + '</td><td class="tm">' + logo(r.logo) + esc(r.team) + (r.ded ? ' <small style="color:var(--red)">(−' + r.ded + ')</small>' : '') +
       '</td><td>' + r.p + '</td><td class="opt">' + r.w + '</td><td class="opt">' + r.d + '</td><td class="opt">' + r.l + '</td><td>' + gd(r) + '</td><td class="pts"><b>' + r.pts + '</b></td>';
   }
 
   function league(c) {
-    var h = head('<th class="fmcol">Form</th>');
+    var h = head('<th class="fmcol">Form</th>'), col = {};
+    (c.zones || []).forEach(function (z) { col[z.code] = z.color; });
     (c.rows || []).forEach(function (r) {
       var fm = (r.form || '').split('').map(function (x) { return '<span class="' + esc(x) + '">' + esc(x) + '</span>'; }).join('');
-      h += '<tr>' + cells(r) + '<td class="fmcol fm">' + fm + '</td></tr>';
+      h += '<tr>' + cells(r, '', col[r.zone]) + '<td class="fmcol fm">' + fm + '</td></tr>';
     });
-    return h + '</table><p class="leg-note fmnote" style="margin-top:8px">Form: son 5 maç (G galibiyet, B beraberlik, M mağlubiyet), en yenisi sağda.</p>';
+    // sıranın anlamı (Avrupa kupaları, küme düşme): tablonun hemen altında
+    var zl = (c.zones || []).map(function (z) { return '<span class="zk"><i style="background:' + z.color + '"></i>' + esc(z.label) + '</span>'; }).join('');
+    return h + '</table>' + (zl ? '<p class="leg-note zones">' + zl + '</p>' + (c.zoneNote ? '<p class="leg-note" style="margin-top:2px">' + esc(c.zoneNote) + '</p>' : '') : '') +
+      '<p class="leg-note fmnote" style="margin-top:8px">Form: son 5 maç (G galibiyet, B beraberlik, M mağlubiyet), en yenisi sağda.</p>';
   }
   function cupTable(c) {
     var rows = c.table || [];

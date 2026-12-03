@@ -117,15 +117,23 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
     for (c in Competition.entries) {
         if (c.domestic) {
             val form = engine.standings(c).associate { it.team to it.form.takeLast(5).joinToString("") }
-            val rows = engine.liveTable(c, emptyMap()).mapIndexed { i, r ->
+            val all = engine.liveTable(c, emptyMap())
+            val rows = all.mapIndexed { i, r ->
                 linkedMapOf(
                     "rank" to i + 1, "team" to Names.display(r.team), "raw" to r.team, "logo" to logos[r.team],
                     "p" to r.played, "w" to r.won, "d" to r.drawn, "l" to r.lost,
                     "gf" to r.goalsFor, "ga" to r.goalsAgainst, "pts" to r.points,
                     "ded" to r.deduction.takeIf { it != 0 }, "form" to form[r.team],
+                    "zone" to com.mactahmin.app.core.Zones.of(c, i + 1, all.size)?.code,
                 )
             }
-            if (rows.isNotEmpty()) comps[c.code] = linkedMapOf("title" to c.title, "country" to c.country, "kind" to "league", "rows" to rows)
+            if (rows.isNotEmpty()) comps[c.code] = linkedMapOf(
+                "title" to c.title, "country" to c.country, "kind" to "league", "rows" to rows,
+                "zones" to com.mactahmin.app.core.Zones.legend(c).map {
+                    linkedMapOf("code" to it.code, "label" to it.label, "color" to "#%06X".format(it.color and 0xFFFFFF))
+                },
+                "zoneNote" to com.mactahmin.app.core.Zones.NOTE,
+            )
         } else {
             val cup = engine.cups[c] ?: continue
             val table = cup.table.map { r ->
