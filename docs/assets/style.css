@@ -629,11 +629,11 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .bd-t b.win { font-weight: 800; }
 .bd-t .fm span { width: 18px; height: 18px; line-height: 18px; font-size: 11px; margin: 0 1.5px; border-radius: 6px; }
 .bd-t small { color: var(--muted); font-size: 12px; line-height: 1.4; }
-.bd-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding-top: 8px; min-width: 56px; }
-.bd-tm { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bd-sc { font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bd-sc em { font-style: normal; color: var(--muted); font-weight: 500; margin: 0 6px; }
-.bd-sc em:only-child { font-size: 18px; margin: 0; }
+.bd-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding-top: 6px; min-width: 96px; }
+.bd-tm { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-sc { font-size: 42px; font-weight: 800; line-height: 1.1; letter-spacing: -.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-sc em { font-style: normal; color: var(--muted); font-weight: 500; margin: 0 8px; }
+.bd-sc em:only-child { font-size: 22px; margin: 0; }
 .fx.live .bd-tm, .fx.live .bd-sc { color: var(--red); font-weight: 700; }
 .fx.live .bd-sc { animation: pulse 1.4s infinite; }
 .fx.fxb + .det { border-top: 0; }
@@ -641,8 +641,9 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
   .board { gap: 6px; padding: 12px 4px 10px; }
   .bd-t img, .bd-t .crest { width: 34px; height: 34px; }
   .bd-t b { font-size: 14px; }
-  .bd-sc { font-size: 22px; }
-  .bd-c { min-width: 48px; }
+  .bd-sc { font-size: 34px; }
+  .bd-sc em { margin: 0 5px; }
+  .bd-c { min-width: 72px; }
 }
 
 /* maç açılınca satır skor tabelasına büyüyerek dönüşür; adlar ardından belirir, form rozetleri sırayla gelir */
