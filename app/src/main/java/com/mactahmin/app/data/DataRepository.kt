@@ -65,10 +65,11 @@ class DataRepository(context: Context) {
         val fresh = file.exists() && (r.maxAgeMs == null || (!force && age < r.maxAgeMs))
         if (fresh) return Res(file.readText(), false)
         // veri deposunda henüz olmayan dosya (yeni lig / kupa, başlamamış sezon): her açılışta yeniden istenmesin.
-        // Normalde dosyanın tazelik süresi (en fazla bir gün), veri güncellemesinde (force) 30 dakika beklenir.
+        // Dosyanın tazelik süresi (en fazla bir gün) beklenir; veri deposu güncellendiğinde (force) yeniden istenir,
+        // çünkü yeni dosya tam o güncellemeyle gelmiş olabilir.
         val missing = File(dir, r.path + ".404")
-        if (!file.exists() && missing.exists()) {
-            val window = if (force) MISSING_FORCE_MS else (r.maxAgeMs ?: DAY_MS).coerceAtMost(DAY_MS)
+        if (!force && !file.exists() && missing.exists()) {
+            val window = (r.maxAgeMs ?: DAY_MS).coerceAtMost(DAY_MS)
             if (System.currentTimeMillis() - missing.lastModified() < window) return Res(null, false)
         }
         return try {
@@ -110,7 +111,6 @@ class DataRepository(context: Context) {
         private const val FRESH_MS = 3L * 60 * 60 * 1000
         private const val COMPLETE = "complete.txt"
         private const val DAY_MS = 24L * 60 * 60 * 1000
-        private const val MISSING_FORCE_MS = 30L * 60 * 1000
     }
 }
 

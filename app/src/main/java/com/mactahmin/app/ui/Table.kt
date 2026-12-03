@@ -64,6 +64,9 @@ import java.util.Locale
  * "PUAN DURUMU (13. HAFTA)". Avrupa kupalarında "Lig aşaması" ve "Turnuva ağacı" sekmeleri; yerel kupalarda
  * (lig aşaması yok) yalnızca turnuva ağacı.
  */
+/** [StandingsPage] yarışma seçicisinin listesi (veri yenilenince yeni Engine gelir, eskisi bırakılır) */
+private val compsCache = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Engine, List<Competition>>())
+
 @Composable
 fun StandingsPage(
     engine: Engine,
@@ -73,13 +76,16 @@ fun StandingsPage(
     /** üstteki yarışma seçicisinden başka lig / kupa seçildi */
     onComp: ((Competition) -> Unit)? = null,
 ) {
-    // verisi olan yarışmalar (seçici için)
-    val comps by produceState<List<Competition>>(emptyList(), engine) {
-        value = withContext(Dispatchers.Default) {
-            Competition.entries.filter { c ->
-                if (c.domestic) engine.standings(c).isNotEmpty()
-                else engine.cups[c]?.let { it.ties.isNotEmpty() || it.table.isNotEmpty() } == true
-            }
+    // verisi olan yarışmalar (seçici için). Veri başına bir kez hesaplanır: yarışma değişince sayfa yeniden
+    // kurulduğunda çip satırı kaybolup sayfa zıplamasın
+    val comps by produceState(compsCache[engine].orEmpty(), engine) {
+        if (compsCache[engine] == null) {
+            value = withContext(Dispatchers.Default) {
+                Competition.entries.filter { c ->
+                    if (c.domestic) engine.standings(c).isNotEmpty()
+                    else engine.cups[c]?.let { it.ties.isNotEmpty() || it.table.isNotEmpty() } == true
+                }
+            }.also { compsCache[engine] = it }
         }
     }
     // oynanan en fazla maç = geldiğimiz hafta; kupada eleme turları başladıysa ağaç önce açılır
@@ -101,7 +107,12 @@ fun StandingsPage(
         if (onComp != null && comps.size > 1) {
             // yatay kaydırmalı yarışma seçici (sitedeki gibi)
             item {
+                // seçili çip görünür olsun (ör. sondaki bir kupa seçildiğinde satır başa dönmesin)
+                val rowState = androidx.compose.foundation.lazy.rememberLazyListState(
+                    initialFirstVisibleItemIndex = (comps.indexOf(comp) - 1).coerceAtLeast(0),
+                )
                 androidx.compose.foundation.lazy.LazyRow(
+                    state = rowState,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                 ) {

@@ -307,10 +307,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 (m.key in favorites || m.key == openKey) &&
                 nowMs - (lastPenaltyCheck[m.key] ?: 0L) >= 30_000
         }
+        // artık izlenmeyen (biten, favoriden çıkan ya da kapatılan) maçların penaltı işareti kalmasın
+        fun watched(k: String) = live[k]?.state == "in" && (k in favorites || k == openKey)
         if (running.isEmpty()) {
-            // biten maçların penaltı işaretini temizle
-            val done = penalties.keys.filter { live[it]?.state != "in" }
-            if (done.isNotEmpty()) penalties = penalties - done.toSet()
+            val stale = penalties.keys.filterNot(::watched)
+            if (stale.isNotEmpty()) penalties = penalties - stale.toSet()
             return
         }
         val found = coroutineScope {
@@ -323,7 +324,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         var next = penalties
         for ((k, side) in found) next = if (side == null) next - k else next + (k to side)
-        next = next.filterKeys { live[it]?.state == "in" }
+        next = next.filterKeys(::watched)
         penalties = next
     }
 

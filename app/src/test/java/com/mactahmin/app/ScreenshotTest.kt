@@ -61,7 +61,10 @@ class ScreenshotTest {
         for (dark in listOf(false, true)) {
             val sfx = if (dark) "_koyu" else ""
             shot("maclar$sfx", dark) {
-                MatchesScreen(e, day, {}, emptySet(), {}, rememberLazyListState(), {}, emptyMap(), emptyMap(), {})
+                MatchesScreen(
+                    engine = e, day = day, onDay = {}, collapsed = emptySet(), onToggle = {},
+                    listState = rememberLazyListState(), onOpen = {}, live = emptyMap(), goals = emptyMap(), onTable = {},
+                )
             }
         }
         val m = e.calendar[day].orEmpty().first { e.predictable(it) }

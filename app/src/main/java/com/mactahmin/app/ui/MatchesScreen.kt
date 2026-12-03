@@ -98,6 +98,9 @@ fun MatchesScreen(
     engine: Engine,
     day: LocalDate,
     onDay: (LocalDate) -> Unit,
+    /** yalnızca canlı maçlar (durum App'te: maç sayfasından dönünce kaybolmasın; gün değişince kapanır) */
+    onlyLive: Boolean = false,
+    onOnlyLive: (Boolean) -> Unit = {},
     collapsed: Set<String>,
     onToggle: (String) -> Unit,
     listState: LazyListState,
@@ -112,8 +115,6 @@ fun MatchesScreen(
     onSetAll: (Boolean, Collection<String>) -> Unit = { _, _ -> },
 ) {
     val scope = rememberCoroutineScope()
-    // yalnızca canlı maçlar (gün değişince kapanır)
-    var onlyLive by rememberSaveable(day) { mutableStateOf(false) }
     val changeDay: (LocalDate) -> Unit = { d ->
         onDay(d)
         scope.launch { listState.scrollToItem(0) }
@@ -168,7 +169,7 @@ fun MatchesScreen(
                             onToday = { changeDay(engine.defaultDay()) },
                             liveTotal = liveTotal,
                             onlyLive = showLiveOnly,
-                            onOnlyLive = { onlyLive = it },
+                            onOnlyLive = onOnlyLive,
                             allClosed = allGroups.isNotEmpty() && allGroups.keys.all { it.code in collapsed },
                             showCollapse = allGroups.size > 1 && !showLiveOnly,
                             onCollapse = { close -> onSetAll(close, allGroups.keys.map { it.code }) },
@@ -193,7 +194,8 @@ fun MatchesScreen(
                             liveRecs = liveRecs,
                             cards = cards,
                             penalties = penalties,
-                            onToggle = { onToggle(comp.code) },
+                            // canlı süzgeçte daraltma görünmez: düğme gizli (kayıtlı durum farkında olmadan değişmesin)
+                            onToggle = if (showLiveOnly) null else { { onToggle(comp.code) } },
                             onTable = { onTable(comp) },
                             onOpen = onOpen,
                         )
@@ -322,7 +324,7 @@ private fun LeagueSection(
     liveRecs: Map<String, SimResult>,
     cards: Map<String, CardFlash>,
     penalties: Map<String, Boolean>,
-    onToggle: () -> Unit,
+    onToggle: (() -> Unit)?,
     onTable: () -> Unit,
     onOpen: (Analysis) -> Unit,
 ) {
@@ -369,11 +371,15 @@ private fun LeagueSection(
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
-                IconButton(onClick = onToggle) {
-                    Icon(
-                        if (closed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                        contentDescription = if (closed) "Maçları göster" else "Maçları gizle",
-                    )
+                if (onToggle != null) {
+                    IconButton(onClick = onToggle) {
+                        Icon(
+                            if (closed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                            contentDescription = if (closed) "Maçları göster" else "Maçları gizle",
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.width(12.dp))
                 }
             }
         }

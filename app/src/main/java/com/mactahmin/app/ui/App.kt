@@ -94,6 +94,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     // sayfa yığını ViewModel'de: ekran döndürme, tema ya da yazı boyutu değişince kaybolmaz
     val stack = vm.stack
     var matchDay by rememberSaveable { mutableStateOf<String?>(null) }
+    // sayfa değişince (key(page)) kaybolmasın diye burada: maç listesindeki "Yalnızca canlı" ve takım aramasındaki metin
+    var onlyLive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
     val matchesList = rememberLazyListState()
@@ -539,7 +542,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             // seçiciden başka yarışma: aynı sayfa yerinde değişir (geri tuşu yığını büyümesin)
                             onComp = { c -> if (stack.isNotEmpty()) stack[stack.lastIndex] = Page.Table(c) },
                         )
-                        is Page.Search -> SearchPage(engine) { stack.add(Page.Team(it)) }
+                        is Page.Search -> SearchPage(engine, searchQuery, { searchQuery = it }) { stack.add(Page.Team(it)) }
                         is Page.Team -> TeamPage(
                             engine = engine,
                             team = page.name,
@@ -565,7 +568,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         MatchesScreen(
                             engine = engine,
                             day = matchDay?.let { java.time.LocalDate.parse(it) } ?: engine.defaultDay(),
-                            onDay = { matchDay = it.toString() },
+                            onDay = { if (it.toString() != matchDay) onlyLive = false; matchDay = it.toString() },
+                            onlyLive = onlyLive,
+                            onOnlyLive = { onlyLive = it },
                             collapsed = vm.collapsedLeagues,
                             onToggle = { vm.toggleLeague(it) },
                             listState = matchesList,
@@ -657,13 +662,18 @@ private fun shareMatch(ctx: android.content.Context, a: com.mactahmin.app.core.A
     val text = buildString {
         append(names)
         if (m != null) {
-            append(" · ").append(m.kickoff.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM HH:mm", java.util.Locale.forLanguageTag("tr"))))
+            // saati henüz belli değilse yalnızca tarih (uydurma saat yazılmasın)
+            val pattern = if (m.timeTbd) "d MMMM" else "d MMMM HH:mm"
+            append(" · ").append(m.kickoff.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.forLanguageTag("tr"))))
         }
         if (!a.limited && m?.played != true) {
             val p = a.prediction
             append("\nSantra Live tahmini: 1 ${pct(p.home)} · X ${pct(p.draw)} · 2 ${pct(p.away)}")
         }
-        if (m != null) {
+        // sitedeki bülten bugünden 2 gün öncesini ve 7 gün sonrasını kapsar (tools/bulletin/Export.kt): bağlantı yalnızca o aralıkta açılır
+        val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)
+        val d = m?.kickoff?.toLocalDate()
+        if (m != null && d != null && !d.isBefore(today.minusDays(2)) && !d.isAfter(today.plusDays(7))) {
             append("\nhttps://santralive.com/bulten#").append(m.kickoff.toLocalDate()).append('/').append(android.net.Uri.encode(a.key))
         }
     }

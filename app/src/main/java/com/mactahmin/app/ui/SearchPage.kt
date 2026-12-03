@@ -44,8 +44,7 @@ private class TeamHit(val name: String, val display: String, val key: String, va
  * Sonuca dokununca takım sayfası açılır.
  */
 @Composable
-fun SearchPage(engine: Engine, onTeam: (String) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+fun SearchPage(engine: Engine, query: String, onQuery: (String) -> Unit, onTeam: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val all = remember(engine) {
@@ -68,7 +67,7 @@ fun SearchPage(engine: Engine, onTeam: (String) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = onQuery,
             modifier = Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),
             singleLine = true,
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
