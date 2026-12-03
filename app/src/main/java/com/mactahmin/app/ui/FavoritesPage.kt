@@ -118,7 +118,7 @@ fun FavoritesPage(
                         ms.forEachIndexed { i, a ->
                             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                             key(a.key) {
-                                MatchRow(a, live[a.key], goals[a.key], penalty = penalties[a.key], showStage = true) { onOpen(a) }
+                                MatchRow(a, live[a.key], goals[a.key], penalty = penalties[a.key], showStage = true, showComp = true) { onOpen(a) }
                             }
                         }
                     }

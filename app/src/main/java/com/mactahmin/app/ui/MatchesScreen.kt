@@ -418,6 +418,8 @@ fun MatchRow(
     penalty: Boolean? = null,
     /** tur bilgisi (ör. "Lig Aşaması · 6. hafta") satırda yazılsın mı (başlıkta yazıyorsa hayır) */
     showStage: Boolean = true,
+    /** yarışma adı da yazılsın (farklı liglerin karıştığı listeler: Favoriler) */
+    showComp: Boolean = false,
     onClick: () -> Unit,
 ) {
     val m = a.match
@@ -585,7 +587,10 @@ fun MatchRow(
                 }
             }
         }
-        a.stageLabel?.takeIf { showStage }?.let {
+        listOfNotNull(
+            a.comp.title.substringBefore(" (").takeIf { showComp },
+            a.stageLabel?.takeIf { showStage },
+        ).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.labelSmall,
@@ -790,7 +795,7 @@ private fun FavoritesSection(
         }
         list.forEachIndexed { i, a ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-            key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = true) { onOpen(a) } }
+            key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = true, showComp = true) { onOpen(a) } }
         }
     }
 }
