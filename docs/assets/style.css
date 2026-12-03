@@ -129,7 +129,10 @@ section.alt .card { background: var(--bg); }
 .page-head p { opacity: .9; font-size: 14.5px; line-height: 1.5; max-width: 46em; margin: 0 auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 640px) { .page-head { min-height: 104px; } .page-head h1 { font-size: 22px; } .page-head p { font-size: 13.5px; } }
 /* masaüstü: üst bant daha büyük ve her sayfada aynı yükseklikte */
-@media (min-width: 900px) { .page-head { height: 200px; min-height: 0; padding: 0; } .page-head h1 { font-size: 40px; margin-bottom: 8px; letter-spacing: -.3px; } .page-head p { font-size: 17px; } }
+/* yeşil bandın içindekiler büyük harfle (Türkçe kurallarıyla: i → İ) */
+.page-head h1, .page-head p { text-transform: uppercase; }
+.page-head h1 { letter-spacing: .5px; } .page-head p { letter-spacing: .3px; }
+@media (min-width: 900px) { .page-head { height: 200px; min-height: 0; padding: 0; } .page-head h1 { font-size: 50px; font-weight: 800; margin-bottom: 10px; line-height: 1.1; } .page-head p { font-size: 20px; line-height: 1.45; max-width: 52em; } }
 .prose { max-width: 760px; padding: 32px 20px 72px; margin: 0 auto; }
 .prose h2 { font-size: 24px; margin: 36px 0 10px; }
 .prose h3 { font-size: 18px; margin: 24px 0 6px; }

@@ -17,7 +17,7 @@ BODY = """
 #ttl .flag { font-size: 34px; margin-right: 10px; }
 #ttl .tt { min-width: 0; line-height: 1.15; }
 .sec-h { margin: 6px 0 16px; font-size: 32px; font-weight: 800; letter-spacing: .4px; text-align: center; }
-@media (min-width: 900px) { .page-head.fixed { height: 200px; } #ttl { height: 84px; font-size: 40px; } #ttl .flag { font-size: 46px; margin-right: 14px; } #ttl img.cl { width: 76px; height: 76px; } }
+@media (min-width: 900px) { .page-head.fixed { height: 200px; } #ttl { height: 84px; font-size: 46px; } #ttl .flag { font-size: 46px; margin-right: 14px; } #ttl img.cl { width: 76px; height: 76px; } }
 @media (max-width: 640px) { .page-head.fixed { height: 96px; } #ttl { height: 56px; font-size: 21px; } #ttl .flag { font-size: 28px; margin-right: 8px; } .sec-h { font-size: 20px; } }
 .st { width: 100%; border-collapse: collapse; font-size: clamp(15px, 4.1vw, 17px); font-variant-numeric: tabular-nums; }
 .st td.tm { font-size: clamp(16px, 4.4vw, 18px); font-weight: 500; }
