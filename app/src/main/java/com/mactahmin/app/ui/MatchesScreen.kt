@@ -693,47 +693,6 @@ private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boo
     }
 }
 
-/** Satırın altındaki öneri: tek satır, olasılık ve oran */
-@Composable
-private fun RecMini(r: Rec) {
-    val bg = when (r.hit) {
-        true -> ResultColors.win.copy(alpha = 0.18f)
-        false -> ResultColors.loss.copy(alpha = 0.18f)
-        null -> MaterialTheme.colorScheme.primaryContainer
-    }
-    Surface(shape = RoundedCornerShape(6.dp), color = bg) {
-        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(4.dp).height(22.dp).background(tierColor(r.prob)))
-            Spacer(Modifier.width(7.dp))
-            Text(
-                r.label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Text(
-                "  ${pct(r.prob)}",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = tierColor(r.prob),
-                maxLines = 1,
-            )
-            Text(
-                " · ${if (r.realOdds) "" else "~"}${dec(r.odds)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            r.hit?.let {
-                Spacer(Modifier.width(4.dp))
-                HitIcon(it, 15.dp)
-            }
-        }
-    }
-}
-
 @Composable
 fun HitIcon(hit: Boolean, size: Dp = 18.dp) {
     Icon(
