@@ -97,13 +97,14 @@ class EspnEvent(
  * takım adları benzer (önce bilinen ad eşlemeleri, sonra harf / kelime benzerliği).
  */
 object LiveMatcher {
+    private val NON_WORD = Regex("[^a-z0-9 ]")
     private val STOP = setOf(
         "fc", "cf", "ac", "as", "sc", "afc", "cd", "ud", "ss", "us", "club", "de", "the", "and", "1", "sv",
         "vfb", "vfl", "tsg", "rc", "ogc", "stade", "olympique", "calcio", "sk", "fk", "bk", "kv", "05", "04", "98", "07", "1846",
     )
 
     private fun tokens(s: String): List<String> =
-        Names.normalize(s).replace(Regex("[^a-z0-9 ]"), " ").split(' ').filter { it.isNotBlank() && it !in STOP }
+        Names.normalize(s).replace(NON_WORD, " ").split(' ').filter { it.isNotBlank() && it !in STOP }
 
     /** 0..1 arası ad benzerliği */
     fun similarity(a: String, b: String): Double {

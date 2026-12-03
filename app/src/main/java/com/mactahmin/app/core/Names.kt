@@ -380,22 +380,41 @@ object Names {
         "Zrinjski Mostar" to "Zrinjski Mostar",
     )
 
+    // normalize() önbelleği: byNormalized'dan önce kurulmalı (nesne alanları sırayla başlatılır)
+    private val MARKS = Regex("\\p{M}+")
+    private val normCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private val byNormalized: Map<String, String> = EURO_ALIAS.mapKeys { normalize(it.key) }
 
-    fun normalize(s: String): String =
-        Normalizer.normalize(s, Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "")
-            .lowercase()
-            .trim()
+    /**
+     * Aksanları atılmış küçük harfli ad. Önbellekli: Android'de Normalizer ve düzenli ifade pahalı,
+     * aynı takım adı açılışta binlerce kez soruluyor.
+     */
+    fun normalize(s: String): String = normCache.getOrPut(s) {
+        val base = if (s.all { it.code < 128 }) s else MARKS.replace(Normalizer.normalize(s, Normalizer.Form.NFD), "")
+        base.lowercase().trim()
+    }
+
+    /** lig takımlarının normalleştirilmiş adları (aynı küme için bir kez kurulur) */
+    private var knownRef: Set<String>? = null
+    private var knownIndex: Map<String, String> = emptyMap()
+
+    @Synchronized
+    private fun indexOf(known: Set<String>): Map<String, String> {
+        if (knownRef !== known) {
+            // aynı normalleştirilmiş ada sahip birden çok takım varsa ilk görülen (eski davranış)
+            knownIndex = HashMap<String, String>(known.size * 2).also { m -> for (k in known) m.putIfAbsent(normalize(k), k) }
+            knownRef = known
+        }
+        return knownIndex
+    }
 
     /** Avrupa kupası adını lig verisindeki ada çevirir (bilinmiyorsa aynen bırakır). */
     fun canonical(euroName: String, knownDomestic: Set<String> = emptySet()): String {
         EURO_ALIAS[euroName]?.let { return it }
-        byNormalized[normalize(euroName)]?.let { return it }
-        if (knownDomestic.isNotEmpty()) {
-            val n = normalize(euroName)
-            knownDomestic.firstOrNull { normalize(it) == n }?.let { return it }
-        }
+        val n = normalize(euroName)
+        byNormalized[n]?.let { return it }
+        if (knownDomestic.isNotEmpty()) indexOf(knownDomestic)[n]?.let { return it }
         return euroName
     }
 

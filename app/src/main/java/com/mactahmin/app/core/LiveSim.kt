@@ -10,13 +10,14 @@ import kotlin.math.pow
 object LiveSim {
     /** Ortalama maç süresi (uzatmalar dahil), dakika */
     private const val MATCH_MINUTES = 95.0
+    private val MINUTE = Regex("""(\d+)'?(?:\s*\+\s*(\d+))?""")
 
     /** "67'" -> 67, "45'+2'" -> 47, "İY" -> 45, "MS" -> 95 */
     fun minuteOf(clock: String): Double? {
         val c = clock.trim()
         if (c == "İY") return 45.0
         if (c == "MS") return MATCH_MINUTES
-        val m = Regex("""(\d+)'?(?:\s*\+\s*(\d+))?""").find(c) ?: return null
+        val m = MINUTE.find(c) ?: return null
         val base = m.groupValues[1].toDoubleOrNull() ?: return null
         val add = m.groupValues.getOrNull(2)?.toDoubleOrNull() ?: 0.0
         return base + add
