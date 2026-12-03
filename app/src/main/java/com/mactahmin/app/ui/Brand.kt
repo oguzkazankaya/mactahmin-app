@@ -201,7 +201,7 @@ fun LoadingLogo() {
  * yükleme arkada sürer; yalnızca boş ekran yerine gösterilir.
  */
 @Composable
-fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onDone: () -> Unit) {
+fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> Unit = {}, onDone: () -> Unit) {
     val ring = remember { Animatable(0f) }
     val ball = remember { Animatable(0.4f) }
     val text = remember { Animatable(0f) }
@@ -209,6 +209,24 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onDone: () -> Unit) {
     val spin = remember { Animatable(0f) }
     val readyState = androidx.compose.runtime.rememberUpdatedState(ready)
     val settledState = androidx.compose.runtime.rememberUpdatedState(settled)
+    // kare ölçümü (takılmaları incelemek için): aşama başına [kare sayısı, takılan kare (>34 ms), en uzun kare ms]
+    val phase = remember { IntArray(1) }
+    val frames = remember { Array(4) { IntArray(3) } }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { t ->
+                if (last != 0L) {
+                    val ms = ((t - last) / 1_000_000).toInt()
+                    val f = frames[phase[0]]
+                    f[0]++
+                    if (ms > 34) f[1]++
+                    if (ms > f[2]) f[2] = ms
+                }
+                last = t
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         val start = System.currentTimeMillis()
         launch { ball.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
@@ -217,21 +235,45 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onDone: () -> Unit) {
         // maçlar hazır olana kadar yörünge döner; hazır olunca turun bitmesi beklenmez
         val spinning = launch { kotlinx.coroutines.delay(650); while (true) spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing)) }
         androidx.compose.runtime.snapshotFlow { readyState.value }.first { it }
+        phase[0] = 1
         // maçlar hazır; ilk canlı skorlar ve logolar da gelsin (ağ yavaşsa en fazla 1,5 sn daha beklenir)
         kotlinx.coroutines.withTimeoutOrNull(1500) { androidx.compose.runtime.snapshotFlow { settledState.value }.first { it } }
+        phase[0] = 2
         // her şey hazır olduktan sonra yarım saniye daha döner; toplam süre (kaybolma dahil) ortalama 1,5–2 sn:
         // kaybolma en erken 1,2. saniyede başlar, 0,4 sn sürer
         val now = System.currentTimeMillis()
         val fadeAt = maxOf(start + 1200, now + 500)
         kotlinx.coroutines.delay(fadeAt - now)
+        // kaybolma, ekran kareleri takılmadan akarken başlasın (arkadaki liste kendini kurarken değil): en az 0,25 sn
+        // akıcı kare görülene kadar en fazla 0,7 sn daha beklenir
+        kotlinx.coroutines.withTimeoutOrNull(700) {
+            var last = 0L
+            var smoothSince = 0L
+            while (true) {
+                val t = androidx.compose.runtime.withFrameNanos { it }
+                if (last == 0L || t - last > 34_000_000L) smoothSince = t
+                last = t
+                if (t - smoothSince >= 250_000_000L) break
+            }
+        }
+        phase[0] = 3
         fade.animateTo(0f, tween(400, easing = FastOutSlowInEasing))
         spinning.cancel()
+        val names = arrayOf("giriş", "bekleme", "dönüş", "kaybolma")
+        onStats(
+            "Animasyon ${String.format(java.util.Locale("tr"), "%.1f", (System.currentTimeMillis() - start) / 1000.0)} sn; takılan kare: " +
+                names.indices.joinToString(", ") { i -> "${names[i]} ${frames[i][1]}/${frames[i][0]} (en uzun ${frames[i][2]} ms)" },
+        )
         onDone()
     }
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = fade.value }
+            // saydamlık doğrudan çizime uygulanır: ekran boyutunda ek tampon ayrılmaz (kaybolma başında takılmasın)
+            .graphicsLayer {
+                alpha = fade.value
+                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+            }
             .background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
         contentAlignment = Alignment.Center,

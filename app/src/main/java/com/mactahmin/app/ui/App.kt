@@ -382,7 +382,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             loadSummary = { m -> vm.loadSummary(engine, m) },
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
                         )
-                        is Page.Changelog -> ChangelogPage(vm.currentVersion, vm.startupInfo) { vm.loadChangelog() }
+                        is Page.Changelog -> ChangelogPage(vm.currentVersion, listOfNotNull(vm.startupInfo, vm.introStats).joinToString("\n").ifEmpty { null }) { vm.loadChangelog() }
                         is Page.Auth -> AuthPage(onMyComments = { if (stack.lastOrNull() == Page.Auth) stack.add(Page.MyComments) }) {
                             if (stack.lastOrNull() == Page.Auth) stack.removeAt(stack.lastIndex)
                         }
@@ -447,6 +447,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     if (intro) IntroOverlay(
         ready = vm.state !is UiState.Loading,
         settled = vm.state is UiState.Error || (vm.liveSettled && vm.logosSettled),
+        onStats = { vm.introStats = it },
     ) { intro = false }
     // animasyon bitti (ya da ekran yeniden kurulurken zaten bitmişti): ertelenen ağır ekran değişiklikleri uygulanabilir
     LaunchedEffect(intro) { if (!intro) vm.introFinished() }

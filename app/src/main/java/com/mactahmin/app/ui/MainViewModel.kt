@@ -512,6 +512,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         introRunning = false
     }
 
+    /** Son açılış animasyonunun kare ölçümü (Sürüm geçmişi sayfasının altında) */
+    var introStats by mutableStateOf<String?>(null)
+
     /** Son açılışın süreleri: Sürüm geçmişi sayfasının altında gösterilir */
     var startupInfo by mutableStateOf<String?>(null)
         private set
