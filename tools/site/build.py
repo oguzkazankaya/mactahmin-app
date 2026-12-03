@@ -1063,7 +1063,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       ms.forEach(function (m) { if (m.stage) { cnt[m.stage] = (cnt[m.stage] || 0) + 1; if (cnt[m.stage] > bestN) { bestN = cnt[m.stage]; best = m.stage; } } });
       var single = ms.every(function (m) { return (m.stage || '') === best; });
       var stage = best && (ms[0].domestic || single) ? ' <small style="font-size:11px">(' + esc(best) + ')</small>' : '';
-      var land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : '';
+      var land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : CUPLOGO[c] ? cupLogo(c) + ' ' : '';
       html += '<div class="league-card"><h3 data-c="' + c + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(TITLES[c] || ms[0].compTitle) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
         (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
         (closed[c] ? '' : ms.map(row).join('')) + '</div>';
@@ -1129,6 +1129,12 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
 
   // yedek mod: bülten dosyası alınamazsa maçlar doğrudan ESPN'den listelenir (tahminsiz)
   // lig başlığı: ülke bayrağı ve adı ("🏴 İngiltere - Premier Lig"); Avrupa kupalarında yok
+  // UEFA kupalarının logoları (ESPN); açık / koyu temaya uygun sürüm CSS ile seçilir
+  var CUPLOGO = { UCL: 2, UEL: 2310, UECL: 20296 };
+  function cupLogo(c) {
+    var u = 'https://a.espncdn.com/i/leaguelogos/soccer/';
+    return '<img class="cl cl-l" loading="lazy" alt="" src="' + u + '500/' + CUPLOGO[c] + '.png"><img class="cl cl-d" loading="lazy" alt="" src="' + u + '500-dark/' + CUPLOGO[c] + '.png">';
+  }
   var LAND = { T1: ['\\u{1F1F9}\\u{1F1F7}', 'Türkiye'], E0: ['\\u{1F3F4}\\u{E0067}\\u{E0062}\\u{E0065}\\u{E006E}\\u{E0067}\\u{E007F}', 'İngiltere'],
     SP1: ['\\u{1F1EA}\\u{1F1F8}', 'İspanya'], D1: ['\\u{1F1E9}\\u{1F1EA}', 'Almanya'], I1: ['\\u{1F1EE}\\u{1F1F9}', 'İtalya'], F1: ['\\u{1F1EB}\\u{1F1F7}', 'Fransa'] };
   var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
@@ -1198,7 +1204,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     });
   })();
 })();
-</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}</style>\n')
+</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}</style>\n')
 
 # Puan durumu / turnuva ağacı (bülten lig başlığından açılır)
 import sys as _sys

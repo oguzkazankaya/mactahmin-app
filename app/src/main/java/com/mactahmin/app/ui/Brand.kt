@@ -87,6 +87,26 @@ fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
     )
 }
 
+/** UEFA kupalarının logoları (ESPN'in lig logosu kimlikleri); koyu temada koyu zemine uygun sürüm. */
+private val CUP_LOGO = mapOf(
+    com.mactahmin.app.core.Competition.UCL to 2,
+    com.mactahmin.app.core.Competition.UEL to 2310,
+    com.mactahmin.app.core.Competition.UECL to 20296,
+)
+
+/** Kupa logosu; lig ise (ya da logo yoksa) hiçbir şey çizmez. */
+@Composable
+fun CupLogo(comp: com.mactahmin.app.core.Competition, size: Dp, modifier: Modifier = Modifier) {
+    val id = CUP_LOGO[comp] ?: return
+    val dir = if (isDarkTheme()) "500-dark" else "500"
+    AsyncImage(
+        model = "https://a.espncdn.com/i/leaguelogos/soccer/$dir/$id.png",
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size),
+    )
+}
+
 /**
  * Santra logosu: orta saha çizgisi, başlama noktasındaki top ve etrafında dönen simülasyon yörüngesi (orta yuvarlak).
  * [ring] 0..1 yörüngenin ne kadarının çizildiği, [spin] derece cinsinden dönüş.

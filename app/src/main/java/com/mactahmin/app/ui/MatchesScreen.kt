@@ -267,6 +267,10 @@ private fun LeagueSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // lig adına dokununca puan durumu açılır; bütün maçlar aynı turdaysa tur bilgisi başlıkta küçük yazılır
+                    if (!comp.domestic) {
+                        CupLogo(comp, 20.dp)
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Text(comp.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
                         sharedStage?.let { "  ($it)" }.orEmpty(),

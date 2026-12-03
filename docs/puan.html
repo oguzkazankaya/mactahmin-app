@@ -12,7 +12,7 @@
 <meta property="og:description" content="Süper Lig ve Avrupa liglerinin puan durumları, UEFA kupalarının lig aşaması ve eleme turları.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=1666eae0">
+<link rel="stylesheet" href="/assets/style.css?v=c5613018">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -105,6 +105,10 @@ SANTRA_NAV();
 .leg-note { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
 .flag { font-family: "Noto Color Emoji", sans-serif; font-weight: 400; }
 #comps button b { font-size: 12px; white-space: nowrap; }
+#comps img.cl { width: 16px; height: 16px; margin: 0 auto; }
+#comps button { display: flex; flex-direction: column; align-items: center; }
+#ttl img.cl { width: 30px; height: 30px; margin-right: 8px; vertical-align: -5px; }
+#ttl img.cl-l { display: none !important; } #ttl img.cl-d { display: inline !important; }
 </style>
 
 <footer>
@@ -127,9 +131,14 @@ SANTRA_NAV();
   var NAMES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'Şampiyonlar Ligi', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi' };
   var LAND = { T1: ['\u{1F1F9}\u{1F1F7}', 'Türkiye'], E0: ['\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}', 'İngiltere'],
     SP1: ['\u{1F1EA}\u{1F1F8}', 'İspanya'], D1: ['\u{1F1E9}\u{1F1EA}', 'Almanya'], I1: ['\u{1F1EE}\u{1F1F9}', 'İtalya'], F1: ['\u{1F1EB}\u{1F1F7}', 'Fransa'] };
+  var CUPLOGO = { UCL: 2, UEL: 2310, UECL: 20296 };
+  function cupLogo(c) {
+    var u = 'https://a.espncdn.com/i/leaguelogos/soccer/';
+    return '<img class="cl cl-l" alt="" src="' + u + '500/' + CUPLOGO[c] + '.png"><img class="cl cl-d" alt="" src="' + u + '500-dark/' + CUPLOGO[c] + '.png">';
+  }
   var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function label(c) { return (LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : '') + esc(NAMES[c]); }
+  function label(c) { return (LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : CUPLOGO[c] ? cupLogo(c) : '') + esc(NAMES[c]); }
   function gd(r) { var d = r.gf - r.ga; return d > 0 ? '+' + d : '' + d; }
   function pc(x) { return x >= 99.95 ? '100' : x < 0.05 ? '0' : x >= 10 ? '' + Math.round(x) : x.toFixed(1).replace('.', ','); }
   function head(extra) {
@@ -187,7 +196,7 @@ SANTRA_NAV();
       if (!data.comps[k]) return;
       var b = document.createElement('button');
       b.className = k === sel ? 'on' : '';
-      b.innerHTML = (LAND[k] ? '<span class="flag">' + LAND[k][0] + '</span>' : '🏆') + '<b>' + esc(NAMES[k]) + '</b>';
+      b.innerHTML = (LAND[k] ? '<span class="flag">' + LAND[k][0] + '</span>' : cupLogo(k)) + '<b>' + esc(NAMES[k]) + '</b>';
       b.onclick = function () { location.hash = k; };
       box.appendChild(b);
       if (k === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);

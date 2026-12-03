@@ -174,6 +174,10 @@ fun TeamPage(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (!comp.domestic) {
+                            CupLogo(comp, 20.dp)
+                            Spacer(Modifier.width(6.dp))
+                        }
                         Text(comp.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text(
                             "${list.size} maç · $played oynandı",
