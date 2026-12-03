@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.text.appendInlineContent
 import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.Match
 import com.mactahmin.app.core.Names
@@ -219,7 +221,7 @@ private fun PlayerContent(
                     Column(Modifier.padding(vertical = 4.dp)) {
                         val rev = games.asReversed()
                         rev.forEachIndexed { i, g ->
-                            GameRow(engine, g, otherTeam = teamId != null && g.team != teamId) { open(g) }
+                            GameRow(engine, g) { open(g) }
                             if (i < rev.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         }
                     }
@@ -343,17 +345,10 @@ private fun FormChart(engine: Engine, games: List<PlayerGame>, onGame: (PlayerGa
                     Modifier.weight(1f).clickable { onGame(g) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val mark = buildString {
-                        if (g.goals > 0) append(if (g.goals > 1) "⚽${g.goals}" else "⚽")
-                        if (g.assists > 0) { if (isNotEmpty()) append(' '); append(if (g.assists > 1) "A${g.assists}" else "A") }
+                    Box(Modifier.height(14.dp), contentAlignment = Alignment.Center) {
+                        GoalAssistMarks(g.goals, g.assists, 10.dp, compact = true)
                     }
-                    Text(
-                        mark.ifEmpty { " " },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                    )
+                    Spacer(Modifier.height(2.dp))
                     Box(Modifier.height(barMax).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         val frac = ((g.minutes ?: 45) / 90f).coerceIn(0.06f, 1f)
                         Box(
@@ -377,17 +372,37 @@ private fun FormChart(engine: Engine, games: List<PlayerGame>, onGame: (PlayerGa
             }
         }
         Spacer(Modifier.height(8.dp))
+        val ball = { color: Color ->
+            androidx.compose.foundation.text.InlineTextContent(
+                androidx.compose.ui.text.Placeholder(1.1.em, 1.1.em, androidx.compose.ui.text.PlaceholderVerticalAlign.Center),
+            ) { SoccerBall(11.dp, color) }
+        }
         Text(
-            "Çubuk: oynadığı dakika (açık renk: sonradan girdi) · ⚽ gol · A asist",
+            androidx.compose.ui.text.buildAnnotatedString {
+                append("Çubuk: oynadığı dakika (açık renk: sonradan girdi) · ")
+                appendInlineContent("gol", "⚽"); append(" gol · ")
+                appendInlineContent("asist", "⚽"); append(" asist")
+            },
+            inlineContent = mapOf("gol" to ball(BALL_GOAL), "asist" to ball(BALL_ASSIST)),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
+/**
+ * Oynadığı maç: "Ev sahibi  skor  Deplasman", iki takım logosuyla; oyuncunun takımı kalın. Alt satırda ilk 11 /
+ * sonradan girdi, dakika, gol (siyah-beyaz top), asist (yeşil-beyaz top) ve kartlar. Skorun rengi oyuncunun
+ * takımına göre: kazandı yeşil, berabere gri, kaybetti kırmızı.
+ */
 @Composable
-private fun GameRow(engine: Engine, g: PlayerGame, otherTeam: Boolean, onClick: () -> Unit) {
+private fun GameRow(engine: Engine, g: PlayerGame, onClick: () -> Unit) {
+    val mine = engine.teamById[g.team]
     val opp = engine.teamById[g.opp]
+    val home = if (g.home) mine else opp
+    val away = if (g.home) opp else mine
+    val hg = if (g.home) g.gf else g.ga
+    val ag = if (g.home) g.ga else g.gf
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -396,36 +411,52 @@ private fun GameRow(engine: Engine, g: PlayerGame, otherTeam: Boolean, onClick: 
             Text(g.date.format(GAME_DAY), style = MaterialTheme.typography.labelMedium)
             Text(g.comp?.short ?: g.compCode, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
-        if (opp != null) TeamLogo(opp, 20.dp) else Spacer(Modifier.width(20.dp))
-        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                (if (g.home) "" else "@ ") + (opp?.let { Names.display(it) } ?: "Rakip"),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val sub = buildList {
-                if (otherTeam) engine.teamById[g.team]?.let { add(Names.display(it) + " formasıyla") }
-                add(if (g.starter) "İlk 11" else "Sonradan girdi")
-                g.minutes?.let { add("$it dk") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GameSide(home, own = g.home, start = false, Modifier.weight(1f))
+                val color = when (g.result) { 'W' -> ResultColors.win; 'D' -> ResultColors.draw; else -> ResultColors.loss }
+                Box(
+                    Modifier.padding(horizontal = 6.dp).width(44.dp)
+                        .background(color.copy(alpha = 0.14f), RoundedCornerShape(6.dp)).padding(vertical = 3.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("$hg-$ag", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
+                }
+                GameSide(away, own = !g.home, start = true, Modifier.weight(1f))
             }
-            Text(sub.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(5.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val sub = listOfNotNull(if (g.starter) "İlk 11" else "Sonradan girdi", g.minutes?.let { "$it dk" })
+                Text(
+                    sub.joinToString(" · "), Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                GoalAssistMarks(g.goals, g.assists, 14.dp)
+                if (g.yellow > 0 && g.red == 0) Box(Modifier.width(8.dp).height(12.dp).background(ResultColors.value, RoundedCornerShape(2.dp)))
+                if (g.red > 0) Box(Modifier.width(8.dp).height(12.dp).background(ResultColors.loss, RoundedCornerShape(2.dp)))
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (g.goals > 0) Text("⚽" + if (g.goals > 1) "×${g.goals}" else "", style = MaterialTheme.typography.labelMedium)
-            if (g.assists > 0) Text("A" + if (g.assists > 1) "×${g.assists}" else "", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            if (g.yellow > 0 && g.red == 0) Box(Modifier.width(8.dp).height(12.dp).background(ResultColors.value, RoundedCornerShape(2.dp)))
-            if (g.red > 0) Box(Modifier.width(8.dp).height(12.dp).background(ResultColors.loss, RoundedCornerShape(2.dp)))
+    }
+}
+
+/** Maç satırında bir takım: ev sahibi sağa yaslı (ad, logo), deplasman sola yaslı (logo, ad) */
+@Composable
+private fun GameSide(team: String?, own: Boolean, start: Boolean, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        val logo: @Composable () -> Unit = {
+            if (team != null) TeamLogo(team, 18.dp) else Spacer(Modifier.width(18.dp))
         }
-        Spacer(Modifier.width(8.dp))
-        val color = when (g.result) { 'W' -> ResultColors.win; 'D' -> ResultColors.draw; else -> ResultColors.loss }
-        Box(
-            Modifier.width(44.dp).background(color.copy(alpha = 0.14f), RoundedCornerShape(6.dp)).padding(vertical = 3.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("${g.gf}-${g.ga}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = color)
-        }
+        if (start) { logo(); Spacer(Modifier.width(6.dp)) }
+        TeamNameText(
+            team ?: "Rakip",
+            Modifier.weight(1f),
+            style = TeamType.row,
+            fontWeight = if (own) TeamType.emphasis else null,
+            textAlign = if (start) TextAlign.Start else TextAlign.End,
+            maxLines = 2,
+        )
+        if (!start) { Spacer(Modifier.width(6.dp)); logo() }
     }
 }
 
