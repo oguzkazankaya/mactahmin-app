@@ -9,12 +9,12 @@ val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.mactahmin.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.mactahmin.yeni"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         // sürüm adı derleme iş akışında belirlenir (APP_VERSION: 1.1.0, 1.1.1 ...); yerel derlemede 0.0.<no>
         versionName = System.getenv("APP_VERSION")?.takeIf { it.isNotBlank() } ?: "0.0.$buildNumber"
@@ -29,6 +29,22 @@ android {
             storePassword = "mactahmin"
             keyAlias = "mactahmin"
             keyPassword = "mactahmin"
+        }
+    }
+
+    // İki dağıtım: "site" (santralive.com / GitHub'dan indirilen APK; uygulama içi güncelleyiciyle) ve
+    // "play" (Google Play; güncellemeyi Play yapar, kendi kendini güncelleme ve "bilinmeyen kaynak" izni yok).
+    // Uygulama kimliği ikisinde aynı. Play'de imzayı Google'ın anahtarı atar (bizim anahtar yalnızca yükleme anahtarı);
+    // bu yüzden siteden kurulmuş uygulamadan Play sürümüne geçerken uygulama bir kez kaldırılıp yeniden kurulur.
+    flavorDimensions += "dagitim"
+    productFlavors {
+        create("site") {
+            dimension = "dagitim"
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+        }
+        create("play") {
+            dimension = "dagitim"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
     }
 

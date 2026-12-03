@@ -516,7 +516,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 enabled = !vm.refreshing,
                                 onClick = { menu = false; vm.load(force = true) },
                             )
-                            DropdownMenuItem(
+                            // Play sürümünde güncellemeyi Google Play yapar
+                            if (com.mactahmin.app.BuildConfig.SELF_UPDATE) DropdownMenuItem(
                                 leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Build, contentDescription = null) },
                                 text = { Text("Güncellemeleri denetle") },
                                 onClick = { menu = false; vm.checkUpdate(manual = true) },

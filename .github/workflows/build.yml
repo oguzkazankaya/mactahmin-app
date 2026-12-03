@@ -68,10 +68,11 @@ jobs:
 
       - name: APK derle
         run: |
+          # site: indirilen APK (uygulama içi güncelleyiciyle); play: Google Play'e yüklenecek paket (AAB)
           if [ "${{ steps.key.outputs.ok }}" = "true" ]; then
-            ./gradlew assembleRelease --no-daemon --stacktrace
+            ./gradlew assembleSiteRelease bundlePlayRelease --no-daemon --stacktrace
           else
-            ./gradlew assembleDebug --no-daemon --stacktrace
+            ./gradlew assembleSiteDebug assemblePlayDebug --no-daemon --stacktrace
           fi
 
       # commit mesajında [yayınsız] varsa yalnızca derleme denetimi yapılır (ara çalışmayı yedeklemek için);
@@ -88,8 +89,10 @@ jobs:
           PREV=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
           if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then RANGE="$PREV..HEAD"; else RANGE="-1"; fi
           NOTES=$(git log $RANGE --no-merges --pretty='%B' | grep -v -E '^(Co-Authored-By|Claude-Session):' | sed 's/ *\[yayınsız\]//' | sed '/^[[:space:]]*$/N;/^\n$/D')
-          cp app/build/outputs/apk/release/app-release.apk SantraLive.apk
-          gh release create "v$VERSION" SantraLive.apk \
+          cp app/build/outputs/apk/site/release/app-site-release.apk SantraLive.apk
+          # Play Console'a yüklenecek paket (uygulama içi güncelleyici yalnızca .apk dosyasına bakar)
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab SantraLive-play.aab
+          gh release create "v$VERSION" SantraLive.apk SantraLive-play.aab \
             --target "${{ github.sha }}" \
             --title "Santra Live $VERSION" \
             --notes "$NOTES"

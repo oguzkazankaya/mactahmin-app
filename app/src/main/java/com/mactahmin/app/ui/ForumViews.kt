@@ -157,8 +157,12 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
     }
     fun requireLogin(): Boolean = (session == null).also { if (it) onLogin() }
 
-    // ana yorumlar ve altlarındaki yanıtlar
-    val visible = comments.orEmpty().filter { it.id !in reported }
+    // engel listesi (başka cihazda eklenenler dahil) forum açılınca alınır
+    LaunchedEffect(session?.userId) { runCatching { Forum.syncBlocks() } }
+    val blocked = Forum.blocked
+
+    // ana yorumlar ve altlarındaki yanıtlar (engellenen üyelerinkiler gösterilmez; engellenen ana yorumun yanıtları da)
+    val visible = comments.orEmpty().filter { it.id !in reported && it.userId !in blocked }
     val roots = visible.filter { it.parentId == null }
     val replies = visible.filter { it.parentId != null }.groupBy { it.parentId }
 
@@ -218,6 +222,12 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
                                     Forum.report(cm.id, reason)
                                     reported = reported + cm.id
                                     info = "Şikâyetin alındı, teşekkürler. Bu yorumu artık görmeyeceksin."
+                                }
+                            },
+                            onBlock = {
+                                if (!requireLogin()) act {
+                                    Forum.block(cm.userId, cm.username)
+                                    info = "${cm.username} engellendi. Yorumlarını artık görmeyeceksin (Hesabım'dan kaldırabilirsin)."
                                 }
                             },
                             onDelete = {
@@ -306,8 +316,10 @@ private fun CommentBubble(
     onReport: (String) -> Unit,
     onDelete: () -> Unit,
     highlight: Boolean = false,
+    onBlock: () -> Unit = {},
 ) {
     var askDelete by remember { mutableStateOf(false) }
+    var askBlock by remember { mutableStateOf(false) }
     var askReport by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     Card(
@@ -349,6 +361,7 @@ private fun CommentBubble(
                             DropdownMenuItem(text = { Text("Sil") }, onClick = { menu = false; askDelete = true })
                         } else {
                             DropdownMenuItem(text = { Text("Şikâyet et") }, onClick = { menu = false; askReport = true })
+                            DropdownMenuItem(text = { Text("Kullanıcıyı engelle") }, onClick = { menu = false; askBlock = true })
                         }
                     }
                 }
@@ -388,6 +401,20 @@ private fun CommentBubble(
             text = { Text(if (!reply) "Yorumun altındaki yanıtlar da silinir." else "Bu işlem geri alınamaz.") },
             confirmButton = { TextButton(onClick = { askDelete = false; onDelete() }) { Text("Sil") } },
             dismissButton = { TextButton(onClick = { askDelete = false }) { Text("Vazgeç") } },
+        )
+    }
+    if (askBlock) {
+        AlertDialog(
+            onDismissRequest = { askBlock = false },
+            title = { Text("${c.username} engellensin mi?") },
+            text = {
+                Text(
+                    "Bu üyenin yorumlarını ve yanıtlarını artık görmezsin. Engellediğin bildirilmez. " +
+                        "Engeli Hesabım > Engellenen kullanıcılar bölümünden kaldırabilirsin.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { askBlock = false; onBlock() }) { Text("Engelle") } },
+            dismissButton = { TextButton(onClick = { askBlock = false }) { Text("Vazgeç") } },
         )
     }
     if (askReport) {
@@ -722,6 +749,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: (
                 }
             }
         }
+        BlockedUsers()
         OutlinedButtonCompat("Çıkış yap") { Forum.signOut() }
         Spacer(Modifier.height(8.dp))
         val st = status
@@ -1006,4 +1034,38 @@ private fun shrinkPhoto(ctx: android.content.Context, uri: android.net.Uri): Pai
     val out = java.io.ByteArrayOutputStream()
     bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
     return out.toByteArray() to bmp.asImageBitmap()
+}
+
+/** Hesabım > Engellenen kullanıcılar: liste ve engeli kaldırma (liste boşsa hiç gösterilmez) */
+@Composable
+private fun BlockedUsers() {
+    val scope = rememberCoroutineScope()
+    var open by rememberSaveable { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { runCatching { Forum.syncBlocks() } }
+    val list = Forum.blocked
+    if (list.isEmpty()) return
+    if (!open) {
+        OutlinedButtonCompat("Engellenen kullanıcılar (${list.size})") { open = true }
+        return
+    }
+    SoftCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Engellenen kullanıcılar", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = { open = false }) { Text("Kapat") }
+            }
+            list.entries.sortedBy { it.value.lowercase(TR) }.forEach { (id, name) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name.ifBlank { "Üye" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = {
+                        scope.launch {
+                            error = try { Forum.unblock(id); null } catch (e: ForumException) { e.message }
+                        }
+                    }) { Text("Engeli kaldır") }
+                }
+            }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
 }

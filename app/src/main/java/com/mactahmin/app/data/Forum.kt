@@ -75,6 +75,7 @@ object Forum {
         val id = p.getString("id", null)
         val un = p.getString("un", null)
         if (at != null && rt != null && id != null && un != null) session = Session(at, rt, id, un, p.getLong("exp", 0), p.getString("em", "").orEmpty())
+        loadLocalBlocks()
     }
 
     private val SESSION_KEYS = listOf("at", "rt", "id", "un", "exp", "em")
@@ -82,6 +83,7 @@ object Forum {
     private fun save(s: Session?) {
         session = s
         if (s == null) isAdmin = false
+        loadLocalBlocks()
         prefs?.edit()?.apply {
             if (s == null || !rememberMe) SESSION_KEYS.forEach { remove(it) } else {
                 putString("at", s.accessToken); putString("rt", s.refreshToken)
@@ -532,6 +534,69 @@ object Forum {
             call("POST", "/rest/v1/comment_reports", JSONObject().put("comment_id", id).put("reason", reason.take(200)).toString(), token(), prefer = "return=minimal")
         } catch (e: ForumException) {
             if (e.code == 409) throw ForumException("Bu yorumu zaten şikâyet ettin", 409) else throw e
+        }
+    }
+
+    // ------------------------------------------------------------ kullanıcı engelleme
+
+    /**
+     * Engellenen üyeler (kimlik -> kullanıcı adı). Telefonda da saklanır: sunucuya ulaşılamasa da engel hemen işler;
+     * sunucudaki liste (user_blocks) girişte ve forum açılınca alınır, böylece başka cihazda da geçerli olur.
+     */
+    var blocked by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    private fun blockKey() = "engel_" + (session?.userId ?: "")
+
+    private fun loadLocalBlocks() {
+        val raw = prefs?.getString(blockKey(), null)
+        blocked = raw?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { js ->
+            js.keys().asSequence().associateWith { js.optString(it) }
+        }.orEmpty()
+    }
+
+    private fun saveLocalBlocks(m: Map<String, String>) {
+        blocked = m
+        prefs?.edit()?.putString(blockKey(), JSONObject(m as Map<*, *>).toString())?.apply()
+    }
+
+    /** Sunucudaki engel listesini alır (oturum yoksa ya da sunucuda tablo yoksa telefondakiyle kalır) */
+    suspend fun syncBlocks() {
+        if (session == null) { blocked = emptyMap(); return }
+        loadLocalBlocks()
+        val arr = runCatching { arr(call("POST", "/rest/v1/rpc/my_blocks", "{}", token())) }.getOrNull() ?: return
+        val server = (0 until arr.length()).associate { i -> arr.getJSONObject(i).let { it.optString("blocked_id") to it.optString("username") } }
+        // sunucuya yazılamamış (çevrimdışıyken eklenen) engeller de korunur ve tekrar gönderilir
+        val pending = blocked - server.keys
+        saveLocalBlocks(server + pending)
+        for (id in pending.keys) runCatching { postBlock(id) }
+    }
+
+    private suspend fun postBlock(userId: String) {
+        try {
+            call("POST", "/rest/v1/user_blocks", JSONObject().put("blocked_id", userId).toString(), token(), prefer = "return=minimal")
+        } catch (e: ForumException) {
+            if (e.code != 409) throw e // zaten engelli
+        }
+    }
+
+    /** Üyeyi engelle: yorumları ve yanıtları artık gösterilmez (engellenen kişiye bildirilmez) */
+    suspend fun block(userId: String, username: String) {
+        if (session == null || userId.isBlank() || userId == session?.userId) return
+        saveLocalBlocks(blocked + (userId to username))
+        // sunucuya yazılamazsa da telefonda geçerli; bir sonraki eşitlemede tekrar denenir
+        runCatching { postBlock(userId) }
+    }
+
+    /** Engeli kaldır */
+    suspend fun unblock(userId: String) {
+        val name = blocked[userId] ?: return
+        saveLocalBlocks(blocked - userId)
+        try {
+            call("DELETE", "/rest/v1/user_blocks?blocked_id=eq.${enc(userId)}", null, token(), prefer = "return=minimal")
+        } catch (e: ForumException) {
+            // sunucuda engel tablosu henüz yoksa (404) yalnızca telefondaki engel vardı: kaldırıldı sayılır
+            if (e.code != 404) { saveLocalBlocks(blocked + (userId to name)); throw e }
         }
     }
 

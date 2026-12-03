@@ -685,6 +685,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun checkUpdate(manual: Boolean) {
+        if (!com.mactahmin.app.BuildConfig.SELF_UPDATE) return
         viewModelScope.launch {
             val found = runCatching { updater.check() }
             val u = found.getOrNull()

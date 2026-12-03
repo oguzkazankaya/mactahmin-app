@@ -14,14 +14,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class UpdateInfo(
-    /** Sürümün sıralama değeri (bkz. [Versions.order]) */
-    val order: Long,
-    val versionName: String,
-    val apkUrl: String,
-    val notes: String,
-)
-
 /**
  * GitHub Releases'taki en son sürümü kontrol eder, APK'yı indirir ve Android'in kurulum ekranını açar.
  * Sürüm etiketi "v<ana>.<ara>.<yama>" biçimindedir (ör. v1.1.0, v1.1.1); sürümler bu üç sayıyla karşılaştırılır.
@@ -113,15 +105,4 @@ class Updater(private val context: Context) {
     companion object {
         const val LATEST_API = "https://api.github.com/repos/oguzkazankaya/mactahmin-app/releases/latest"
     }
-}
-
-/** Sürüm adlarının karşılaştırılması: "v1.1.2" / "1.0.83" → sıralanabilir sayı */
-object Versions {
-    fun parts(v: String): List<Int>? {
-        val p = v.trim().removePrefix("v").split('.')
-        if (p.size != 3) return null
-        return p.map { it.toIntOrNull() ?: return null }
-    }
-
-    fun order(v: String): Long? = parts(v)?.let { (a, b, c) -> a * 1_000_000_000L + b * 1_000_000L + c }
 }
