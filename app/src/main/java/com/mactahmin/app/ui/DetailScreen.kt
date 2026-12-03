@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -651,13 +653,7 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            ProbBar(p.home, p.draw, p.away, height = 10.dp)
-            Spacer(Modifier.height(4.dp))
-            Row {
-                Text("1  ${pct(p.home)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Text("X  ${pct(p.draw)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text("2  ${pct(p.away)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-            }
+            LabeledProbBar(p.home, p.draw, p.away)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // olası skor ve beklenen gol yerine diğer durumların olasılıkları
@@ -665,6 +661,45 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
                 Stat("2,5 Üst", p.over(2.5), Modifier.weight(1f))
                 Stat("3,5 Üst", p.over(3.5), Modifier.weight(1f))
                 Stat("KG Var", p.btts, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * 1 / X / 2 olasılık çubuğu: kalın, her yüzde kendi renkli parçasının tam ortasında.
+ * Çok küçük bir olasılıkta da yazı sığsın diye her parça en az %16 genişlikte çizilir.
+ */
+@Composable
+private fun LabeledProbBar(home: Double, draw: Double, away: Double) {
+    val cs = MaterialTheme.colorScheme
+    val parts = listOf(
+        Triple("1", home, cs.primary to cs.onPrimary),
+        Triple("X", draw, cs.outlineVariant to cs.onSurface),
+        Triple("2", away, cs.tertiary to cs.onTertiary),
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .clip(RoundedCornerShape(50)),
+    ) {
+        parts.forEach { (label, v, colors) ->
+            Box(
+                Modifier
+                    .weight(v.toFloat().coerceAtLeast(0.16f))
+                    .fillMaxHeight()
+                    .background(colors.first),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "$label  ${pct(v)}",
+                    color = colors.second,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }
