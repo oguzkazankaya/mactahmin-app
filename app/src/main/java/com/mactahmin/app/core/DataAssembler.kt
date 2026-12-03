@@ -17,7 +17,7 @@ object DataAssembler {
 
     fun plan(today: LocalDate): Plan {
         val start = Seasons.startYear(today)
-        // lig: son 4 sezon, Avrupa kupaları: son 3 sezon (veri deposunda olan)
+        // lig: son 4 sezon, Avrupa ve yerel kupalar: son 3 sezon (veri deposunda olan)
         val seasons = (0 until 4).map { Seasons.code(start - it) }
         return Plan(today, seasons, seasons.take(3), seasons[0])
     }
@@ -31,6 +31,9 @@ object DataAssembler {
         )
         for (s in p.euroSeasons) for (c in Competition.EURO) add("euro/$s/${c.code}.csv" to if (s == cur) Fresh.HOURS else Fresh.DAY)
         for (c in Competition.EURO) add("euro/$cur/${c.code}_table.csv" to Fresh.HOURS)
+        for (s in p.euroSeasons) for (c in Competition.CUPS) add("cup/$s/${c.code}.csv" to if (s == cur) Fresh.HOURS else Fresh.DAY)
+        // takım kütüphanesi (adlar, logolar): nadiren değişir, günde bir kontrol edilir
+        add("teams.csv" to Fresh.DAY)
         add("fixtures.csv" to Fresh.HOURS)
         add("updated.txt" to Fresh.HOURS)
         // doğrulama: düzeltmeler, özet ve resmi tablolar (puan cezaları)
@@ -46,6 +49,9 @@ object DataAssembler {
         val euroSeasons = p.euroSeasons
         val cur = p.cur
         val corrections = text("corrections.csv")?.let { Parser.corrections(it) }.orEmpty()
+        // takım kütüphanesi: ESPN adlarının eşlenmesi (takvim, kupalar, canlı skor) ve ekran adları bundan önce kurulmalı
+        val teamInfo = text("teams.csv")?.let { runCatching { Parser.teams(it) }.getOrNull() }.orEmpty()
+        Names.setLibrary(teamInfo)
         // lig dosyaları (lig x sezon) bütün çekirdeklerde paralel okunur: açılıştaki en uzun iş
         val jobs = Competition.DOMESTIC.flatMap { c -> seasons.map { s -> c to s } }
         // çekirdeklerin en fazla yarısı: telefonda açılış animasyonunu çizen ana iş parçacığına yer kalsın
@@ -104,6 +110,9 @@ object DataAssembler {
         val euro = euroSeasons.flatMap { s ->
             Competition.EURO.flatMap { c -> text("euro/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
         }
+        val cup = euroSeasons.flatMap { s ->
+            Competition.CUPS.flatMap { c -> text("cup/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
+        }
         val tables = Competition.EURO.associateWith { c ->
             text("euro/$cur/${c.code}_table.csv")?.let { Parser.euroTable(it, known) }.orEmpty()
         }
@@ -122,6 +131,8 @@ object DataAssembler {
             },
             verifySummary = text("verify.txt")?.lineSequence()?.firstOrNull()?.trim(),
             correctionCount = corrections.size,
+            cup = cup,
+            teamInfo = teamInfo,
         )
     }
 }

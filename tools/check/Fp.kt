@@ -16,6 +16,23 @@ fun main(args: Array<String>) {
     val e = Engine(data, today)
     val sb = StringBuilder()
     sb.append(data.league.toString()).append(data.fixtures).append(data.euro).append(data.euroTables).append(data.deductions).append(data.officialRanks)
-    for (d in listOf(today.plusDays(3), today.plusDays(6), today.minusDays(4))) for (a in e.dayAnalyses(d)) sb.append(a.key).append(a.toString().replace(Regex("@[0-9a-f]+"), ""))
+    for (d in listOf(today.plusDays(3), today.plusDays(6), today.minusDays(4))) for (a in e.dayAnalyses(d)) sb.append(describe(a))
     println("build ${bt} ms, matches ${data.league.values.sumOf { it.size }}, hash ${sb.toString().hashCode()} len ${sb.length}")
+}
+
+/** Analizin bütün sayısal çıktısı (Analysis düz sınıf olduğu için toString içeriği göstermez). */
+fun describe(a: Analysis): String {
+    val p = a.prediction
+    fun f(x: Double) = "%.6f".format(java.util.Locale.ROOT, x)
+    return buildString {
+        append(a.key).append('|').append(a.method).append('|').append(f(p.lambdaHome)).append(',').append(f(p.lambdaAway))
+        append('|').append(f(p.home)).append(',').append(f(p.draw)).append(',').append(f(p.away)).append(',').append(f(p.over(2.5)))
+        append('|').append(a.homeRank).append(',').append(a.awayRank).append(',').append(f(a.homeElo)).append(',').append(f(a.awayElo))
+        append('|').append(a.stageLabel).append('|').append(a.cupNote).append('|').append(a.homeRating).append(a.awayRating)
+        append('|').append(a.corners?.let { "${f(it.home)},${f(it.away)}" }).append('|').append(a.cards?.let { "${f(it.home)},${f(it.away)}" })
+        append('|').append(a.homeForm).append(a.awayForm).append(a.h2h).append(a.markets)
+        append('|').append(a.sim.recs.joinToString { "${it.family}:${it.label}:${f(it.prob)}" })
+        if (a.limited) append("|limited")
+        append('\n')
+    }
 }

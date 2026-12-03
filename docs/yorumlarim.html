@@ -118,7 +118,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 <script>
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc;
-  var COMP = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'UEFA Şampiyonlar Ligi', UEL: 'UEFA Avrupa Ligi', UECL: 'UEFA Konferans Ligi' };
+  var COMP = {"T1": "S\u00fcper Lig", "E0": "Premier Lig", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1", "E1": "Championship", "SP2": "LaLiga 2", "D2": "2. Bundesliga", "I2": "Serie B", "F2": "Ligue 2", "UCL": "UEFA \u015eampiyonlar Ligi", "UEL": "UEFA Avrupa Ligi", "UECL": "UEFA Konferans Ligi", "FAC": "FA Cup", "EFL": "Lig Kupas\u0131 (Carabao Cup)", "CDR": "Kral Kupas\u0131 (Copa del Rey)"};
   var list = [], me = null;
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
   function title(key) {

@@ -35,6 +35,10 @@ fun main(args: Array<String>) {
 
     // takım logoları (bülten ve puan durumu): ESPN takım listeleri, alınamazsa önceki puan durumundaki logolar
     val logos = teamLogos(engine.knownTeams, { slug -> Espn.get("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams") }, File(dataDir, "bulletin/tables.json"))
+        .toMutableMap().apply {
+            // takım kütüphanesi (data/teams.csv) en güvenilir kaynak: ESPN kimliğiyle eşlenmiş, kupa takımları dahil
+            for ((name, t) in data.teamInfo) t.logo?.let { put(name, it) }
+        }
     val days = (-2L..7L).map { today.plusDays(it) }
     val index = ArrayList<Map<String, Any?>>()
     for (day in days) {
@@ -83,7 +87,7 @@ private fun previousIds(f: File): Map<String, String> = runCatching {
     }.toMap()
 }.getOrElse { System.err.println("eski bülten okunamadı ${f.name}: ${it.message}"); emptyMap() }
 
-internal val LOGO_SLUGS = listOf("tur.1", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "uefa.europa", "uefa.europa.conf")
+internal val LOGO_SLUGS = Competition.entries.filter { !it.localCup }.map { it.slug }
 
 /**
  * Takım adı (verideki ad) -> ESPN logo adresi. Uygulamanın LogoService'iyle aynı kaynak ve eşleştirme.
@@ -140,7 +144,7 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
                 "zones" to com.mactahmin.app.core.Zones.legend(c).map {
                     linkedMapOf("code" to it.code, "label" to it.label, "color" to "#%06X".format(it.color and 0xFFFFFF))
                 },
-                "zoneNote" to com.mactahmin.app.core.Zones.NOTE,
+                "zoneNote" to com.mactahmin.app.core.Zones.note(c),
             )
         } else {
             val cup = engine.cups[c] ?: continue
@@ -168,7 +172,10 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
                     },
                 )
             }
-            if (table.isNotEmpty() || ties.isNotEmpty()) comps[c.code] = linkedMapOf("title" to c.title, "kind" to "cup", "table" to table, "ties" to ties)
+            if (table.isNotEmpty() || ties.isNotEmpty()) comps[c.code] = linkedMapOf(
+                "title" to c.title, "kind" to "cup", "local" to c.localCup, "country" to c.country,
+                "table" to table, "ties" to ties,
+            )
         }
     }
     return mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "comps" to comps)
@@ -206,6 +213,8 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<S
         "awayElo" to Math.round(a.awayElo),
         "eloLabel" to a.eloLabel,
         "predictable" to (m == null || engine.predictable(m)),
+        // yerel kupada lig verisi olmayan takım: olasılıklar gösterilmez ("yeterli veri yok")
+        "limited" to a.limited,
         "pred" to mapOf(
             "h" to pct(p.home), "d" to pct(p.draw), "a" to pct(p.away),
             "score" to "${ls.home}-${ls.away}",
@@ -224,11 +233,7 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<S
 
 /** ESPN skor tablosu (yalnızca maç kimliği eşleştirmesi için gereken alanlar) */
 internal object Espn {
-    private val SLUGS = mapOf(
-        Competition.T1 to "tur.1", Competition.E0 to "eng.1", Competition.SP1 to "esp.1", Competition.D1 to "ger.1",
-        Competition.I1 to "ita.1", Competition.F1 to "fra.1", Competition.UCL to "uefa.champions",
-        Competition.UEL to "uefa.europa", Competition.UECL to "uefa.europa.conf",
-    )
+    private val SLUGS = Competition.entries.associateWith { it.slug }
 
     /** GET; 200 dışı yanıtta istisna */
     fun get(url: String): String {

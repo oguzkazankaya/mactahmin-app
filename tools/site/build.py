@@ -11,6 +11,10 @@ SB = '<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets
 DL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>'
 
 import re
+import sys as _sys0
+_sys0.dont_write_bytecode = True
+_sys0.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import comps as _comps
 PAGES = ["index", "bulten", "puan", "nasil-calisir", "indir", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
 # adres çubuğunda .html görünmesin (eski bağlantılar/e-postalar .html ile gelirse adres sessizce düzeltilir)
 STRIP = """<script>(function(){var p=location.pathname,n=p.replace(/\\/index\\.html$/,'/').replace(/\\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
@@ -118,7 +122,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {{
 </body>
 </html>
 '''
-    open(os.path.join(OUT, fname), "w", encoding="utf-8").write(clean_urls(html))
+    open(os.path.join(OUT, fname), "w", encoding="utf-8").write(clean_urls(_comps.fill(html)))
 
 def crest(c1, c2):
     # telif içermeyen sade arma: iki renkli kalkan
@@ -680,7 +684,7 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
 <script>
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc;
-  var COMP = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'UEFA Şampiyonlar Ligi', UEL: 'UEFA Avrupa Ligi', UECL: 'UEFA Konferans Ligi' };
+  var COMP = __COMP_NAMES__;
   var list = [], me = null;
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
   function title(key) {
@@ -824,7 +828,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
 <script>
 (function () {
   var BASE = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/';
-  var SLUG = { T1: 'tur.1', E0: 'eng.1', SP1: 'esp.1', D1: 'ger.1', I1: 'ita.1', F1: 'fra.1', UCL: 'uefa.champions', UEL: 'uefa.europa', UECL: 'uefa.europa.conf' };
+  var SLUG = __COMP_SLUG__;
   var TZ = 'Europe/Istanbul';
   var ODDS = false; // oranlar şimdilik gizli (tekrar göstermek için true)
   var closed = {}, open = {};
@@ -1027,6 +1031,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var rk = function (r, e) { return (r ? r + '. · ' : '') + m.eloLabel.replace('reytingi', 'reyting') + ' ' + e; };
     out += '<p class="note" style="margin:6px 0">' + esc(m.home) + ': ' + esc(rk(m.homeRank, m.homeElo)) + ' &nbsp;|&nbsp; ' + esc(m.away) + ': ' + esc(rk(m.awayRank, m.awayElo)) + '</p>';
     if (!m.predictable || !p) return out + '</div>';
+    // yerel kupada lig verisi olmayan (alt lig) takım: olasılık ve öneri gösterilmez
+    if (m.limited) return out + '<p class="note" style="margin:10px 0 0">Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor.</p></div>';
     out += '<div class="note" style="margin:14px 0 0">' + (liveBlock(m) || m.played ? 'Maç öncesi tahmin' : 'Maç tahmini') + '</div>';
     // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
     var tot = (p.h + p.d + p.a) || 1;
@@ -1055,7 +1061,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     var groups = [], by = {};
     var carried = carry.filter(function (m) { var L = live[m.espnId]; return L && L.state === 'in'; });
     carried.concat(day.matches).forEach(function (m) { if (!by[m.comp]) { by[m.comp] = []; groups.push(m.comp); } by[m.comp].push(m); });
-    var ORDER = ['T1', 'E0', 'SP1', 'D1', 'I1', 'F1', 'UCL', 'UEL', 'UECL'];
+    var ORDER = __COMP_ORDER__;
     groups.sort(function (x, y) { return ORDER.indexOf(x) - ORDER.indexOf(y); });
     var html = '', liveN = 0;
     groups.forEach(function (c) {
@@ -1067,7 +1073,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       ms.forEach(function (m) { if (m.stage) { cnt[m.stage] = (cnt[m.stage] || 0) + 1; if (cnt[m.stage] > bestN) { bestN = cnt[m.stage]; best = m.stage; } } });
       var single = ms.every(function (m) { return (m.stage || '') === best; });
       var stage = best && (ms[0].domestic || single) ? ' <small style="font-size:11px">(' + esc(best) + ')</small>' : '';
-      var land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : CUPLOGO[c] ? cupLogo(c) + ' ' : '';
+      // kupalarda kupa logosu, liglerde bayrak; ülkesi olanlarda (ligler, yerel kupalar) "Ülke - Ad"
+      var land = (CUPLOGO[c] ? cupLogo(c) + ' ' : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' : '') + (LAND[c] ? LAND[c][1] + ' - ' : '');
       html += '<div class="league-card"><h3 data-c="' + c + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(TITLES[c] || ms[0].compTitle) + ' <span class="go">›</span></a>' + stage + '</span><small>' +
         (ln ? '<span style="color:var(--red)">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç ' + (closed[c] ? '▾' : '▴') + '</small></h3>' +
         (closed[c] ? '' : ms.map(row).join('')) + '</div>';
@@ -1134,14 +1141,13 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   // yedek mod: bülten dosyası alınamazsa maçlar doğrudan ESPN'den listelenir (tahminsiz)
   // lig başlığı: ülke bayrağı ve adı ("🏴 İngiltere - Premier Lig"); Avrupa kupalarında yok
   // UEFA kupalarının logoları (ESPN); açık / koyu temaya uygun sürüm CSS ile seçilir
-  var CUPLOGO = { UCL: 2, UEL: 2310, UECL: 20296 };
+  var CUPLOGO = __COMP_CUPLOGO__;
   function cupLogo(c) {
     var u = 'https://a.espncdn.com/i/leaguelogos/soccer/';
     return '<img class="cl cl-l" loading="lazy" alt="" src="' + u + '500/' + CUPLOGO[c] + '.png"><img class="cl cl-d" loading="lazy" alt="" src="' + u + '500-dark/' + CUPLOGO[c] + '.png">';
   }
-  var LAND = { T1: ['\\u{1F1F9}\\u{1F1F7}', 'Türkiye'], E0: ['\\u{1F3F4}\\u{E0067}\\u{E0062}\\u{E0065}\\u{E006E}\\u{E0067}\\u{E007F}', 'İngiltere'],
-    SP1: ['\\u{1F1EA}\\u{1F1F8}', 'İspanya'], D1: ['\\u{1F1E9}\\u{1F1EA}', 'Almanya'], I1: ['\\u{1F1EE}\\u{1F1F9}', 'İtalya'], F1: ['\\u{1F1EB}\\u{1F1F7}', 'Fransa'] };
-  var fallback = false, TITLES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'UEFA Şampiyonlar Ligi', UEL: 'UEFA Avrupa Ligi', UECL: 'UEFA Konferans Ligi' };
+  var LAND = __COMP_LAND__;
+  var fallback = false, TITLES = __COMP_NAMES__;
   async function espnDay() {
     var codes = Object.keys(SLUG), matches = [];
     var res = await Promise.all(codes.map(function (c) {
@@ -1226,7 +1232,7 @@ import sys as _sys
 _sys.dont_write_bytecode = True
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import puan as _puan
-page("puan.html", "Puan Durumu — Santra Live", "Süper Lig ve Avrupa liglerinin puan durumları, UEFA kupalarının lig aşaması ve eleme turları.",
+page("puan.html", "Puan Durumu — Santra Live", "Süper Lig, Avrupa'nın üst ve ikinci liglerinin puan durumları, UEFA kupaları ve yerel kupaların eleme turları.",
      _puan.BODY, _puan.SCRIPT, head=_puan.HEAD)
 
 # ---------------- Yönetim paneli (yalnızca yönetici; yetkiyi veritabanı denetler) ----------------

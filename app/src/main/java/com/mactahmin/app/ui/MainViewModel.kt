@@ -489,7 +489,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // yeni takvim: favori anahtarları yeniden kontrol edilir
                     favKeysChecked = false
                     if (first && !fromCache) noteStartup("indirme", t1 - t0, android.os.SystemClock.elapsedRealtime() - t1)
-                    if (logos.isEmpty() || force) loadLogos(engine)
+                    // takım kütüphanesi değiştiyse (yeni takım / logo) logolar yeniden eşlenir; ağ isteği olmaz, kayıtlı kopyalar kullanılır
+                    val libChanged = engine.data.teamInfo != lastLogoEngine?.data?.teamInfo
+                    if (logos.isEmpty() || force || libChanged) loadLogos(engine)
                 }
                 // ağdan güncel veri alındı (değişmediyse kayıtlı kopya zaten günceldir)
                 if (!res.data.offline) cachedEngine = null
@@ -553,10 +555,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Logoları en son eşlenen motor (takım kütüphanesi değişti mi diye bakmak için) */
+    private var lastLogoEngine: Engine? = null
+
     private fun loadLogos(engine: Engine) {
+        lastLogoEngine = engine
         viewModelScope.launch {
             try {
-                runCatching { logoService.load(engine.knownTeams) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it }
+                runCatching { logoService.load(engine.knownTeams, engine.data.teamInfo) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it }
             } finally {
                 logosSettled = true
             }

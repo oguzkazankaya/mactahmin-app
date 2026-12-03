@@ -5,18 +5,20 @@ import kotlin.math.exp
 import kotlin.math.pow
 
 /**
- * Elo güç puanı. İki ayrı sistem vardır ve birbirine hiç karışmaz:
- *  - [league]: yalnızca lig maçlarından hesaplanır (aynı ligdeki takımları karşılaştırmak için).
+ * Elo güç puanı. Ayrı sistemler vardır ve birbirine hiç karışmaz:
+ *  - [league]: yalnızca lig maçlarından hesaplanır (aynı ligdeki takımları karşılaştırmak için); üst ligler ve
+ *    ikinci ligler ayrı ayrı hesaplanır.
  *  - [euro]: yalnızca Avrupa kupası maçlarından hesaplanır.
+ *  - [cup]: yalnızca yerel kupa maçlarından hesaplanır (kupa reytingi; başlangıç puanı takımın lig basamağına göre).
  */
-class EloRatings(
+open class EloRatings(
     private val ratings: Map<String, Double>,
     private val default: Double,
     /** Her oynanmış maçın maç öncesi (ev, deplasman) puanları; anahtar = Match.key */
     private val preMatch: Map<String, Pair<Double, Double>> = emptyMap(),
 ) {
 
-    operator fun get(team: String): Double = ratings[team] ?: default
+    open operator fun get(team: String): Double = ratings[team] ?: default
 
     fun has(team: String) = team in ratings
 
@@ -58,8 +60,45 @@ class EloRatings(
             Competition.UECL to 1440.0,
         )
 
-        /** Yalnızca lig maçlarından Elo. */
-        fun league(domestic: List<Match>): EloRatings {
+        /** Kupa reytinginde başlangıç puanı: üst lig / ikinci lig / verisi olmayan alt lig takımı */
+        const val CUP_START_TOP = 1560.0
+        const val CUP_START_SECOND = 1460.0
+        const val CUP_START_LOWER = 1360.0
+        const val CUP_K = 36.0
+
+        /**
+         * Yalnızca yerel kupa maçlarından Elo (lig ve Avrupa Elo'sundan bağımsız).
+         * [tierOf]: takımın o sezon oynadığı lig basamağı (1, 2; bilinmiyorsa null) — yalnızca başlangıç puanı için.
+         */
+        fun cupStart(tier: Int?): Double = when (tier) {
+            1 -> CUP_START_TOP
+            2 -> CUP_START_SECOND
+            else -> CUP_START_LOWER
+        }
+
+        fun cup(cup: List<Match>, season: String, tierOf: (team: String, season: String) -> Int?): EloRatings {
+            val pre = HashMap<String, Pair<Double, Double>>()
+            val r = run(
+                cup.filter { it.played }.sortedBy { it.date },
+                start = { t, m -> cupStart(tierOf(t, m.season)) },
+                k = CUP_K,
+                homeAdv = { m -> if (m.neutral) 0.0 else EURO_HOME_ADV },
+                pre = pre,
+            )
+            return CupEloRatings(r, pre, tierOf, season)
+        }
+
+        /** Üst ligden düşüp ikinci lige gelen takımın başlangıç farkı (ikinci lig reytinginde). */
+        const val RELEGATED_OFFSET = 80.0
+
+        /**
+         * Yalnızca lig maçlarından Elo. İlk sezonda olmayan takım alt ligden çıkmış sayılır ([PROMOTED_OFFSET]);
+         * [relegated] (takım, sezon) true ise üst ligden düşmüştür ([RELEGATED_OFFSET]).
+         */
+        fun league(
+            domestic: List<Match>,
+            relegated: (team: String, season: String) -> Boolean = { _, _ -> false },
+        ): EloRatings {
             val firstSeason = HashMap<String, String>()
             val earliest = domestic.minOfOrNull { it.season }
             for (m in domestic.sortedBy { it.date }) {
@@ -69,7 +108,13 @@ class EloRatings(
             val pre = HashMap<String, Pair<Double, Double>>()
             val r = run(
                 domestic.filter { it.played }.sortedBy { it.date },
-                start = { t, _ -> if (firstSeason[t] != earliest) BASE + PROMOTED_OFFSET else BASE },
+                start = { t, m ->
+                    when {
+                        firstSeason[t] == earliest -> BASE
+                        relegated(t, m.season) -> BASE + RELEGATED_OFFSET
+                        else -> BASE + PROMOTED_OFFSET
+                    }
+                },
                 k = LEAGUE_K,
                 homeAdv = { LEAGUE_HOME_ADV },
                 pre = pre,
@@ -124,4 +169,17 @@ class EloRatings(
             return r
         }
     }
+}
+
+/**
+ * Kupa reytingi: kupada hiç maçı olmayan takımın puanı, [season] sezonundaki lig basamağına göre
+ * başlangıç puanıdır (lig verisinde yoksa alt lig takımı sayılır).
+ */
+class CupEloRatings(
+    private val known: Map<String, Double>,
+    preMatch: Map<String, Pair<Double, Double>>,
+    private val tierOf: (team: String, season: String) -> Int?,
+    private val season: String,
+) : EloRatings(known, EloRatings.CUP_START_LOWER, preMatch) {
+    override operator fun get(team: String): Double = known[team] ?: EloRatings.cupStart(tierOf(team, season))
 }

@@ -21,6 +21,10 @@ class DataSet(
     val verifySummary: String? = null,
     /** Doğrulamada düzeltilen maç sayısı */
     val correctionCount: Int = 0,
+    /** Yerel kupa maçları (FA Cup, Lig Kupası, Kral Kupası; ESPN) */
+    val cup: List<Match> = emptyList(),
+    /** Takım kütüphanesi: veri adı -> ESPN bilgisi (ad, kimlik, logo) */
+    val teamInfo: Map<String, TeamInfo> = emptyMap(),
 )
 
 /** Bir bahis piyasası için model ve piyasa karşılaştırması. */
@@ -66,6 +70,10 @@ class Analysis(
     val preMatch: Boolean,
     /** 10.000 maçlık simülasyon ve öneriler */
     val sim: SimResult,
+    /**
+     * Tahmin için yeterli veri yok (yerel kupada lig verisi olmayan alt lig takımı): olasılıklar gösterilmez.
+     */
+    val limited: Boolean = false,
 ) {
     val key: String get() = match?.key ?: "${comp.code}|$home|$away"
 }
@@ -77,39 +85,97 @@ class Engine(val data: DataSet, val today: LocalDate) {
     val currentSeason = Seasons.current(today)
     val previousSeason = Seasons.previous(today)
 
-    val models: Map<Competition, LeagueModel> = Competition.DOMESTIC.associateWith { c ->
-        LeagueModel.fit(c, data.league[c].orEmpty(), today, currentSeason, previousSeason)
+    private val allDomestic = data.league.values.flatten()
+
+    /** takım -> (sezon -> o sezon oynadığı en üst lig basamağı) */
+    private val tierBySeason: Map<String, Map<String, Int>> = run {
+        val out = HashMap<String, HashMap<String, Int>>()
+        for ((c, ms) in data.league) for (m in ms) for (t in listOf(m.home, m.away)) {
+            val bySeason = out.getOrPut(t) { HashMap() }
+            val cur = bySeason[m.season]
+            if (cur == null || c.tier < cur) bySeason[m.season] = c.tier
+        }
+        out
     }
 
-    private val allDomestic = data.league.values.flatten()
+    /** Takımın [season] sezonunda oynadığı lig basamağı (1, 2; lig verisinde yoksa null) */
+    fun tierOf(team: String, season: String): Int? = tierBySeason[team]?.get(season)
+
+    /** Takım [season] sezonundan önce üst ligde oynamış mı (ikinci ligde küme düşmüş takım ayrımı) */
+    private fun wasTopBefore(team: String, season: String): Boolean =
+        tierBySeason[team]?.any { (s, t) -> t == 1 && s < season } == true
+
+    /** Bu sezon üst ligden düşüp ikinci lige gelen takımlar */
+    private fun relegatedInto(season: String): Set<String> =
+        tierBySeason.filter { (t, m) -> m[season] == 2 && wasTopBefore(t, season) }.keys
+
+    val models: Map<Competition, LeagueModel> = Competition.DOMESTIC.associateWith { c ->
+        LeagueModel.fit(
+            c, data.league[c].orEmpty(), today, currentSeason, previousSeason,
+            relegated = if (c.tier == 2) relegatedInto(currentSeason) else emptySet(),
+        )
+    }
 
     /** Lig verisindeki bütün takım adları (ad eşleştirmesi için) */
     val knownTeams: Set<String> = allDomestic.flatMap { listOf(it.home, it.away) }.toSet()
 
-    /** Yalnızca lig maçlarından hesaplanan Elo. */
-    val leagueElo: EloRatings = EloRatings.league(allDomestic)
+    /** Yalnızca üst lig maçlarından hesaplanan Elo. */
+    private val topElo: EloRatings = EloRatings.league(data.league.filterKeys { it.tier == 1 }.values.flatten())
+
+    /** Yalnızca ikinci lig maçlarından hesaplanan Elo (üst ligden düşen takım güçlü başlar). */
+    private val secondElo: EloRatings = EloRatings.league(data.league.filterKeys { it.tier == 2 }.values.flatten()) { t, s -> wasTopBefore(t, s) }
+
+    /** Ligin reytingi (aynı basamaktaki takımlar birbiriyle karşılaştırılabilir). */
+    fun leagueElo(comp: Competition): EloRatings = if (comp.tier == 2) secondElo else topElo
+
+    /** Takımın bu sezon oynadığı ligin reytingindeki puanı (ligde değilse null) */
+    fun leagueRating(team: String): Double? = teamLeague(team)?.let { leagueElo(it)[team] }
 
     /** Yalnızca Avrupa kupası maçlarından hesaplanan Elo (lig Elo'sundan tamamen bağımsız). */
     val euroElo: EloRatings = EloRatings.euro(data.euro)
 
-    /** Bütün oynanmış maçlar, en yeniden eskiye. */
-    val playedDesc: List<Match> = (allDomestic + data.euro).filter { it.played }.sortedByDescending { it.kickoff }
+    /** Yalnızca yerel kupa maçlarından hesaplanan kupa reytingi (lig ve Avrupa Elo'sundan bağımsız). */
+    val cupElo: EloRatings = EloRatings.cup(data.cup, currentSeason) { t, s -> tierOf(t, s) }
 
-    private val euroBaseGoals: Double = run {
-        val p = data.euro.filter { it.played }
-        if (p.size < 30) 1.4 else p.sumOf { it.homeGoals!! + it.awayGoals!! }.toDouble() / p.size / 2
+    /** Kupa yarışmasının reytingi (Avrupa ya da yerel kupa) */
+    fun knockoutElo(comp: Competition): EloRatings = if (comp.localCup) cupElo else euroElo
+
+    /** Avrupa + yerel kupa maçları */
+    private val knockoutMatches: List<Match> = data.euro + data.cup
+
+    /** Bütün oynanmış maçlar, en yeniden eskiye. */
+    val playedDesc: List<Match> = (allDomestic + knockoutMatches).filter { it.played }.sortedByDescending { it.kickoff }
+
+    private fun baseGoals(ms: List<Match>): Double {
+        val p = ms.filter { it.played }
+        return if (p.size < 30) 1.4 else p.sumOf { it.homeGoals!! + it.awayGoals!! }.toDouble() / p.size / 2
+    }
+
+    private val euroBaseGoals: Double = baseGoals(data.euro)
+    private val cupBaseGoals: Double = baseGoals(data.cup)
+
+    private fun knockoutBaseGoals(comp: Competition): Double = if (comp.localCup) cupBaseGoals else euroBaseGoals
+
+    /**
+     * Yerel kupada tahmin için yeterli veri var mı: iki takım da maçın sezonunda ya da bir önceki sezonda
+     * verisi olan bir ligde oynamış olmalı (alt lig takımlarının kupa dışında hiç verisi yok).
+     */
+    fun hasLeagueData(team: String, season: String): Boolean {
+        val bySeason = tierBySeason[team] ?: return false
+        val start = season.take(2).toIntOrNull()?.let { 2000 + it } ?: return season in bySeason
+        return season in bySeason || Seasons.code(start - 1) in bySeason
     }
 
     private val standingsCache = HashMap<Competition, List<StandingRow>>()
 
-    /** Bu sezonun Avrupa kupası görünümleri. */
-    val cups: Map<Competition, CupView> = Competition.EURO.associateWith { c ->
+    /** Bu sezonun kupa görünümleri (Avrupa kupaları ve yerel kupalar). */
+    val cups: Map<Competition, CupView> = Competition.KNOCKOUT.associateWith { c ->
         CupView(
             comp = c,
-            matches = data.euro.filter { it.comp == c && it.season == currentSeason },
+            matches = knockoutMatches.filter { it.comp == c && it.season == currentSeason },
             officialTable = data.euroTables[c].orEmpty(),
-            elo = euroElo,
-            baseGoals = euroBaseGoals,
+            elo = knockoutElo(c),
+            baseGoals = knockoutBaseGoals(c),
         )
     }
 
@@ -149,7 +215,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
     val calendar: java.util.TreeMap<LocalDate, List<Match>> by lazy {
         val all = data.league.values.flatten().filter { it.season == currentSeason } +
             data.fixtures.filter { it.comp.domestic } +
-            data.euro.filter { it.season == currentSeason }
+            knockoutMatches.filter { it.season == currentSeason }
         val unique = all.groupBy { "${it.comp.code}|${it.home}|${it.away}|${it.date}" }
             .values.map { same -> same.firstOrNull { it.played } ?: same.first() }
         val map = java.util.TreeMap<LocalDate, List<Match>>()
@@ -219,12 +285,12 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     /** Takımın maçı olan sezonlar, en yeniden eskiye (ör. "2627", "2526") */
     fun teamSeasons(team: String): List<String> =
-        (allDomestic.asSequence() + data.euro.asSequence() + data.fixtures.asSequence())
+        (allDomestic.asSequence() + knockoutMatches.asSequence() + data.fixtures.asSequence())
             .filter { it.involves(team) }.map { it.season }.distinct().sortedDescending().toList()
 
     /** Takımın bir sezondaki bütün maçları (oynanmış + oynanacak, lig + Avrupa), tarih sırasıyla */
     fun teamSeasonMatches(team: String, season: String): List<Match> =
-        (allDomestic + data.fixtures.filter { it.comp.domestic } + data.euro)
+        (allDomestic + data.fixtures.filter { it.comp.domestic } + knockoutMatches)
             .filter { it.season == season && it.involves(team) }
             .groupBy { "${it.comp.code}|${it.home}|${it.away}|${it.date}" }
             .values.map { same -> same.firstOrNull { it.played } ?: same.first() }
@@ -256,7 +322,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
     fun upcoming(): List<Match> {
         val playedKeys = playedDesc.asSequence().map { "${it.home}|${it.away}|${it.date}" }.toHashSet()
         val domestic = data.fixtures.filter { it.comp.domestic && !it.played }
-        val euro = data.euro.filter { !it.played }
+        val euro = knockoutMatches.filter { !it.played }
         return (domestic + euro)
             .filter { !it.kickoff.toLocalDate().isBefore(today) }
             .filter { "${it.home}|${it.away}|${it.date}" !in playedKeys }
@@ -289,15 +355,19 @@ class Engine(val data: DataSet, val today: LocalDate) {
             val ms = data.league[comp].orEmpty()
             val season = Seasons.current(asOf)
             val goals = if (asOf == today) models.getValue(comp)
-            else LeagueModel.fit(comp, ms, asOf, season, Seasons.previous(asOf))
+            else LeagueModel.fit(
+                comp, ms, asOf, season, Seasons.previous(asOf),
+                relegated = if (comp.tier == 2) relegatedInto(season) else emptySet(),
+            )
             val norm = ms.filter { it.season == season }.flatMap { listOf(it.home, it.away) }.toSet()
             MatchModels(goals, RateModel.fit(ms, asOf, norm, corners), RateModel.fit(ms, asOf, norm, cards, RateModel.CARD_PRIOR_MATCHES))
         } else {
-            // Avrupa: gol / korner / kart istatistik modelleri yalnızca Avrupa kupası maçlarından
+            // Avrupa / yerel kupa: gol / korner / kart istatistik modelleri yalnızca o tür kupa maçlarından
+            val ms = if (comp.localCup) data.cup else data.euro
             MatchModels(
-                LeagueModel.fit(Competition.UCL, data.euro, asOf, "", ""),
-                RateModel.fit(data.euro, asOf, emptySet(), corners),
-                RateModel.fit(data.euro, asOf, emptySet(), cards, RateModel.CARD_PRIOR_MATCHES),
+                LeagueModel.fit(comp, ms, asOf, "", ""),
+                RateModel.fit(ms, asOf, emptySet(), corners),
+                RateModel.fit(ms, asOf, emptySet(), cards, RateModel.CARD_PRIOR_MATCHES),
             )
         }
     }
@@ -331,8 +401,10 @@ class Engine(val data: DataSet, val today: LocalDate) {
         var awayRank: Int? = null
         var stageLabel: String? = null
         var cupNote: String? = null
+        var limited = false
         if (comp.domestic) {
             val model = mm.goals ?: models.getValue(comp)
+            val leagueElo = leagueElo(comp)
             // Harman: istatistik (Poisson / xG) modeli + lig Elo'su
             val (sh, sa) = model.lambdas(home, away)
             val (rh, ra) = (if (pre) leagueElo.ratingBefore(match!!) else null) ?: (leagueElo[home] to leagueElo[away])
@@ -350,14 +422,23 @@ class Engine(val data: DataSet, val today: LocalDate) {
             method = "Lig reytingi %50 + maç istatistikleri %50 (son 3 sezon, yakın maçlar daha ağırlıklı" +
                 (if (data.league[comp].orEmpty().any { it.homeXg != null }) ", xG destekli)" else ")")
         } else {
-            val (eh, ea) = (if (pre) euroElo.lambdasBefore(match!!, euroBaseGoals) else null)
-                ?: euroElo.lambdas(home, away, euroBaseGoals, match?.neutral ?: false)
+            val koElo = knockoutElo(comp)
+            val base = knockoutBaseGoals(comp)
+            val (eh, ea) = (if (pre) koElo.lambdasBefore(match!!, base) else null)
+                ?: koElo.lambdas(home, away, base, match?.neutral ?: false)
             val stat = mm.goals?.lambdas(home, away, neutral)
             prediction = if (stat != null) Prediction.of(
                 Blend.mix(stat.first, eh, Blend.EURO_STATS_WEIGHT),
                 Blend.mix(stat.second, ea, Blend.EURO_STATS_WEIGHT),
             ) else Prediction.of(eh, ea)
-            method = "Avrupa reytingi %60 + Avrupa maç istatistikleri %40 (lig maçları kullanılmaz)"
+            if (comp.localCup) {
+                method = "Kupa reytingi %60 + kupa maç istatistikleri %40 (yalnızca yerel kupa maçları; " +
+                    "kupada az maçı olan takımın başlangıç puanı ligine göre)"
+                val season = match?.season ?: currentSeason
+                limited = !hasLeagueData(home, season) || !hasLeagueData(away, season)
+            } else {
+                method = "Avrupa reytingi %60 + Avrupa maç istatistikleri %40 (lig maçları kullanılmaz)"
+            }
             val cup = cups[comp]
             if (match != null && cup != null) {
                 stageLabel = cup.stageLabel(match)
@@ -369,7 +450,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
         }
         val corners = mm.corners?.predict(home, away, neutral)
         val cards = mm.cards?.predict(home, away, neutral)
-        val elo = if (comp.domestic) leagueElo else euroElo
+        val elo = if (comp.domestic) leagueElo(comp) else knockoutElo(comp)
         val eloBefore = if (pre) elo.ratingBefore(match!!) else null
         val before = if (pre) match!!.kickoff else null
         return Analysis(
@@ -381,7 +462,11 @@ class Engine(val data: DataSet, val today: LocalDate) {
             homeRank = homeRank, awayRank = awayRank,
             homeElo = eloBefore?.first ?: elo[home],
             awayElo = eloBefore?.second ?: elo[away],
-            eloLabel = if (comp.domestic) "Lig reytingi" else "Avrupa reytingi",
+            eloLabel = when {
+                comp.domestic -> "Lig reytingi"
+                comp.localCup -> "Kupa reytingi"
+                else -> "Avrupa reytingi"
+            },
             stageLabel = stageLabel,
             cupNote = cupNote,
             homeRating = homeRating, awayRating = awayRating,
@@ -389,10 +474,12 @@ class Engine(val data: DataSet, val today: LocalDate) {
             corners = corners,
             cards = cards,
             preMatch = pre,
-            sim = Simulator.run(
+            // yeterli veri yoksa öneri üretilmez (olasılıklar da gösterilmez)
+            sim = if (limited) SimResult(0, emptyList(), prediction.lambdaHome, prediction.lambdaAway) else Simulator.run(
                 prediction, corners, cards, match?.odds, home, away, match,
                 seed = (match?.key ?: "${comp.code}|$home|$away").hashCode().toLong(),
             ),
+            limited = limited,
         )
     }
 

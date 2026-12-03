@@ -32,6 +32,8 @@ object LiveSim {
 
     fun run(a: Analysis, live: LiveScore): SimResult? {
         if (live.state != "in") return null
+        // tahmin için yeterli veri olmayan maç (kupada alt lig takımı): canlı öneri de yok
+        if (a.limited) return null
         val hs = live.home ?: return null
         val aws = live.away ?: return null
         val minute = minuteOf(live.clock) ?: return null

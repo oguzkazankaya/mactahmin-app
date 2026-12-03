@@ -117,7 +117,8 @@ fun DetailScreen(
             if (started) add("İstatistikler")
             add(RECS_TAB)
             if (currentSeason) add("Kadrolar")
-            add("Canlı Puan Durumu")
+            // yerel kupada puan tablosu yok (yalnızca eleme turları)
+            if (!a.comp.localCup) add("Canlı Puan Durumu")
             add("Form")
             if (ODDS_VISIBLE) add("Oranlar")
             add(FORUM_TAB)
@@ -195,13 +196,13 @@ fun DetailScreen(
                             RecMode.UPCOMING -> a.sim.recs
                         }
                         item(key = "summary") { PredictionSummary(a, mode) }
-                        item(key = "rh") {
+                        if (!a.limited) item(key = "rh") {
                             RecsHeader(
                                 mode, recs,
                                 if (mode == RecMode.LIVE) "${live!!.clock}  ${live.home}-${live.away}" else null,
                             )
                         }
-                        if (recs.isEmpty()) {
+                        if (recs.isEmpty() && !a.limited) {
                             item(key = "re") {
                                 InfoCard(
                                     if (mode == RecMode.LIVE) "Şu an öne çıkan bir tahmin yok."
@@ -617,8 +618,16 @@ private fun SummaryPoller(
 }
 
 /** Öneriler sayfasının başındaki sade tahmin özeti: 1/X/2 ve 1,5 / 2,5 / 3,5 Üst, KG Var olasılıkları */
+/** Kupada lig verisi olmayan (alt lig) takımın maçı */
+internal const val LIMITED_TEXT = "Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor. " +
+    "Skor, maç olayları ve turnuva ağacı yine gösterilir."
+
 @Composable
 private fun PredictionSummary(a: Analysis, mode: RecMode) {
+    if (a.limited) {
+        InfoCard(LIMITED_TEXT)
+        return
+    }
     val p = a.prediction
     Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Column(Modifier.padding(12.dp)) {

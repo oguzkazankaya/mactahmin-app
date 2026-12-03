@@ -9,34 +9,70 @@ import java.time.ZonedDateTime
 val LONDON: ZoneId = ZoneId.of("Europe/London")
 val ISTANBUL: ZoneId = ZoneId.of("Europe/Istanbul")
 
+/** Yarışma türü: ulusal lig, Avrupa kupası, yerel (ulusal) kupa. */
+enum class Kind { LEAGUE, EURO, CUP }
+
 enum class Competition(
     val code: String,
     val title: String,
     val short: String,
-    val domestic: Boolean,
-    /** ligin ülkesi ve bayrağı (Avrupa kupalarında yok) */
+    val kind: Kind,
+    /** ligin / yerel kupanın ülkesi ve bayrağı (Avrupa kupalarında yok) */
     val country: String? = null,
     val flag: String? = null,
+    /** ESPN kısaltması (canlı skor, fikstür, logolar): bütün kodun tek kaynağı */
+    val slug: String,
+    /** lig basamağı (1: üst lig, 2: ikinci lig); kupalarda 0 */
+    val tier: Int = 0,
 ) {
-    T1("T1", "Süper Lig", "TR", true, "Türkiye", "\uD83C\uDDF9\uD83C\uDDF7"),
-    E0("E0", "Premier Lig", "ENG", true, "İngiltere", "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F"),
-    SP1("SP1", "La Liga", "ESP", true, "İspanya", "\uD83C\uDDEA\uD83C\uDDF8"),
-    D1("D1", "Bundesliga", "GER", true, "Almanya", "\uD83C\uDDE9\uD83C\uDDEA"),
-    I1("I1", "Serie A", "ITA", true, "İtalya", "\uD83C\uDDEE\uD83C\uDDF9"),
-    F1("F1", "Ligue 1", "FRA", true, "Fransa", "\uD83C\uDDEB\uD83C\uDDF7"),
-    UCL("UCL", "UEFA Şampiyonlar Ligi", "ŞL", false),
-    UEL("UEL", "UEFA Avrupa Ligi", "AL", false),
-    UECL("UECL", "UEFA Konferans Ligi", "KL", false);
+    T1("T1", "Süper Lig", "TR", Kind.LEAGUE, "Türkiye", TR, "tur.1", 1),
+    E0("E0", "Premier Lig", "ENG", Kind.LEAGUE, "İngiltere", ENG, "eng.1", 1),
+    SP1("SP1", "La Liga", "ESP", Kind.LEAGUE, "İspanya", ESP, "esp.1", 1),
+    D1("D1", "Bundesliga", "GER", Kind.LEAGUE, "Almanya", GER, "ger.1", 1),
+    I1("I1", "Serie A", "ITA", Kind.LEAGUE, "İtalya", ITA, "ita.1", 1),
+    F1("F1", "Ligue 1", "FRA", Kind.LEAGUE, "Fransa", FRA, "fra.1", 1),
+    E1("E1", "Championship", "EN2", Kind.LEAGUE, "İngiltere", ENG, "eng.2", 2),
+    SP2("SP2", "LaLiga 2", "ES2", Kind.LEAGUE, "İspanya", ESP, "esp.2", 2),
+    D2("D2", "2. Bundesliga", "GE2", Kind.LEAGUE, "Almanya", GER, "ger.2", 2),
+    I2("I2", "Serie B", "IT2", Kind.LEAGUE, "İtalya", ITA, "ita.2", 2),
+    F2("F2", "Ligue 2", "FR2", Kind.LEAGUE, "Fransa", FRA, "fra.2", 2),
+    UCL("UCL", "UEFA Şampiyonlar Ligi", "ŞL", Kind.EURO, slug = "uefa.champions"),
+    UEL("UEL", "UEFA Avrupa Ligi", "AL", Kind.EURO, slug = "uefa.europa"),
+    UECL("UECL", "UEFA Konferans Ligi", "KL", Kind.EURO, slug = "uefa.europa.conf"),
+    FAC("FAC", "FA Cup", "FAC", Kind.CUP, "İngiltere", ENG, "eng.fa"),
+    EFL("EFL", "Lig Kupası (Carabao Cup)", "EFL", Kind.CUP, "İngiltere", ENG, "eng.league_cup"),
+    CDR("CDR", "Kral Kupası (Copa del Rey)", "CDR", Kind.CUP, "İspanya", ESP, "esp.copa_del_rey");
 
-    /** Başlıklarda kullanılan tam ad: "🏴 İngiltere - Premier Lig" (kupalarda yalnızca kupa adı) */
+    /** Ulusal lig (puan durumu, lig modeli). */
+    val domestic: Boolean get() = kind == Kind.LEAGUE
+    val euro: Boolean get() = kind == Kind.EURO
+    /** Yerel (ulusal) kupa */
+    val localCup: Boolean get() = kind == Kind.CUP
+    /** Eleme / kupa yapısı (Avrupa ya da yerel kupa): tur bilgisi, turnuva ağacı */
+    val knockout: Boolean get() = kind != Kind.LEAGUE
+
+    /** Başlıklarda kullanılan tam ad: "🏴 İngiltere - Premier Lig" (Avrupa kupalarında yalnızca kupa adı) */
     val label: String get() = if (country != null) "$flag $country - $title" else title
 
     companion object {
-        val DOMESTIC = entries.filter { it.domestic }
-        val EURO = entries.filter { !it.domestic }
+        /** Ulusal ligler */
+        val DOMESTIC = entries.filter { it.kind == Kind.LEAGUE }
+        /** Avrupa kupaları */
+        val EURO = entries.filter { it.kind == Kind.EURO }
+        /** Yerel kupalar */
+        val CUPS = entries.filter { it.kind == Kind.CUP }
+        /** Kupa görünümü olanlar (Avrupa + yerel kupalar) */
+        val KNOCKOUT = entries.filter { it.kind != Kind.LEAGUE }
         fun of(code: String?): Competition? = entries.firstOrNull { it.code == code?.trim() }
     }
 }
+
+private const val TR = "\uD83C\uDDF9\uD83C\uDDF7"
+private const val ENG = "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F"
+private const val ESP = "\uD83C\uDDEA\uD83C\uDDF8"
+private const val GER = "\uD83C\uDDE9\uD83C\uDDEA"
+private const val ITA = "\uD83C\uDDEE\uD83C\uDDF9"
+private const val FRA = "\uD83C\uDDEB\uD83C\uDDF7"
 
 /** Ortalama bahis oranları (ondalık). */
 data class Odds(
@@ -107,7 +143,18 @@ object Seasons {
     fun previous(d: LocalDate) = code(startYear(d) - 1)
 }
 
-/** Avrupa kupası maçının tur bilgisi (ESPN). */
+/** Takım kütüphanesindeki bilgiler (veri deposundaki data/teams.json). */
+data class TeamInfo(
+    /** ESPN'deki tam ad (ör. "Sheffield Wednesday") */
+    val espn: String,
+    val id: String?,
+    val short: String?,
+    val logo: String?,
+    /** Takımın bu sezon oynadığı yarışma kodları */
+    val comps: List<String>,
+)
+
+/** Kupa maçının tur bilgisi (ESPN). */
 data class CupInfo(
     /** league-phase, knockout-round-playoffs, round-of-16, quarterfinals, semifinals, final ... */
     val stage: String,
@@ -124,12 +171,23 @@ data class CupInfo(
 object Stages {
     const val LEAGUE_PHASE = "league-phase"
 
+    /** Tur sırası (Avrupa kupaları ve yerel kupalar; ESPN tur kısaltmaları) */
     private val ORDER = listOf(
-        LEAGUE_PHASE, "knockout-round-playoffs", "round-of-16", "quarterfinals", "semifinals", "final",
+        LEAGUE_PHASE, "preliminary-round", "qualifying-round", "first-round", "second-round", "third-round",
+        "fourth-round", "fifth-round", "round-of-32", "knockout-round-playoffs", "round-of-16", "quarterfinals",
+        "semifinals", "final",
     )
 
     fun label(stage: String): String = when (stage) {
         LEAGUE_PHASE -> "Lig Aşaması"
+        "preliminary-round" -> "Ön Tur"
+        "qualifying-round" -> "Eleme Turu"
+        "first-round" -> "1. Tur"
+        "second-round" -> "2. Tur"
+        "third-round" -> "3. Tur"
+        "fourth-round" -> "4. Tur"
+        "fifth-round" -> "5. Tur"
+        "round-of-32" -> "Son 32"
         "knockout-round-playoffs" -> "Play-off Turu"
         "round-of-16" -> "Son 16"
         "quarterfinals" -> "Çeyrek Final"

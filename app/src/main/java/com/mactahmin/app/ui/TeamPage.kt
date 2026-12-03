@@ -108,8 +108,9 @@ fun TeamPage(
                             listOfNotNull(
                                 league?.title,
                                 rank?.let { "$it. sırada" },
-                                if (league != null) "Lig reytingi ${engine.leagueElo[team].roundToInt()}" else null,
+                                engine.leagueRating(team)?.let { "Lig reytingi ${it.roundToInt()}" },
                                 if (engine.euroElo.has(team)) "Avrupa reytingi ${engine.euroElo[team].roundToInt()}" else null,
+                                if (engine.cupElo.has(team)) "Kupa reytingi ${engine.cupElo[team].roundToInt()}" else null,
                             ).joinToString("  ·  "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

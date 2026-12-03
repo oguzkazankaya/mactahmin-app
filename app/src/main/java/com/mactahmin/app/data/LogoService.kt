@@ -14,16 +14,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Takım logoları (ESPN). Lig ve kupa takım listeleri haftada bir indirilip telefonda saklanır;
- * logo görsellerini Coil bir kez indirir ve önbellekte tutar.
+ * Takım logoları. Asıl kaynak takım kütüphanesi (veri deposundaki data/teams.csv: veriyle birlikte indirilir,
+ * telefonda saklanır, günde bir güncel mi diye bakılır). ESPN takım listeleri yalnızca kütüphanede olmayan takımlar
+ * için yedek (haftada bir). Logo görsellerini Coil bir kez indirir ve 30 gün önbellekte tutar.
  * Dönüş: uygulamadaki takım adı -> logo adresi.
  */
 class LogoService(context: Context) {
     private val cache = File(context.filesDir, "logos.json")
     private val dataCache = File(context.filesDir, "logos_veri.json")
-    private val slugs = listOf("tur.1", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "uefa.europa", "uefa.europa.conf")
+    private val slugs = com.mactahmin.app.core.Competition.entries.filter { !it.localCup }.map { it.slug }
 
-    suspend fun load(known: Set<String>): Map<String, String> = withContext(Dispatchers.IO) {
+    suspend fun load(known: Set<String>, library: Map<String, com.mactahmin.app.core.TeamInfo> = emptyMap()): Map<String, String> = withContext(Dispatchers.IO) {
         val fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < 7L * 24 * 60 * 60 * 1000
         var pairs: List<Pair<String, String>> = if (fresh) readCache() else emptyList()
         if (pairs.isEmpty()) {
@@ -54,6 +55,8 @@ class LogoService(context: Context) {
         // asıl kaynak: veri güncellemesinin ürettiği logo listesi (sitenin de kullandığı; takım adları motorla aynı,
         // eşleştirme hatası olmaz). ESPN listesi yalnızca bu dosyada olmayan takımlar için yedek.
         out.putAll(dataLogos())
+        // en güvenilir: takım kütüphanesi (ESPN kimliğiyle eşlenmiş; yeni lig ve kupa takımları dahil)
+        for ((name, t) in library) t.logo?.let { out[name] = it }
         out
     }
 

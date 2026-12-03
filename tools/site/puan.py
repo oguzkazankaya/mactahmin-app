@@ -64,7 +64,7 @@ BODY = """
 #comps button b { font-size: 15px; line-height: 1.2; white-space: normal; text-align: center; }
 #comps .flag { font-size: 38px; line-height: 1; height: 42px; display: flex; align-items: center; }
 #comps img.cl { width: 42px; height: 42px; margin: 0; }
-@media (min-width: 1100px) { #comps { display: grid; grid-template-columns: repeat(9, 1fr); overflow: visible; } #comps button { width: auto; } }
+@media (min-width: 1100px) { #comps { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); overflow: visible; } #comps button { width: auto; } }
 .st th { white-space: nowrap; }
 .tree { display: grid; grid-template-columns: repeat(5, minmax(230px, 1fr)); gap: 18px; overflow-x: auto; padding-bottom: 8px;
   width: max(100%, min(1360px, calc(100vw - 32px))); position: relative; left: 50%; transform: translateX(-50%); }
@@ -90,18 +90,19 @@ SCRIPT = r"""
 <script>
 (function () {
   var URL_T = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/tables.json';
-  var ORDER = ['T1', 'E0', 'SP1', 'D1', 'I1', 'F1', 'UCL', 'UEL', 'UECL'];
-  var NAMES = { T1: 'Süper Lig', E0: 'Premier Lig', SP1: 'La Liga', D1: 'Bundesliga', I1: 'Serie A', F1: 'Ligue 1', UCL: 'UEFA Şampiyonlar Ligi', UEL: 'UEFA Avrupa Ligi', UECL: 'UEFA Konferans Ligi' };
-  var LAND = { T1: ['\u{1F1F9}\u{1F1F7}', 'Türkiye'], E0: ['\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}', 'İngiltere'],
-    SP1: ['\u{1F1EA}\u{1F1F8}', 'İspanya'], D1: ['\u{1F1E9}\u{1F1EA}', 'Almanya'], I1: ['\u{1F1EE}\u{1F1F9}', 'İtalya'], F1: ['\u{1F1EB}\u{1F1F7}', 'Fransa'] };
-  var CUPLOGO = { UCL: 2, UEL: 2310, UECL: 20296 };
+  var ORDER = __COMP_ORDER__;
+  var NAMES = __COMP_NAMES__;
+  var LAND = __COMP_LAND__;
+  var CUPLOGO = __COMP_CUPLOGO__;
   function cupLogo(c) {
     var u = 'https://a.espncdn.com/i/leaguelogos/soccer/';
     return '<img class="cl cl-l" alt="" src="' + u + '500/' + CUPLOGO[c] + '.png"><img class="cl cl-d" alt="" src="' + u + '500-dark/' + CUPLOGO[c] + '.png">';
   }
   var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function label(c) { return (LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span>' : CUPLOGO[c] ? cupLogo(c) : '') + '<span class="tt">' + (LAND[c] ? LAND[c][1] + ' - ' : '') + esc(NAMES[c]) + '</span>'; }
+  // kupalarda kupa logosu, liglerde bayrak; ülkesi olanlarda (ligler, yerel kupalar) "Ülke - Ad"
+  function mark(c) { return CUPLOGO[c] ? cupLogo(c) : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span>' : ''; }
+  function label(c) { return mark(c) + '<span class="tt">' + (LAND[c] ? LAND[c][1] + ' - ' : '') + esc(NAMES[c]) + '</span>'; }
   // takım logosu (ESPN); yoksa aynı genişlikte boşluk, adlar hizalı kalsın
   function logo(u) { return u && /^https:\/\//.test(u) ? '<img class="tl" src="' + esc(u) + '" alt="" loading="lazy">' : '<span class="tl"></span>'; }
   function gd(r) { var d = r.gf - r.ga; return d > 0 ? '+' + d : '' + d; }
@@ -145,6 +146,8 @@ SCRIPT = r"""
       if (!(t.stage in idx)) { idx[t.stage] = by.length; by.push({ label: t.stageLabel, ties: [] }); }
       by[idx[t.stage]].ties.push(t);
     });
+    // yerel kupa: en son tur önce (ilk turlarda onlarca eşleşme var)
+    if (c.local) by.reverse();
     return '<div class="rounds">' + by.map(function (r) {
       return '<div class="round"><h4>' + esc(r.label) + '</h4>' + r.ties.map(function (t) {
         var ca = t.winner === 'a' ? 'w' : t.winner === 'b' ? 'l' : '', cb = t.winner === 'b' ? 'w' : t.winner === 'a' ? 'l' : '';
@@ -193,14 +196,14 @@ SCRIPT = r"""
       if (!data.comps[k]) return;
       var b = document.createElement('button');
       b.className = k === sel ? 'on' : '';
-      b.innerHTML = (LAND[k] ? '<span class="flag">' + LAND[k][0] + '</span>' : cupLogo(k)) + '<b>' + esc(NAMES[k].replace(/^UEFA /, '')) + '</b>';
+      b.innerHTML = mark(k) + '<b>' + esc(NAMES[k].replace(/^UEFA /, '').replace(/ \(.*\)$/, '')) + '</b>';
       b.onclick = function () { location.hash = k; };
       box.appendChild(b);
       if (k === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
     });
     var c = data.comps[sel];
     document.getElementById('ttl').innerHTML = label(sel);
-    document.title = NAMES[sel] + ' Puan Durumu — Santra Live';
+    document.title = NAMES[sel] + (c.local ? ' Turnuva Ağacı' : ' Puan Durumu') + ' — Santra Live';
     var tabs = document.getElementById('tabs'), body = document.getElementById('body');
     if (c.kind === 'league') {
       tabs.style.display = 'none';
@@ -211,6 +214,12 @@ SCRIPT = r"""
     // kupa: eleme turları başladıysa turnuva ağacı önce gösterilir, lig aşaması ikinci sekmede
     // gerçek eleme eşleşmeleri varsa onlar, yoksa lig aşamasına göre olası ağaç gösterilir
     var hasKo = (c.ties || []).length > 0, hasTable = (c.table || []).length > 0, canTree = hasKo || (c.table || []).length >= 24;
+    if (c.local && !hasKo) {
+      tabs.style.display = 'none';
+      document.getElementById('sub').textContent = 'TURNUVA AĞACI';
+      body.innerHTML = '<p class="note">Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.</p>';
+      return;
+    }
     var t = tab && ((tab === 'ko' && canTree) || (tab === 'lp' && hasTable)) ? tab : (hasKo ? 'ko' : 'lp');
     document.getElementById('sub').textContent = t === 'ko' ? 'TURNUVA AĞACI' : 'LİG AŞAMASI' + week(c.table);
     if (canTree && hasTable) {

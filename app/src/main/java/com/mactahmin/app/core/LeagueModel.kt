@@ -46,6 +46,9 @@ class LeagueModel(
         const val XG_SHARE = 0.5
         const val NEWCOMER_ATTACK = 0.82
         const val NEWCOMER_DEFENCE = 1.18
+        /** İkinci ligde, üst ligden düşüp gelen takımın ön kabulü (ligin ortalamasından güçlü) */
+        const val RELEGATED_ATTACK = 1.15
+        const val RELEGATED_DEFENCE = 0.88
 
         /** [today] dahil o güne kadar oynanmış maçlarla modeli kurar. */
         fun fit(
@@ -55,6 +58,8 @@ class LeagueModel(
             currentSeason: String,
             previousSeason: String,
             halfLifeDays: Double = HALF_LIFE_DAYS,
+            /** Bu sezon üst ligden düşüp gelen takımlar (ikinci liglerde) */
+            relegated: Set<String> = emptySet(),
         ): LeagueModel {
             val played = matches.filter { it.played && !it.date.isAfter(today) }
             val cur = matches.filter { it.season == currentSeason }.flatMap { listOf(it.home, it.away) }.toSet()
@@ -67,8 +72,8 @@ class LeagueModel(
                 today = today,
                 halfLifeDays = halfLifeDays,
                 priorMatches = PRIOR_MATCHES,
-                priorAttack = { if (isNew(it)) NEWCOMER_ATTACK else 1.0 },
-                priorDefence = { if (isNew(it)) NEWCOMER_DEFENCE else 1.0 },
+                priorAttack = { if (!isNew(it)) 1.0 else if (it in relegated) RELEGATED_ATTACK else NEWCOMER_ATTACK },
+                priorDefence = { if (!isNew(it)) 1.0 else if (it in relegated) RELEGATED_DEFENCE else NEWCOMER_DEFENCE },
                 normTeams = cur,
                 newcomerAttack = NEWCOMER_ATTACK,
                 newcomerDefence = NEWCOMER_DEFENCE,

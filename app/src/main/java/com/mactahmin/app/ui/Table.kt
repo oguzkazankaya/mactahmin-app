@@ -60,7 +60,8 @@ import java.util.Locale
 
 /**
  * Lig başlığına dokununca açılan puan durumu sayfası. Lig adı üst çubukta; tablonun üstünde ortalı, büyük ve kalın
- * "PUAN DURUMU (13. HAFTA)". Avrupa kupalarında "Lig aşaması" ve "Turnuva ağacı" sekmeleri.
+ * "PUAN DURUMU (13. HAFTA)". Avrupa kupalarında "Lig aşaması" ve "Turnuva ağacı" sekmeleri; yerel kupalarda
+ * (lig aşaması yok) yalnızca turnuva ağacı.
  */
 @Composable
 fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore>) {
@@ -72,7 +73,7 @@ fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore
         }
     }
     var chosen by rememberSaveable(comp) { mutableStateOf<Int?>(null) }
-    val tab = chosen ?: if (info?.second == true) 1 else 0
+    val tab = if (comp.localCup) 1 else chosen ?: if (info?.second == true) 1 else 0
     val week = info?.first?.let { " ($it. HAFTA)" }.orEmpty()
     val heading = when {
         comp.domestic -> "PUAN DURUMU$week"
@@ -80,7 +81,7 @@ fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore
         else -> "LİG AŞAMASI$week"
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        if (!comp.domestic) {
+        if (comp.euro) {
             item {
                 TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
                     Tab(selected = tab == 0, onClick = { chosen = 0 }, text = { Text("Lig aşaması") })
@@ -127,7 +128,9 @@ fun CupTree(engine: Engine, comp: Competition) {
     val d = data
     when {
         d == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        d.ties.isNotEmpty() -> RealBracket(d.ties)
+        // yerel kupa: en son tur üstte (ilk turlarda onlarca eşleşme var)
+        d.ties.isNotEmpty() -> RealBracket(if (comp.localCup) d.ties.sortedByDescending { Stages.order(it.stage) } else d.ties)
+        comp.localCup -> Text("Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.", style = MaterialTheme.typography.bodyMedium)
         d.ranks[24] == null -> Text("Turnuva ağacı lig aşaması tablosu oluşunca gösterilir.", style = MaterialTheme.typography.bodyMedium)
         else -> ProjectedTree(d.ranks)
     }
@@ -279,7 +282,11 @@ private fun TieTeam(team: String, goals: Int?, winner: String?, won: Boolean) {
 
 fun tableTitle(comp: Competition, live: Boolean = false): String {
     val prefix = if (live) "Canlı " else ""
-    return if (comp.domestic) "${comp.label} · ${prefix}Puan Durumu" else "${comp.title} · ${prefix}Lig Aşaması"
+    return when {
+        comp.domestic -> "${comp.label} · ${prefix}Puan Durumu"
+        comp.localCup -> "${comp.title} · Turnuva Ağacı"
+        else -> "${comp.title} · ${prefix}Lig Aşaması"
+    }
 }
 
 private val LIVE_TEXT = Color(0xFFE53935)
@@ -305,7 +312,8 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val elo: (String) -> Double = if (comp.domestic) ({ engine.leagueElo[it] }) else ({ engine.euroElo[it] })
+    val ratings = if (comp.domestic) engine.leagueElo(comp) else engine.knockoutElo(comp)
+    val elo: (String) -> Double = { ratings[it] }
     if (lines.isEmpty()) {
         Text("Bu sezon için puan durumu henüz yok.", style = MaterialTheme.typography.bodyMedium)
         return
@@ -384,7 +392,7 @@ fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live:
                     }
                 }
             }
-            Text(Zones.NOTE, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Zones.note(comp), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
         }
         Text(

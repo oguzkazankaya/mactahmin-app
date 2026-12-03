@@ -88,11 +88,14 @@ fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
     )
 }
 
-/** UEFA kupalarının logoları (ESPN'in lig logosu kimlikleri); koyu temada koyu zemine uygun sürüm. */
+/** Kupa logoları (ESPN'in lig logosu kimlikleri: UEFA kupaları, yerel kupalar); koyu temada koyu zemine uygun sürüm. */
 private val CUP_LOGO = mapOf(
     com.mactahmin.app.core.Competition.UCL to 2,
     com.mactahmin.app.core.Competition.UEL to 2310,
     com.mactahmin.app.core.Competition.UECL to 20296,
+    com.mactahmin.app.core.Competition.FAC to 40,
+    com.mactahmin.app.core.Competition.EFL to 41,
+    com.mactahmin.app.core.Competition.CDR to 80,
 )
 
 /** Kupa logosu; lig ise (ya da logo yoksa) hiçbir şey çizmez. */

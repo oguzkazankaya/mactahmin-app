@@ -168,6 +168,20 @@ object Parser {
             )
         }
 
+    /** Takım kütüphanesi (data/teams.csv): veri adı -> bilgiler */
+    fun teams(text: String): Map<String, TeamInfo> =
+        Csv.parse(text).mapNotNull { r ->
+            val name = r["Name"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val espn = r["Espn"]?.takeIf { it.isNotBlank() } ?: name
+            name to TeamInfo(
+                espn = espn,
+                id = r["Id"]?.takeIf { it.isNotBlank() },
+                short = r["Short"]?.takeIf { it.isNotBlank() },
+                logo = r["Logo"]?.takeIf { it.startsWith("https://") },
+                comps = r["Comps"].orEmpty().split('|').filter { it.isNotBlank() },
+            )
+        }.toMap()
+
     /** Resmi puan tablosundaki sıra: takım -> sıra (1'den) */
     fun officialRanks(text: String, knownDomestic: Set<String>): Map<String, Int> =
         Csv.parse(text).mapIndexedNotNull { i, r ->

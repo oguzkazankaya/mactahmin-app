@@ -412,14 +412,28 @@ object Names {
         return knownIndex
     }
 
-    /** Avrupa kupası adını lig verisindeki ada çevirir (bilinmiyorsa aynen bırakır). */
+    /** Takım kütüphanesi (data/teams.csv): ESPN adı -> veri adı ve veri adı -> ESPN tam adı */
+    @Volatile private var libByEspn: Map<String, String> = emptyMap()
+    @Volatile private var libDisplay: Map<String, String> = emptyMap()
+
+    /** Takım kütüphanesini yükler (veri her kurulduğunda; adlar ve logolar bu kaynaktan eşlenir). */
+    fun setLibrary(info: Map<String, TeamInfo>) {
+        val byEspn = HashMap<String, String>(info.size * 2)
+        for ((name, t) in info) byEspn.putIfAbsent(t.espn, name)
+        libByEspn = byEspn
+        libDisplay = info.mapValues { it.value.espn }
+    }
+
+    /** ESPN / Avrupa kupası adını lig verisindeki ada çevirir (bilinmiyorsa aynen bırakır). */
     fun canonical(euroName: String, knownDomestic: Set<String> = emptySet()): String {
         EURO_ALIAS[euroName]?.let { return it }
+        libByEspn[euroName]?.let { return it }
         val n = normalize(euroName)
         byNormalized[n]?.let { return it }
         if (knownDomestic.isNotEmpty()) indexOf(knownDomestic)[n]?.let { return it }
         return euroName
     }
 
-    fun display(name: String): String = DISPLAY[name] ?: name
+    /** Ekranda gösterilecek ad: elle yazılmış Türkçe / tam ad, yoksa kütüphanedeki ESPN tam adı. */
+    fun display(name: String): String = DISPLAY[name] ?: libDisplay[name] ?: name
 }
