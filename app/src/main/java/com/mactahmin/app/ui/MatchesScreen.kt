@@ -427,40 +427,33 @@ private fun LeagueSection(
                         CupLogo(comp, 20.dp)
                         Spacer(Modifier.width(6.dp))
                     }
-                    // uzun adlar ("İspanya - Kral Kupası (Copa del Rey)") tek satırda kısalır; maç sayısı sağda sabit kalır
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            comp.label.substringBefore(" ("),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez)
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Puan durumu",
-                            modifier = Modifier.size(18.dp).alpha(0.7f),
-                        )
-                        sharedStage?.let {
+                    // üstte lig adı (yer kaplayan hafta / maç sayısı altta küçük, böylece ad kesilmez)
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                " ($it)",
-                                fontSize = 10.sp,
+                                comp.label.substringBefore(" ("),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 110.dp).alpha(0.8f),
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez)
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Puan durumu",
+                                modifier = Modifier.size(18.dp).alpha(0.7f),
                             )
                         }
+                        val liveCount = list.count { live[it.key]?.state == "in" }
+                        Text(
+                            listOfNotNull(sharedStage, if (liveCount > 0) "$liveCount canlı" else null, "${list.size} maç").joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.alpha(0.8f),
+                        )
                     }
-                    val liveCount = list.count { live[it.key]?.state == "in" }
-                    Text(
-                        if (liveCount > 0) "$liveCount canlı • ${list.size} maç" else "${list.size} maç",
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
                 }
                 if (onToggle != null) {
                     // ok döndürülerek çevrilir (simge birden değişmez)
