@@ -444,7 +444,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             }
         }
     }
-    if (intro) IntroOverlay(ready = vm.state !is UiState.Loading) { intro = false }
+    if (intro) IntroOverlay(
+        ready = vm.state !is UiState.Loading,
+        settled = vm.state is UiState.Error || (vm.liveSettled && vm.logosSettled),
+    ) { intro = false }
     }
     }
 }

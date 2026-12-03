@@ -187,13 +187,14 @@ fun LoadingLogo() {
  * yükleme arkada sürer; yalnızca boş ekran yerine gösterilir.
  */
 @Composable
-fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
+fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onDone: () -> Unit) {
     val ring = remember { Animatable(0f) }
     val ball = remember { Animatable(0.4f) }
     val text = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     val spin = remember { Animatable(0f) }
     val readyState = androidx.compose.runtime.rememberUpdatedState(ready)
+    val settledState = androidx.compose.runtime.rememberUpdatedState(settled)
     LaunchedEffect(Unit) {
         val start = System.currentTimeMillis()
         launch { ball.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
@@ -202,7 +203,9 @@ fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
         // maçlar hazır olana kadar yörünge döner; hazır olunca turun bitmesi beklenmez
         val spinning = launch { kotlinx.coroutines.delay(650); while (true) spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing)) }
         androidx.compose.runtime.snapshotFlow { readyState.value }.first { it }
-        // giriş (halka / top / yazı) tamamlansın, maçlar hazır olduktan sonra yarım saniye daha dönsün,
+        // maçlar hazır; ilk canlı skorlar ve logolar da gelsin (ağ yavaşsa en fazla 3 sn beklenir)
+        kotlinx.coroutines.withTimeoutOrNull(3000) { androidx.compose.runtime.snapshotFlow { settledState.value }.first { it } }
+        // giriş (halka / top / yazı) tamamlansın, her şey hazır olduktan sonra yarım saniye daha dönsün,
         // ardından dönerek saydamlaşıp kaybolsun
         val shown = System.currentTimeMillis() - start
         if (shown < 650) kotlinx.coroutines.delay(650 - shown)

@@ -233,7 +233,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return nowMs - last >= if (age < 2 * 3_600_000L) 30 * 60_000L else 4 * 3_600_000L
     }
 
+    /** Açılıştaki ilk canlı skor yoklaması ve logo yüklemesi bitti mi (açılış animasyonu bunları da bekler) */
+    var liveSettled by mutableStateOf(false)
+        private set
+    var logosSettled by mutableStateOf(false)
+        private set
+
     suspend fun refreshLive(engine: Engine, day: LocalDate) {
+        try {
+            refreshLiveNow(engine, day)
+        } finally {
+            liveSettled = true
+        }
+    }
+
+    private suspend fun refreshLiveNow(engine: Engine, day: LocalDate) {
         val now = java.time.LocalDateTime.now(ISTANBUL)
         val nowMs = System.currentTimeMillis()
         // dünün geç başlayan maçları gece yarısından sonra da sürebilir (ör. 23:00'teki Avrupa maçları)
@@ -507,7 +521,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadLogos(engine: Engine) {
-        viewModelScope.launch { runCatching { logoService.load(engine.knownTeams) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it } }
+        viewModelScope.launch {
+            try {
+                runCatching { logoService.load(engine.knownTeams) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it }
+            } finally {
+                logosSettled = true
+            }
+        }
     }
 
     fun checkUpdate(manual: Boolean) {
