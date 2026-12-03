@@ -315,13 +315,11 @@ private fun ListTools(
             SoftChip("Bugüne dön", onToday)
         }
         if (liveTotal > 0) {
-            androidx.compose.material3.FilterChip(
+            SoftChip(
+                "Yalnızca canlı ($liveTotal)",
+                { onOnlyLive(!onlyLive) },
                 selected = onlyLive,
-                onClick = { onOnlyLive(!onlyLive) },
-                label = { Text("Yalnızca canlı ($liveTotal)") },
-                leadingIcon = {
-                    Box(Modifier.size(8.dp).background(LIVE_RED, androidx.compose.foundation.shape.CircleShape))
-                },
+                leading = { Box(Modifier.size(8.dp).background(LIVE_RED, androidx.compose.foundation.shape.CircleShape)) },
             )
         }
         if (showCollapse) {

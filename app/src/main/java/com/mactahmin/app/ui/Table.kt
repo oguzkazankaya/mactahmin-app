@@ -113,16 +113,18 @@ fun StandingsPage(
                 )
                 androidx.compose.foundation.lazy.LazyRow(
                     state = rowState,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    // çiplerin gölgesi kesilmesin
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 ) {
                     items(comps.size) { i ->
                         val c = comps[i]
-                        androidx.compose.material3.FilterChip(
+                        SoftChip(
+                            c.label.substringBefore(" ("),
+                            { if (c != comp) onComp(c) },
                             selected = c == comp,
-                            onClick = { if (c != comp) onComp(c) },
-                            label = { Text(c.label.substringBefore(" (")) },
-                            leadingIcon = if (!c.domestic) ({ CupLogo(c, 16.dp) }) else null,
+                            leading = if (!c.domestic) ({ CupLogo(c, 16.dp) }) else null,
                         )
                     }
                 }

@@ -108,7 +108,7 @@ class ScreenshotTest {
         shot("iskelet") {
             androidx.compose.foundation.layout.Column(Modifier.padding(14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    com.mactahmin.app.ui.SoftChip("Bugüne dön") {}; com.mactahmin.app.ui.SoftChip("Tüm ligleri daralt") {}
+                    com.mactahmin.app.ui.SoftChip("Bugüne dön", {}); com.mactahmin.app.ui.SoftChip("Yalnızca canlı (2)", {}, selected = true); com.mactahmin.app.ui.SoftChip("Tüm ligleri daralt", {})
                 }
             }
         }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -135,11 +134,9 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "span") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf(7, 14).forEach { n ->
-                    FilterChip(selected = span == n, onClick = { span = n }, label = { Text("Son $n gün") })
-                }
-            }
+            // dönem seçimi: uygulamanın diğer sekmeleri gibi hap seçici
+            val spans = listOf(7, 14)
+            PillTabRow(spans.indexOf(span).coerceAtLeast(0), spans.map { "Son $it gün" }, { span = spans[it] }, scrollable = false)
         }
         if (!done) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         item(key = "sum") {

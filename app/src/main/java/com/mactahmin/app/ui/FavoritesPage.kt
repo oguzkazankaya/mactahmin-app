@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AssistChip
 import com.mactahmin.app.core.Names
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,11 +77,7 @@ fun FavoritesPage(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(followed.sortedBy { Names.display(it) }) { t ->
-                AssistChip(
-                    onClick = { onTeam(t) },
-                    label = { Text(Names.display(t)) },
-                    leadingIcon = { TeamLogo(t, 18.dp) },
-                )
+                SoftChip(Names.display(t), { onTeam(t) }, leading = { TeamLogo(t, 18.dp) })
             }
         }
         HorizontalDivider()

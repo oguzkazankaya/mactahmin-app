@@ -258,22 +258,50 @@ fun FavStar(on: Boolean, modifier: Modifier, size: androidx.compose.ui.unit.Dp, 
 
 /** Kenarsız, yumuşak hap düğme (liste araçları) */
 @Composable
-fun SoftChip(text: String, onClick: () -> Unit) {
+fun SoftChip(
+    text: String,
+    onClick: () -> Unit,
+    leading: (@Composable () -> Unit)? = null,
+    // son parametre bir işlev değil: sondaki { } yanlışlıkla simge yerine geçmesin
+    selected: Boolean = false,
+) {
     val dark = isDarkTheme()
+    val cs = MaterialTheme.colorScheme
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    // seçili: yeşile çalan dolgu (hap sekmelerdeki gibi); seçili değil: beyaz, ince gölgeli
+    val bg by androidx.compose.animation.animateColorAsState(
+        when {
+            selected -> cs.primaryContainer
+            dark -> cs.surfaceContainerLow
+            else -> cs.surfaceContainerLowest
+        },
+        androidx.compose.animation.core.tween(Motion.SHORT),
+        label = "cip",
+    )
+    val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     androidx.compose.material3.Surface(
         onClick = onClick,
         shape = shape,
-        color = if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = softBorder(),
-        modifier = Modifier.softShadow(shape, dark, 2.dp),
+        color = bg,
+        contentColor = if (selected) cs.onPrimaryContainer else cs.onSurface,
+        border = if (selected) null else softBorder(),
+        interactionSource = press,
+        modifier = Modifier.pressScale(press).softShadow(shape, dark, if (selected) 0.dp else 2.dp),
     ) {
-        androidx.compose.material3.Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(start = if (leading != null) 10.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        ) {
+            leading?.invoke()
+            androidx.compose.material3.Text(
+                text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 
