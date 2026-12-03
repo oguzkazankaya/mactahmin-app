@@ -22,9 +22,6 @@ data class Rec(
     val label: String,
     /** Simülasyonda gerçekleşme oranı */
     val prob: Double,
-    /** Bahis oranı: gerçek ortalama oran ya da marjlı tahmini oran */
-    val odds: Double,
-    val realOdds: Boolean,
     /** Oynanmış maçta tuttu mu (veri yoksa null) */
     val hit: Boolean?,
     /** "GOALS", "CORNERS" ya da "CARDS" */
@@ -51,7 +48,7 @@ class Outcomes(
 
 class SimResult(
     val runs: Int,
-    /** Önerilecek durumlar: her türden en olası olan (oranı en az [Simulator.MIN_ODDS]), olasılığa göre sıralı */
+    /** Önerilecek durumlar: her türden en olası olan ([Simulator.MIN_PROB]..[Simulator.MAX_PROB] arası), olasılığa göre sıralı */
     val recs: List<Rec>,
     val goalHome: Double,
     val goalAway: Double,
@@ -63,14 +60,17 @@ class SimResult(
 
 /**
  * Maçı [N] kez simüle eder. Goller harman (Elo + istatistik) skor dağılımından, korner ve kartlar
- * istatistik modelinin dağılımlarından çekilir. Sonra her bahis türü için en olası durum seçilir;
- * bahis sitelerinin oran bile açmayacağı kadar kesin durumlar (oran < 1,35) elenir.
+ * istatistik modelinin dağılımlarından çekilir. Sonra her tür (maç sonucu, toplam gol, korner ...) için yalnızca
+ * simülasyon olasılığına göre en olası durum seçilir. Neredeyse kesin durumlar ([MAX_PROB] üstü, ör. "Kart 7,5 Alt %95")
+ * herkesin bildiği şeyler olduğu için öneri sayılmaz. Geçmiş maçlarda olasılıklar gerçekleşenle birebir tutuyor
+ * (ör. %75-80 denilenlerin %78'i gerçekleşti), bu yüzden seçim oranlara değil yalnızca olasılığa dayanır.
  */
 object Simulator {
     const val N = 10_000
-    const val MIN_ODDS = 1.35
     /** Bu olasılığın altındaki durumlar öneri sayılmaz */
     const val MIN_PROB = 0.40
+    /** Bunun üstündeki (neredeyse kesin) durumlar öneri sayılmaz */
+    const val MAX_PROB = 0.80
     /** Gösterilen en fazla öneri sayısı */
     const val MAX_RECS = 5
 
@@ -84,9 +84,7 @@ object Simulator {
         val family: String,
         val label: String,
         val kind: Kind,
-        val margin: Double,
         val test: (Int, Int) -> Boolean,
-        val realOdds: Double? = null,
     )
 
     fun formatLine(line: Double): String = line.toString().replace('.', ',')
@@ -95,7 +93,6 @@ object Simulator {
         prediction: Prediction,
         corners: CountPrediction?,
         cards: CountPrediction?,
-        odds: Odds?,
         homeName: String,
         awayName: String,
         match: Match?,
@@ -139,58 +136,58 @@ object Simulator {
         val a = Names.display(awayName)
         val ev = ArrayList<Event>()
         val gk = Kind.GOALS
-        ev += Event("Maç sonucu", "MS 1 · $h kazanır", gk, 0.05, { x, y -> x > y }, odds?.home)
-        ev += Event("Maç sonucu", "MS X · Beraberlik", gk, 0.05, { x, y -> x == y }, odds?.draw)
-        ev += Event("Maç sonucu", "MS 2 · $a kazanır", gk, 0.05, { x, y -> x < y }, odds?.away)
+        ev += Event("Maç sonucu", "MS 1 · $h kazanır", gk, { x, y -> x > y })
+        ev += Event("Maç sonucu", "MS X · Beraberlik", gk, { x, y -> x == y })
+        ev += Event("Maç sonucu", "MS 2 · $a kazanır", gk, { x, y -> x < y })
         for (l in listOf(0.5, 1.5, 2.5, 3.5, 4.5)) {
-            ev += Event("Toplam gol", "Gol ${formatLine(l)} Üst", gk, 0.06, { x, y -> x + y > l }, if (l == 2.5) odds?.over25 else null)
-            ev += Event("Toplam gol", "Gol ${formatLine(l)} Alt", gk, 0.06, { x, y -> x + y < l }, if (l == 2.5) odds?.under25 else null)
+            ev += Event("Toplam gol", "Gol ${formatLine(l)} Üst", gk, { x, y -> x + y > l })
+            ev += Event("Toplam gol", "Gol ${formatLine(l)} Alt", gk, { x, y -> x + y < l })
         }
         for (l in listOf(0.5, 1.5, 2.5)) {
-            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Üst gol", gk, 0.08, { x, _ -> x > l })
-            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Alt gol", gk, 0.08, { x, _ -> x < l })
-            ev += Event("Deplasman golü", "$a ${formatLine(l)} Üst gol", gk, 0.08, { _, y -> y > l })
-            ev += Event("Deplasman golü", "$a ${formatLine(l)} Alt gol", gk, 0.08, { _, y -> y < l })
+            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Üst gol", gk, { x, _ -> x > l })
+            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Alt gol", gk, { x, _ -> x < l })
+            ev += Event("Deplasman golü", "$a ${formatLine(l)} Üst gol", gk, { _, y -> y > l })
+            ev += Event("Deplasman golü", "$a ${formatLine(l)} Alt gol", gk, { _, y -> y < l })
         }
-        ev += Event("Karşılıklı gol", "KG Var", gk, 0.06, { x, y -> x > 0 && y > 0 })
-        ev += Event("Karşılıklı gol", "KG Yok", gk, 0.06, { x, y -> x == 0 || y == 0 })
-        ev += Event("MS & KG", "MS 1 & KG Var", gk, 0.10, { x, y -> x > y && y > 0 })
-        ev += Event("MS & KG", "MS 1 & KG Yok", gk, 0.10, { x, y -> x > y && y == 0 })
-        ev += Event("MS & KG", "MS X & KG Var", gk, 0.10, { x, y -> x == y && x > 0 })
-        ev += Event("MS & KG", "MS X & KG Yok", gk, 0.10, { x, y -> x == 0 && y == 0 })
-        ev += Event("MS & KG", "MS 2 & KG Var", gk, 0.10, { x, y -> x < y && x > 0 })
-        ev += Event("MS & KG", "MS 2 & KG Yok", gk, 0.10, { x, y -> x < y && x == 0 })
+        ev += Event("Karşılıklı gol", "KG Var", gk, { x, y -> x > 0 && y > 0 })
+        ev += Event("Karşılıklı gol", "KG Yok", gk, { x, y -> x == 0 || y == 0 })
+        ev += Event("MS & KG", "MS 1 & KG Var", gk, { x, y -> x > y && y > 0 })
+        ev += Event("MS & KG", "MS 1 & KG Yok", gk, { x, y -> x > y && y == 0 })
+        ev += Event("MS & KG", "MS X & KG Var", gk, { x, y -> x == y && x > 0 })
+        ev += Event("MS & KG", "MS X & KG Yok", gk, { x, y -> x == 0 && y == 0 })
+        ev += Event("MS & KG", "MS 2 & KG Var", gk, { x, y -> x < y && x > 0 })
+        ev += Event("MS & KG", "MS 2 & KG Yok", gk, { x, y -> x < y && x == 0 })
         // Kombine: bahis sitelerinde bulunan "Maç sonucu & Alt/Üst" ve "KG & 2,5 Alt/Üst" seçenekleri
         for (l in listOf(1.5, 2.5)) {
             val lt = formatLine(l)
-            ev += Event("Kombine", "MS 1 & $lt Üst", gk, 0.10, { x, y -> x > y && x + y > l })
-            ev += Event("Kombine", "MS 1 & $lt Alt", gk, 0.10, { x, y -> x > y && x + y < l })
-            ev += Event("Kombine", "MS X & $lt Üst", gk, 0.10, { x, y -> x == y && x + y > l })
-            ev += Event("Kombine", "MS X & $lt Alt", gk, 0.10, { x, y -> x == y && x + y < l })
-            ev += Event("Kombine", "MS 2 & $lt Üst", gk, 0.10, { x, y -> x < y && x + y > l })
-            ev += Event("Kombine", "MS 2 & $lt Alt", gk, 0.10, { x, y -> x < y && x + y < l })
+            ev += Event("Kombine", "MS 1 & $lt Üst", gk, { x, y -> x > y && x + y > l })
+            ev += Event("Kombine", "MS 1 & $lt Alt", gk, { x, y -> x > y && x + y < l })
+            ev += Event("Kombine", "MS X & $lt Üst", gk, { x, y -> x == y && x + y > l })
+            ev += Event("Kombine", "MS X & $lt Alt", gk, { x, y -> x == y && x + y < l })
+            ev += Event("Kombine", "MS 2 & $lt Üst", gk, { x, y -> x < y && x + y > l })
+            ev += Event("Kombine", "MS 2 & $lt Alt", gk, { x, y -> x < y && x + y < l })
         }
-        ev += Event("Kombine", "KG Var & 2,5 Üst", gk, 0.10, { x, y -> x > 0 && y > 0 && x + y > 2.5 })
-        ev += Event("Kombine", "KG Var & 2,5 Alt", gk, 0.10, { x, y -> x > 0 && y > 0 && x + y < 2.5 })
-        ev += Event("Kombine", "KG Yok & 2,5 Üst", gk, 0.10, { x, y -> (x == 0 || y == 0) && x + y > 2.5 })
-        ev += Event("Kombine", "KG Yok & 2,5 Alt", gk, 0.10, { x, y -> (x == 0 || y == 0) && x + y < 2.5 })
+        ev += Event("Kombine", "KG Var & 2,5 Üst", gk, { x, y -> x > 0 && y > 0 && x + y > 2.5 })
+        ev += Event("Kombine", "KG Var & 2,5 Alt", gk, { x, y -> x > 0 && y > 0 && x + y < 2.5 })
+        ev += Event("Kombine", "KG Yok & 2,5 Üst", gk, { x, y -> (x == 0 || y == 0) && x + y > 2.5 })
+        ev += Event("Kombine", "KG Yok & 2,5 Alt", gk, { x, y -> (x == 0 || y == 0) && x + y < 2.5 })
         if (corners != null) {
             for (i in 0..8) {
                 val l = 5.5 + i
-                ev += Event("Korner", "Korner ${formatLine(l)} Üst", Kind.CORNERS, 0.09, { x, y -> x + y > l })
-                ev += Event("Korner", "Korner ${formatLine(l)} Alt", Kind.CORNERS, 0.09, { x, y -> x + y < l })
+                ev += Event("Korner", "Korner ${formatLine(l)} Üst", Kind.CORNERS, { x, y -> x + y > l })
+                ev += Event("Korner", "Korner ${formatLine(l)} Alt", Kind.CORNERS, { x, y -> x + y < l })
             }
-            ev += Event("Korner üstünlüğü", "$h daha çok korner", Kind.CORNERS, 0.09, { x, y -> x > y })
-            ev += Event("Korner üstünlüğü", "$a daha çok korner", Kind.CORNERS, 0.09, { x, y -> x < y })
+            ev += Event("Korner üstünlüğü", "$h daha çok korner", Kind.CORNERS, { x, y -> x > y })
+            ev += Event("Korner üstünlüğü", "$a daha çok korner", Kind.CORNERS, { x, y -> x < y })
         }
         if (cards != null) {
             for (i in 0..6) {
                 val l = 1.5 + i
-                ev += Event("Kart", "Kart ${formatLine(l)} Üst", Kind.CARDS, 0.09, { x, y -> x + y > l })
-                ev += Event("Kart", "Kart ${formatLine(l)} Alt", Kind.CARDS, 0.09, { x, y -> x + y < l })
+                ev += Event("Kart", "Kart ${formatLine(l)} Üst", Kind.CARDS, { x, y -> x + y > l })
+                ev += Event("Kart", "Kart ${formatLine(l)} Alt", Kind.CARDS, { x, y -> x + y < l })
             }
-            ev += Event("Kart üstünlüğü", "$h daha çok kart görür", Kind.CARDS, 0.09, { x, y -> x > y })
-            ev += Event("Kart üstünlüğü", "$a daha çok kart görür", Kind.CARDS, 0.09, { x, y -> x < y })
+            ev += Event("Kart üstünlüğü", "$h daha çok kart görür", Kind.CARDS, { x, y -> x > y })
+            ev += Event("Kart üstünlüğü", "$a daha çok kart görür", Kind.CARDS, { x, y -> x < y })
         }
 
         // --- gerçekleşen değerler (oynanmış maç)
@@ -213,17 +210,14 @@ object Simulator {
                 if (c != 0 && e.test(i, j)) cnt += c
             }
             val p = cnt.toDouble() / N
-            if (p < MIN_PROB) continue
-            val real = e.realOdds?.takeIf { it > 1.0 }
-            val o = real ?: (1.0 / (p * (1 + e.margin)))
-            if (o < MIN_ODDS) continue
+            if (p < MIN_PROB || p > MAX_PROB) continue
             val actual = when (e.kind) {
                 Kind.GOALS -> actualGoals
                 Kind.CORNERS -> actualCorners
                 Kind.CARDS -> actualCards
             }
             val rec = Rec(
-                e.family, e.label, p, o, real != null, actual?.let { e.test(it.first, it.second) },
+                e.family, e.label, p, actual?.let { e.test(it.first, it.second) },
                 kind = e.kind.name, test = e.test,
             )
             val cur = best[e.family]
@@ -244,7 +238,7 @@ object Simulator {
         val n = N.toDouble()
         return SimResult(
             N,
-            best.values.sortedWith(compareByDescending<Rec> { it.prob }.thenByDescending { it.odds }).take(MAX_RECS),
+            best.values.sortedByDescending { it.prob }.take(MAX_RECS),
             sumH.toDouble() / N,
             sumA.toDouble() / N,
             Outcomes(oh / n, od / n, oa / n, o15 / n, o25 / n, o35 / n, bt / n),

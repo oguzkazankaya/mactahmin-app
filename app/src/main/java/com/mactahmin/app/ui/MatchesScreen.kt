@@ -731,11 +731,6 @@ fun MainPickPill(rec: Rec, played: Boolean) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(pct(rec.prob), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                if (ODDS_VISIBLE) Text(
-                    oddsText(rec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             if (hit != null) {
                 Spacer(Modifier.width(8.dp))
@@ -745,7 +740,6 @@ fun MainPickPill(rec: Rec, played: Boolean) {
     }
 }
 
-fun oddsText(r: Rec): String = if (r.realOdds) "oran ${dec(r.odds)}" else "oran ~${dec(r.odds)}"
 
 /** Diğer öneriler: olasılığı yüksek olanlar daha belirgin. */
 @OptIn(ExperimentalLayoutApi::class)

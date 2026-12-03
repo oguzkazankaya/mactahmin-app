@@ -140,7 +140,14 @@ fun FormBadge(c: Char, size: Dp = 22.dp) {
             .background(resultColor(c)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(c.toString(), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Text(
+            c.toString(),
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            // küçük rozette (skor tabelası) harf de küçülür
+            fontSize = if (size < 20.dp) (size.value * 0.58f).sp else MaterialTheme.typography.labelSmall.fontSize,
+        )
     }
 }
 

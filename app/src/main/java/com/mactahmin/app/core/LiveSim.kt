@@ -67,7 +67,6 @@ object LiveSim {
             prediction = goals,
             corners = corners,
             cards = cards,
-            odds = null,
             homeName = a.home,
             awayName = a.away,
             match = null,

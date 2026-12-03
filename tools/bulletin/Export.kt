@@ -251,7 +251,7 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?, logos: Map<S
         "h2h" to a.h2h.map { x -> listOf(x.kickoff.format(SHORT_DAY), Names.short(x.home), "${x.homeGoals}-${x.awayGoals}", Names.short(x.away)) },
         "recs" to a.sim.recs.map { r ->
             linkedMapOf(
-                "family" to r.family, "label" to r.label, "p" to pct(r.prob), "odds" to r2(r.odds), "realOdds" to r.realOdds, "hit" to r.hit,
+                "family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit,
                 // sitede sonuç sonradan (canlı veriden) değerlendirilebilsin: tür ve (ev, dep) sayılarına göre tutma tablosu
                 "kind" to r.kind, "t" to testTable(r),
             )

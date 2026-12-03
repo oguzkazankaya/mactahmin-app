@@ -74,12 +74,6 @@ class ScreenshotTest {
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
-        shot("karsilastirma") { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, a) } }
-        // Avrupa maçı (farklı ligler)
-        e.calendar.tailMap(today, true).values.asSequence().flatten().firstOrNull { !it.comp.domestic && !it.comp.localCup && e.predictable(it) && e.teamLeague(it.home) != null && e.teamLeague(it.away) != null }?.let { em ->
-            val ea = e.analyze(em)
-            shot("karsilastirma_avrupa") { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, ea) } }
-        }
         shot("puan") { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) }
         if ("Man City" in e.knownTeams) shot("takim_ing") { TeamPage(e, "Man City", "2324", emptyMap(), followed = false, onMatch = {}) }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
@@ -93,7 +87,6 @@ class ScreenshotTest {
             .firstOrNull { it.played && e.predictable(it) }?.let { pm ->
                 val pa = e.analyze(pm)
                 shot("detay_oynandi") { DetailScreen(e, pa) }
-                shot("karsilastirma_oynandi") { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, pa) } }
             }
         // oyuncu verisi: veri kopyasındaki takım dosyası belleğe yüklenir (ağ yok)
         val spurs = e.data.teamInfo.entries.firstOrNull { it.value.id == "367" }?.key
@@ -156,7 +149,6 @@ class ScreenshotTest {
         shot("buyuk_puan") { big { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) } }
         shot("buyuk_takim") { big { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = true, onMatch = {}) } }
         shot("buyuk_karne") { big { com.mactahmin.app.ui.RecordPage(e) {} } }
-        shot("buyuk_karsilastirma") { big { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, a) } } }
         if (com.mactahmin.app.data.Players.peek(e.currentSeason, "367") != null) shot("buyuk_oyuncu") { big { com.mactahmin.app.ui.PlayerPage(e, "194450", "367", "James Maddison", {}, {}) } }
         // büyük sistem yazı boyutu: "Puan durumu" sığmazsa küçülür / kısalır, her zaman ortalı
         for (fs in listOf(1.0f, 1.3f, 1.6f)) shot("altcubuk_yazi" + (fs * 10).toInt()) {

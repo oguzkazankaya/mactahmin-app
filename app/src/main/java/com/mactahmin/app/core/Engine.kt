@@ -531,7 +531,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
             preMatch = pre,
             // yeterli veri yoksa öneri üretilmez (olasılıklar da gösterilmez)
             sim = if (limited) SimResult(0, emptyList(), prediction.lambdaHome, prediction.lambdaAway) else Simulator.run(
-                prediction, corners, cards, match?.odds, home, away, match,
+                prediction, corners, cards, home, away, match,
                 seed = (match?.key ?: "${comp.code}|$home|$away").hashCode().toLong(),
             ),
             limited = limited,
@@ -557,7 +557,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
             markets = markets(p, m?.odds),
             corners = a.corners, cards = a.cards, preMatch = false,
             sim = Simulator.run(
-                p, a.corners, a.cards, m?.odds, a.home, a.away, m,
+                p, a.corners, a.cards, a.home, a.away, m,
                 seed = (m?.key ?: "${a.comp.code}|${a.home}|${a.away}").hashCode().toLong(),
             ),
             limited = false,
