@@ -4,6 +4,8 @@
 <script>(function(){var p=location.pathname,n=p.replace(/\/index\.html$/,'/').replace(/\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://media.api-sports.io https://raw.githubusercontent.com https://pvthsrzrurautohnwhnn.supabase.co; connect-src 'self' https://pvthsrzrurautohnwhnn.supabase.co wss://pvthsrzrurautohnwhnn.supabase.co https://raw.githubusercontent.com https://media.api-sports.io https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Puan Durumu — Santra Live</title>
 <meta name="description" content="Süper Lig, Avrupa'nın üst ve ikinci liglerinin puan durumları, UEFA kupaları ve yerel kupaların eleme turları.">
 <meta name="theme-color" content="#13804A">
@@ -255,9 +257,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   function head(extra) {
     return '<table class="st"><tr><th></th><th class="tm">Takım</th><th>O</th><th class="opt">G</th><th class="opt">B</th><th class="opt">M</th><th>AV</th><th>P</th>' + extra + '</tr>';
   }
+  // veri dosyasından gelen sayı ve renkler HTML'e yalnızca doğrulanmış biçimde girer
+  function n(x) { return +x || 0; }
+  function okColor(c) { return typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c); }
   function cells(r, z, zc) {
-    return '<td class="rk' + (z || '') + '"' + (zc ? ' style="border-left-color:' + zc + '"' : '') + '>' + r.rank + '</td><td class="tm">' + logo(r.logo, r.team, r.raw) + esc(r.team) + (r.ded ? ' <small style="color:var(--red)">(−' + r.ded + ')</small>' : '') +
-      '</td><td>' + r.p + '</td><td class="opt">' + r.w + '</td><td class="opt">' + r.d + '</td><td class="opt">' + r.l + '</td><td>' + gd(r) + '</td><td class="pts"><b>' + r.pts + '</b></td>';
+    return '<td class="rk' + (z || '') + '"' + (okColor(zc) ? ' style="border-left-color:' + zc + '"' : '') + '>' + n(r.rank) + '</td><td class="tm">' + logo(r.logo, r.team, r.raw) + esc(r.team) + (n(r.ded) ? ' <small style="color:var(--red)">(−' + n(r.ded) + ')</small>' : '') +
+      '</td><td>' + n(r.p) + '</td><td class="opt">' + n(r.w) + '</td><td class="opt">' + n(r.d) + '</td><td class="opt">' + n(r.l) + '</td><td>' + gd(r) + '</td><td class="pts"><b>' + n(r.pts) + '</b></td>';
   }
 
   function league(c) {
@@ -268,7 +273,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       h += '<tr>' + cells(r, '', col[r.zone]) + '<td class="fmcol fm">' + fm + '</td></tr>';
     });
     // sıranın anlamı (Avrupa kupaları, küme düşme): tablonun hemen altında
-    var zl = (c.zones || []).map(function (z) { return '<span class="zk"><i style="background:' + z.color + '"></i>' + esc(z.label) + '</span>'; }).join('');
+    var zl = (c.zones || []).map(function (z) { return '<span class="zk"><i' + (okColor(z.color) ? ' style="background:' + z.color + '"' : '') + '></i>' + esc(z.label) + '</span>'; }).join('');
     return h + '</table>' + (zl ? '<p class="leg-note zones">' + zl + '</p>' + (c.zoneNote ? '<p class="leg-note" style="margin-top:2px">' + esc(c.zoneNote) + '</p>' : '') : '') +
       '<p class="leg-note fmnote" style="margin-top:8px">Form: son 5 maç (G galibiyet, B beraberlik, M mağlubiyet), en yenisi sağda.</p>';
   }
@@ -309,12 +314,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         var ca = t.winner === 'a' ? 'w' : t.winner === 'b' ? 'l' : '', cb = t.winner === 'b' ? 'w' : t.winner === 'a' ? 'l' : '';
         var legs = (t.legs || []).map(function (m) {
           var d = new Date(m.kickoff).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: TZ });
-          return esc(d) + ': ' + esc(m.home) + ' ' + (m.hg != null ? m.hg + '-' + m.ag : '–') + ' ' + esc(m.away);
+          return esc(d) + ': ' + esc(m.home) + ' ' + (m.hg != null ? n(m.hg) + '-' + n(m.ag) : '–') + ' ' + esc(m.away);
         }).join('<br>');
         var prob = t.winner == null && t.probA != null
           ? '<br>Tur atlama: ' + esc(t.a) + ' %' + Math.round(t.probA) + ' – ' + esc(t.b) + ' %' + (100 - Math.round(t.probA)) : '';
-        return '<div class="tie"><div class="r ' + ca + '"><span>' + logo(t.logoA, t.a, t.rawA) + esc(t.a) + '</span><span>' + (t.ga != null ? t.ga : '') + '</span></div>' +
-          '<div class="r ' + cb + '"><span>' + logo(t.logoB, t.b, t.rawB) + esc(t.b) + '</span><span>' + (t.gb != null ? t.gb : '') + '</span></div><div class="legs">' + legs + prob + '</div></div>';
+        return '<div class="tie"><div class="r ' + ca + '"><span>' + logo(t.logoA, t.a, t.rawA) + esc(t.a) + '</span><span>' + (t.ga != null ? n(t.ga) : '') + '</span></div>' +
+          '<div class="r ' + cb + '"><span>' + logo(t.logoB, t.b, t.rawB) + esc(t.b) + '</span><span>' + (t.gb != null ? n(t.gb) : '') + '</span></div><div class="legs">' + legs + prob + '</div></div>';
       }).join('') + '</div>';
     }).join('') + '</div>';
   }

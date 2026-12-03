@@ -4,6 +4,8 @@
 <script>(function(){var p=location.pathname,n=p.replace(/\/index\.html$/,'/').replace(/\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://media.api-sports.io https://raw.githubusercontent.com https://pvthsrzrurautohnwhnn.supabase.co; connect-src 'self' https://pvthsrzrurautohnwhnn.supabase.co wss://pvthsrzrurautohnwhnn.supabase.co https://raw.githubusercontent.com https://media.api-sports.io https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Bülten — Santra Live</title>
 <meta name="description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta name="theme-color" content="#13804A">
@@ -148,7 +150,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.scrollTo(0, 0);
   })();
   function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
-  var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, updated = null;
+  var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, armed = false, updated = null;
   // dün başlayıp henüz bitmemiş maçlar bugünün listesinde de görünür (bitince yalnızca başladığı günde kalır)
   var carry = [];
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
@@ -229,7 +231,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (now - ko > 48 * 3600e3) return false;
     // veride sonucu olan maç: istatistikleri (korner, kart) için bir kez alınır
     if (m.played) return !L;
-    if (!L || L.state !== 'post') return true;
+    // başlamamış maç: başlamasına 15 dakika kalana dek sorulmaz (sekme açık kaldıkça boşuna istek gitmesin)
+    if (!L || L.state !== 'post') return (L && L.state === 'in') || ko - now < 15 * 60e3;
     var age = now - (L.endedAt || ko + 115 * 60e3), last = lastFetch[m.key] || 0;
     if (age < 10 * 60e3) return true;
     return now - last >= (age < 2 * 3600e3 ? 30 * 60e3 : 4 * 3600e3);
@@ -495,7 +498,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       var land = (CUPLOGO[c] ? cupLogo(c) + ' ' : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' : '') + (LAND[c] ? LAND[c][1] + ' - ' : '');
       var rowsHtml = closed[c] ? '' : ms.map(row).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
-      html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + c + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \(.*\)$/, '')) + ' <span class="go">›</span></a><small class="lgsub">' + sub + '</small></span>' +
+      html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + esc(c) + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + encodeURIComponent(c) + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \(.*\)$/, '')) + ' <span class="go">›</span></a><small class="lgsub">' + sub + '</small></span>' +
         '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" fill="currentColor"/></svg></h3>' +
         rowsHtml + '</div>';
     });
@@ -547,6 +550,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var G = 0;
   async function loadDay(quiet) {
     clearTimeout(timer);
+    armed = false;
     var gen = ++G;
     lastLive = 0;
     if (!quiet) document.getElementById('list').innerHTML = '<p class="note">Yükleniyor…</p>';
@@ -570,9 +574,18 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (near) { try { await refreshLive(gen); } catch (e) {} if (gen !== G) return; ln = render(); }
     if (pendingK) { pendingK = null; missK = true; render(); }
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
-    clearTimeout(timer);
-    if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
+    arm(gen, ln);
   }
+  // sonraki canlı yoklama: bugün ya da canlı maç varken 10 saniyede bir; sekme arka plandayken dakikada bir
+  function arm(gen, ln) {
+    clearTimeout(timer);
+    armed = sel === today || !!ln;
+    if (armed) timer = setTimeout(function () { loadLiveOnly(gen); }, document.hidden ? 60000 : 10000);
+  }
+  document.addEventListener('visibilitychange', function () {
+    // sekmeye dönülünce beklemeden yenilenir
+    if (!document.hidden && armed) { clearTimeout(timer); loadLiveOnly(G); }
+  });
   async function loadLiveOnly(gen) {
     // gece yarısı geçtiyse (sayfa açık kaldıysa) yeni gün yüklenir
     var now = ymd(new Date());
@@ -580,13 +593,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       var wasToday = sel === today;
       today = now;
       if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
+      if (index) dates();
     }
     var ln = 0;
     try { await refreshLive(gen); if (gen !== G) return; ln = render(); }
     catch (e) {}
     finally {
       // bir hata yoklamayı durdurmasın
-      if (gen === G) { clearTimeout(timer); if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000); }
+      if (gen === G) arm(gen, ln);
     }
   }
 

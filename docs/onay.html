@@ -5,6 +5,7 @@
 <script>(function(){var p=location.pathname,n=p.replace(/\/index\.html$/,'/').replace(/\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://pvthsrzrurautohnwhnn.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Santra Live · Hesap</title>
 <style>
@@ -71,6 +72,7 @@
   <div id="del" class="hidden">
     <p class="ok" id="del-title">Hesap silme onaylanıyor…</p>
     <p id="del-text"></p>
+    <button id="del-btn" class="btn hidden" type="button">Hesabımı silmeyi onayla</button>
   </div>
 
   <div id="none" class="hidden">
@@ -87,7 +89,8 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
   var p = {};
   raw.split('&').forEach(function (kv) {
     var i = kv.indexOf('=');
-    if (i > 0) p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
+    // bozuk kodlanmış bağlantı sayfayı boş bırakmasın
+    if (i > 0) { try { p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); } catch (e) {} }
   });
   // bağlantıdaki anahtarlar adres çubuğundan silinir
   if (raw && history.replaceState) history.replaceState(null, '', location.pathname);
@@ -120,8 +123,15 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
   if (!p.access_token || !p.refresh_token) { show('none'); return; }
 
   // hesap silme onayı (e-postadaki tek kullanımlık giriş bağlantısı): hesap 7 gün sonra silinmek üzere planlanır
+  // Onay bir dokunuşla verilir: bağlantıyı önceden açan e-posta tarayıcıları (güvenlik taraması) silmeyi kendiliğinden onaylamasın
   if (p.type === 'magiclink') {
     show('del');
+    var dt = document.getElementById('del-title'), dx = document.getElementById('del-text'), db = document.getElementById('del-btn');
+    dt.textContent = 'Hesap silme onayı';
+    dx.textContent = 'Hesabın 7 gün sonra kalıcı olarak silinmek üzere planlanacak. Bu süre içinde vazgeçebilirsin.';
+    db.classList.remove('hidden');
+    db.addEventListener('click', function () {
+    db.disabled = true; db.classList.add('hidden'); dt.textContent = 'Hesap silme onaylanıyor…'; dx.textContent = '';
     fetch(SUPABASE_URL + '/rest/v1/rpc/confirm_account_deletion', {
       method: 'POST',
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + p.access_token, 'Content-Type': 'application/json' },
@@ -140,7 +150,11 @@ var SUPABASE_KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
           x.textContent = /no_request/.test(m) ? 'Bu bağlantıyla eşleşen güncel bir silme isteği bulunamadı. İstek 1 saat içinde onaylanmalı; gerekirse yeniden iste.'
             : 'Bir hata oluştu, bağlantının süresi dolmuş olabilir. Hesabım sayfasından yeniden iste.';
         }
-      }).catch(function () { document.getElementById('del-text').textContent = 'Bağlantı kurulamadı, internetini kontrol et.'; });
+      }).catch(function () {
+        document.getElementById('del-text').textContent = 'Bağlantı kurulamadı, internetini kontrol et.';
+        db.disabled = false; db.classList.remove('hidden');
+      });
+    });
     return;
   }
 

@@ -4,6 +4,8 @@
 <script>(function(){var p=location.pathname,n=p.replace(/\/index\.html$/,'/').replace(/\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://media.api-sports.io https://raw.githubusercontent.com https://pvthsrzrurautohnwhnn.supabase.co; connect-src 'self' https://pvthsrzrurautohnwhnn.supabase.co wss://pvthsrzrurautohnwhnn.supabase.co https://raw.githubusercontent.com https://media.api-sports.io https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Gizlilik politikası — Santra Live</title>
 <meta name="description" content="Santra Live hangi verileri toplar ve nasıl kullanır.">
 <meta name="theme-color" content="#13804A">
@@ -134,6 +136,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     <li><b>Google Firebase Cloud Messaging:</b> bildirimleri cihazına iletir.</li>
     <li><b>Google Workspace:</b> hesap e-postalarını gönderir.</li>
   </ul>
+  <p>Maç verisi, takım logoları ve oyuncu fotoğrafları şu sunuculardan yüklenir; bu sırada cihazının IP adresi teknik olarak bu sunuculara ulaşır (kişisel veri gönderilmez): GitHub (<i>raw.githubusercontent.com</i>, maç ve bülten verisi, logolar), API-Sports (<i>media.api-sports.io</i>, oyuncu fotoğrafları ve bazı logolar). Sitede yazı tipi için Google Fonts (<i>fonts.googleapis.com</i>) kullanılır.</p>
   <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda saklar; çıkış yaptığında silinir.</p>
 
   <h2>Hesabını ve verilerini silme</h2>

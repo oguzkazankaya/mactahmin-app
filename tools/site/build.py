@@ -42,6 +42,16 @@ def tabbar(fname):
         for h, t, svg in TABBAR)
     return f'<nav class="tabbar" aria-label="Ana bölümler">{items}</nav>'
 
+# İçerik güvenlik politikası: sayfa yalnızca bu adreslerle konuşabilir. Olası bir betik sızdırmasında (XSS) oturum
+# anahtarı başka bir sunucuya gönderilemez. Satır içi betikler ve olay öznitelikleri (onclick) nedeniyle 'unsafe-inline'.
+SUPA = "https://pvthsrzrurautohnwhnn.supabase.co"
+CSP = ('<meta http-equiv="Content-Security-Policy" content="'
+       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src 'self' data: https://fonts.gstatic.com; "
+       f"img-src 'self' data: blob: https://media.api-sports.io https://raw.githubusercontent.com {SUPA}; "
+       f"connect-src 'self' {SUPA} wss://pvthsrzrurautohnwhnn.supabase.co https://raw.githubusercontent.com https://media.api-sports.io https://fonts.gstatic.com; "
+       "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'\">")
+
 def page(fname, title, desc, body, scripts="", head=""):
     links = "".join(f'<a href="{h}"{' class="on" aria-current="page"' if h == fname else ""}>{t}</a>' for h, t in NAV)
     html = f'''<!doctype html>
@@ -49,6 +59,8 @@ def page(fname, title, desc, body, scripts="", head=""):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{CSP}
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="#13804A">
@@ -405,6 +417,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>Google Firebase Cloud Messaging:</b> bildirimleri cihazına iletir.</li>
     <li><b>Google Workspace:</b> hesap e-postalarını gönderir.</li>
   </ul>
+  <p>Maç verisi, takım logoları ve oyuncu fotoğrafları şu sunuculardan yüklenir; bu sırada cihazının IP adresi teknik olarak bu sunuculara ulaşır (kişisel veri gönderilmez): GitHub (<i>raw.githubusercontent.com</i>, maç ve bülten verisi, logolar), API-Sports (<i>media.api-sports.io</i>, oyuncu fotoğrafları ve bazı logolar). Sitede yazı tipi için Google Fonts (<i>fonts.googleapis.com</i>) kullanılır.</p>
   <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda saklar; çıkış yaptığında silinir.</p>
 
   <h2>Hesabını ve verilerini silme</h2>
@@ -699,6 +712,7 @@ page("sifre.html", "Şifremi değiştir — Santra Live", "Santra Live hesabın�
     if (n1 === cur) return msg('Yeni şifre eskisiyle aynı olamaz.');
     busy(this, true);
     var s = (await sb.auth.getSession()).data.session;
+    if (!s) { busy(this, false); return msg('Oturumun sona erdi, yeniden giriş yap.'); }
     var v = await sb.auth.signInWithPassword({ email: s.user.email, password: cur });
     if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Mevcut şifre yanlış.' : S.tr(v.error)); }
     var r = await sb.auth.updateUser({ password: n1 });
@@ -856,6 +870,7 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
   el('f-del').onsubmit = async function (e) {
     e.preventDefault(); clear(); busy(this, true);
     var s = (await sb.auth.getSession()).data.session;
+    if (!s) { busy(this, false); return msg('Oturumun sona erdi, yeniden giriş yap.'); }
     var v = await sb.auth.signInWithPassword({ email: s.user.email, password: el('d-pw').value });
     if (v.error) { busy(this, false); return msg(/invalid/i.test(v.error.message) ? 'Şifre yanlış.' : S.tr(v.error)); }
     var r = await sb.rpc('request_account_deletion');
@@ -899,7 +914,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     window.scrollTo(0, 0);
   })();
   function ymd(d) { return d.toLocaleDateString('en-CA', { timeZone: TZ }); }
-  var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, updated = null;
+  var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, armed = false, updated = null;
   // dün başlayıp henüz bitmemiş maçlar bugünün listesinde de görünür (bitince yalnızca başladığı günde kalır)
   var carry = [];
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
@@ -980,7 +995,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (now - ko > 48 * 3600e3) return false;
     // veride sonucu olan maç: istatistikleri (korner, kart) için bir kez alınır
     if (m.played) return !L;
-    if (!L || L.state !== 'post') return true;
+    // başlamamış maç: başlamasına 15 dakika kalana dek sorulmaz (sekme açık kaldıkça boşuna istek gitmesin)
+    if (!L || L.state !== 'post') return (L && L.state === 'in') || ko - now < 15 * 60e3;
     var age = now - (L.endedAt || ko + 115 * 60e3), last = lastFetch[m.key] || 0;
     if (age < 10 * 60e3) return true;
     return now - last >= (age < 2 * 3600e3 ? 30 * 60e3 : 4 * 3600e3);
@@ -1246,7 +1262,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var land = (CUPLOGO[c] ? cupLogo(c) + ' ' : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' : '') + (LAND[c] ? LAND[c][1] + ' - ' : '');
       var rowsHtml = closed[c] ? '' : ms.map(row).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
-      html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + c + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + c + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a><small class="lgsub">' + sub + '</small></span>' +
+      html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + esc(c) + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + encodeURIComponent(c) + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a><small class="lgsub">' + sub + '</small></span>' +
         '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" fill="currentColor"/></svg></h3>' +
         rowsHtml + '</div>';
     });
@@ -1298,6 +1314,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   var G = 0;
   async function loadDay(quiet) {
     clearTimeout(timer);
+    armed = false;
     var gen = ++G;
     lastLive = 0;
     if (!quiet) document.getElementById('list').innerHTML = '<p class="note">Yükleniyor…</p>';
@@ -1321,9 +1338,18 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (near) { try { await refreshLive(gen); } catch (e) {} if (gen !== G) return; ln = render(); }
     if (pendingK) { pendingK = null; missK = true; render(); }
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
-    clearTimeout(timer);
-    if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000);
+    arm(gen, ln);
   }
+  // sonraki canlı yoklama: bugün ya da canlı maç varken 10 saniyede bir; sekme arka plandayken dakikada bir
+  function arm(gen, ln) {
+    clearTimeout(timer);
+    armed = sel === today || !!ln;
+    if (armed) timer = setTimeout(function () { loadLiveOnly(gen); }, document.hidden ? 60000 : 10000);
+  }
+  document.addEventListener('visibilitychange', function () {
+    // sekmeye dönülünce beklemeden yenilenir
+    if (!document.hidden && armed) { clearTimeout(timer); loadLiveOnly(G); }
+  });
   async function loadLiveOnly(gen) {
     // gece yarısı geçtiyse (sayfa açık kaldıysa) yeni gün yüklenir
     var now = ymd(new Date());
@@ -1331,13 +1357,14 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var wasToday = sel === today;
       today = now;
       if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
+      if (index) dates();
     }
     var ln = 0;
     try { await refreshLive(gen); if (gen !== G) return; ln = render(); }
     catch (e) {}
     finally {
       // bir hata yoklamayı durdurmasın
-      if (gen === G) { clearTimeout(timer); if (sel === today || ln) timer = setTimeout(function () { loadLiveOnly(gen); }, 10000); }
+      if (gen === G) arm(gen, ln);
     }
   }
 
