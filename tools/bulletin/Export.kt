@@ -55,7 +55,8 @@ fun main(args: Array<String>) {
         index += mapOf("date" to day.toString(), "count" to matches.size)
     }
     // puan durumları ve kupa eşleşmeleri (sitede lig başlığına dokununca açılan sayfa)
-    File(outDir, "tables.json").writeText(Json.write(tablesJson(engine)))
+    val logos = teamLogos(engine.knownTeams, { slug -> Espn.get("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams") }, File(dataDir, "bulletin/tables.json"))
+    File(outDir, "tables.json").writeText(Json.write(tablesJson(engine, logos)))
     File(outDir, "index.json").writeText(
         Json.write(mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "updated" to data.updated, "days" to index)),
     )
@@ -74,15 +75,51 @@ private fun previousIds(f: File): Map<String, String> = runCatching {
     }.toMap()
 }.getOrElse { System.err.println("eski bülten okunamadı ${f.name}: ${it.message}"); emptyMap() }
 
+internal val LOGO_SLUGS = listOf("tur.1", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "uefa.europa", "uefa.europa.conf")
+
+/**
+ * Takım adı (verideki ad) -> ESPN logo adresi. Uygulamanın LogoService'iyle aynı kaynak ve eşleştirme.
+ * Bir lig alınamazsa önceki tables.json'daki logolar kullanılır.
+ */
+internal fun teamLogos(known: Set<String>, get: (String) -> String?, previous: File?): Map<String, String> {
+    val out = HashMap<String, String>()
+    for (slug in LOGO_SLUGS) {
+        val text = runCatching { get(slug) }.getOrNull() ?: continue
+        val root = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *> ?: continue
+        val teams = (((root["sports"] as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("leagues") as? List<*>)
+            ?.firstOrNull()?.let { (it as? Map<*, *>)?.get("teams") as? List<*> }.orEmpty()
+        for (t in teams) {
+            val team = (t as? Map<*, *>)?.get("team") as? Map<*, *> ?: continue
+            val name = (team["displayName"] as? String)?.takeIf { it.isNotBlank() } ?: continue
+            val logo = ((team["logos"] as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("href") as? String ?: continue
+            if (logo.startsWith("https://")) out.putIfAbsent(Names.canonical(name, known), logo)
+        }
+    }
+    // alınamayan takımlar önceki dosyadan
+    runCatching {
+        val root = previous?.takeIf { it.isFile }?.let { Json.parse(it.readText()) } as? Map<*, *>
+        for (c in ((root?.get("comps") as? Map<*, *>)?.values).orEmpty()) {
+            val m = c as? Map<*, *> ?: continue
+            for (r in ((m["rows"] ?: m["table"]) as? List<*>).orEmpty()) {
+                val row = r as? Map<*, *> ?: continue
+                val raw = row["raw"] as? String ?: continue
+                val logo = row["logo"] as? String ?: continue
+                out.putIfAbsent(raw, logo)
+            }
+        }
+    }
+    return out
+}
+
 /** Lig: puan durumu (son 5 maç formuyla). Kupa: lig aşaması tablosu + eleme turu eşleşmeleri. */
-private fun tablesJson(engine: Engine): Map<String, Any?> {
+internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap()): Map<String, Any?> {
     val comps = LinkedHashMap<String, Any?>()
     for (c in Competition.entries) {
         if (c.domestic) {
             val form = engine.standings(c).associate { it.team to it.form.takeLast(5).joinToString("") }
             val rows = engine.liveTable(c, emptyMap()).mapIndexed { i, r ->
                 linkedMapOf(
-                    "rank" to i + 1, "team" to Names.display(r.team), "raw" to r.team,
+                    "rank" to i + 1, "team" to Names.display(r.team), "raw" to r.team, "logo" to logos[r.team],
                     "p" to r.played, "w" to r.won, "d" to r.drawn, "l" to r.lost,
                     "gf" to r.goalsFor, "ga" to r.goalsAgainst, "pts" to r.points,
                     "ded" to r.deduction.takeIf { it != 0 }, "form" to form[r.team],
@@ -93,7 +130,7 @@ private fun tablesJson(engine: Engine): Map<String, Any?> {
             val cup = engine.cups[c] ?: continue
             val table = cup.table.map { r ->
                 linkedMapOf(
-                    "rank" to r.rank, "team" to Names.display(r.team), "raw" to r.team,
+                    "rank" to r.rank, "team" to Names.display(r.team), "raw" to r.team, "logo" to logos[r.team],
                     "p" to r.played, "w" to r.won, "d" to r.drawn, "l" to r.lost,
                     "gf" to r.goalsFor, "ga" to r.goalsAgainst, "pts" to r.points,
                     "top8" to r.probTop8?.let { pct(it) }, "top24" to r.probTop24?.let { pct(it) },
@@ -102,7 +139,7 @@ private fun tablesJson(engine: Engine): Map<String, Any?> {
             val ties = cup.ties.map { t ->
                 linkedMapOf(
                     "stage" to t.stage, "stageLabel" to com.mactahmin.app.core.Stages.label(t.stage),
-                    "a" to Names.display(t.teamA), "b" to Names.display(t.teamB),
+                    "a" to Names.display(t.teamA), "b" to Names.display(t.teamB), "logoA" to logos[t.teamA], "logoB" to logos[t.teamB],
                     "ga" to t.goalsA.takeIf { t.anyPlayed }, "gb" to t.goalsB.takeIf { t.anyPlayed },
                     "winner" to t.winner?.let { if (it == t.teamA) "a" else "b" },
                     "probA" to t.probA?.let { pct(it) },
@@ -168,27 +205,31 @@ private fun matchJson(engine: Engine, a: Analysis, espnId: String?): Map<String,
 }
 
 /** ESPN skor tablosu (yalnızca maç kimliği eşleştirmesi için gereken alanlar) */
-private object Espn {
+internal object Espn {
     private val SLUGS = mapOf(
         Competition.T1 to "tur.1", Competition.E0 to "eng.1", Competition.SP1 to "esp.1", Competition.D1 to "ger.1",
         Competition.I1 to "ita.1", Competition.F1 to "fra.1", Competition.UCL to "uefa.champions",
         Competition.UEL to "uefa.europa", Competition.UECL to "uefa.europa.conf",
     )
 
-    fun scoreboard(comp: Competition, day: LocalDate): List<EspnEvent> {
-        val slug = SLUGS[comp] ?: return emptyList()
-        val url = "https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/scoreboard?dates=${day.toString().replace("-", "")}"
+    /** GET; 200 dışı yanıtta istisna */
+    fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
-        val text = try {
+        return try {
             c.connectTimeout = 15_000
             c.readTimeout = 20_000
             c.setRequestProperty("User-Agent", "Mozilla/5.0 santralive-bulletin")
-            // hata boş liste değil istisna: çağıran tarafta loglanır, önceki kimlikler korunur
             if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
             c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
         } finally {
             c.disconnect()
         }
+    }
+
+    fun scoreboard(comp: Competition, day: LocalDate): List<EspnEvent> {
+        val slug = SLUGS[comp] ?: return emptyList()
+        // hata boş liste değil istisna: çağıran tarafta loglanır, önceki kimlikler korunur
+        val text = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/scoreboard?dates=${day.toString().replace("-", "")}")
         val root = Json.parse(text) as? Map<*, *> ?: return emptyList()
         val out = ArrayList<EspnEvent>()
         for (ev in root["events"] as? List<*> ?: emptyList<Any>()) {

@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         // son kullanılanlardan açılışta eski e-posta onay bağlantısı yeniden işlenmesin
         if (savedInstanceState == null && !fromHistory) handleLink(intent)
         com.mactahmin.app.ui.ThemePrefs.init(applicationContext)
+        LogoCache.install(applicationContext)
         enableEdgeToEdge()
         setContent {
             // durum ve gezinme çubuğu simgeleri seçilen temaya uysun (cihaz koyu, uygulama açık olsa da)
@@ -65,3 +66,48 @@ class MainActivity : ComponentActivity() {
 // gezinme çubuğu perdesi (androidx.activity'nin varsayılanlarıyla aynı)
 private val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+
+/**
+ * Takım ve kupa logoları kalıcı disk önbelleğinde tutulur: bir kez indirilen logo sunucunun önbellek
+ * başlıklarına bakılmadan yeniden kullanılır (her açılışta tekrar indirilmez, internetsizken de görünür).
+ */
+/**
+ * Takım ve kupa logoları telefonda kalıcı saklanır (uygulama kapanıp açılınca yeniden indirilmez).
+ * Logolar seyrek değiştiği için saklanan kopya 30 gün doğrudan kullanılır; sonra sunucuya "değişti mi" diye
+ * sorulur (değişmediyse yalnızca kısa bir yanıt gelir, resim yeniden indirilmez).
+ */
+private object LogoCache {
+    private var installed = false
+    private const val CHECK_SECONDS = 30L * 24 * 60 * 60
+
+    fun install(context: android.content.Context) {
+        if (installed) return
+        installed = true
+        val http = okhttp3.OkHttpClient.Builder()
+            .addNetworkInterceptor { chain ->
+                val res = chain.proceed(chain.request())
+                if (res.isSuccessful || res.code == 304) {
+                    res.newBuilder()
+                        .header("Cache-Control", "public, max-age=$CHECK_SECONDS")
+                        .removeHeader("Pragma")
+                        .removeHeader("Expires")
+                        .build()
+                } else res
+            }
+            .build()
+        coil.Coil.setImageLoader(
+            coil.ImageLoader.Builder(context)
+                .okHttpClient(http)
+                .respectCacheHeaders(true)
+                .diskCache {
+                    coil.disk.DiskCache.Builder()
+                        .directory(context.filesDir.resolve("logo_onbellek"))
+                        .maxSizeBytes(64L * 1024 * 1024)
+                        .build()
+                }
+                .memoryCache { coil.memory.MemoryCache.Builder(context).maxSizePercent(0.15).build() }
+                .crossfade(false)
+                .build(),
+        )
+    }
+}

@@ -2,19 +2,19 @@
 :root {
   --g1: #13804A; --g2: #0B4D2C; --ring: #B7F0CB; --spark: #FFD54F; --red: #E5484D;
   --bg: #0E1411; --surface: #17201B; --surface2: #1F2A24; --line: #2A3730;
-  --text: #E8F0EA; --muted: #9DB0A4; --accent: #7BE0A5;
+  --text: #E8F0EA; --muted: #9DB0A4; --accent: #7BE0A5; --on-accent: #062b17;
   --radius: 18px; --max: 1120px;
 }
 /* tema: kullanıcı seçimi (data-theme="light" / "dark") ya da cihazın modu (data-theme yok) */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     --bg: #F4F8F5; --surface: #FFFFFF; --surface2: #EAF2EC; --line: #D5E3D9;
-    --text: #13201A; --muted: #55685C; --accent: #13804A;
+    --text: #13201A; --muted: #55685C; --accent: #13804A; --on-accent: #fff;
   }
 }
 :root[data-theme="light"] {
   --bg: #F4F8F5; --surface: #FFFFFF; --surface2: #EAF2EC; --line: #D5E3D9;
-  --text: #13201A; --muted: #55685C; --accent: #13804A;
+  --text: #13201A; --muted: #55685C; --accent: #13804A; --on-accent: #fff;
 }
 :root { color-scheme: dark; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { color-scheme: light; } }
@@ -168,7 +168,7 @@ footer a:hover { color: var(--text); }
 .datebar { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 14px; scrollbar-width: none; }
 .datebar button { flex: 0 0 auto; min-width: 64px; border: 0; border-radius: 10px; padding: 6px 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; line-height: 1.25; cursor: pointer; border: 1px solid var(--line); }
 .datebar button b { display: block; font-size: 14px; }
-.datebar button.on { background: var(--accent); color: #062b17; border-color: transparent; }
+.datebar button.on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .league-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-bottom: 12px; }
 .league-card h3 { margin: 0; padding: 10px 14px; font-size: 16px; background: color-mix(in srgb, var(--g1) 25%, var(--surface)); display: flex; justify-content: space-between; cursor: pointer; }
 .league-card h3 small { font-weight: 500; color: var(--muted); font-size: 13px; }

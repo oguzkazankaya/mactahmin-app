@@ -12,7 +12,7 @@
 <meta property="og:description" content="Süper Lig ve Avrupa liglerinin puan durumları, UEFA kupalarının lig aşaması ve eleme turları.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=c5613018">
+<link rel="stylesheet" href="/assets/style.css?v=0b6fb2e1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -73,6 +73,10 @@ SANTRA_NAV();
   window.addEventListener('storage', function (e) { if (e.key === 'santra-tema') apply(cur()); });
   apply(cur());
 })();
+// seyrek değişen dosyalar (logolar, site dosyaları, yazı tipleri) tarayıcıda saklansın: sw.js
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+}
 </script>
 
 <div class="page-head slim"><div class="wrap"><h1 id="ttl">Puan Durumu</h1><p id="sub">Ligi seç.</p></div></div>
@@ -85,6 +89,8 @@ SANTRA_NAV();
 <style>
 .st { width: 100%; border-collapse: collapse; font-size: clamp(15px, 4.1vw, 17px); font-variant-numeric: tabular-nums; }
 .st td.tm { font-size: clamp(16px, 4.4vw, 18px); font-weight: 500; }
+.tl { display: inline-block; width: 24px; height: 24px; object-fit: contain; vertical-align: -6px; margin-right: 8px; }
+.tie .tl { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }
 .st th { color: var(--muted); font-weight: 600; font-size: clamp(13px, 3.6vw, 15px); text-align: right; padding: 8px 5px; border-bottom: 1px solid var(--line); }
 .st td { text-align: right; padding: 10px 5px; border-bottom: 1px solid var(--line); }
 .st th.tm, .st td.tm { text-align: left; width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -105,12 +111,21 @@ SANTRA_NAV();
 .tie .legs { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .leg-note { font-size: 14px; color: var(--muted); margin: 0 0 10px; }
 .flag { font-family: "Noto Color Emoji", sans-serif; font-weight: 400; }
-#comps { gap: 10px; padding-bottom: 16px; }
-#comps button { flex: 0 0 132px; width: 132px; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; border-radius: 16px; }
-#comps button b { font-size: 15px; line-height: 1.2; white-space: normal; text-align: center; }
+#comps { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px; overflow: visible; padding-bottom: 16px; }
+#comps button { width: auto; min-width: 0; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 6px; border-radius: 16px; }
+#comps button b { font-size: 15px; line-height: 1.2; white-space: normal; text-align: center; overflow-wrap: anywhere; }
 #comps .flag { font-size: 38px; line-height: 1; height: 42px; display: flex; align-items: center; }
 #comps img.cl { width: 42px; height: 42px; margin: 0; }
-@media (min-width: 1100px) { #comps { display: grid; grid-template-columns: repeat(9, 1fr); overflow: visible; } #comps button { width: auto; } }
+/* tablet: 5 + 4; telefon: 3 x 3 — hepsi ekrana sığar, yana kaydırma gerekmez */
+@media (max-width: 1099px) { #comps { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  #comps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #comps button { height: 92px; gap: 6px; padding: 8px 4px; border-radius: 14px; }
+  #comps button b { font-size: 13.5px; }
+  #comps .flag { font-size: 30px; height: 34px; }
+  #comps img.cl { width: 34px; height: 34px; }
+}
+@media (max-width: 360px) { #comps button { height: 84px; } #comps button b { font-size: 12.5px; } #comps .flag { font-size: 26px; height: 30px; } #comps img.cl { width: 30px; height: 30px; } }
 .st th { white-space: nowrap; }
 .tree { display: grid; grid-template-columns: repeat(5, minmax(190px, 1fr)); gap: 14px; overflow-x: auto; padding-bottom: 8px; }
 .tree .col { display: flex; flex-direction: column; min-width: 190px; }
@@ -157,13 +172,15 @@ SANTRA_NAV();
   var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function label(c) { return (LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : CUPLOGO[c] ? cupLogo(c) : '') + esc(NAMES[c]); }
+  // takım logosu (ESPN); yoksa aynı genişlikte boşluk, adlar hizalı kalsın
+  function logo(u) { return u && /^https:\/\//.test(u) ? '<img class="tl" src="' + esc(u) + '" alt="" loading="lazy">' : '<span class="tl"></span>'; }
   function gd(r) { var d = r.gf - r.ga; return d > 0 ? '+' + d : '' + d; }
   function pc(x) { return x >= 99.95 ? '100' : x < 0.05 ? '0' : x >= 10 ? '' + Math.round(x) : x.toFixed(1).replace('.', ','); }
   function head(extra) {
     return '<table class="st"><tr><th></th><th class="tm">Takım</th><th>O</th><th class="opt">G</th><th class="opt">B</th><th class="opt">M</th><th>AV</th><th>P</th>' + extra + '</tr>';
   }
   function cells(r, z) {
-    return '<td class="rk' + (z || '') + '">' + r.rank + '</td><td class="tm">' + esc(r.team) + (r.ded ? ' <small style="color:var(--red)">(−' + r.ded + ')</small>' : '') +
+    return '<td class="rk' + (z || '') + '">' + r.rank + '</td><td class="tm">' + logo(r.logo) + esc(r.team) + (r.ded ? ' <small style="color:var(--red)">(−' + r.ded + ')</small>' : '') +
       '</td><td>' + r.p + '</td><td class="opt">' + r.w + '</td><td class="opt">' + r.d + '</td><td class="opt">' + r.l + '</td><td>' + gd(r) + '</td><td><b>' + r.pts + '</b></td>';
   }
 
@@ -202,8 +219,8 @@ SANTRA_NAV();
         }).join('<br>');
         var prob = t.winner == null && t.probA != null
           ? '<br>Tur atlama: ' + esc(t.a) + ' %' + Math.round(t.probA) + ' – ' + esc(t.b) + ' %' + (100 - Math.round(t.probA)) : '';
-        return '<div class="tie"><div class="r ' + ca + '"><span>' + esc(t.a) + '</span><span>' + (t.ga != null ? t.ga : '') + '</span></div>' +
-          '<div class="r ' + cb + '"><span>' + esc(t.b) + '</span><span>' + (t.gb != null ? t.gb : '') + '</span></div><div class="legs">' + legs + prob + '</div></div>';
+        return '<div class="tie"><div class="r ' + ca + '"><span>' + logo(t.logoA) + esc(t.a) + '</span><span>' + (t.ga != null ? t.ga : '') + '</span></div>' +
+          '<div class="r ' + cb + '"><span>' + logo(t.logoB) + esc(t.b) + '</span><span>' + (t.gb != null ? t.gb : '') + '</span></div><div class="legs">' + legs + prob + '</div></div>';
       }).join('') + '</div>';
     }).join('') + '</div>';
   }
@@ -241,7 +258,6 @@ SANTRA_NAV();
       b.innerHTML = (LAND[k] ? '<span class="flag">' + LAND[k][0] + '</span>' : cupLogo(k)) + '<b>' + esc(NAMES[k]) + '</b>';
       b.onclick = function () { location.hash = k; };
       box.appendChild(b);
-      if (k === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
     });
     var c = data.comps[sel];
     document.getElementById('ttl').innerHTML = label(sel);

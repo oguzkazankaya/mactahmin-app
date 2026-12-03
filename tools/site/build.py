@@ -96,6 +96,10 @@ SANTRA_NAV();
   window.addEventListener('storage', function (e) {{ if (e.key === 'santra-tema') apply(cur()); }});
   apply(cur());
 }})();
+// seyrek değişen dosyalar (logolar, site dosyaları, yazı tipleri) tarayıcıda saklansın: sw.js
+if ('serviceWorker' in navigator && location.protocol === 'https:') {{
+  window.addEventListener('load', function () {{ navigator.serviceWorker.register('/sw.js').catch(function () {{}}); }});
+}}
 </script>
 {body}
 <footer>
