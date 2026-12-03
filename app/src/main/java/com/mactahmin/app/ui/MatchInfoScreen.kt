@@ -65,7 +65,7 @@ fun MatchInfoScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth(), border = cardBorder()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LeagueTag(m.comp)

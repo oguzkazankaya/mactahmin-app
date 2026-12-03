@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
             val dark = com.mactahmin.app.ui.isDarkTheme()
             DisposableEffect(dark) {
                 enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT), // üst çubuk her temada yeşil: simgeler beyaz
                     navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
                 )
                 onDispose {}

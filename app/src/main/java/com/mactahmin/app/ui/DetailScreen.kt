@@ -301,7 +301,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
     val played = m?.played == true
     val liveOn = !played && live != null && live.state != "pre" && live.home != null && live.away != null
     val red = Color(0xFFE53935)
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LeagueTag(a.comp)
@@ -620,7 +620,7 @@ private fun SummaryPoller(
 @Composable
 private fun PredictionSummary(a: Analysis, mode: RecMode) {
     val p = a.prediction
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Column(Modifier.padding(12.dp)) {
             Text(
                 if (mode == RecMode.UPCOMING) "MAÇ TAHMİNİ" else "MAÇ ÖNCESİ TAHMİN",

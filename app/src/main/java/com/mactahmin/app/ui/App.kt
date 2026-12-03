@@ -42,6 +42,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -190,17 +194,29 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // sitedeki gibi yeşil degrade bant; yazı ve simgeler beyaz (durum çubuğunun altına da uzanır)
             TopAppBar(
+                modifier = Modifier.background(BrandGradient),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White,
+                ),
                 title = {
                     if (page == null) {
                         // ana sayfa: logo + ad
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AppBarLogo()
                             Spacer(Modifier.width(10.dp))
-                            Text(APP_NAME, fontWeight = FontWeight.Bold)
+                            Text(APP_NAME, fontWeight = FontWeight.ExtraBold)
                         }
                     } else Text(
-                        when (page) {
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        text = when (page) {
                             is Page.Detail -> "Maç Analizi"
                             is Page.Table -> page.comp.label
                             is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
@@ -226,7 +242,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         val current = page.season ?: readyEngine.currentSeason
                         var seasonMenu by remember { mutableStateOf(false) }
                         Box {
-                            TextButton(onClick = { seasonMenu = true }) {
+                            TextButton(onClick = { seasonMenu = true }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
                                 Text("${seasonLabel(current)} ▾", fontWeight = FontWeight.Bold)
                             }
                             DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
@@ -252,12 +268,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             Icon(
                                 Icons.Filled.Notifications,
                                 contentDescription = "Yeni sürüm var",
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = Color(0xFFFFD54F),
                             )
                         }
                     }
                     if (vm.refreshing) {
-                        CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Color.White, strokeWidth = 2.dp)
                     }
                     // tema anahtarı: koyuda ay, açıkta güneş; dokununca diğerine geçer (cihaz varsayılanı menüde)
                     val dark = isDarkTheme()

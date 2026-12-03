@@ -311,6 +311,7 @@ private fun CommentBubble(
     var menu by remember { mutableStateOf(false) }
     Card(
         Modifier.fillMaxWidth().padding(start = if (reply) 28.dp else 0.dp),
+        border = cardBorder(),
         colors = when {
             highlight -> androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
             reply -> androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -654,7 +655,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: (
         if (!open) {
             OutlinedButtonCompat("Şifremi değiştir") { open = true; info = null }
         } else {
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth(), border = cardBorder()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Şifremi değiştir", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     listOf(

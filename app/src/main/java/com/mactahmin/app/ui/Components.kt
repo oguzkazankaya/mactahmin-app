@@ -118,7 +118,7 @@ fun FormBadge(c: Char, size: Dp = 22.dp) {
 
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier.fillMaxWidth()) {
+    Card(modifier.fillMaxWidth(), border = cardBorder()) {
         Column(Modifier.padding(14.dp)) {
             Text(
                 title,
@@ -134,7 +134,7 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composab
 
 @Composable
 fun InfoCard(text: String) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,

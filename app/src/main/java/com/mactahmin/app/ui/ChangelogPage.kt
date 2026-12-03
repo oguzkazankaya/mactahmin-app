@@ -50,7 +50,7 @@ fun ChangelogPage(currentVersion: String, startup: String? = null, load: suspend
             item { InfoCard("Sürüm geçmişi yüklenemedi. İnternet bağlantını kontrol et.") }
         }
         items(list, key = { it.version }) { n ->
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth(), border = cardBorder()) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Sürüm ${n.version}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

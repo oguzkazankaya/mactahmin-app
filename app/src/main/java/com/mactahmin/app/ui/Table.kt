@@ -98,7 +98,7 @@ fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore
             )
         }
         item {
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth(), border = cardBorder()) {
                 Column(Modifier.padding(12.dp)) {
                     if (tab == 1) CupTree(engine, comp) else LeagueTable(engine, comp, emptySet(), live)
                 }

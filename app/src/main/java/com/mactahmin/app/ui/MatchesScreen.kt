@@ -256,7 +256,7 @@ private fun LeagueSection(
     }
     val headerColor = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer
     val headerText = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Surface(color = headerColor, contentColor = headerText) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -658,7 +658,7 @@ private fun FavoritesSection(
     penalties: Map<String, Boolean>,
     onOpen: (Analysis) -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Surface(color = Color(0xFF5A4A12), contentColor = Color(0xFFFFE08A)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFC107), modifier = Modifier.size(18.dp))

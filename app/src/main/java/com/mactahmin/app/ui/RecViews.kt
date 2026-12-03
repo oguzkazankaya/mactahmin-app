@@ -184,7 +184,7 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
             }
         }
     } else {
-        Card(modifier.fillMaxWidth()) {
+        Card(modifier.fillMaxWidth(), border = cardBorder()) {
             Box(
                 Modifier
                     .fillMaxWidth()

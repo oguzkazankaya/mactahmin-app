@@ -156,7 +156,7 @@ private fun MyCommentCard(c: Forum.MyComment, m: Match?, onOpen: (Match) -> Unit
     val comp = m?.comp ?: Competition.entries.firstOrNull { it.code == parts.getOrNull(0) }
     val home = Names.display(m?.home ?: parts.getOrNull(2).orEmpty())
     val away = Names.display(m?.away ?: parts.getOrNull(3).orEmpty())
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 2.dp)) {
             Text(
                 "$home – $away",
