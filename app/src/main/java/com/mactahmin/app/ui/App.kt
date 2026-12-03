@@ -1,5 +1,11 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.AccountCircle
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -410,9 +416,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "Menü")
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.medium) {
                             val account = com.mactahmin.app.data.Forum.session
                             DropdownMenuItem(
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.AccountCircle, contentDescription = null) },
                                 text = {
                                     if (account == null) Text("Giriş yap / Kayıt ol")
                                     else Column {
@@ -430,6 +437,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 },
                             )
                             DropdownMenuItem(
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Notifications, contentDescription = null) },
                                 text = {
                                     Column {
                                         Text("Bildirim ayarları")
@@ -451,11 +459,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("İstek, Öneri ve Hata Bildir") },
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Email, contentDescription = null) },
+                                text = { Text("İstek, öneri ve hata bildir") },
                                 onClick = { menu = false; bugDialog = true },
                             )
                             if (com.mactahmin.app.data.Forum.isAdmin) {
                                 DropdownMenuItem(
+                                    leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Settings, contentDescription = null) },
                                     text = { Text("Yönetim paneli") },
                                     onClick = {
                                         menu = false
@@ -468,6 +478,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 )
                             }
                             DropdownMenuItem(
+                                leadingIcon = { Icon(if (isDarkTheme()) ThemeIcons.Moon else ThemeIcons.Sun, contentDescription = null) },
                                 text = {
                                     Column {
                                         Text("Tema")
@@ -481,15 +492,18 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 onClick = { menu = false; themeDialog = true },
                             )
                             DropdownMenuItem(
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Refresh, contentDescription = null) },
                                 text = { Text("Verileri yenile") },
                                 enabled = !vm.refreshing,
                                 onClick = { menu = false; vm.load(force = true) },
                             )
                             DropdownMenuItem(
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Build, contentDescription = null) },
                                 text = { Text("Güncellemeleri denetle") },
                                 onClick = { menu = false; vm.checkUpdate(manual = true) },
                             )
                             DropdownMenuItem(
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = null) },
                                 text = {
                                     Column {
                                         Text("Sürüm ${vm.currentVersion}")

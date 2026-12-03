@@ -858,7 +858,7 @@ fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = { if (!sending) onDismiss() },
-        title = { Text("İstek, Öneri ve Hata Bildir") },
+        title = { Text("İstek, öneri ve hata bildir") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
