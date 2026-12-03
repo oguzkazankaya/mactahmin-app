@@ -22,9 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Button
@@ -258,9 +258,15 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     }
                     if (vm.refreshing) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-                    } else {
-                        IconButton(onClick = { vm.load(force = true) }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Verileri yenile")
+                    }
+                    // tema anahtarı: koyuda ay, açıkta güneş; dokununca diğerine geçer (cihaz varsayılanı menüde)
+                    val dark = isDarkTheme()
+                    IconButton(onClick = { ThemePrefs.set(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) }) {
+                        Crossfade(targetState = dark, label = "tema") { d ->
+                            Icon(
+                                if (d) ThemeIcons.Moon else ThemeIcons.Sun,
+                                contentDescription = if (d) "Koyu tema (açığa geç)" else "Açık tema (koyuya geç)",
+                            )
                         }
                     }
                     Box {
@@ -315,6 +321,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                     }
                                 },
                                 onClick = { menu = false; themeDialog = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Verileri yenile") },
+                                enabled = !vm.refreshing,
+                                onClick = { menu = false; vm.load(force = true) },
                             )
                             DropdownMenuItem(
                                 text = { Text("Güncellemeleri denetle") },
