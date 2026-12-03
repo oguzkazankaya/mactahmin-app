@@ -125,6 +125,18 @@ class ScreenshotTest {
                 com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Favorites) {}
             }
         }
+        // telefonda büyük yazı boyutu (1,3): kesilen / kayan yazı var mı
+        @androidx.compose.runtime.Composable
+        fun big(content: @androidx.compose.runtime.Composable () -> Unit) {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1.3f), content = content)
+        }
+        shot("buyuk_maclar") { big { MatchesScreen(engine = e, day = day, onDay = {}, collapsed = emptySet(), onToggle = {}, listState = rememberLazyListState(), onOpen = {}, live = emptyMap(), goals = emptyMap(), onTable = {}) } }
+        shot("buyuk_detay") { big { DetailScreen(e, a) } }
+        shot("buyuk_puan") { big { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) } }
+        shot("buyuk_takim") { big { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = true, onMatch = {}) } }
+        shot("buyuk_karne") { big { com.mactahmin.app.ui.RecordPage(e) {} } }
+        shot("buyuk_karsilastirma") { big { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, a) } } }
         // büyük sistem yazı boyutu: "Puan durumu" sığmazsa küçülür / kısalır, her zaman ortalı
         for (fs in listOf(1.0f, 1.3f, 1.6f)) shot("altcubuk_yazi" + (fs * 10).toInt()) {
             val d = androidx.compose.ui.platform.LocalDensity.current

@@ -303,7 +303,9 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(40.dp)) {
+        // tarih sütunu yazı boyutuyla genişler (büyük yazıda tarih takım adına yapışmasın)
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+        Column(Modifier.width((40f * fs).dp).padding(end = 4.dp)) {
             Text(m.kickoff.format(SHORT_DATE), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             shortStage(m)?.let {
                 Text(
@@ -325,7 +327,7 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
         )
         Spacer(Modifier.width(4.dp))
         TeamLogo(m.home, 14.dp)
-        Column(Modifier.width(50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width((50f * fs).dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 when {
                     sc != null -> "${sc.first}-${sc.second}"

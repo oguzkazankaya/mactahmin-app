@@ -376,7 +376,9 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, onClick: 
         border = if (isToday && !selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(
-            Modifier.padding(horizontal = 4.dp, vertical = 2.dp).width(38.dp),
+            // yazı boyutu büyükse çip de genişler ("Bugün", "1 Ara" kesilmesin)
+            Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                .width((38f * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
@@ -515,16 +517,21 @@ private fun TeamName(name: String, bold: Boolean, textAlign: TextAlign, modifier
         // ölçüm yazının asıl stiliyle (temadaki harf aralığı dahil)
         val base = androidx.compose.material3.LocalTextStyle.current
         val size = remember(name, bold, maxPx, density, base) {
-            val longest = name.split(' ', '-').maxByOrNull { it.length }.orEmpty()
+            val words = name.split(' ', '-').filter { it.isNotEmpty() }
             var sp = TEAM_FONT.value
+            // alt sınır ekranda normal yazı boyutundaki en küçük hâl kadar (büyük yazı ayarında kelime ortadan bölünmesin)
+            val floor = 10f / density.fontScale.coerceAtLeast(1f)
+            // sığar: hiçbir kelime satırdan taşmaz ve adın tamamı en çok iki satıra girer
+            fun fits(sp: Float): Boolean {
+                val st = base.merge(fontSize = sp.sp, fontWeight = weight)
+                if (words.any { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width > maxPx }) return false
+                return !measurer.measure(
+                    name, st, maxLines = 2,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxPx),
+                ).hasVisualOverflow
+            }
             if (maxPx != androidx.compose.ui.unit.Constraints.Infinity) {
-                while (sp > 10f && measurer.measure(
-                        longest,
-                        base.merge(fontSize = sp.sp, fontWeight = weight),
-                        softWrap = false,
-                        maxLines = 1,
-                    ).size.width > maxPx
-                ) sp -= 0.5f
+                while (sp > floor && !fits(sp)) sp -= 0.5f
             }
             sp.sp
         }
