@@ -1,5 +1,6 @@
 -- v25: yeni yerel kupalar canlı skor turuna eklendi (Almanya Kupası, İtalya Kupası, Fransa Kupası)
 -- live_tick yalnızca yarışma listesi değişti (v21 ile aynı gövde)
+-- 2026-12-03 uygulandı (SQL Editor; mevcut fonksiyonda yalnızca liste değiştirildi, doğrulama: fonksiyonda fra.coupe_de_france var)
 create or replace function public.live_tick() returns void
 language plpgsql security definer set search_path = '' as $$
 declare
