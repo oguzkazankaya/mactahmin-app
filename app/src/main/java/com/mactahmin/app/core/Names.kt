@@ -390,9 +390,12 @@ object Names {
      * Aksanları atılmış küçük harfli ad. Önbellekli: Android'de Normalizer ve düzenli ifade pahalı,
      * aynı takım adı açılışta binlerce kez soruluyor.
      */
-    fun normalize(s: String): String = normCache.getOrPut(s) {
+    fun normalize(s: String): String = normCache.getOrPut(s) { normalizeText(s) }
+
+    /** [normalize] ile aynı, ama önbelleğe yazmaz: canlı anlatım satırları gibi her seferinde farklı metinler için. */
+    fun normalizeText(s: String): String {
         val base = if (s.all { it.code < 128 }) s else MARKS.replace(Normalizer.normalize(s, Normalizer.Form.NFD), "")
-        base.lowercase().trim()
+        return base.lowercase().trim()
     }
 
     /** lig takımlarının normalleştirilmiş adları (aynı küme için bir kez kurulur) */

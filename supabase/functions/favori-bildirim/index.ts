@@ -7,7 +7,10 @@
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-type Row = { id: number; token: string; title: string; body: string; match_key: string; tag: string | null; silent: boolean | null };
+type Row = { id: number; token: string; title: string; body: string; match_key: string; tag: string | null; silent: boolean | null; tries?: number | null };
+
+// aynı anda en fazla bu kadar FCM isteği (çok kalabalık kuyrukta bağlantı sınırına takılmasın)
+const CHUNK = 100;
 
 let cached: { token: string; exp: number } | null = null;
 
@@ -65,15 +68,12 @@ Deno.serve(async () => {
   const sa = JSON.parse(raw);
   let sent = 0, failed = 0;
   const dead: string[] = [];
+  const retry: Row[] = [];
   try {
     const at = await accessToken(sa);
-    // kuyruk boşalana kadar (bir çağrıda en fazla 5 tur)
-    for (let round = 0; round < 5; round++) {
-      const rows: Row[] = (await rpc("push_take", { n: 200 })) ?? [];
-      if (!rows.length) break;
-      await Promise.all(rows.map(async (r) => {
-        // tek bir ağ hatası bütün turu (ve kuyruktan alınmış diğer bildirimleri) düşürmesin
-        try {
+    const send = async (r: Row) => {
+      // tek bir ağ hatası bütün turu (ve kuyruktan alınmış diğer bildirimleri) düşürmesin
+      try {
         const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
           method: "POST",
           headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" },
@@ -91,17 +91,32 @@ Deno.serve(async () => {
         failed++;
         const txt = await res.text();
         if (res.status === 404 || /UNREGISTERED|registration-token-not-registered/.test(txt)) dead.push(r.token);
+        // geçersiz anahtar biçimi ya da başka Firebase projesine ait anahtar: bir daha denemenin anlamı yok
+        else if ((res.status === 400 && /registration token/i.test(txt)) || /SENDER_ID_MISMATCH/.test(txt)) dead.push(r.token);
+        // geçici hata (kota, sunucu): biraz sonra yeniden dene
+        else if (res.status === 429 || res.status >= 500) retry.push(r);
         else console.error("fcm", res.status, txt.slice(0, 300));
-        } catch (e) {
-          failed++;
-          console.error("fcm ağ hatası", String(e));
-        }
-      }));
+      } catch (e) {
+        failed++;
+        retry.push(r);
+        console.error("fcm ağ hatası", String(e));
+      }
+    };
+    // kuyruk boşalana kadar (bir çağrıda en fazla 5 tur)
+    for (let round = 0; round < 5; round++) {
+      const rows: Row[] = (await rpc("push_take", { n: 200 })) ?? [];
+      if (!rows.length) break;
+      for (let i = 0; i < rows.length; i += CHUNK) await Promise.all(rows.slice(i, i + CHUNK).map(send));
     }
     if (dead.length) await rpc("push_drop_tokens", { ts: dead });
+    if (retry.length) {
+      await rpc("push_requeue", {
+        rows: retry.map((r) => ({ token: r.token, title: r.title, body: r.body, match_key: r.match_key, tag: r.tag, silent: !!r.silent, tries: r.tries ?? 0 })),
+      });
+    }
   } catch (e) {
     console.error(String(e));
     return new Response(JSON.stringify({ sent, failed, error: String(e) }), { status: 500 });
   }
-  return new Response(JSON.stringify({ sent, failed, dropped: dead.length }), { headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ sent, failed, dropped: dead.length, retried: retry.length }), { headers: { "Content-Type": "application/json" } });
 });

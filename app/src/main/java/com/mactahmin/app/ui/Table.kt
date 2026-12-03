@@ -29,6 +29,11 @@ import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.core.Names
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.CircularProgressIndicator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Lig başlığına dokununca açılan puan durumu sayfası. */
 @Composable
@@ -52,7 +57,19 @@ private val LIVE_TEXT = Color(0xFFE53935)
  */
 @Composable
 fun LeagueTable(engine: Engine, comp: Competition, highlight: Set<String>, live: Map<String, LiveScore>) {
-    val lines = remember(engine, comp, live) { engine.liveTable(comp, live) }
+    // Avrupa kupası tablosu ilk kullanımda binlerce simülasyon çalıştırır: ana iş parçacığını bekletmesin.
+    // Lig tablosu hızlı, hemen hesaplanır (sayfa boş açılmasın). Canlı güncellemede eski tablo yenisi gelene dek kalır.
+    val state = remember(engine, comp) {
+        mutableStateOf(if (comp.domestic) engine.liveTable(comp, live) else null)
+    }
+    LaunchedEffect(engine, comp, live) {
+        state.value = withContext(Dispatchers.Default) { engine.liveTable(comp, live) }
+    }
+    val lines = state.value
+    if (lines == null) {
+        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
     val elo: (String) -> Double = if (comp.domestic) ({ engine.leagueElo[it] }) else ({ engine.euroElo[it] })
     if (lines.isEmpty()) {
         Text("Bu sezon için puan durumu henüz yok.", style = MaterialTheme.typography.bodyMedium)

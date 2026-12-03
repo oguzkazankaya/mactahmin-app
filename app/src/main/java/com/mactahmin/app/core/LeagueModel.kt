@@ -23,10 +23,13 @@ class LeagueModel(
 ) {
     fun rating(team: String): TeamRating = ratings[team] ?: newcomer
 
-    fun lambdas(home: String, away: String): Pair<Double, Double> {
+    /** [neutral]: tarafsız sahada (ör. final) ev sahibi avantajı yok, iki taraf da ortalama tabanla. */
+    fun lambdas(home: String, away: String, neutral: Boolean = false): Pair<Double, Double> {
         val h = rating(home)
         val a = rating(away)
-        return homeBase * h.attack * a.defence to awayBase * a.attack * h.defence
+        val hb = if (neutral) (homeBase + awayBase) / 2 else homeBase
+        val ab = if (neutral) (homeBase + awayBase) / 2 else awayBase
+        return hb * h.attack * a.defence to ab * a.attack * h.defence
     }
 
     fun predict(home: String, away: String): Prediction {

@@ -1,9 +1,7 @@
 package com.mactahmin.app.core
 
 import java.time.LocalDate
-import kotlin.math.floor
 import kotlin.math.pow
-import kotlin.math.roundToInt
 
 /**
  * Korner ve kart gibi sayılar için dağılım. Her takımın sayısı negatif binom dağılımıyla modellenir
@@ -44,14 +42,6 @@ class CountPrediction(val home: Double, val away: Double, val dispersion: Double
         homeMore = h; awayMore = a; equal = e
     }
 
-    /** Beklenen toplama en yakın ".5" baraj (ör. 9,8 korner -> 9.5) */
-    val mainLine: Double get() = (expected.roundToInt() - 0.5).coerceAtLeast(0.5)
-
-    /** Ana barajın çevresindeki barajlar */
-    fun lines(count: Int = 4): List<Double> {
-        val start = (floor(mainLine) - 1 + 0.5).coerceAtLeast(0.5)
-        return (0 until count).map { start + it }
-    }
 
     companion object {
         private const val MAX = 40
@@ -83,10 +73,13 @@ class RateModel(
 ) {
     fun rating(team: String): TeamRating = ratings[team] ?: newcomer
 
-    fun predict(home: String, away: String): CountPrediction {
+    /** [neutral]: tarafsız sahada (ör. final) iki takım da ev/deplasman ortalamasının ortası ile. */
+    fun predict(home: String, away: String, neutral: Boolean = false): CountPrediction {
         val h = rating(home)
         val a = rating(away)
-        return CountPrediction(homeBase * h.attack * a.defence, awayBase * a.attack * h.defence, dispersion)
+        val hb = if (neutral) (homeBase + awayBase) / 2 else homeBase
+        val ab = if (neutral) (homeBase + awayBase) / 2 else awayBase
+        return CountPrediction(hb * h.attack * a.defence, ab * a.attack * h.defence, dispersion)
     }
 
     companion object {

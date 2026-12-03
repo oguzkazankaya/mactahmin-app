@@ -7,6 +7,9 @@ import java.time.LocalDate
  * (veri deposunun yerel kopyasından) aynı kodu kullanır; böylece site ve uygulama birebir aynı veriyle çalışır.
  */
 object DataAssembler {
+    /** Bu kadar farklı takım adı bilinmiyorsa sezon kadrosu eksik sayılır, takvim süzülmez (sezon başı). */
+    private const val MIN_SEASON_TEAMS = 16
+
     /** Dosyanın ne sıklıkla yenileneceği (uygulamadaki önbellek için) */
     enum class Fresh { HOURS, DAY, NEVER }
 
@@ -71,9 +74,21 @@ object DataAssembler {
             val keys = ms.map { "${it.home}|${it.away}|${it.date}" }.toHashSet()
             ms + fixturesAll.filter { it.played && it.comp == c && "${it.home}|${it.away}|${it.date}" !in keys }
         }
-        val known = league.values.flatten().flatMap { listOf(it.home, it.away) }.toSet()
+        // fikstürdeki adlar da bilinen sayılır: sezon başında yeni çıkan takımın henüz sonucu yokken de ESPN adı eşlenebilsin
+        val known = (league.values.flatten() + fixturesAll).flatMap { listOf(it.home, it.away) }.toSet()
         val scheduleAll = Competition.DOMESTIC.flatMap { c ->
-            text("schedule/$cur/${c.code}.csv")?.let { Parser.schedule(it, c, cur, known) }.orEmpty()
+            val rows = text("schedule/$cur/${c.code}.csv")?.let { Parser.schedule(it, c, cur, known) }.orEmpty()
+            // bu sezonun takımları biliniyorsa eşlenemeyen ESPN adı atılır: yoksa tabloda 0 puanlı hayalet takım
+            // ve gerçek maçın yanında ikinci bir fikstür oluşur
+            val teams = (league[c].orEmpty().filter { it.season == cur } + fixturesAll.filter { it.comp == c })
+                .flatMap { listOf(it.home, it.away) }.toSet()
+            if (teams.size < MIN_SEASON_TEAMS) rows
+            else rows.filter { it.home in teams && it.away in teams }.also { kept ->
+                if (kept.size < rows.size) {
+                    val bad = rows.flatMap { listOf(it.home, it.away) }.filter { it !in teams }.toSortedSet()
+                    System.err.println("takvim ${c.code}: eşlenemeyen takım adı $bad, ${rows.size - kept.size} maç atlandı")
+                }
+            }
         }
         // başka güne taşınan maç: fikstür dosyası eski tarihte kalmışsa ESPN takvimindeki yeni tarih ve saat kullanılır
         // (yoksa maç eski günde görünür, canlı skoru hiç eşleşmez)

@@ -267,13 +267,16 @@ class Engine(val data: DataSet, val today: LocalDate) {
     private val currentModels = HashMap<Competition, MatchModels>()
     private val pastModels = HashMap<String, MatchModels>()
     private val dayCache = HashMap<LocalDate, List<Analysis>>()
+    // ayrı kilitler: bir günün analizi sürerken maç sayfası yalnızca kendi modelini beklesin, bütün günü değil
+    // (kilit sırası hep dayLock -> modelsLock / standingsCache; tersi yok)
+    private val modelsLock = Any()
+    private val dayLock = Any()
 
     /**
      * Oynanmamış maçlar için bugünkü modeller; oynanmış maçlar için yalnızca maçtan önceki
      * verilerle kurulmuş modeller (böylece geçmiş tahminler gerçekten maç öncesi tahmindir).
      */
-    @Synchronized
-    fun modelsFor(comp: Competition, match: Match?): MatchModels {
+    fun modelsFor(comp: Competition, match: Match?): MatchModels = synchronized(modelsLock) {
         if (match == null || !match.played) return currentModels.getOrPut(comp) { fitModels(comp, today) }
         val asOf = match.date.minusDays(1)
         return pastModels.getOrPut("${comp.code}|$asOf") { fitModels(comp, asOf) }
@@ -304,8 +307,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
      * [cancelled] true dönerse hesap yarıda bırakılır (önbelleğe yazılmaz): kullanıcı hızla gün değiştirirse
      * eski günlerin hesabı yenisini bekletmesin.
      */
-    @Synchronized
-    fun dayAnalyses(day: LocalDate, cancelled: () -> Boolean = { false }): List<Analysis> {
+    fun dayAnalyses(day: LocalDate, cancelled: () -> Boolean = { false }): List<Analysis> = synchronized(dayLock) {
         dayCache[day]?.let { return it }
         val list = calendar[day].orEmpty().map {
             if (cancelled()) throw java.util.concurrent.CancellationException("gün değişti")
@@ -319,6 +321,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     fun analyze(comp: Competition, home: String, away: String, match: Match? = null): Analysis {
         val pre = match?.played == true
+        val neutral = match?.neutral == true
         val mm = modelsFor(comp, match)
         val prediction: Prediction
         val method: String
@@ -349,7 +352,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
         } else {
             val (eh, ea) = (if (pre) euroElo.lambdasBefore(match!!, euroBaseGoals) else null)
                 ?: euroElo.lambdas(home, away, euroBaseGoals, match?.neutral ?: false)
-            val stat = mm.goals?.lambdas(home, away)
+            val stat = mm.goals?.lambdas(home, away, neutral)
             prediction = if (stat != null) Prediction.of(
                 Blend.mix(stat.first, eh, Blend.EURO_STATS_WEIGHT),
                 Blend.mix(stat.second, ea, Blend.EURO_STATS_WEIGHT),
@@ -364,8 +367,8 @@ class Engine(val data: DataSet, val today: LocalDate) {
                 awayRank = table.firstOrNull { it.team == away }?.rank
             }
         }
-        val corners = mm.corners?.predict(home, away)
-        val cards = mm.cards?.predict(home, away)
+        val corners = mm.corners?.predict(home, away, neutral)
+        val cards = mm.cards?.predict(home, away, neutral)
         val elo = if (comp.domestic) leagueElo else euroElo
         val eloBefore = if (pre) elo.ratingBefore(match!!) else null
         val before = if (pre) match!!.kickoff else null

@@ -66,7 +66,7 @@ object PenaltyWatch {
         val a = Names.normalize(away)
         for (raw in lines) {
             val t = raw.trim().removePrefix("VAR Decision:").trim()
-            val low = Names.normalize(t)
+            val low = Names.normalizeText(t)
             if (!low.contains("penalt")) continue
             if (low.startsWith("penalty conceded")) continue
             if (low.startsWith("penalty ") && !low.startsWith("penalty -") &&
