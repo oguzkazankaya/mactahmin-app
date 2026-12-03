@@ -31,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,12 +73,19 @@ val LocalLogos = compositionLocalOf<Map<String, String>> { emptyMap() }
 fun ProvideLogos(logos: Map<String, String>, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalLogos provides logos, content = content)
 
-/** Takım logosu; logo yoksa aynı boyutta boşluk (hizalama bozulmasın) */
+/** Oturum boyunca yüklenemeyen logo adresleri (ESPN'de görseli olmayan alt lig kulüpleri): tekrar tekrar istenmez */
+private val failedLogos = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+/**
+ * Takım logosu. Logo adresi yoksa ya da görsel yüklenemezse (ESPN'de logosu olmayan küçük kulüpler) boşluk yerine
+ * takımın baş harfleriyle, takıma özgü renkte bir arma çizilir: hiçbir takım logosuz görünmez.
+ */
 @Composable
 fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
     val url = LocalLogos.current[team]
-    if (url == null) {
-        Spacer(modifier.size(size))
+    var failed by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(url == null || url in failedLogos) }
+    if (failed) {
+        MonogramCrest(team, size, modifier)
         return
     }
     AsyncImage(
@@ -85,7 +93,59 @@ fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
         contentDescription = null,
         contentScale = ContentScale.Fit,
         modifier = modifier.size(size),
+        onError = { url?.let { failedLogos.add(it) }; failed = true },
     )
+}
+
+/** Arma renkleri (koyu ve açık temada beyaz yazıyla okunur) */
+private val CREST_COLORS = listOf(
+    Color(0xFF1E5AA8), Color(0xFFB3261E), Color(0xFF0F7A4A), Color(0xFF6A3FA0), Color(0xFFC25E00),
+    Color(0xFF00707A), Color(0xFF8E244D), Color(0xFF3B4A5A), Color(0xFF7A5C00), Color(0xFF2E6B2E),
+)
+
+/** Arma kısaltmasında atlanan genel kelimeler ("Real Jaen CF" -> "RJ" yerine "JA" olmasın diye yalnızca kısaltmalar) */
+private val CREST_SKIP = setOf("fc", "cf", "cd", "ud", "sd", "ad", "sc", "ac", "afc", "sv", "fk", "sk", "club", "de", "la", "el", "1.")
+
+internal fun crestInitials(team: String): String {
+    val words = com.mactahmin.app.core.Names.display(team).split(' ', '-', '.').filter { it.isNotBlank() }
+    val main = words.filter { it.lowercase() !in CREST_SKIP && it.first().isLetter() }.ifEmpty { words }
+    val s = if (main.size >= 2) "${main[0].first()}${main[1].first()}" else main.firstOrNull()?.take(2).orEmpty()
+    return s.uppercase(java.util.Locale.ROOT)
+}
+
+/** Logosu olmayan takım için arma: kalkan biçimi, takıma özgü renk, baş harfler */
+@Composable
+fun MonogramCrest(team: String, size: Dp, modifier: Modifier = Modifier) {
+    val color = CREST_COLORS[Math.floorMod(team.hashCode(), CREST_COLORS.size)]
+    val text = androidx.compose.runtime.remember(team) { crestInitials(team) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // küçük boyutta tek harf (iki harf okunmaz)
+    val shown = if (size < 16.dp) text.take(1) else text
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = this.size.width; val h = this.size.height
+            val shield = Path().apply {
+                moveTo(w * 0.12f, h * 0.06f)
+                lineTo(w * 0.88f, h * 0.06f)
+                lineTo(w * 0.88f, h * 0.52f)
+                quadraticTo(w * 0.86f, h * 0.82f, w * 0.5f, h * 0.97f)
+                quadraticTo(w * 0.14f, h * 0.82f, w * 0.12f, h * 0.52f)
+                close()
+            }
+            drawPath(shield, color)
+            drawPath(shield, Color.White.copy(alpha = 0.35f), style = Stroke(width = w * 0.06f))
+        }
+        Text(
+            shown,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = with(density) { (size * if (shown.length > 1) 0.34f else 0.46f).toSp() },
+            lineHeight = with(density) { (size * 0.5f).toSp() },
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(bottom = size * 0.06f),
+        )
+    }
 }
 
 /** Kupa logoları (ESPN'in lig logosu kimlikleri: UEFA kupaları, yerel kupalar); koyu temada koyu zemine uygun sürüm. */
