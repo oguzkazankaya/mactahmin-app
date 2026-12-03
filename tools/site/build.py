@@ -1133,7 +1133,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
         var hit = r.hit === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
         var meta = esc(r.family || '') + (ODDS ? (r.family ? ' · ' : '') + odd(r.odds) : '');
         var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
-        if (i === 0) return '<div class="rec best"><div class="rx"><small>' + (ended || running ? 'Maç öncesi en güçlü tahmin' : 'En güçlü tahmin') + '</small><b>' + esc(r.label) + '</b>' +
+        if (i === 0) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + (ended || running ? 'Maç öncesi en güçlü tahmin' : 'En güçlü tahmin') + '</small><b>' + esc(r.label) + '</b>' +
           (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>';
         return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') +
           '<span class="bar"><i style="width:' + v + '%"></i></span></div><b class="rp">' + pct(r.p) + '</b>' + hit + '</div>';

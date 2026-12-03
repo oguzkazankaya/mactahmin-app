@@ -503,7 +503,9 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .rec.best .rx small { color: rgba(255, 255, 255, .85); font-weight: 700; font-size: 12px; }
 .rec.best .rx b { font-size: clamp(18px, 4.6vw, 22px); font-weight: 800; margin: 2px 0 6px; }
 .rec.best .chip { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: rgba(255, 255, 255, .22); }
-.rec.best .hit { background: #fff; } .rec.best .hit.ok { color: #2E9E5B; } .rec.best .hit.no { color: var(--red); }
+/* en güçlü tahmin de sıra numarası ve "tuttu / tutmadı" işaretini ötekilerle aynı taşır (mavi zeminde beyaz çerçeveyle) */
+.rec.best .rk { background: #fff; color: var(--tier); }
+.rec.best .hit { box-shadow: 0 0 0 2px #fff; }
 @property --v { syntax: '<number>'; inherits: false; initial-value: 0; }
 .ring { position: relative; flex: 0 0 auto; width: 68px; height: 68px; display: grid; place-items: center; }
 .ring i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#fff calc(var(--v) * 1%), rgba(255, 255, 255, .25) 0);
