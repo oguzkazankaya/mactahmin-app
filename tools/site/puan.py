@@ -97,6 +97,15 @@ BODY = """
 .tie, .tree .mt { border-color: var(--soft-line); border-radius: var(--r-md); box-shadow: var(--shadow-sm); }
 .tree .sl + .sl { border-top-color: var(--soft-line); }
 #comps button { border-radius: var(--r-md); }
+/* telefonda uygulamadaki gibi küçük çipler: bayrak / kupa logosu + ad, tek satır */
+@media (max-width: 760px) {
+  #comps { gap: 8px; padding: 4px 2px 14px; }
+  #comps button { flex: 0 0 auto; width: auto; height: 42px; flex-direction: row; gap: 8px; padding: 0 16px 0 12px; border-radius: 999px; }
+  #comps button b { font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+  #comps button.on b { font-weight: 700; }
+  #comps .flag { font-size: 20px; height: 22px; }
+  #comps img.cl { width: 22px; height: 22px; }
+}
 /* harfli arma (logosu olmayan takım) ad ile aynı hizada */
 .crest.tl { vertical-align: middle; position: relative; top: -1px; }
 #body > :not(.tree) { animation: det-in .4s var(--ease-dec) both; }
