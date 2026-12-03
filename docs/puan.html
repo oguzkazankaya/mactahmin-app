@@ -79,14 +79,22 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 </script>
 
-<div class="page-head slim"><div class="wrap"><h1 id="ttl">Puan Durumu</h1><p id="sub">Ligi seç.</p></div></div>
+<div class="page-head slim fixed"><div class="wrap"><h1 id="ttl">Puan Durumu</h1></div></div>
 <div class="wrap" style="padding-top:16px;padding-bottom:56px;max-width:1140px">
   <div id="comps" class="datebar"></div>
   <div id="tabs" class="tabs" style="display:none"></div>
+  <h2 id="sub" class="sec-h"></h2>
   <div id="body"><p class="note">Yükleniyor…</p></div>
   <p class="note"><a href="/bulten">← Bültene dön</a></p>
 </div>
 <style>
+/* başlık bandı her ligde aynı yükseklikte */
+.page-head.fixed { height: 112px; min-height: 0; padding: 0; }
+#ttl { display: flex; align-items: center; justify-content: center; height: 64px; margin: 0; overflow: hidden; }
+#ttl .flag { font-size: 34px; margin-right: 10px; }
+#ttl .tt { min-width: 0; line-height: 1.15; }
+.sec-h { margin: 4px 0 14px; font-size: 24px; font-weight: 800; letter-spacing: .4px; }
+@media (max-width: 640px) { .page-head.fixed { height: 96px; } #ttl { height: 56px; font-size: 21px; } #ttl .flag { font-size: 28px; margin-right: 8px; } .sec-h { font-size: 20px; } }
 .st { width: 100%; border-collapse: collapse; font-size: clamp(15px, 4.1vw, 17px); font-variant-numeric: tabular-nums; }
 .st td.tm { font-size: clamp(16px, 4.4vw, 18px); font-weight: 500; }
 .tl { display: inline-block; width: 24px; height: 24px; object-fit: contain; vertical-align: -6px; margin-right: 8px; }
@@ -164,7 +172,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   }
   var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function label(c) { return (LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' : CUPLOGO[c] ? cupLogo(c) : '') + esc(NAMES[c]); }
+  function label(c) { return (LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span>' : CUPLOGO[c] ? cupLogo(c) : '') + '<span class="tt">' + (LAND[c] ? LAND[c][1] + ' - ' : '') + esc(NAMES[c]) + '</span>'; }
   // takım logosu (ESPN); yoksa aynı genişlikte boşluk, adlar hizalı kalsın
   function logo(u) { return u && /^https:\/\//.test(u) ? '<img class="tl" src="' + esc(u) + '" alt="" loading="lazy">' : '<span class="tl"></span>'; }
   function gd(r) { var d = r.gf - r.ga; return d > 0 ? '+' + d : '' + d; }
@@ -242,6 +250,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       '<div class="tree">' + col('Play-off', po) + col('Son 16', r16) + col('Çeyrek Final', qf) + col('Yarı Final', sf) + col('Final', fin) + '</div>';
   }
 
+  // oynanan en fazla maç sayısı = geldiğimiz hafta
+  function week(rows) { var n = 0; (rows || []).forEach(function (r) { if (r.p > n) n = r.p; }); return n ? ' (' + n + '. HAFTA)' : ''; }
+
   function render() {
     var box = document.getElementById('comps'); box.innerHTML = '';
     ORDER.forEach(function (k) {
@@ -259,7 +270,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var tabs = document.getElementById('tabs'), body = document.getElementById('body');
     if (c.kind === 'league') {
       tabs.style.display = 'none';
-      document.getElementById('sub').textContent = 'Puan durumu';
+      document.getElementById('sub').textContent = 'PUAN DURUMU' + week(c.rows);
       body.innerHTML = league(c);
       return;
     }
@@ -267,7 +278,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // gerçek eleme eşleşmeleri varsa onlar, yoksa lig aşamasına göre olası ağaç gösterilir
     var hasKo = (c.ties || []).length > 0, hasTable = (c.table || []).length > 0, canTree = hasKo || (c.table || []).length >= 24;
     var t = tab && ((tab === 'ko' && canTree) || (tab === 'lp' && hasTable)) ? tab : (hasKo ? 'ko' : 'lp');
-    document.getElementById('sub').textContent = t === 'ko' ? 'Turnuva ağacı' : 'Lig aşaması';
+    document.getElementById('sub').textContent = t === 'ko' ? 'TURNUVA AĞACI' : 'LİG AŞAMASI' + week(c.table);
     if (canTree && hasTable) {
       tabs.style.display = '';
       tabs.innerHTML = '<button data-t="lp"' + (t === 'lp' ? ' class="on"' : '') + '>Lig aşaması</button><button data-t="ko"' + (t === 'ko' ? ' class="on"' : '') + '>Turnuva ağacı</button>';
