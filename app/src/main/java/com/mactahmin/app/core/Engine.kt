@@ -173,6 +173,19 @@ class Engine(val data: DataSet, val today: LocalDate) {
     /** Bütün oynanmış maçlar, en yeniden eskiye. */
     val playedDesc: List<Match> = (allDomestic + knockoutMatches).filter { it.played }.sortedByDescending { it.kickoff }
 
+    /**
+     * Takım -> oynadığı maçlar ([playedDesc] sırasıyla). Form, ikili rekabet ve takım geçmişi her analizde bütün maç
+     * listesini taramak yerine buradan okunur (sonuç aynı: süzme sırayı bozmaz).
+     */
+    private val playedByTeam: Map<String, List<Match>> by lazy {
+        val out = HashMap<String, ArrayList<Match>>()
+        for (m in playedDesc) {
+            out.getOrPut(m.home) { ArrayList() }.add(m)
+            if (m.away != m.home) out.getOrPut(m.away) { ArrayList() }.add(m)
+        }
+        out
+    }
+
     private fun baseGoals(ms: List<Match>): Double {
         val p = ms.filter { it.played }
         return if (p.size < 30) 1.4 else p.sumOf { it.homeGoals!! + it.awayGoals!! }.toDouble() / p.size / 2
@@ -327,7 +340,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
             .sortedBy { it.kickoff }
 
     /** Takımın oynanmış bütün maçları (lig + Avrupa, eldeki bütün sezonlar), en yeniden eskiye. */
-    fun teamHistory(team: String): List<Match> = playedDesc.filter { it.involves(team) }
+    fun teamHistory(team: String): List<Match> = playedByTeam[team].orEmpty()
 
     /** Takımın bu sezon listelenmiş oynanmamış maçları, tarih sırasıyla. */
     fun teamUpcoming(team: String): List<Match> =
@@ -498,9 +511,9 @@ class Engine(val data: DataSet, val today: LocalDate) {
         return Analysis(
             comp = comp, home = home, away = away, match = match,
             prediction = prediction, method = method,
-            homeForm = Stats.form(home, playedDesc, before = before, since = formSince),
-            awayForm = Stats.form(away, playedDesc, before = before, since = formSince),
-            h2h = Stats.headToHead(home, away, playedDesc, before = before),
+            homeForm = Stats.form(home, teamHistory(home), before = before, since = formSince),
+            awayForm = Stats.form(away, teamHistory(away), before = before, since = formSince),
+            h2h = Stats.headToHead(home, away, teamHistory(home), before = before),
             homeRank = homeRank, awayRank = awayRank,
             homeElo = eloBefore?.first ?: elo[home],
             awayElo = eloBefore?.second ?: elo[away],

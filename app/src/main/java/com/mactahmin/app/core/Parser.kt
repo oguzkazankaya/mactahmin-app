@@ -14,8 +14,21 @@ object Parser {
         return runCatching { LocalDate.of(y, m, d) }.getOrNull()
     }
 
-    private fun Map<String, String>.int(k: String): Int? = this[k]?.trim()?.let { it.toIntOrNull() ?: it.toDoubleOrNull()?.toInt() }
-    private fun Map<String, String>.dbl(k: String): Double? = this[k]?.trim()?.toDoubleOrNull()
+    private fun Map<String, String>.int(k: String): Int? = this[k]?.trim()?.let { it.toIntOrNull() ?: num(it)?.toInt() }
+    private fun Map<String, String>.dbl(k: String): Double? = this[k]?.trim()?.let { num(it) }
+
+    /**
+     * toDoubleOrNull ile aynı sonuç, ama hızlı: Kotlin'in toDoubleOrNull'u her çağrıda düzenli ifadeyle denetim yapıyor
+     * (lig dosyalarında maç başına ~20 oran/istatistik hücresi: açılıştaki veri okumanın belirgin kısmıydı).
+     * Boş hücre (en yaygın durum) hemen null; geçersiz metinde Java'nın ayrıştırıcısı hata verir -> null.
+     */
+    private fun num(s: String): Double? {
+        if (s.isEmpty()) return null
+        // Java ayrıştırıcısı "1d", "1f" son eklerini kabul ediyor, toDoubleOrNull etmiyor: aynı davranış için elenir
+        val last = s[s.length - 1]
+        if (last == 'd' || last == 'D' || last == 'f' || last == 'F') return null
+        return try { java.lang.Double.parseDouble(s) } catch (e: NumberFormatException) { null }
+    }
 
     private fun odds(r: Map<String, String>): Odds? {
         val h = r.dbl("AvgH") ?: r.dbl("B365H") ?: return null

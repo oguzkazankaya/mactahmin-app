@@ -67,22 +67,35 @@ object StrengthFit {
         var aBase = sa / sw
         val norm = (0 until n).filter { teams[it] in normTeams }.ifEmpty { (0 until n).toList() }
 
+        // pay toplamları (ağırlıklı atılan / yenen) yinelemeler boyunca değişmez: bir kez, aynı sırayla toplanır
+        val num = DoubleArray(n); val num2 = DoubleArray(n)
+        for (j in 0 until k) {
+            val wh = w[j] * gh[j]; val wa = w[j] * ga[j]
+            num[hi[j]] += wh; num[ai[j]] += wa
+            num2[ai[j]] += wh; num2[hi[j]] += wa
+        }
+        val normIdx = norm.toIntArray()
+        val den = DoubleArray(n); val den2 = DoubleArray(n)
         repeat(iterations) {
             val e = (hBase + aBase) / 2 * priorMatches
-            val num = DoubleArray(n); val den = DoubleArray(n)
+            den.fill(0.0)
             for (j in 0 until k) {
-                num[hi[j]] += w[j] * gh[j]; den[hi[j]] += w[j] * hBase * def[ai[j]]
-                num[ai[j]] += w[j] * ga[j]; den[ai[j]] += w[j] * aBase * def[hi[j]]
+                val h = hi[j]; val a = ai[j]; val wj = w[j]
+                den[h] += wj * hBase * def[a]
+                den[a] += wj * aBase * def[h]
             }
             for (i in 0 until n) att[i] = (num[i] + e * priorA[i]) / (den[i] + e)
-            val num2 = DoubleArray(n); val den2 = DoubleArray(n)
+            den2.fill(0.0)
             for (j in 0 until k) {
-                num2[ai[j]] += w[j] * gh[j]; den2[ai[j]] += w[j] * hBase * att[hi[j]]
-                num2[hi[j]] += w[j] * ga[j]; den2[hi[j]] += w[j] * aBase * att[ai[j]]
+                val h = hi[j]; val a = ai[j]; val wj = w[j]
+                den2[a] += wj * hBase * att[h]
+                den2[h] += wj * aBase * att[a]
             }
             for (i in 0 until n) def[i] = (num2[i] + e * priorD[i]) / (den2[i] + e)
-            val ga0 = exp(norm.sumOf { ln(att[it]) } / norm.size)
-            val gd0 = exp(norm.sumOf { ln(def[it]) } / norm.size)
+            var la = 0.0; var ld = 0.0
+            for (i in normIdx) { la += ln(att[i]); ld += ln(def[i]) }
+            val ga0 = exp(la / normIdx.size)
+            val gd0 = exp(ld / normIdx.size)
             for (i in 0 until n) { att[i] /= ga0; def[i] /= gd0 }
             var eh = 0.0; var ea = 0.0
             for (j in 0 until k) {

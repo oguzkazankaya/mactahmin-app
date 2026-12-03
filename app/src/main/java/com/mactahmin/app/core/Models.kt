@@ -133,15 +133,34 @@ data class Match(
 ) {
     val played: Boolean get() = homeGoals != null && awayGoals != null
 
-    /** Türkiye saatine çevrilmiş başlama zamanı. */
-    val kickoff: LocalDateTime by lazy {
-        val t = runCatching { LocalTime.parse(time.padStart(5, '0')) }.getOrNull() ?: LocalTime.NOON
-        ZonedDateTime.of(date, t, LONDON).withZoneSameInstant(ISTANBUL).toLocalDateTime()
-    }
+    /**
+     * Türkiye saatine çevrilmiş başlama zamanı. Maç oluşurken bir kez hesaplanır: sıralamalarda ve süzmelerde binlerce kez
+     * okunuyor (eskiden kilitli "lazy" idi; her okumada eşitleme maliyeti vardı).
+     */
+    val kickoff: LocalDateTime = kickoffOf(date, time)
 
     val key: String get() = "${comp.code}|$date|$home|$away"
 
     fun involves(team: String) = home == team || away == team
+}
+
+/** "HH:mm" (İngiltere saati) -> Türkiye saati; saat okunamazsa öğlen 12:00 */
+private fun kickoffOf(date: LocalDate, time: String): LocalDateTime {
+    val t = fastTime(time) ?: runCatching { LocalTime.parse(time.padStart(5, '0')) }.getOrNull() ?: LocalTime.NOON
+    return ZonedDateTime.of(date, t, LONDON).withZoneSameInstant(ISTANBUL).toLocalDateTime()
+}
+
+/** Sık görülen "H:mm" / "HH:mm" biçimi için ayrıştırıcı (LocalTime.parse ile aynı sonuç; geçersizse null) */
+private fun fastTime(s: String): LocalTime? {
+    val c = s.indexOf(':')
+    if (c !in 1..2 || s.length != c + 3) return null
+    var h = 0
+    for (i in 0 until c) { val d = s[i] - '0'; if (d !in 0..9) return null; h = h * 10 + d }
+    val m1 = s[c + 1] - '0'; val m2 = s[c + 2] - '0'
+    if (m1 !in 0..9 || m2 !in 0..9) return null
+    val m = m1 * 10 + m2
+    if (h > 23 || m > 59) return null
+    return LocalTime.of(h, m)
 }
 
 object Seasons {
