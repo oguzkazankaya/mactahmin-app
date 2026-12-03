@@ -34,12 +34,243 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.CircularProgressIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Card
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.sp
+import com.mactahmin.app.core.Stages
+import com.mactahmin.app.core.Tie
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-/** Lig başlığına dokununca açılan puan durumu sayfası. */
+/**
+ * Lig başlığına dokununca açılan puan durumu sayfası. Lig adı üst çubukta; tablonun üstünde ortalı, büyük ve kalın
+ * "PUAN DURUMU (13. HAFTA)". Avrupa kupalarında "Lig aşaması" ve "Turnuva ağacı" sekmeleri.
+ */
 @Composable
 fun StandingsPage(engine: Engine, comp: Competition, live: Map<String, LiveScore>) {
+    // oynanan en fazla maç = geldiğimiz hafta; kupada eleme turları başladıysa ağaç önce açılır
+    val info by produceState<Pair<Int?, Boolean>?>(null, engine, comp, live) {
+        value = withContext(Dispatchers.Default) {
+            val week = engine.liveTable(comp, live).maxOfOrNull { it.played }?.takeIf { it > 0 }
+            week to (!comp.domestic && engine.cups[comp]?.ties.orEmpty().isNotEmpty())
+        }
+    }
+    var chosen by rememberSaveable(comp) { mutableStateOf<Int?>(null) }
+    val tab = chosen ?: if (info?.second == true) 1 else 0
+    val week = info?.first?.let { " ($it. HAFTA)" }.orEmpty()
+    val heading = when {
+        comp.domestic -> "PUAN DURUMU$week"
+        tab == 1 -> "TURNUVA AĞACI"
+        else -> "LİG AŞAMASI$week"
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        item { SectionCard(tableTitle(comp, live = true)) { LeagueTable(engine, comp, emptySet(), live) } }
+        if (!comp.domestic) {
+            item {
+                TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+                    Tab(selected = tab == 0, onClick = { chosen = 0 }, text = { Text("Lig aşaması") })
+                    Tab(selected = tab == 1, onClick = { chosen = 1 }, text = { Text("Turnuva ağacı") })
+                }
+            }
+        }
+        item {
+            Text(
+                heading,
+                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            )
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    if (tab == 1) CupTree(engine, comp) else LeagueTable(engine, comp, emptySet(), live)
+                }
+            }
+        }
+    }
+}
+
+private class TreeData(val ranks: Map<Int, String>, val ties: List<Tie>)
+
+/** UEFA eşleşme düzeni: Son 16'da üst yarıdan alta 1, 8, 4, 5, 2, 7, 3, 6. sıradakiler. */
+private val HALF = listOf(1, 8, 4, 5, 2, 7, 3, 6)
+
+/**
+ * Turnuva ağacı: eleme turları başladıysa gerçek eşleşmeler (tur tur), yoksa lig aşaması şu an bitse oluşacak ağaç.
+ * Kurada yer değiştirebilecek iki takım (ör. 9. ve 10.) aynı satırda "/" ile gösterilir.
+ */
+@Composable
+fun CupTree(engine: Engine, comp: Competition) {
+    val data by produceState<TreeData?>(null, engine, comp) {
+        value = withContext(Dispatchers.Default) {
+            val cup = engine.cups[comp]
+            TreeData(cup?.table.orEmpty().associate { it.rank to it.team }, cup?.ties.orEmpty())
+        }
+    }
+    val d = data
+    when {
+        d == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        d.ties.isNotEmpty() -> RealBracket(d.ties)
+        d.ranks[24] == null -> Text("Turnuva ağacı lig aşaması tablosu oluşunca gösterilir.", style = MaterialTheme.typography.bodyMedium)
+        else -> ProjectedTree(d.ranks)
+    }
+}
+
+private class Slot(val text: String, val sub: String?, val tbd: Boolean = false)
+
+@Composable
+private fun ProjectedTree(at: Map<Int, String>) {
+    fun lab(rk: Int): String { val a = if (rk % 2 == 1) rk else rk - 1; return "$a./${a + 1}." }
+    fun pair(rk: Int): Slot {
+        val a = if (rk % 2 == 1) rk else rk - 1
+        return Slot(Names.display(at[a].orEmpty()) + " / " + Names.display(at[a + 1].orEmpty()), lab(rk))
+    }
+    val rounds = listOf(
+        "Play-off" to HALF.map { s -> pair(17 - s) to pair(16 + s) },
+        "Son 16" to HALF.map { s -> pair(s) to Slot("Play-off galibi", lab(17 - s) + " – " + lab(16 + s), tbd = true) },
+        "Çeyrek Final" to listOf(0, 2, 4, 6).map { i ->
+            Slot("Galip", lab(HALF[i]) + " tarafı", true) to Slot("Galip", lab(HALF[i + 1]) + " tarafı", true)
+        },
+        "Yarı Final" to listOf(0, 4).map { i ->
+            Slot("Galip", lab(HALF[i]) + " – " + lab(HALF[i + 1]), true) to Slot("Galip", lab(HALF[i + 2]) + " – " + lab(HALF[i + 3]), true)
+        },
+        "Final" to listOf(Slot("Galip", "1. yarı", true) to Slot("Galip", "2. yarı", true)),
+    )
+    Text(
+        "Lig aşaması şu an bitse oluşacak ağaç. \"/\" ile ayrılan takımlar kurada birbirinin yerine gelebilir " +
+            "(ör. 9./10. – 23./24.). Eleme turları başlayınca gerçek eşleşmeler gösterilir. Yana kaydırabilirsin.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(10.dp))
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        rounds.forEach { (title, boxes) ->
+            Column(Modifier.width(196.dp).fillMaxHeight()) {
+                Text(
+                    title,
+                    Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceAround) {
+                    boxes.forEach { (a, b) -> MatchBox(a, b) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchBox(a: Slot, b: Slot) {
+    Surface(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column {
+            SlotRow(a)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SlotRow(b)
+        }
+    }
+}
+
+@Composable
+private fun SlotRow(s: Slot) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            s.text,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontStyle = if (s.tbd) FontStyle.Italic else FontStyle.Normal,
+            color = if (s.tbd) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+            lineHeight = 18.sp,
+        )
+        if (s.sub != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(s.sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("tr"))
+
+/** Gerçek eleme eşleşmeleri, tur tur: toplam skor, maçlar ve (bitmediyse) tur atlama olasılığı. */
+@Composable
+private fun RealBracket(ties: List<Tie>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ties.groupBy { it.stage }.forEach { (stage, list) ->
+            Text(
+                Stages.label(stage),
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            list.forEach { t ->
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                        TieTeam(t.teamA, t.goalsA.takeIf { t.anyPlayed }, t.winner, t.winner == t.teamA)
+                        Spacer(Modifier.height(4.dp))
+                        TieTeam(t.teamB, t.goalsB.takeIf { t.anyPlayed }, t.winner, t.winner == t.teamB)
+                        val legs = t.legs.joinToString("\n") { m ->
+                            val sc = if (m.homeGoals != null && m.awayGoals != null) "${m.homeGoals}-${m.awayGoals}" else "–"
+                            "${m.date.format(DAY_MONTH)}: ${Names.display(m.home)} $sc ${Names.display(m.away)}"
+                        }
+                        val prob = t.probA?.takeIf { t.winner == null }?.let {
+                            val pa = Math.round(it * 100).toInt()
+                            "\nTur atlama: ${Names.display(t.teamA)} %$pa – ${Names.display(t.teamB)} %${100 - pa}"
+                        }.orEmpty()
+                        Spacer(Modifier.height(6.dp))
+                        Text(legs + prob, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TieTeam(team: String, goals: Int?, winner: String?, won: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TeamLogo(team, 18.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            Names.display(team),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (won) FontWeight.ExtraBold else FontWeight.Normal,
+            color = if (winner != null && !won) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(goals?.toString().orEmpty(), style = MaterialTheme.typography.bodyMedium, fontWeight = if (won) FontWeight.ExtraBold else FontWeight.Normal)
     }
 }
 
