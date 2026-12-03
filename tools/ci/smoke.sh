@@ -2,13 +2,19 @@
 # Sanal telefonda deneme (GitHub Actions, Android öykünücüsü): derlenen APK kurulur, açılır, birkaç ekran gezilir.
 # Uygulama çökerse smoke/CRASH dosyası yazılır (iş akışı bu durumda sürümü yayınlamaz).
 # Ekran görüntüleri ve günlük smoke/ klasörüne yazılır (iş akışının "artifacts" bölümünden indirilebilir).
-# Rastgele dokunuş (monkey) kullanılmaz: hata bildirimi gönderme gibi gerçek işlemler tetiklenmesin.
+# Rastgele dokunuş kullanılmaz (monkey yalnızca uygulamayı açmak için): hata bildirimi gönderme gibi gerçek işlemler tetiklenmesin.
 APK="$1"
 PKG=com.mactahmin.yeni
 OUT=smoke
 mkdir -p "$OUT"
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+shot() {
+  adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true
+  # ekrandaki yazılar günlüğe de yazılır (görüntü indirilemese de ekran günlükten okunabilsin)
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml > "$OUT/$1.xml" 2>/dev/null
+  echo "== ekran $1:"
+  grep -o 'text="[^"]\+"\|content-desc="[^"]\+"' "$OUT/$1.xml" 2>/dev/null | sed 's/^[a-z-]*="//; s/"$//' | head -40 | tr '\n' '|' ; echo
+}
 alive() { [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; }
 
 adb install -r "$APK" || { echo "kurulamadı"; echo "kurulum" > "$OUT/CRASH"; exit 0; }
