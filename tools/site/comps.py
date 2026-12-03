@@ -39,6 +39,10 @@ def _js(v):
     return json.dumps(v, ensure_ascii=True, separators=(", ", ": "))
 
 
+# bayrak yazı tipi: yalnızca kullanılan bayraklar (tam Noto Color Emoji ~720 KB, bu alt küme ~65 KB)
+FLAG_FONT_URL = ("https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap&text="
+                 + __import__("urllib.parse").parse.quote("".join(sorted({c[4] for c in COMPS if c[4]}))))
+
 VALUES = {
     "__COMP_ORDER__": _js([c[0] for c in COMPS]),
     "__COMP_NAMES__": _js({c[0]: c[1] for c in COMPS}),

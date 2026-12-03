@@ -1,6 +1,7 @@
 # Puan durumu / turnuva ağacı sayfası (bülten lig başlığından açılır). Veri: bulletin/tables.json (tools/bulletin/Export.kt)
 # build.py tarafından içe aktarılır: page(...) çağrısı oradaki yardımcıyla yapılır.
 
+import comps as _comps
 BODY = """
 <div class="page-head slim fixed"><div class="wrap"><h1 id="ttl">Puan Durumu</h1></div></div>
 <div class="wrap" style="padding-top:16px;padding-bottom:56px;max-width:1140px">
@@ -265,4 +266,4 @@ SCRIPT = r"""
 </script>"""
 
 HEAD = ('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-        '<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">\n')
+        '<link href="' + _comps.FLAG_FONT_URL + '" rel="stylesheet">\n')

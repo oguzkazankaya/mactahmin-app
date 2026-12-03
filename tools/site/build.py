@@ -1312,7 +1312,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     });
   })();
 })();
-</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap{zoom:1.25}}@media (min-width:1400px){.bwrap{zoom:1.35}}</style>\n')
+</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + _comps.FLAG_FONT_URL + '" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap{zoom:1.25}}@media (min-width:1400px){.bwrap{zoom:1.35}}</style>\n')
 
 # Puan durumu / turnuva ağacı (bülten lig başlığından açılır)
 import sys as _sys
