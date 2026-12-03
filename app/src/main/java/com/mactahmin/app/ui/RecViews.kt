@@ -73,11 +73,11 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
                 RecMode.LIVE -> {
                     PulsingDot()
                     Spacer(Modifier.width(8.dp))
-                    Text("CANLI TAHMİNLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE53935))
+                    Text("Canlı tahminler", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE53935))
                     liveText?.let { Text("  ·  $it", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
                 }
                 RecMode.PAST -> {
-                    Text("GEÇMİŞ TAHMİNLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                    Text("Geçmiş tahminler", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                     val judged = recs.filter { it.hit != null }
                     if (judged.isNotEmpty()) {
                         Spacer(Modifier.weight(1f))
@@ -89,7 +89,7 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
                         )
                     }
                 }
-                RecMode.UPCOMING -> Text("TAHMİNLER", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                RecMode.UPCOMING -> Text("Tahminler", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             }
         }
         Text(
@@ -147,9 +147,9 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             when (mode) {
-                                RecMode.LIVE -> "ŞU AN EN GÜÇLÜ TAHMİN"
-                                RecMode.PAST -> "MAÇ ÖNCESİ EN GÜÇLÜ TAHMİN"
-                                RecMode.UPCOMING -> "EN GÜÇLÜ TAHMİN"
+                                RecMode.LIVE -> "Şu an en güçlü tahmin"
+                                RecMode.PAST -> "Maç öncesi en güçlü tahmin"
+                                RecMode.UPCOMING -> "En güçlü tahmin"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,

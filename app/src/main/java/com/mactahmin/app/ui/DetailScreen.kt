@@ -831,7 +831,7 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
     Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Column(Modifier.padding(12.dp)) {
             Text(
-                if (mode == RecMode.UPCOMING) "MAÇ TAHMİNİ" else "MAÇ ÖNCESİ TAHMİN",
+                if (mode == RecMode.UPCOMING) "Maç tahmini" else "Maç öncesi tahmin",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

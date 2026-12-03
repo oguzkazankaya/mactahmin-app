@@ -733,7 +733,7 @@ fun MainPickPill(rec: Rec, played: Boolean) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (played) "TAHMİNİMİZ" else "EN GÜÇLÜ TAHMİN",
+                    if (played) "Tahminimiz" else "En güçlü tahmin",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

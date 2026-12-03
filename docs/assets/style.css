@@ -101,7 +101,7 @@ img { max-width: 100%; }
 /* bölümler */
 section { padding: 72px 0; }
 section.alt { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.kicker { color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+.kicker { color: var(--accent); font-weight: 700; font-size: 14px; }
 h2 { font-size: clamp(28px, 4vw, 40px); line-height: 1.15; margin: 6px 0 14px; letter-spacing: -.01em; }
 .sub { color: var(--muted); font-size: 18px; max-width: 42em; margin: 0 0 36px; }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
