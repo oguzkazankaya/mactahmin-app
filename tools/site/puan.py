@@ -111,6 +111,24 @@ BODY = """
 /* harfli arma (logosu olmayan takım) ad ile aynı hizada */
 .crest.tl { vertical-align: middle; position: relative; top: -1px; }
 #body > :not(.tree) { animation: det-in .4s var(--ease-dec) both; }
+/* gol / asist krallığı */
+#leaders { margin-top: 28px; }
+#leaders .lh { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+#leaders .lh h3 { flex: 1; margin: 0; font-size: 20px; font-weight: 700; }
+#leaders .lh button { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+#leaders .lh button.on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.ld { list-style: none; margin: 0; padding: 0; }
+.ld li { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+.ld .rk { width: 24px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ld .top .rk, .ld .top .v { color: var(--accent); font-weight: 700; }
+.ld .ph { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: var(--soft-line, #eee); flex: 0 0 38px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+.ld .top .ph { box-shadow: 0 0 0 2px var(--accent); }
+.ld .who { flex: 1; min-width: 0; }
+.ld .who b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.ld .who small { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ld .who small .tl { width: 16px; height: 16px; vertical-align: -3px; margin-right: 5px; }
+.ld .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; }
+#leaders .more { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 </style>
 """
 
@@ -127,7 +145,8 @@ SCRIPT = r"""
   function cupLogo(c) {
     return '<img class="cl" alt="" src="https://media.api-sports.io/football/leagues/' + CUPLOGO[c] + '.png">';
   }
-  var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null;
+  var URL_L = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/players/';
+  var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null, leaders = null, lmode = 'g', lall = false;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // kupalarda kupa logosu, liglerde bayrak; ülkesi olanlarda (ligler, yerel kupalar) "Ülke - Ad"
   function mark(c) { return CUPLOGO[c] ? cupLogo(c) : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span>' : ''; }
@@ -233,7 +252,8 @@ SCRIPT = r"""
   // oynanan en fazla maç sayısı = geldiğimiz hafta
   function week(rows) { var n = 0; (rows || []).forEach(function (r) { if (r.p > n) n = r.p; }); return n ? ' · ' + n + '. hafta' : ''; }
 
-  function render() {
+  function render() { render0(); showLeaders(); }
+  function render0() {
     var box = document.getElementById('comps'); box.innerHTML = '';
     ORDER.forEach(function (k) {
       if (!data.comps[k]) return;
@@ -279,12 +299,75 @@ SCRIPT = r"""
     } else tabs.style.display = 'none';
     body.innerHTML = t === 'ko' ? (hasKo ? bracket(c) : tree(c)) : cupTable(c);
   }
+  // gol / asist krallığı (data/players/<sezon>/leaders.csv; maç maç oyuncu istatistiklerinden)
+  function csv(t) {
+    var rows = [], row = [], f = '', q = false;
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(f); f = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(f); f = ''; if (row.length > 1) rows.push(row); row = []; }
+      else f += ch;
+    }
+    if (f || row.length) { row.push(f); if (row.length > 1) rows.push(row); }
+    var h = rows.shift() || [];
+    return rows.map(function (r) { var o = {}; h.forEach(function (k, j) { o[k] = r[j]; }); return o; });
+  }
+  async function loadLeaders() {
+    if (leaders) return;
+    try {
+      // sezon kodu (ör. 2627): Temmuz'dan itibaren yeni sezon; dosya henüz yoksa önceki sezon
+      var d = new Date(), y = d.getUTCFullYear() % 100, p2 = function (x) { return ('0' + ((x + 100) % 100)).slice(-2); };
+      var sc = d.getUTCMonth() >= 6 ? p2(y) + p2(y + 1) : p2(y - 1) + p2(y), t = '/leaders.csv?t=' + Math.floor(Date.now() / 600000);
+      var r = await fetch(URL_L + sc + t);
+      if (r.status === 404) r = await fetch(URL_L + p2(+sc.slice(0, 2) - 1) + sc.slice(0, 2) + t);
+      leaders = r.ok ? csv(await r.text()) : [];
+    } catch (e) { leaders = []; }
+    showLeaders();
+  }
+  function initials(nm) { return String(nm || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(); }
+  function showLeaders() {
+    var old = document.getElementById('leaders');
+    if (old) old.remove();
+    var c = data && data.comps[sel];
+    if (!leaders || !c || c.missing) return;
+    var g = lmode === 'g', key = g ? 'Goals' : 'Assists';
+    var list = leaders.filter(function (r) { return r.Comp === sel && n(r[key]) > 0; });
+    if (!list.length) return;
+    list.sort(function (a, b) { return n(b[key]) - n(a[key]) || n(b[g ? 'Assists' : 'Goals']) - n(a[g ? 'Assists' : 'Goals']) || n(a.Minutes) - n(b.Minutes); });
+    if (list.length > 25) { var cut = n(list[24][key]); list = list.filter(function (r) { return n(r[key]) >= cut; }); }
+    // takım adı ve logosu puan tablosundakiyle aynı (logo adresindeki takım kimliğinden)
+    var byId = {};
+    (c.rows || c.table || []).forEach(function (r) { var m = /(?:teams|logos\/t)\/(\d+)\.png/.exec(r.logo || ''); if (m) byId[m[1]] = r; });
+    var shown = lall ? list : list.slice(0, 10), prev = -1, rank = 0;
+    var h = '<div class="lh"><h3>' + (g ? 'Gol krallığı' : 'Asist krallığı') + '</h3><button data-m="g"' + (g ? ' class="on"' : '') + '>Gol</button><button data-m="a"' + (g ? '' : ' class="on"') + '>Asist</button></div><ul class="ld">';
+    shown.forEach(function (p, i) {
+      var v = n(p[key]); if (v !== prev) { rank = i + 1; prev = v; }
+      var id = /^\d+$/.test(p.Team || '') ? p.Team : '', t = byId[id], tn = t ? t.team : (p.TeamName || '');
+      var other = n(p[g ? 'Assists' : 'Goals']);
+      var pid = /^\d+$/.test(p.Player || '') ? p.Player : '';
+      var ph = pid ? '<img class="ph" alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + pid + '.png" onerror="this.outerHTML=\'<span class=ph>' + esc(initials(p.Name)).replace(/'/g, '') + '</span>\'">' : '<span class="ph">' + esc(initials(p.Name)) + '</span>';
+      h += '<li' + (rank === 1 ? ' class="top"' : '') + '><span class="rk">' + (rank === i + 1 ? rank : '') + '</span>' + ph +
+        '<span class="who"><b>' + esc(p.Name) + '</b><small>' + (id ? logo(t ? t.logo : 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/t/' + id + '.png', tn, t ? t.raw : tn) : '') + esc(tn) +
+        ' · ' + n(p.Games) + ' maç' + (other ? ' · ' + other + (g ? ' asist' : ' gol') : '') + '</small></span><span class="v">' + v + '</span></li>';
+    });
+    h += '</ul>' + (list.length > 10 ? '<button class="more">' + (lall ? 'Daha az göster' : 'Tümünü göster (' + list.length + ')') + '</button>' : '') +
+      '<p class="leg-note" style="margin-top:8px">Maç maç oyuncu istatistiklerinden; eşitlikte daha az dakikada yapan önde.</p>';
+    var box = document.createElement('div');
+    box.id = 'leaders';
+    box.innerHTML = h;
+    box.querySelectorAll('.lh button').forEach(function (b) { b.onclick = function () { lmode = b.getAttribute('data-m'); lall = false; showLeaders(); }; });
+    var more = box.querySelector('.more');
+    if (more) more.onclick = function () { lall = !lall; showLeaders(); };
+    document.getElementById('body').appendChild(box);
+  }
   function pick() {
     var w = (location.hash || '').slice(1).toUpperCase();
     // bülten kartları her yarışmaya bağlantı verir: verisi henüz yoksa Süper Lig'e sessizce düşmek yerine not gösterilir
     if (!data.comps[w] && ORDER.indexOf(w) >= 0) data.comps[w] = { missing: true, local: KIND[w] === 'cup' };
     sel = data.comps[w] ? w : ORDER.filter(function (k) { return data.comps[k]; })[0];
-    tab = null; render();
+    tab = null; lall = false; render();
   }
   async function load(tries) {
     try {
@@ -301,6 +384,7 @@ SCRIPT = r"""
     if (!data || !data.comps || !Object.keys(data.comps).length) { document.getElementById('body').innerHTML = '<p class="note">Puan durumu henüz hazır değil.</p>'; return; }
     pick();
     window.addEventListener('hashchange', pick);
+    loadLeaders();
   }
   load(0);
 })();
