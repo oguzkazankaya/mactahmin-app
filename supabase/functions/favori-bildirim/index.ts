@@ -62,7 +62,19 @@ async function rpc(name: string, args: unknown) {
   return t ? JSON.parse(t) : null;
 }
 
-Deno.serve(async () => {
+// yalnızca veritabanı çağırabilir: "x-santra-hook" başlığındaki sır push_hook_ok() ile doğrulanır (push_v22.sql)
+async function authorized(req: Request): Promise<boolean> {
+  const s = req.headers.get("x-santra-hook") ?? "";
+  if (!/^[0-9a-f]{64}$/.test(s)) return false;
+  try {
+    return (await rpc("push_hook_ok", { s })) === true;
+  } catch {
+    return false;
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  if (!(await authorized(req))) return new Response("yetkisiz", { status: 401 });
   const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
   if (!raw) return new Response("FCM_SERVICE_ACCOUNT eksik", { status: 500 });
   const sa = JSON.parse(raw);
