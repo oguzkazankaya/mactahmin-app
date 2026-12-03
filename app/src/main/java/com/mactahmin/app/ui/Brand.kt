@@ -156,6 +156,9 @@ private val CUP_LOGO = mapOf(
     com.mactahmin.app.core.Competition.FAC to 40,
     com.mactahmin.app.core.Competition.EFL to 41,
     com.mactahmin.app.core.Competition.CDR to 80,
+    com.mactahmin.app.core.Competition.DFB to 2061,
+    com.mactahmin.app.core.Competition.CIT to 2192,
+    com.mactahmin.app.core.Competition.CDF to 182,
 )
 
 /** Kupa logosu; lig ise (ya da logo yoksa) hiçbir şey çizmez. */

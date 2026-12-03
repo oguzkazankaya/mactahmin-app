@@ -111,6 +111,11 @@ class ScreenshotTest {
         shot("arama") { com.mactahmin.app.ui.SearchPage(e, "gala", {}) {} }
         shot("puan_sl") { StandingsPage(e, Competition.UCL, emptyMap(), onTeam = {}) }
         shot("puan_kupa") { StandingsPage(e, Competition.FAC, emptyMap(), onTeam = {}) }
+        shot("puan_dfb") { StandingsPage(e, Competition.DFB, emptyMap(), onTeam = {}) }
+        shot("puan_cdf") { StandingsPage(e, Competition.CDF, emptyMap(), onTeam = {}) }
+        // yeni kupaların gelecek maçı (varsa): tahmin ekranı
+        e.calendar.values.flatten().firstOrNull { it.comp == Competition.CIT && !it.played }?.let { cm -> shot("detay_cit") { DetailScreen(e, e.analyze(cm)) } }
+        e.calendar.values.flatten().firstOrNull { it.comp == Competition.CDF && !it.played }?.let { cm -> shot("detay_cdf") { DetailScreen(e, e.analyze(cm)) } }
         run {
             val t0 = System.currentTimeMillis()
             (0L..6L).forEach { e.dayAnalyses(today.minusDays(it)) }

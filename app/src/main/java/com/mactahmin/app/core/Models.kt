@@ -24,6 +24,8 @@ enum class Competition(
     val slug: String,
     /** lig basamağı (1: üst lig, 2: ikinci lig); kupalarda 0 */
     val tier: Int = 0,
+    /** berabere biten maç uzatmasız doğrudan penaltıya gider (final hariç) */
+    val noExtraTime: Boolean = false,
 ) {
     T1("T1", "Süper Lig", "TR", Kind.LEAGUE, "Türkiye", TR, "tur.1", 1),
     E0("E0", "Premier Lig", "ENG", Kind.LEAGUE, "İngiltere", ENG, "eng.1", 1),
@@ -40,8 +42,11 @@ enum class Competition(
     UEL("UEL", "UEFA Avrupa Ligi", "AL", Kind.EURO, slug = "uefa.europa"),
     UECL("UECL", "UEFA Konferans Ligi", "KL", Kind.EURO, slug = "uefa.europa.conf"),
     FAC("FAC", "FA Cup", "FAC", Kind.CUP, "İngiltere", ENG, "eng.fa"),
-    EFL("EFL", "Lig Kupası (Carabao Cup)", "EFL", Kind.CUP, "İngiltere", ENG, "eng.league_cup"),
-    CDR("CDR", "Kral Kupası (Copa del Rey)", "CDR", Kind.CUP, "İspanya", ESP, "esp.copa_del_rey");
+    EFL("EFL", "Lig Kupası (Carabao Cup)", "EFL", Kind.CUP, "İngiltere", ENG, "eng.league_cup", noExtraTime = true),
+    CDR("CDR", "Kral Kupası (Copa del Rey)", "CDR", Kind.CUP, "İspanya", ESP, "esp.copa_del_rey"),
+    DFB("DFB", "Almanya Kupası (DFB-Pokal)", "DFB", Kind.CUP, "Almanya", GER, "ger.dfb_pokal"),
+    CIT("CIT", "İtalya Kupası (Coppa Italia)", "CIT", Kind.CUP, "İtalya", ITA, "ita.coppa_italia", noExtraTime = true),
+    CDF("CDF", "Fransa Kupası (Coupe de France)", "CDF", Kind.CUP, "Fransa", FRA, "fra.coupe_de_france", noExtraTime = true);
 
     /** Ulusal lig (puan durumu, lig modeli). */
     val domestic: Boolean get() = kind == Kind.LEAGUE
@@ -174,7 +179,7 @@ object Stages {
     /** Tur sırası (Avrupa kupaları ve yerel kupalar; ESPN tur kısaltmaları) */
     private val ORDER = listOf(
         LEAGUE_PHASE, "preliminary-round", "qualifying-round", "first-round", "second-round", "third-round",
-        "fourth-round", "fifth-round", "round-of-32", "knockout-round-playoffs", "round-of-16", "quarterfinals",
+        "fourth-round", "fifth-round", "round-of-64", "round-of-32", "knockout-round-playoffs", "round-of-16", "quarterfinals",
         "semifinals", "final",
     )
 
@@ -187,6 +192,7 @@ object Stages {
         "third-round" -> "3. Tur"
         "fourth-round" -> "4. Tur"
         "fifth-round" -> "5. Tur"
+        "round-of-64" -> "Son 64"
         "round-of-32" -> "Son 32"
         "knockout-round-playoffs" -> "Play-off Turu"
         "round-of-16" -> "Son 16"

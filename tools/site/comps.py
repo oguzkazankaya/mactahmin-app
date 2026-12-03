@@ -31,6 +31,9 @@ COMPS = [
     ("FAC", "FA Cup", "eng.fa", "cup", ENG, "İngiltere", 40),
     ("EFL", "Lig Kupası (Carabao Cup)", "eng.league_cup", "cup", ENG, "İngiltere", 41),
     ("CDR", "Kral Kupası (Copa del Rey)", "esp.copa_del_rey", "cup", ESP, "İspanya", 80),
+    ("DFB", "Almanya Kupası (DFB-Pokal)", "ger.dfb_pokal", "cup", GER, "Almanya", 2061),
+    ("CIT", "İtalya Kupası (Coppa Italia)", "ita.coppa_italia", "cup", ITA, "İtalya", 2192),
+    ("CDF", "Fransa Kupası (Coupe de France)", "fra.coupe_de_france", "cup", FRA, "Fransa", 182),
 ]
 
 

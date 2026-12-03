@@ -295,6 +295,7 @@ private fun shortStage(m: Match): String? = when (val st = m.cup?.stage) {
     "third-round" -> "3. Tur"
     "fourth-round" -> "4. Tur"
     "fifth-round" -> "5. Tur"
+    "round-of-64" -> "Son 64"
     "round-of-32" -> "Son 32"
     "knockout-round-playoffs" -> "PO"
     "round-of-16" -> "Son 16"

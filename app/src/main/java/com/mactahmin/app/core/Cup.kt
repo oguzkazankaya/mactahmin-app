@@ -223,9 +223,10 @@ class CupView(
                 lastLam = lam[i]
             }
             if (ga == gb && lastLeg != null) {
-                // uzatma (30 dk) sadece son maç oynanmamışsa; sonra penaltılar
+                // uzatma (30 dk) sadece son maç oynanmamışsa; sonra penaltılar.
+                // Uzatmasız kupalarda (Lig Kupası, İtalya ve Fransa kupaları; final hariç) doğrudan penaltı
                 val l = lastLam
-                if (l != null) {
+                if (l != null && !(comp.noExtraTime && lastLeg.cup?.stage != "final")) {
                     val eh = poisson(rnd, l.first / 3)
                     val ea = poisson(rnd, l.second / 3)
                     if (lastLeg.home == a) { ga += eh; gb += ea } else { ga += ea; gb += eh }
