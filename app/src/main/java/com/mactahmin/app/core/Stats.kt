@@ -42,9 +42,11 @@ object Stats {
     }
 
     /** [playedDesc]: oynanmış maçlar, en yeniden eskiye sıralı. */
-    fun form(team: String, playedDesc: List<Match>, n: Int = 5, before: java.time.LocalDateTime? = null): List<FormItem> =
+    /** [since]: bundan eski maçlar sayılmaz (verisi olmayan lige düşen takımın yıllar önceki kupa maçları "son maç" görünmesin). */
+    fun form(team: String, playedDesc: List<Match>, n: Int = 5, before: java.time.LocalDateTime? = null, since: java.time.LocalDateTime? = null): List<FormItem> =
         playedDesc.asSequence()
             .filter { before == null || it.kickoff < before }
+            .takeWhile { since == null || it.kickoff >= since }
             .filter { it.involves(team) }.take(n).map { m ->
             val home = m.home == team
             val gf = if (home) m.homeGoals!! else m.awayGoals!!

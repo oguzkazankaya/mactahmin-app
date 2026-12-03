@@ -232,7 +232,7 @@ fun DetailScreen(
                             }
                         }
                         item {
-                            SectionCard("Aralarındaki Son Maçlar") {
+                            SectionCard("Aralarındaki son maçlar") {
                                 if (a.h2h.isEmpty()) {
                                     Text("Kayıtlı maç yok.", style = MaterialTheme.typography.bodyMedium)
                                 } else {
@@ -601,7 +601,7 @@ private fun TeamForm(name: String, form: List<FormItem>) {
     }
     Spacer(Modifier.height(6.dp))
     if (form.isEmpty()) {
-        Text("Kayıtlı maç yok.", style = MaterialTheme.typography.bodySmall)
+        Text("Son bir yılda kayıtlı maç yok.", style = MaterialTheme.typography.bodySmall)
     }
     form.forEach { ResultLine(it.match, it.result) }
 }

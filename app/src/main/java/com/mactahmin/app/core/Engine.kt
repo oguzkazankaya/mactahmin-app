@@ -473,11 +473,13 @@ class Engine(val data: DataSet, val today: LocalDate) {
         val elo = if (comp.domestic) leagueElo(comp) else knockoutElo(comp)
         val eloBefore = if (pre) elo.ratingBefore(match!!) else null
         val before = if (pre) match!!.kickoff else null
+        // son maçlar: maçtan (yoksa bugünden) önceki bir yıl
+        val formSince = (match?.kickoff ?: java.time.LocalDateTime.now()).minusDays(365)
         return Analysis(
             comp = comp, home = home, away = away, match = match,
             prediction = prediction, method = method,
-            homeForm = Stats.form(home, playedDesc, before = before),
-            awayForm = Stats.form(away, playedDesc, before = before),
+            homeForm = Stats.form(home, playedDesc, before = before, since = formSince),
+            awayForm = Stats.form(away, playedDesc, before = before, since = formSince),
             h2h = Stats.headToHead(home, away, playedDesc, before = before),
             homeRank = homeRank, awayRank = awayRank,
             homeElo = eloBefore?.first ?: elo[home],

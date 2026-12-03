@@ -346,7 +346,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var badge = function (x) { return '<span class="' + esc(x) + '">' + esc(x) + '</span>'; };
     var pts = function (l) { return l.reduce(function (s, x) { return s + (x[0] === 'G' ? 3 : x[0] === 'B' ? 1 : 0); }, 0); };
     var team = function (name, l) {
-      if (!l.length) return '<div class="cmp-t"><div class="cmp-h"><b>' + esc(name) + '</b></div><div class="note">Kayıtlı maç yok.</div></div>';
+      if (!l.length) return '<div class="cmp-t"><div class="cmp-h"><b>' + esc(name) + '</b></div><div class="note">Son bir yılda kayıtlı maç yok.</div></div>';
       return '<div class="cmp-t"><div class="cmp-h"><b>' + esc(name) + '</b><span class="fm">' + l.map(function (x) { return badge(x[0]); }).join('') + '</span></div>' +
         '<div class="note" style="margin:2px 0 4px">Son ' + l.length + ' maçta ' + pts(l) + ' puan</div>' +
         l.map(function (x) {
