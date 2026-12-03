@@ -98,7 +98,7 @@ fun TeamPage(
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         item(key = "summary") {
-            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), border = cardBorder()) {
+            SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                 Column(Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TeamLogo(team, 40.dp)

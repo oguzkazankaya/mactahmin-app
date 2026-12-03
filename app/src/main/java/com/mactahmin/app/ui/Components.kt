@@ -76,9 +76,12 @@ fun ProbBar(home: Double, draw: Double, away: Double, modifier: Modifier = Modif
             .height(height)
             .clip(RoundedCornerShape(50))
     ) {
-        Box(Modifier.weight(home.toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-        Box(Modifier.weight(draw.toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-        Box(Modifier.weight(away.toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.tertiary))
+        val h = animatedShare(home.toFloat(), start = 1f / 3)
+        val d = animatedShare(draw.toFloat(), start = 1f / 3)
+        val a = animatedShare(away.toFloat(), start = 1f / 3)
+        Box(Modifier.weight(h.coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        Box(Modifier.weight(d.coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+        Box(Modifier.weight(a.coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.tertiary))
     }
 }
 
@@ -108,7 +111,7 @@ fun FormBadge(c: Char, size: Dp = 22.dp) {
     Box(
         Modifier
             .size(size)
-            .clip(RoundedCornerShape(5.dp))
+            .clip(RoundedCornerShape(7.dp))
             .background(resultColor(c)),
         contentAlignment = Alignment.Center,
     ) {
@@ -118,8 +121,8 @@ fun FormBadge(c: Char, size: Dp = 22.dp) {
 
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier.fillMaxWidth(), border = cardBorder()) {
-        Column(Modifier.padding(14.dp)) {
+    SoftCard(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
@@ -134,7 +137,7 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composab
 
 @Composable
 fun InfoCard(text: String) {
-    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+    SoftCard(Modifier.fillMaxWidth()) {
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,

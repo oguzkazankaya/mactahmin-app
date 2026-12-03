@@ -460,8 +460,8 @@ internal fun SeasonComparison(engine: Engine, a: Analysis) {
 private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String? = null) {
     // olasılık kartı, yüzde kadar alttan dolar
     val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-    val fill = (prob ?: 0.0).toFloat().coerceIn(0f, 1f)
-    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
+    val fill = animatedShare((prob ?: 0.0).toFloat().coerceIn(0f, 1f), delayMillis = 120)
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
         Column(
             Modifier
                 .drawBehind {
@@ -492,7 +492,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
     val played = m?.played == true
     val liveOn = !played && live != null && live.state != "pre" && live.home != null && live.away != null
     val red = Color(0xFFE53935)
-    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+    SoftCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LeagueTag(a.comp)
@@ -828,7 +828,7 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
         return
     }
     val p = a.prediction
-    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+    SoftCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text(
                 if (mode == RecMode.UPCOMING) "Maç tahmini" else "Maç öncesi tahmin",
@@ -869,9 +869,11 @@ private fun LabeledProbBar(home: Double, draw: Double, away: Double) {
             .clip(RoundedCornerShape(50)),
     ) {
         parts.forEach { (label, v, colors) ->
+            // çubuk açılışta eşit bölümlerden gerçek oranlara akar
+            val w = animatedShare(v.toFloat().coerceAtLeast(0.16f), start = 1f / 3)
             Box(
                 Modifier
-                    .weight(v.toFloat().coerceAtLeast(0.16f))
+                    .weight(w.coerceAtLeast(0.01f))
                     .fillMaxHeight()
                     .background(colors.first),
                 contentAlignment = Alignment.Center,

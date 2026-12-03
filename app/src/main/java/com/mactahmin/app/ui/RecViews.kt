@@ -133,8 +133,10 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
     }
     if (rank == 1) {
         Card(
-            modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            modifier.fillMaxWidth().softShadow(MaterialTheme.shapes.large, isDarkTheme(), 10.dp),
+            shape = MaterialTheme.shapes.large,
+            // degrade yarı saydam: altı zemin rengiyle dolu (gölge içinden görünmesin)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
         ) {
             Box(
                 Modifier
@@ -184,7 +186,7 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
             }
         }
     } else {
-        Card(modifier.fillMaxWidth(), border = cardBorder()) {
+        SoftCard(modifier.fillMaxWidth()) {
             Box(
                 Modifier
                     .fillMaxWidth()

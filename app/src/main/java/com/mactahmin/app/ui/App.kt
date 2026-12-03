@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Button
@@ -259,30 +260,41 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     actionIconContentColor = Color.White,
                 ),
                 title = {
-                    if (page == null) {
-                        // ana sayfa: logo + ad
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AppBarLogo()
-                            Spacer(Modifier.width(10.dp))
-                            Text(APP_NAME, fontWeight = FontWeight.Bold)
-                        }
-                    } else Text(
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        text = when (page) {
-                            is Page.Detail -> "Maç Analizi"
-                            is Page.Table -> page.comp.label
-                            is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
-                            is Page.Changelog -> "Sürüm Geçmişi"
-                            is Page.Auth -> "Üyelik"
-                            is Page.MyComments -> "Yorumlarım"
-                            is Page.Info -> "Maç Bilgisi"
-                            is Page.Search -> "Takım Ara"
-                            is Page.Favorites -> "Favori Maçlarım"
-                            is Page.Record -> "Tahmin Karnesi"
-                            null -> APP_NAME
-                        }
-                    )
+                    // başlık sayfayla birlikte yumuşakça değişir
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = page,
+                        transitionSpec = {
+                            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.SHORT, delayMillis = 60))
+                                .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+                        },
+                        contentKey = { p -> titleKey(p) },
+                        label = "başlık",
+                    ) { page ->
+                        if (page == null) {
+                            // ana sayfa: logo + ad
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppBarLogo()
+                                Spacer(Modifier.width(10.dp))
+                                Text(APP_NAME, fontWeight = FontWeight.Bold)
+                            }
+                        } else Text(
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            text = when (page) {
+                                is Page.Detail -> "Maç Analizi"
+                                is Page.Table -> page.comp.label
+                                is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
+                                is Page.Changelog -> "Sürüm Geçmişi"
+                                is Page.Auth -> "Üyelik"
+                                is Page.MyComments -> "Yorumlarım"
+                                is Page.Info -> "Maç Bilgisi"
+                                is Page.Search -> "Takım Ara"
+                                is Page.Favorites -> "Favori Maçlarım"
+                                is Page.Record -> "Tahmin Karnesi"
+                                null -> APP_NAME
+                            }
+                        )
+                    }
                 },
                 navigationIcon = {
                     if (sub) {
@@ -546,8 +558,15 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         refreshing = vm.refreshing,
                         onRefresh = { vm.load(force = true) },
                     ) {
-                    // her sayfanın kendi durumu olsun (ör. sekme seçimi)
-                    key(page) {
+                    // sayfa geçişi: ileri giderken yeni sayfa sağdan kayarak, geri dönerken eski sayfa soldan belirir;
+                    // her sayfanın kendi durumu olur (ör. sekme seçimi)
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = NavTarget(page, stack.size),
+                        transitionSpec = { pageTransition(initialState.depth, targetState.depth) },
+                        contentKey = { it.page },
+                        label = "sayfa",
+                    ) { nav ->
+                    val page = nav.page
                     when (page) {
                         is Page.Detail -> androidx.compose.runtime.CompositionLocalProvider(
                             LocalOpenMatch provides { m -> if (m.key != page.analysis.key) openMatch(engine, m, null) },
@@ -751,4 +770,15 @@ internal fun PullRefresh(enabled: Boolean, refreshing: Boolean, onRefresh: () ->
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize(),
     ) { content() }
+}
+
+/** Sayfa geçişinin yönü için: gösterilen sayfa ve yığın derinliği */
+private data class NavTarget(val page: Page?, val depth: Int)
+
+/** Başlık değişmeyen sayfa değişikliklerinde (ör. aynı takımın başka sezonu) başlık geçişi olmasın */
+private fun titleKey(p: Page?): Any? = when (p) {
+    is Page.Detail -> "detay"
+    is Page.Team -> "takim:" + p.name
+    is Page.Table -> "puan:" + p.comp
+    else -> p
 }

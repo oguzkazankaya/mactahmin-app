@@ -170,7 +170,7 @@ private fun PitchView(
     awayRows: List<List<LineupPlayer>>,
     events: List<MatchEvent>,
 ) {
-    androidx.compose.material3.Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+    SoftCard(Modifier.fillMaxWidth()) {
         Column {
             TeamStrip(homeName, lineups.home.formation, HOME_KIT)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {

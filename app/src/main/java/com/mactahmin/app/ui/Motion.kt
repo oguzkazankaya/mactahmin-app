@@ -1,0 +1,163 @@
+package com.mactahmin.app.ui
+
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+/**
+ * Uygulamanın hareket dili: bütün geçişler aynı yumuşak eğriyle (Material "emphasized") ve aynı sürelerle.
+ * Sayfa geçişleri, açılıp kapanan bölümler, dokunma tepkisi buradan.
+ */
+object Motion {
+    /** hızlı başlayıp yumuşakça yerine oturan eğri (sayfa ve bölüm geçişleri) */
+    val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    /** girişler: yavaşlayarak gelir */
+    val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    /** çıkışlar: hızlanarak gider */
+    val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+    const val PAGE_IN = 420
+    const val PAGE_OUT = 220
+    const val SHORT = 260
+
+    /** dokunma, açılıp kapanma: hafif esneyen yay */
+    fun <T> softSpring() = spring<T>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+}
+
+/**
+ * Sayfa geçişi: ileri gidilince yeni sayfa sağdan hafifçe kayıp belirir, eski sayfa biraz geri çekilip söner;
+ * geri dönünce tersi. Aynı derinlikte sayfa değişirse (ör. puan durumunda başka lig) yalnızca yumuşak geçiş.
+ */
+fun <S> AnimatedContentTransitionScope<S>.pageTransition(fromDepth: Int, toDepth: Int): ContentTransform {
+    val inSpec = tween<androidx.compose.ui.unit.IntOffset>(Motion.PAGE_IN, easing = Motion.EmphasizedDecelerate)
+    val outSpec = tween<androidx.compose.ui.unit.IntOffset>(Motion.PAGE_OUT, easing = Motion.EmphasizedAccelerate)
+    return when {
+        toDepth > fromDepth ->
+            (slideInHorizontally(inSpec) { it / 6 } + fadeIn(tween(Motion.PAGE_IN, easing = Motion.EmphasizedDecelerate)))
+                .togetherWith(
+                    slideOutHorizontally(outSpec) { -it / 14 } + fadeOut(tween(Motion.PAGE_OUT)) +
+                        scaleOut(tween(Motion.PAGE_OUT, easing = Motion.EmphasizedAccelerate), targetScale = 0.97f),
+                )
+                .apply { targetContentZIndex = toDepth.toFloat() }
+        toDepth < fromDepth ->
+            (
+                slideInHorizontally(inSpec) { -it / 14 } + fadeIn(tween(Motion.PAGE_IN, easing = Motion.EmphasizedDecelerate)) +
+                    scaleIn(tween(Motion.PAGE_IN, easing = Motion.EmphasizedDecelerate), initialScale = 0.97f)
+                )
+                .togetherWith(slideOutHorizontally(outSpec) { it / 6 } + fadeOut(tween(Motion.PAGE_OUT)))
+                .apply { targetContentZIndex = toDepth.toFloat() }
+        else -> fadeIn(tween(Motion.SHORT, delayMillis = 60)).togetherWith(fadeOut(tween(120)))
+    }.using(SizeTransform(clip = false))
+}
+
+/** Basılıyken hafifçe küçülür, bırakınca yayla yerine döner (kartlara "dokunulabilir" yumuşaklık verir) */
+fun Modifier.pressScale(source: InteractionSource, pressed: Float = 0.97f): Modifier = composed {
+    val down by source.collectIsPressedAsState()
+    val s by animateFloatAsState(
+        if (down) pressed else 1f,
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "bas",
+    )
+    graphicsLayer { scaleX = s; scaleY = s }
+}
+
+/** clickable + basınca küçülme */
+fun Modifier.softClickable(
+    onClickLabel: String? = null,
+    role: Role? = Role.Button,
+    pressed: Float = 0.98f,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val src = remember { MutableInteractionSource() }
+    pressScale(src, pressed).clickable(
+        interactionSource = src,
+        indication = LocalIndication.current,
+        onClickLabel = onClickLabel,
+        role = role,
+        onClick = onClick,
+    )
+}
+
+/**
+ * Yumuşak gölge: açık temada yeşile çalan, yayvan, çok hafif bir gölge (sert çerçeve yerine);
+ * koyu temada gölge görünmediği için yalnızca ince kenar kullanılır.
+ */
+fun Modifier.softShadow(shape: Shape, dark: Boolean, elevation: androidx.compose.ui.unit.Dp = 6.dp): Modifier =
+    if (dark) this else shadow(elevation, shape, clip = false, ambientColor = SHADOW_TINT, spotColor = SHADOW_TINT)
+
+private val SHADOW_TINT = Color(0xFF0B4D2C)
+
+/** Uygulamanın kartı: geniş yuvarlak köşe, beyaz yüzey, yumuşak gölge ve neredeyse görünmeyen kenar */
+@Composable
+fun SoftCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val dark = isDarkTheme()
+    val shape = MaterialTheme.shapes.large
+    val colors = CardDefaults.cardColors(
+        containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest,
+    )
+    if (onClick == null) {
+        Card(modifier.softShadow(shape, dark), shape = shape, colors = colors, border = softBorder(), content = content)
+    } else {
+        val src = remember { MutableInteractionSource() }
+        Card(
+            onClick = onClick,
+            modifier = modifier.pressScale(src, 0.98f).softShadow(shape, dark),
+            shape = shape,
+            colors = colors,
+            border = softBorder(),
+            interactionSource = src,
+            content = content,
+        )
+    }
+}
+
+/** Kartların kenarı: açık temada çok soluk (gölge taşıyor), koyu temada biraz daha belirgin */
+@Composable
+fun softBorder(): BorderStroke =
+    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkTheme()) 0.8f else 0.45f))
+
+/**
+ * Oran / yüzde göstergeleri için: ilk görünüşte [start] değerinden hedefe dolar, değer değişince (canlı maç)
+ * yeni değere yumuşakça kayar.
+ */
+@Composable
+fun animatedShare(target: Float, start: Float = 0f, delayMillis: Int = 0): Float {
+    val a = remember { androidx.compose.animation.core.Animatable(start) }
+    androidx.compose.runtime.LaunchedEffect(target) {
+        if (a.value == start && delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
+        a.animateTo(target, tween(700, easing = Motion.Emphasized))
+    }
+    return a.value
+}

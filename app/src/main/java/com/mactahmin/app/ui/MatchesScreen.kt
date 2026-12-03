@@ -68,6 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.produceState
 import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.core.LiveSim
@@ -81,6 +84,7 @@ import com.mactahmin.app.core.Rec
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -136,8 +140,15 @@ fun MatchesScreen(
             Triple(day, engine.dayAnalyses(day, cancelled), if (carries) engine.dayAnalyses(carryDay, cancelled) else emptyList())
         }
     }
-    val analyses = loaded?.takeIf { it.first == day }?.second
-    val carried = loaded?.takeIf { it.first == day }?.third.orEmpty().filter { live[it.key]?.state == "in" }
+    // gün değişince yeni günün listesi hazırlanana kadar önceki liste soluk görünür (boş ekran / dönen simge yerine),
+    // hazır olunca yeni liste gidilen yönden kayarak belirir
+    // (durum değil, düz tutucu: kompozisyon sırasında yazılabilir; "loaded" değişince zaten yeniden çizilir)
+    val keep = remember { arrayOfNulls<Triple<LocalDate, List<Analysis>, List<Analysis>>>(1) }
+    loaded?.takeIf { it.first == day }?.let { keep[0] = it }
+    val shown = keep[0]
+    val stale = shown != null && shown?.first != day
+    val analyses = shown?.second
+    val carried = shown?.third.orEmpty().filter { live[it.key]?.state == "in" }
     val fav = LocalFavorites.current
     // favorilenen maçlar listenin başında ayrı bölümde, lig bölümlerinde tekrar görünmez
     val isLiveNow: (Analysis) -> Boolean = { live[it.key]?.state == "in" && it.match?.played != true }
@@ -149,14 +160,60 @@ fun MatchesScreen(
     }
     val groups = if (!showLiveOnly) allGroups else allGroups.mapValues { (_, l) -> l.filter(isLiveNow) }.filterValues { it.isNotEmpty() }
 
+    // gün geçişi: yön (ileri gün sağdan, geri gün soldan) ve beliriş
+    val shownDay = shown?.first
+    var lastDay by remember { mutableStateOf(shownDay) }
+    val appear = remember { androidx.compose.animation.core.Animatable(1f) }
+    var dir by remember { mutableIntStateOf(0) }
+    LaunchedEffect(shownDay) {
+        val prev = lastDay
+        lastDay = shownDay
+        if (prev == null || shownDay == null || prev == shownDay) return@LaunchedEffect
+        dir = if (shownDay.isAfter(prev)) 1 else -1
+        appear.snapTo(0f)
+        appear.animateTo(1f, androidx.compose.animation.core.tween(Motion.PAGE_IN, easing = Motion.EmphasizedDecelerate))
+    }
+    // listeyi sağa / sola sürükleyerek önceki / sonraki maç gününe geçilir; liste parmağı hafifçe izler
+    val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val swipeLimit = with(density) { 72.dp.toPx() }
+    val dimmed by androidx.compose.animation.core.animateFloatAsState(if (stale) 0.45f else 1f, androidx.compose.animation.core.tween(180), label = "soluk")
+
     Column(Modifier.fillMaxSize()) {
         DateBar(engine, day, changeDay)
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(day, engine) {
+                    var total = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { total = 0f },
+                        onDragCancel = { scope.launch { drag.animateTo(0f, Motion.softSpring()) } },
+                        onDragEnd = {
+                            val target = when {
+                                total <= -swipeLimit -> engine.calendar.higherKey(day)
+                                total >= swipeLimit -> engine.calendar.lowerKey(day)
+                                else -> null
+                            }
+                            if (target != null) changeDay(target)
+                            scope.launch { drag.animateTo(0f, Motion.softSpring()) }
+                        },
+                    ) { change, dx ->
+                        change.consume()
+                        total += dx
+                        // direnç: parmağın yarısı kadar, en fazla ekranın beşte biri
+                        scope.launch { drag.snapTo((total * 0.45f).coerceIn(-size.width / 5f, size.width / 5f)) }
+                    }
+                }
+                .graphicsLayer {
+                    val v = appear.value
+                    translationX = drag.value + dir * (1f - v) * 56.dp.toPx()
+                    alpha = (0.25f + 0.75f * v) * dimmed * (1f - kotlin.math.abs(drag.value) / (size.width.coerceAtLeast(1f)) * 0.8f)
+                },
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (analyses == null) {
                 item(key = "loading") {
@@ -183,13 +240,15 @@ fun MatchesScreen(
                 }
                 if (favList.isNotEmpty()) {
                     item(key = "favoriler") {
-                        FavoritesSection(favList, live, goals, liveRecs, cards, penalties, onOpen, onAllFavorites)
+                        Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) { FavoritesSection(favList, live, goals, liveRecs, cards, penalties, onOpen, onAllFavorites) }
                     }
                 }
                 groups.forEach { (comp, list) ->
                     // yalnızca canlı maçlar gösterilirken daraltılmış lig de açık görünür
                     val closed = comp.code in collapsed && !showLiveOnly
                     item(key = "g${comp.code}") {
+                        // bölümler eklenip çıkarken (canlı süzgeç, favori) diğerleri yumuşakça kayar
+                        Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
                         LeagueSection(
                             comp = comp,
                             list = list,
@@ -204,6 +263,7 @@ fun MatchesScreen(
                             onTable = { onTable(comp) },
                             onOpen = onOpen,
                         )
+                        }
                     }
                 }
             }
@@ -299,9 +359,15 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, onClick: 
             this.selected = selected
             contentDescription = (if (isToday) "Bugün, " else "") + d.format(CHIP_SPOKEN)
         },
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(12.dp),
+        color = androidx.compose.animation.animateColorAsState(
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+            androidx.compose.animation.core.tween(Motion.SHORT, easing = Motion.Emphasized), label = "gün",
+        ).value,
+        contentColor = androidx.compose.animation.animateColorAsState(
+            if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            androidx.compose.animation.core.tween(Motion.SHORT, easing = Motion.Emphasized), label = "gün yazı",
+        ).value,
         border = if (isToday && !selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(
@@ -341,7 +407,7 @@ private fun LeagueSection(
     }
     val headerColor = if (comp.domestic) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer
     val headerText = if (comp.domestic) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
-    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+    SoftCard(Modifier.fillMaxWidth()) {
         Surface(color = headerColor, contentColor = headerText) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -392,10 +458,13 @@ private fun LeagueSection(
                     )
                 }
                 if (onToggle != null) {
+                    // ok döndürülerek çevrilir (simge birden değişmez)
+                    val turn by androidx.compose.animation.core.animateFloatAsState(if (closed) 180f else 0f, Motion.softSpring(), label = "ok")
                     IconButton(onClick = onToggle) {
                         Icon(
-                            if (closed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                            Icons.Filled.KeyboardArrowUp,
                             contentDescription = if (closed) "Maçları göster" else "Maçları gizle",
+                            modifier = Modifier.graphicsLayer { rotationZ = turn },
                         )
                     }
                 } else {
@@ -403,10 +472,19 @@ private fun LeagueSection(
                 }
             }
         }
-        if (!closed) {
-            list.forEachIndexed { i, a ->
-                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = a.stageLabel != sharedStage) { onOpen(a) } }
+        // lig bölümü yumuşakça açılıp kapanır
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !closed,
+            enter = androidx.compose.animation.expandVertically(Motion.softSpring(), expandFrom = Alignment.Top) +
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.SHORT, delayMillis = 40)),
+            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.SHORT, easing = Motion.Emphasized), shrinkTowards = Alignment.Top) +
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
+        ) {
+            Column {
+                list.forEachIndexed { i, a ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    key(a.key) { MatchRow(a, live[a.key], goals[a.key], liveRecs[a.key], cards[a.key], penalties[a.key], showStage = a.stageLabel != sharedStage) { onOpen(a) } }
+                }
             }
         }
     }
@@ -837,7 +915,7 @@ private fun FavoritesSection(
     onOpen: (Analysis) -> Unit,
     onAll: (() -> Unit)? = null,
 ) {
-    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+    SoftCard(Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFF5A4A12), contentColor = Color(0xFFFFE08A)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFC107), modifier = Modifier.size(18.dp))

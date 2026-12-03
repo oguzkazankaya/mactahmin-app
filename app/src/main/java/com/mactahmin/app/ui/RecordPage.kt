@@ -153,7 +153,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         }
         if (!done) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         item(key = "sum") {
-            Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+            SoftCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Maç öncesi tahminler nasıl çıktı", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     TallyRow("En güçlü tahmin", "Her maçın en olası bulduğumuz tahmini", best, big = true)
@@ -186,7 +186,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
             Text("Günlere göre", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
         }
         items(list, key = { it.day.toString() }) { r ->
-            Card(Modifier.fillMaxWidth().clickable { onDay(r.day) }, border = cardBorder()) {
+            SoftCard(Modifier.fillMaxWidth(), onClick = { onDay(r.day) }) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(dayTitle(engine, r.day), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)

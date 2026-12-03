@@ -83,9 +83,9 @@ private val AppShapes = Shapes(
 /** Marka degradesi (üst çubuk, vurgulu alanlar): sitedeki yeşil bant */
 val BrandGradient: Brush = Brush.verticalGradient(listOf(Color(0xFF13804A), Color(0xFF0B4D2C)))
 
-/** Kartların ince çerçevesi (sitedeki 1 px çizgi) */
+/** Kartların ince çerçevesi (yumuşak: gölge ile birlikte neredeyse görünmez) */
 @Composable
-fun cardBorder(): BorderStroke = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+fun cardBorder(): BorderStroke = softBorder()
 
 /** Galibiyet / beraberlik / mağlubiyet renkleri */
 object ResultColors {

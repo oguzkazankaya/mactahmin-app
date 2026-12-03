@@ -110,7 +110,7 @@ fun FavoritesPage(
                         engine.today.plusDays(1) -> "Yarın"
                         else -> day.format(DAY_TITLE).replaceFirstChar { it.titlecase(Locale.forLanguageTag("tr")) }
                     }
-                    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+                    SoftCard(Modifier.fillMaxWidth()) {
                         Text(
                             "$title · ${ms.size} maç",
                             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

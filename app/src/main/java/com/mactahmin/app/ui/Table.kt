@@ -145,7 +145,7 @@ fun StandingsPage(
             )
         }
         item {
-            Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+            SoftCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     if (tab == 1) CupTree(engine, comp) else LeagueTable(engine, comp, emptySet(), live, onTeam)
                 }

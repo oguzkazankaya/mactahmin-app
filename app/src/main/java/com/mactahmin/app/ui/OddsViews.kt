@@ -114,7 +114,7 @@ private fun dec2trim(x: Double): String = String.format(TR, "%.2f", x).trimEnd('
 @Composable
 private fun OddsMarketCard(title: String, columns: List<String>, source: Source, prices: List<Double?>, winner: Int?) {
     var open by rememberSaveable(title) { mutableStateOf(true) }
-    Card(Modifier.fillMaxWidth(), border = cardBorder()) {
+    SoftCard(Modifier.fillMaxWidth()) {
         Column(Modifier.animateContentSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(
                 Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 2.dp),
