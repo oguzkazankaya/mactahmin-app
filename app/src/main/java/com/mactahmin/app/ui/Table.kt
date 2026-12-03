@@ -336,14 +336,11 @@ private fun TieTeam(team: String, goals: Int?, winner: String?, won: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TeamLogo(team, 18.dp)
         Spacer(Modifier.width(8.dp))
-        Text(
-            Names.display(team),
+        TeamNameText(
+            team,
             Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (won) FontWeight.ExtraBold else FontWeight.Normal,
+            fontWeight = if (won) TeamType.emphasis else null,
             color = if (winner != null && !won) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         Text(goals?.toString().orEmpty(), style = MaterialTheme.typography.bodyMedium, fontWeight = if (won) FontWeight.ExtraBold else FontWeight.Normal)
     }

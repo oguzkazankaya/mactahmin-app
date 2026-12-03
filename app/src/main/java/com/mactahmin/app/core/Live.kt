@@ -223,9 +223,20 @@ data class LineupPlayer(
     val shortName: String = name,
     /** ESPN oyuncu kimliği (oyuncu sayfası için; bilinmiyorsa boş) */
     val id: String = "",
+    /** fotoğraf adresi (yalnızca fotoğrafı olan oyuncular) */
+    val photo: String? = null,
+    /** ilk 11 oyuncusu için oyundan çıktığı, yedek için oyuna girdiği dakika ("67'") */
+    val subMinute: String? = null,
 )
 
-data class TeamLineup(val formation: String?, val players: List<LineupPlayer>, val teamId: String? = null) {
+data class TeamLineup(
+    val formation: String?,
+    val players: List<LineupPlayer>,
+    val teamId: String? = null,
+    /** takımın forma renkleri (ESPN, "rrggbb"); bilinmiyorsa null */
+    val color: String? = null,
+    val altColor: String? = null,
+) {
     val starters get() = players.filter { it.starter }.sortedBy { it.formationPlace }
     val subs get() = players.filter { !it.starter }
 
@@ -236,6 +247,15 @@ data class TeamLineup(val formation: String?, val players: List<LineupPlayer>, v
     fun pitchRows(): List<List<LineupPlayer>>? {
         val st = starters
         if (st.size != 11) return null
+        // ESPN (Opta) diziliş yuvaları: her dizilişte yuva numarası hattı ve yatay sırayı kesin belirler
+        // (mevki etiketleri yanıltıcı olabilir: 3-4-2-1'de iki on numara "CF-R / CF-L" diye gelir)
+        val slots = SLOTS[formation?.trim()?.lowercase()]
+        if (slots != null) {
+            val byPlace = st.associateBy { it.formationPlace }
+            if (byPlace.size == 11 && (1..11).all { it in byPlace }) {
+                return listOf(listOf(byPlace.getValue(1))) + slots.map { row -> row.map { byPlace.getValue(it) } }
+            }
+        }
         val lines = formation?.split('-')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.isNotEmpty() && it.sum() == 10 } ?: return null
         val gk = st.firstOrNull { depth(it.position) == 0 } ?: st.minByOrNull { it.formationPlace } ?: return null
         val outfield = (st - gk).sortedWith(compareBy<LineupPlayer> { depth(it.position) }.thenBy { it.formationPlace })
@@ -250,6 +270,31 @@ data class TeamLineup(val formation: String?, val players: List<LineupPlayer>, v
     }
 
     companion object {
+        /** Diziliş -> hatlar (savunmadan hücuma), her hatta yuvalar oyuncunun kendi solundan sağına */
+        private val SLOTS: Map<String, List<List<Int>>> = mapOf(
+            "4-2-3-1" to listOf(listOf(3, 6, 5, 2), listOf(4, 8), listOf(11, 10, 7), listOf(9)),
+            "4-3-3" to listOf(listOf(3, 6, 5, 2), listOf(8, 4, 7), listOf(11, 9, 10)),
+            "3-4-2-1" to listOf(listOf(4, 5, 6), listOf(3, 8, 7, 2), listOf(11, 10), listOf(9)),
+            "4-4-2" to listOf(listOf(3, 6, 5, 2), listOf(11, 8, 4, 7), listOf(9, 10)),
+            "3-5-2" to listOf(listOf(4, 5, 6), listOf(3, 8, 11, 7, 2), listOf(9, 10)),
+            "4-1-4-1" to listOf(listOf(3, 6, 5, 2), listOf(4), listOf(11, 10, 8, 7), listOf(9)),
+            "5-3-2" to listOf(listOf(3, 4, 5, 6, 2), listOf(11, 8, 7), listOf(9, 10)),
+            "3-4-3" to listOf(listOf(4, 5, 6), listOf(3, 8, 7, 2), listOf(11, 9, 10)),
+            "3-1-4-2" to listOf(listOf(6, 4, 5), listOf(8), listOf(3, 11, 7, 2), listOf(10, 9)),
+            "3-4-1-2" to listOf(listOf(4, 5, 6), listOf(3, 8, 7, 2), listOf(9), listOf(11, 10)),
+            "5-4-1" to listOf(listOf(3, 4, 5, 6, 2), listOf(11, 10, 8, 7), listOf(9)),
+            "4-1-3-2" to listOf(listOf(3, 6, 5, 2), listOf(4), listOf(11, 8, 7), listOf(10, 9)),
+            "4-5-1" to listOf(listOf(3, 6, 5, 2), listOf(11, 8, 10, 4, 7), listOf(9)),
+            "3-5-1-1" to listOf(listOf(4, 5, 6), listOf(3, 8, 11, 7, 2), listOf(10), listOf(9)),
+            "4-4-1-1" to listOf(listOf(3, 6, 5, 2), listOf(11, 8, 4, 7), listOf(10), listOf(9)),
+            "4-3-1-2" to listOf(listOf(3, 6, 5, 2), listOf(11, 4, 7), listOf(8), listOf(10, 9)),
+            "4-3-2-1" to listOf(listOf(3, 6, 5, 2), listOf(7, 4, 8), listOf(11, 10), listOf(9)),
+            "4-2-2-2" to listOf(listOf(3, 6, 5, 2), listOf(8, 4), listOf(11, 7), listOf(9, 10)),
+            "4-1-2-1-2" to listOf(listOf(3, 6, 5, 2), listOf(4), listOf(11, 7), listOf(8), listOf(9, 10)),
+            "3-4-3-d" to listOf(listOf(4, 5, 8), listOf(6), listOf(3, 2), listOf(7), listOf(11, 9, 10)),
+            "3-3-3-1" to listOf(listOf(4, 5, 6), listOf(3, 8, 2), listOf(11, 7, 10), listOf(9))
+        )
+
         /** Mevki derinliği: 0 kaleci, 1 savunma, 2 ön libero, 3 orta saha, 4 ofansif orta saha / kanat, 5 forvet */
         fun depth(pos: String): Int {
             val p = pos.uppercase()

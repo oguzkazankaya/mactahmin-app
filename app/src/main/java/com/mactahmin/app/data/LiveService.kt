@@ -161,6 +161,27 @@ class LiveService {
         val slug = slugs[comp] ?: return@withContext null
         runCatching {
             val js = summary(slug, espnId) ?: return@runCatching null
+            parseSummary(js)
+        }.getOrNull()
+    }
+
+    /** ESPN maç özeti JSON'u -> kadrolar + istatistikler (ağdan bağımsız; ekran görüntüsü testleri de kullanır) */
+    fun parseSummary(js: JSONObject): com.mactahmin.app.core.MatchSummary {
+        run {
+            // oyuncu değişikliği dakikaları (oyuncu kimliği -> "67'")
+            val subIn = HashMap<String, String>()
+            val subOut = HashMap<String, String>()
+            js.optJSONArray("keyEvents")?.let { ke ->
+                for (k in 0 until ke.length()) {
+                    val e = ke.optJSONObject(k) ?: continue
+                    if (e.optJSONObject("type")?.optString("type") != "substitution") continue
+                    val min = e.optJSONObject("clock")?.optString("displayValue")?.takeIf { it.isNotBlank() } ?: continue
+                    val parts = e.optJSONArray("participants") ?: continue
+                    fun pid(x: Int) = parts.optJSONObject(x)?.optJSONObject("athlete")?.optString("id")?.takeIf { it.isNotBlank() }
+                    pid(0)?.let { subIn.putIfAbsent(it, min) }
+                    pid(1)?.let { subOut.putIfAbsent(it, min) }
+                }
+            }
             // kadrolar
             val rosters = js.optJSONArray("rosters")
             var home = com.mactahmin.app.core.TeamLineup(null, emptyList())
@@ -185,11 +206,18 @@ class LiveService {
                         formationPlace = p.optString("formationPlace").toIntOrNull() ?: 99,
                         shortName = short,
                         id = ath?.optString("id").orEmpty(),
+                        photo = ath?.optString("id")?.takeIf { id ->
+                            id.isNotBlank() && ath.optJSONObject("headshot")?.optString("href").orEmpty().isNotBlank()
+                        }?.let { PlayerPhotos.espn(it) },
+                        subMinute = ath?.optString("id")?.let { id -> if (p.optBoolean("starter")) subOut[id] else subIn[id] },
                     )
                 }
+                val team = r.optJSONObject("team")
+                fun hex(k: String) = team?.optString(k)?.takeIf { it.length == 6 && it.all { c -> c.isLetterOrDigit() } }
                 val tl = com.mactahmin.app.core.TeamLineup(
                     r.optString("formation").takeIf { it.isNotBlank() && it != "null" }, list,
-                    r.optJSONObject("team")?.optString("id")?.takeIf { it.isNotBlank() },
+                    team?.optString("id")?.takeIf { it.isNotBlank() },
+                    color = hex("color"), altColor = hex("alternateColor"),
                 )
                 if (r.optString("homeAway") == "home") home = tl else away = tl
             }
@@ -220,8 +248,8 @@ class LiveService {
                     stats += Triple(label, h, a)
                 }
             }
-            com.mactahmin.app.core.MatchSummary(com.mactahmin.app.core.Lineups(home, away), stats)
-        }.getOrNull()
+            return com.mactahmin.app.core.MatchSummary(com.mactahmin.app.core.Lineups(home, away), stats)
+        }
     }
 
     /**

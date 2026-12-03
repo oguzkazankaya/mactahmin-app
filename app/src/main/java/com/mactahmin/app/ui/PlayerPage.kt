@@ -94,8 +94,9 @@ fun positionLabel(pos: String?): String? {
         p.startsWith("DM") -> "Ön libero"
         p.startsWith("AM") -> "Ofansif orta saha"
         p == "LW" || p == "RW" || p == "LM" || p == "RM" -> "Kanat"
-        p.startsWith("CF") || p.startsWith("S") -> "Forvet"
-        p.startsWith("CM") -> "Orta saha"
+        p == "SUB" -> null
+        p.startsWith("CF") || p.endsWith("CF") || p.startsWith("ST") || p == "LF" || p == "RF" -> "Forvet"
+        p.startsWith("CM") || p.endsWith("CM") || p == "M" -> "Orta saha"
         else -> null
     }
 }
@@ -145,7 +146,10 @@ fun PlayerPage(
         load is SquadLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else -> Column(Modifier.fillMaxSize().padding(12.dp)) {
             InfoCard(
-                if (load is SquadLoad.Failed) "$fallbackName için oyuncu bilgisi alınamadı. İnternet bağlantını kontrol edip sayfayı yenile."
+                if (load is SquadLoad.Failed) {
+                    if (teamId == null) "$fallbackName için oyuncu bilgisi yok."
+                    else "$fallbackName için oyuncu bilgisi bulunamadı: bu takımın oyuncu verisi henüz yok ya da internet bağlantısı kesik."
+                }
                 else "$fallbackName için bu sezon kayıtlı maç yok."
             )
         }
@@ -229,16 +233,23 @@ private fun PlayerContent(
 private fun PlayerHeader(p: PlayerInfo, teamName: String?, onTeam: (String) -> Unit) {
     SoftCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    p.no?.takeIf { it.isNotBlank() } ?: "–",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+            Box {
+                PlayerAvatar(
+                    p.photo, initialsOf(p.name), 68.dp,
+                    background = MaterialTheme.colorScheme.primaryContainer,
+                    content = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ring = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                 )
+                // forma numarası rozeti
+                p.no?.takeIf { it.isNotBlank() }?.let { no ->
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).size(24.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(no, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                }
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -250,12 +261,10 @@ private fun PlayerHeader(p: PlayerInfo, teamName: String?, onTeam: (String) -> U
                     ) {
                         TeamLogo(teamName, 18.dp)
                         Spacer(Modifier.width(6.dp))
-                        Text(
-                            Names.display(teamName) + if (p.left) " (artık kadroda değil)" else "",
-                            style = MaterialTheme.typography.bodyMedium,
+                        TeamNameText(
+                            teamName,
                             color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            suffix = if (p.left) " (artık kadroda değil)" else "",
                         )
                     }
                 }
@@ -441,6 +450,8 @@ private fun StatLine(label: String, values: List<String>) {
 }
 
 private val GROUP_TITLES = listOf("Kaleciler", "Defans", "Orta saha", "Forvet")
+/** grup başlığıyla aynıysa mevki ayrıca yazılmaz */
+private val GROUP_SINGULAR = listOf("Kaleci", "Defans", "Orta saha", "Forvet")
 
 /** Takım sayfasındaki kadro: mevkilere göre gruplar, her oyuncuda maç / gol / asist; dokununca oyuncu sayfası */
 fun LazyListScope.squadItems(load: SquadLoad, onPlayer: (PlayerInfo) -> Unit) {
@@ -448,7 +459,7 @@ fun LazyListScope.squadItems(load: SquadLoad, onPlayer: (PlayerInfo) -> Unit) {
         SquadLoad.Loading -> item(key = "squad-loading") {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
-        SquadLoad.Failed -> item(key = "squad-failed") { InfoCard("Kadro bilgisi alınamadı. İnternet bağlantını kontrol edip sayfayı yenile.") }
+        SquadLoad.Failed -> item(key = "squad-failed") { InfoCard("Kadro bilgisi bulunamadı: bu takımın oyuncu verisi henüz yok ya da internet bağlantısı kesik.") }
         is SquadLoad.Ready -> {
             val all = load.squad.players
             if (all.isEmpty()) {
@@ -489,16 +500,22 @@ private fun SquadRow(p: PlayerInfo, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(28.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(p.no?.takeIf { it.isNotBlank() } ?: "–", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.width(10.dp))
+        PlayerAvatar(
+            p.photo,
+            if (p.photo != null) initialsOf(p.name) else p.no?.takeIf { it.isNotBlank() } ?: initialsOf(p.name),
+            36.dp,
+            background = MaterialTheme.colorScheme.secondaryContainer,
+            content = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(p.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(p.age?.let { "$it yaş" }, nationTr(p.nation))
+            val sub = listOfNotNull(
+                p.no?.takeIf { it.isNotBlank() && p.photo != null }?.let { "#$it" },
+                positionLabel(p.pos)?.takeIf { it != GROUP_SINGULAR[p.group] },
+                p.age?.let { "$it yaş" },
+                nationTr(p.nation),
+            )
             if (sub.isNotEmpty()) {
                 Text(sub.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

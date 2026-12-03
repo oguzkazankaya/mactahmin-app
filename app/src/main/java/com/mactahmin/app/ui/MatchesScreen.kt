@@ -497,56 +497,9 @@ private val CARD_YELLOW = Color(0xFFFFD000)
 private val CARD_RED = Color(0xFFE53935)
 
 /**
- * Kompakt maç satırı: "Ev - Deplasman" yatay; solda saat / MS / canlı dakika, ortada "-" ya da skor.
- * Altında en güçlü öneri. Canlı maçta gol olunca satır parlar ve golü atan tarafta "GOL!" görünür.
+ * Kompakt maç satırı: solda saat / MS / canlı dakika, ortada iki takım alt alta, sağda skor.
+ * Canlı maçta gol olunca satır parlar ve golü atan takımın yanında "GOL!" görünür.
  */
-/** Maç listesinde bütün takım adları aynı boyutta; sığmayan ad kısaltılmaz, iki satıra bölünür */
-private val TEAM_FONT = 13.sp
-
-/**
- * Satırdaki takım adı (en çok 2 satır). Tek kelimesi sütuna sığmayan uzun adlarda ("Middlesbrough",
- * "Kaiserslautern") kelime ortadan bölünmesin diye yazı, en uzun kelime sığana kadar (en az 10 sp) küçülür.
- */
-@Composable
-private fun TeamName(name: String, bold: Boolean, textAlign: TextAlign, modifier: Modifier = Modifier) {
-    val weight = if (bold) FontWeight.Bold else FontWeight.Normal
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
-        val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 8)
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val maxPx = constraints.maxWidth
-        // ölçüm yazının asıl stiliyle (temadaki harf aralığı dahil)
-        val base = androidx.compose.material3.LocalTextStyle.current
-        val size = remember(name, bold, maxPx, density, base) {
-            val words = name.split(' ', '-').filter { it.isNotEmpty() }
-            var sp = TEAM_FONT.value
-            // alt sınır ekranda normal yazı boyutundaki en küçük hâl kadar (büyük yazı ayarında kelime ortadan bölünmesin)
-            val floor = 10f / density.fontScale.coerceAtLeast(1f)
-            // sığar: hiçbir kelime satırdan taşmaz ve adın tamamı en çok iki satıra girer
-            fun fits(sp: Float): Boolean {
-                val st = base.merge(fontSize = sp.sp, fontWeight = weight)
-                if (words.any { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width > maxPx }) return false
-                return !measurer.measure(
-                    name, st, maxLines = 2,
-                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxPx),
-                ).hasVisualOverflow
-            }
-            if (maxPx != androidx.compose.ui.unit.Constraints.Infinity) {
-                while (sp > floor && !fits(sp)) sp -= 0.5f
-            }
-            sp.sp
-        }
-        Text(
-            name,
-            fontSize = size,
-            fontWeight = weight,
-            textAlign = textAlign,
-            maxLines = 2,
-            lineHeight = 15.sp,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 @Composable
 fun MatchRow(
     a: Analysis,
@@ -631,93 +584,62 @@ fun MatchRow(
             }
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        // sütun genişlikleri telefonun yazı boyutu ayarına göre ölçeklenir; takım adları sığmazsa küçülür
+        // alt alta düzen: solda saat / durum, ortada iki takım alt alta (adlara satırın neredeyse tamamı kalır),
+        // sağda skor. Takım adları her yazı boyutu ayarında tek ölçüde, tek satırda (TeamNameText kuralı)
         val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(0.85f, 1.4f)
-        val timeW = (40f * fs).dp
-        val scoreW = (52f * fs).dp
+        val timeW = (44f * fs).dp
+        val finished = (played || liveDone) && hs != null && aws != null
+        val homeWon = finished && hs!! > aws!!
+        val awayWon = finished && aws!! > hs!!
+        val favs = LocalFavorites.current
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(timeW), contentAlignment = Alignment.CenterStart) {
                 when {
                     isLive -> LiveClock(live!!.clock)
                     played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     postponed -> Text("Ert.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1)
-                    // saati belli değilse boş (ortada zaten "v" var)
+                    // saati belli değilse boş
                     else -> Text(m?.takeIf { !it.timeTbd }?.let { kickoffTime(it) }.orEmpty(), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    TeamName(
-                        Names.display(a.home),
-                        bold = hs != null && aws != null && hs > aws,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    TeamLogo(a.home, 18.dp)
-                }
-                if (isLive && penalty == true) PenaltyBadge()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                TeamLine(a.home, emphasis = homeWon || (isLive && hs != null && aws != null && hs > aws), dim = awayWon,
+                    penalty = isLive && penalty == true, gol = if (goal?.homeScored == true) golAlpha.value else 0f)
+                TeamLine(a.away, emphasis = awayWon || (isLive && hs != null && aws != null && aws > hs), dim = homeWon,
+                    penalty = isLive && penalty == false, gol = if (goal?.homeScored == false) golAlpha.value else 0f)
             }
-            Box(Modifier.width(scoreW), contentAlignment = Alignment.Center) {
-                if (hs != null && aws != null) {
-                    // skor yumuşak bir hap içinde: canlıda kırmızımsı, bitmiş maçta nötr
-                    Surface(
-                        shape = RoundedCornerShape(9.dp),
-                        color = if (isLive) LIVE_RED.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.alpha(1f - golAlpha.value),
+            if (hs != null && aws != null) {
+                // skor: iki sayı alt alta, yumuşak bir hap içinde; canlıda kırmızımsı
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (isLive) LIVE_RED.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    Column(
+                        Modifier.width((26f * fs).dp).padding(vertical = 3.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Text(
-                            "$hs - $aws",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isLive) LIVE_RED else Color.Unspecified,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                } else {
-                    // başlamamış maç: takımlar arasında "v"
-                    Text("v", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (golAlpha.value > 0f) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = GOAL_GLOW,
-                        contentColor = Color.White,
-                        modifier = Modifier.alpha(golAlpha.value),
-                    ) {
-                        Text(
-                            "GOL!",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
+                        for ((v, win) in listOf(hs to (hs > aws), aws to (aws > hs))) {
+                            Text(
+                                "$v",
+                                style = TeamType.row.copy(fontWeight = if (win || isLive) FontWeight.ExtraBold else FontWeight.SemiBold),
+                                color = when {
+                                    isLive -> LIVE_RED
+                                    finished && !win && hs != aws -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TeamLogo(a.away, 18.dp)
-                    Spacer(Modifier.width(5.dp))
-                    TeamName(
-                        Names.display(a.away),
-                        bold = hs != null && aws != null && aws > hs,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                if (isLive && penalty == false) PenaltyBadge()
-            }
-            // soldaki saat sütununun karşılığı: skor satırın tam ortasında kalır (üyeler için favori yıldızı)
-            Box(Modifier.width(timeW), contentAlignment = Alignment.CenterEnd) {
-                val favs = LocalFavorites.current
-                favs.toggle?.let { toggle ->
-                    val on = a.key in favs.keys
-                    FavStar(on, Modifier.size(30.dp), 19.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) { toggle(a) }
-                }
+            // favori yıldızı (üyeler)
+            favs.toggle?.let { toggle ->
+                val on = a.key in favs.keys
+                FavStar(on, Modifier.padding(start = 4.dp).size(34.dp), 19.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) { toggle(a) }
             }
         }
         listOfNotNull(
@@ -730,8 +652,43 @@ fun MatchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = timeW, top = 1.dp),
+                modifier = Modifier.padding(start = timeW + 26.dp, top = 3.dp),
             )
+        }
+    }
+}
+
+/**
+ * Maç satırında bir takım: arma + ad (standart liste ölçüsü). Kazanan yarı kalın, kaybeden soluk;
+ * canlı maçta gol atan tarafta kısa süre "GOL!" ([gol] görünürlük), bekleyen penaltıda düdük.
+ */
+@Composable
+private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boolean, gol: Float) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TeamLogo(team, 18.dp)
+        Spacer(Modifier.width(8.dp))
+        TeamNameText(
+            team,
+            Modifier.weight(1f, fill = false),
+            fontWeight = if (emphasis) TeamType.emphasis else null,
+            color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+        )
+        if (penalty) {
+            Spacer(Modifier.width(6.dp))
+            PenaltyBadge()
+        }
+        if (gol > 0f) {
+            Spacer(Modifier.width(6.dp))
+            Surface(shape = RoundedCornerShape(6.dp), color = GOAL_GLOW, contentColor = Color.White, modifier = Modifier.alpha(gol)) {
+                Text(
+                    "GOL!",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
         }
     }
 }

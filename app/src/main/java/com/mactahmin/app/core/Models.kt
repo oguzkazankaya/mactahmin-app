@@ -179,7 +179,7 @@ object Stages {
     /** Tur sırası (Avrupa kupaları ve yerel kupalar; ESPN tur kısaltmaları) */
     private val ORDER = listOf(
         LEAGUE_PHASE, "preliminary-round", "qualifying-round", "first-round", "second-round", "third-round",
-        "fourth-round", "fifth-round", "round-of-64", "round-of-32", "knockout-round-playoffs", "round-of-16", "quarterfinals",
+        "fourth-round", "fifth-round", "sixth-round", "seventh-round", "eighth-round", "round-of-64", "round-of-32", "knockout-round-playoffs", "round-of-16", "quarterfinals",
         "semifinals", "final",
     )
 
@@ -192,6 +192,9 @@ object Stages {
         "third-round" -> "3. Tur"
         "fourth-round" -> "4. Tur"
         "fifth-round" -> "5. Tur"
+        "sixth-round" -> "6. Tur"
+        "seventh-round" -> "7. Tur"
+        "eighth-round" -> "8. Tur"
         "round-of-64" -> "Son 64"
         "round-of-32" -> "Son 32"
         "knockout-round-playoffs" -> "Play-off Turu"

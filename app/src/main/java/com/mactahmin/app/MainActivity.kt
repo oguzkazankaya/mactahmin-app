@@ -103,7 +103,7 @@ private object LogoCache {
                 .diskCache {
                     coil.disk.DiskCache.Builder()
                         .directory(context.filesDir.resolve("logo_onbellek"))
-                        .maxSizeBytes(64L * 1024 * 1024)
+                        .maxSizeBytes(96L * 1024 * 1024) // logolar + oyuncu fotoğrafları (~20 KB)
                         .build()
                 }
                 .memoryCache { coil.memory.MemoryCache.Builder(context).maxSizePercent(0.15).build() }

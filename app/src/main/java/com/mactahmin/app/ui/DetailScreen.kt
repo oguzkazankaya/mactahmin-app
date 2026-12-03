@@ -115,7 +115,7 @@ fun DetailScreen(
     val currentSeason = m0 != null && m0.season == engine.currentSeason
     // İlk 11'ler açıklanınca (genelde maçtan ~1 saat önce) tahmin kadrolara göre güncellenir
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val lineupAnalysis by produceState<Analysis?>(null, a.key, started) {
+    val lineupAnalysis by produceState<Analysis?>(null, a, started) { // veri yenilenip analiz yeniden kurulunca kadro ayarı da yenilenir
         val m = m0 ?: return@produceState
         if (started || a.limited || m.played || !currentSeason) return@produceState
         val home = engine.data.teamInfo[a.home]?.id ?: return@produceState
@@ -207,7 +207,12 @@ fun DetailScreen(
                     "Kadrolar" -> {
                         item(key = "lineups") {
                             SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
-                            LineupsSection(a.home, a.away, !summaryLoaded, summary?.lineups, info?.events.orEmpty())
+                            // oyuncu verisi yalnızca güncel sezonda var: eski sezon maçında oyuncu sayfası açılmaz
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalOpenPlayer provides if (currentSeason) LocalOpenPlayer.current else null,
+                            ) {
+                                LineupsSection(a.home, a.away, !summaryLoaded, summary?.lineups, info?.events.orEmpty())
+                            }
                         }
                     }
                     RECS_TAB -> {
@@ -413,8 +418,8 @@ internal fun SeasonComparison(engine: Engine, a: Analysis) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TeamLogo(a.home, 20.dp)
             Spacer(Modifier.width(6.dp))
-            Text(Names.display(a.home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(Names.display(a.away), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TeamNameText(a.home, Modifier.weight(1f), fontWeight = TeamType.emphasis)
+            TeamNameText(a.away, Modifier.weight(1f), fontWeight = TeamType.emphasis, textAlign = TextAlign.End)
             Spacer(Modifier.width(6.dp))
             TeamLogo(a.away, 20.dp)
         }
@@ -604,7 +609,7 @@ private fun TeamHead(team: String, rank: Int?, modifier: Modifier, penalty: Bool
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         TeamLogo(team, 44.dp)
         Spacer(Modifier.height(4.dp))
-        Text(Names.display(team), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        TeamNameText(team, Modifier.fillMaxWidth(), style = TeamType.title, textAlign = TextAlign.Center, maxLines = 2, preferFull = true)
         if (penalty) PenaltyBadge()
         // sıra ve reyting alt alta, biraz küçük
         val small = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp)
@@ -678,27 +683,14 @@ private fun ResultLine(m: Match, result: Char? = null) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            Names.short(m.home),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        TeamNameText(m.home, Modifier.weight(1f), style = TeamType.compact, textAlign = TextAlign.End)
         Text(
             " ${m.homeGoals} - ${m.awayGoals} ",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
             color = result?.let { resultColor(it) } ?: Color.Unspecified,
         )
-        Text(
-            Names.short(m.away),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        TeamNameText(m.away, Modifier.weight(1f), style = TeamType.compact)
         Text(
             m.comp.short,
             Modifier.width(32.dp),
@@ -728,9 +720,9 @@ fun EventsCard(home: String, away: String, m: Match?, info: LiveScore?, live: Li
     val isLive = live?.state == "in"
     SectionCard(if (isLive) "Maç olayları · canlı ${live!!.clock}" else "Maç olayları") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(Names.display(home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TeamNameText(home, Modifier.weight(1f), fontWeight = TeamType.emphasis, textAlign = TextAlign.End)
             Text("dk", Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(Names.display(away), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TeamNameText(away, Modifier.weight(1f), fontWeight = TeamType.emphasis)
         }
         HorizontalDivider()
         val events = info?.events.orEmpty()
@@ -963,8 +955,8 @@ private fun StatsCard(home: String, away: String, m: Match?, info: LiveScore?, s
     }
     SectionCard("Maç istatistikleri") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            Text(Names.display(home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(Names.display(away), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TeamNameText(home, Modifier.weight(1f), fontWeight = TeamType.emphasis)
+            TeamNameText(away, Modifier.weight(1f), fontWeight = TeamType.emphasis, textAlign = TextAlign.End)
         }
         rows.forEach { (label, h, aw) ->
             val hv = h.replace(',', '.').toDoubleOrNull() ?: 0.0

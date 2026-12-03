@@ -82,7 +82,7 @@ fun MatchInfoScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        InfoTeam(Names.display(m.home), Modifier.weight(1f).clickable { onTeam(m.home) })
+                        InfoTeam(m.home, Modifier.weight(1f).clickable { onTeam(m.home) })
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
                             Text(
                                 if (m.played) "${m.homeGoals} - ${m.awayGoals}" else "-",
@@ -91,7 +91,7 @@ fun MatchInfoScreen(
                             )
                             if (m.played) Text("MS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        InfoTeam(Names.display(m.away), Modifier.weight(1f).clickable { onTeam(m.away) })
+                        InfoTeam(m.away, Modifier.weight(1f).clickable { onTeam(m.away) })
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -113,9 +113,9 @@ fun MatchInfoScreen(
                     h2h.forEach { x ->
                         Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(x.kickoff.format(DAY_MONTH), Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(Names.display(x.home), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, maxLines = 1)
+                            TeamNameText(x.home, Modifier.weight(1f), style = TeamType.compact, textAlign = TextAlign.End)
                             Text(" ${x.homeGoals} - ${x.awayGoals} ", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                            Text(Names.display(x.away), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            TeamNameText(x.away, Modifier.weight(1f), style = TeamType.compact)
                             Text(x.comp.short, Modifier.width(32.dp), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -126,8 +126,11 @@ fun MatchInfoScreen(
 }
 
 @Composable
-private fun InfoTeam(name: String, modifier: Modifier) {
+private fun InfoTeam(team: String, modifier: Modifier) {
+    // maç ayrıntısındaki başlıkla aynı: arma + standart başlık ölçüsünde ad
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        TeamLogo(team, 44.dp)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+        TeamNameText(team, Modifier.fillMaxWidth(), style = TeamType.title, textAlign = TextAlign.Center, maxLines = 2, preferFull = true)
     }
 }

@@ -61,6 +61,8 @@ class PlayerInfo(
     val nowTeam: String?,
     /** bu sezonki bütün maçları (bütün takımlarıyla), tarih sırasıyla */
     val games: List<PlayerGame>,
+    /** fotoğraf adresi (yalnızca fotoğrafı bilinen oyuncular; yoksa null, istek atılmaz) */
+    val photo: String? = null,
 ) {
     val apps get() = games.size
     val starts get() = games.count { it.starter }
@@ -77,7 +79,10 @@ class PlayerInfo(
         return when {
             p.startsWith("G") -> 0
             p == "D" || p.startsWith("CD") || p.endsWith("B") || p.startsWith("SW") -> 1
-            p == "F" || p.startsWith("CF") || p.startsWith("S") || p == "LW" || p == "RW" -> 3
+            // SUB: yalnızca yedekten girdiği maçlardan bilinen oyuncu (mevkii belirsiz): orta sahada gösterilir
+            p == "SUB" -> 2
+            p == "F" || p.endsWith("CF") || p.startsWith("CF") || p.startsWith("ST") || p == "LW" || p == "RW" ||
+                p == "LF" || p == "RF" -> 3
             else -> 2
         }
     }
@@ -97,6 +102,15 @@ class Squad(val teamId: String, val season: String, val players: List<PlayerInfo
     }
 }
 
+/** Oyuncu fotoğrafları: küçük boyutlu (≈200 px) istenir; görsel önbelleği (disk + bellek) bir kez indirir. */
+object PlayerPhotos {
+    fun espn(id: String) = "https://a.espncdn.com/combiner/i?img=/i/headshots/soccer/players/full/$id.png&w=200&h=145"
+    /** küçültme servisi yanıt vermezse asıl dosya */
+    fun espnFull(url: String): String? =
+        url.takeIf { it.startsWith("https://a.espncdn.com/combiner/") }
+            ?.substringAfter("img=")?.substringBefore("&")?.let { "https://a.espncdn.com$it" }
+}
+
 /** Oyuncu arama dizini satırı */
 class PlayerHit(val id: String, val name: String, val teamId: String, val pos: String, val key: String)
 
@@ -109,7 +123,10 @@ object Players {
     private const val STALE_MS = 60L * 60 * 1000
     private const val INDEX_STALE_MS = 12L * 60 * 60 * 1000
     private val memory = LruCache<String, Squad>(16)
-    @Volatile private var indexCache: Pair<String, List<PlayerHit>>? = null
+    private class IndexCache(val season: String, val at: Long, val list: List<PlayerHit>) {
+        fun fresh(s: String) = season == s && System.currentTimeMillis() - at < INDEX_STALE_MS
+    }
+    @Volatile private var indexCache: IndexCache? = null
     private val locks = HashMap<String, Mutex>()
 
     private fun lock(key: String): Mutex = synchronized(locks) { locks.getOrPut(key) { Mutex() } }
@@ -177,20 +194,32 @@ object Players {
 
     /** Oyuncu arama dizini (bütün takımlar); günde birkaç kez tazelenir */
     suspend fun index(ctx: Context, season: String): List<PlayerHit> = withContext(Dispatchers.IO) {
-        indexCache?.takeIf { it.first == season }?.let { return@withContext it.second }
+        // bellekteki kopya da 12 saatte eskir (uygulama günlerce açık kalabilir)
+        indexCache?.takeIf { it.fresh(season) }?.let { return@withContext it.list }
         lock("index/$season").withLock {
-            indexCache?.takeIf { it.first == season }?.let { return@withLock it.second }
+            indexCache?.takeIf { it.fresh(season) }?.let { return@withLock it.list }
             val file = File(dir(ctx), "$season/index.csv")
             val age = if (file.isFile) System.currentTimeMillis() - file.lastModified() else Long.MAX_VALUE
             var text: String? = null
+            var downloaded = false
             if (age >= INDEX_STALE_MS) {
                 text = runCatching { download(DataRepository.BASE + "players/$season/index.csv") }.getOrNull()
                 if (text != null) runCatching { file.parentFile?.mkdirs(); file.writeText(text) }
+                downloaded = text != null
             }
             if (text == null) text = runCatching { file.takeIf { it.isFile }?.readText() }.getOrNull()
             val list = text?.let { t -> lowPriority { runCatching { parseIndex(t) }.getOrNull() } }.orEmpty()
-            if (list.isNotEmpty()) indexCache = season to list
-            list
+            if (list.isNotEmpty()) {
+                // dosya yaşına göre eskir; ağdan alınamadıysa eldeki dosyayla bir saat idare edilir, sonra yeniden denenir
+                val now = System.currentTimeMillis()
+                val at = when {
+                    downloaded -> now
+                    age < INDEX_STALE_MS -> file.lastModified()
+                    else -> now - INDEX_STALE_MS + STALE_MS
+                }
+                indexCache = IndexCache(season, at, list)
+            }
+            list.ifEmpty { indexCache?.takeIf { it.season == season }?.list.orEmpty() }
         }
     }
 
@@ -238,9 +267,17 @@ object Players {
                 age = int("age"), dob = str("dob")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 heightCm = int("h")?.takeIf { it in 140..220 }, weightKg = int("w")?.takeIf { it in 40..130 },
                 nation = str("nat"), left = p.optBoolean("left"), nowTeam = str("now"), games = games,
+                photo = photoOf(id, p.opt("ph")),
             )
         }
         return Squad(teamId, season, players)
+    }
+
+    /** "ph": 1 -> ESPN fotoğrafı; adres verilmişse o (ör. serbest lisanslı başka bir kaynak) */
+    private fun photoOf(id: String, ph: Any?): String? = when {
+        ph is String && ph.startsWith("https://") -> ph
+        ph == 1 || ph == true || ph == "1" -> PlayerPhotos.espn(id)
+        else -> null
     }
 
     /** 404 ise null; diğer hatalarda IOException */

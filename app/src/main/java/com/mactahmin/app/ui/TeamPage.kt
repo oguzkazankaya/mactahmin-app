@@ -115,12 +115,7 @@ fun TeamPage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TeamLogo(team, 40.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            Names.display(team),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
+                        TeamNameText(team, Modifier.weight(1f), style = TeamType.hero, maxLines = 2, preferFull = true)
                         if (followed != null) {
                             // favori yıldızıyla aynı dil: takipteyken dolu yıldız, yeşile çalan çip
                             SoftChip(
@@ -295,6 +290,9 @@ private fun shortStage(m: Match): String? = when (val st = m.cup?.stage) {
     "third-round" -> "3. Tur"
     "fourth-round" -> "4. Tur"
     "fifth-round" -> "5. Tur"
+    "sixth-round" -> "6. Tur"
+    "seventh-round" -> "7. Tur"
+    "eighth-round" -> "8. Tur"
     "round-of-64" -> "Son 64"
     "round-of-32" -> "Son 32"
     "knockout-round-playoffs" -> "PO"
@@ -337,14 +335,12 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
                 )
             }
         }
-        Text(
-            Names.short(m.home),
+        TeamNameText(
+            m.home,
             Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (m.home == team) FontWeight.Bold else FontWeight.Normal,
+            style = TeamType.compact,
+            fontWeight = if (m.home == team) TeamType.emphasis else FontWeight.Normal,
             textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.width(4.dp))
         TeamLogo(m.home, 14.dp)
@@ -366,13 +362,11 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
         }
         TeamLogo(m.away, 14.dp)
         Spacer(Modifier.width(4.dp))
-        Text(
-            Names.short(m.away),
+        TeamNameText(
+            m.away,
             Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (m.away == team) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            style = TeamType.compact,
+            fontWeight = if (m.away == team) TeamType.emphasis else FontWeight.Normal,
         )
         Box(Modifier.width(22.dp), contentAlignment = Alignment.CenterEnd) {
             if (sc != null && !isLive) FormBadge(resultOf(m, team, sc), 17.dp)

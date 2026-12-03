@@ -85,7 +85,8 @@ sealed interface Page {
     data class Detail(val analysis: Analysis, val focusComment: Long? = null) : Page
     data class Table(val comp: Competition) : Page
     /** [season] null ise güncel sezon */
-    data class Team(val name: String, val season: String? = null) : Page
+    /** [tab]: geri dönüldüğünde açılacak sekme (oyuncu sayfasından dönüşte kadro sekmesi korunur) */
+    data class Team(val name: String, val season: String? = null, val tab: Int = 0) : Page
     data object Changelog : Page
     /** Üye girişi / kayıt */
     data object Auth : Page
@@ -716,7 +717,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 }
                                 vm.toggleFollow(engine, page.name)
                             },
-                            onPlayer = { p, teamId -> stack.add(Page.Player(p.id, teamId, p.name)) },
+                            onPlayer = { p, teamId ->
+                                if (stack.lastOrNull() == page) stack[stack.lastIndex] = page.copy(tab = 1)
+                                stack.add(Page.Player(p.id, teamId, p.name))
+                            },
+                            initialTab = page.tab,
                         ) { m -> openMatch(engine, m, null) }
                         is Page.Info -> MatchInfoScreen(
                             engine = engine,

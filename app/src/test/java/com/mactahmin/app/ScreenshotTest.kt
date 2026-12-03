@@ -166,4 +166,65 @@ class ScreenshotTest {
             }
         }
     }
+
+    /** Takım adı standardı: oynanmış maçlar (kazanan vurgulu), normal ve büyük sistem yazı boyutu */
+    @Test
+    fun names() {
+        val e = engine
+        val day = System.getenv("SANTRA_NAMES_DAY")?.let(LocalDate::parse) ?: LocalDate.of(2026, 11, 21)
+        for (fs in listOf(1.0f, 1.3f)) shot("adlar_yazi" + (fs * 10).toInt()) {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fs)) {
+                MatchesScreen(
+                    engine = e, day = day, onDay = {}, collapsed = emptySet(), onToggle = {},
+                    listState = rememberLazyListState(), onOpen = {}, live = emptyMap(), goals = emptyMap(), onTable = {},
+                )
+            }
+        }
+        // uzun adlı iki takımın maçı: ayrıntı başlığı
+        val long = e.calendar.entries.sortedBy { it.key }.flatMap { it.value }.filter { e.predictable(it) }
+            .maxByOrNull { com.mactahmin.app.core.Names.display(it.home).length + com.mactahmin.app.core.Names.display(it.away).length }
+        if (long != null) shot("adlar_detay") { DetailScreen(e, e.analyze(long)) }
+    }
+
+    @Test
+    fun lineups() {
+        val e = engine
+        // maç kadroları: kaydedilmiş gerçek ESPN maç özetleri (SANTRA_LINEUPS klasörü), uzun ekranda
+        System.getenv("SANTRA_LINEUPS")?.let { java.io.File(it) }?.listFiles { f -> f.name.endsWith(".json") }?.sorted()?.forEach { f ->
+            val js = org.json.JSONObject(f.readText())
+            val sum = com.mactahmin.app.data.LiveService().parseSummary(js)
+            val comps = js.getJSONObject("header").getJSONArray("competitions").getJSONObject(0).getJSONArray("competitors")
+            val homeC = (0 until comps.length()).map { comps.getJSONObject(it) }.first { it.optString("homeAway") == "home" }
+            val awayC = (0 until comps.length()).map { comps.getJSONObject(it) }.first { it.optString("homeAway") == "away" }
+            fun nameOf(c: org.json.JSONObject): String {
+                val id = c.getJSONObject("team").getString("id")
+                return e.data.teamInfo.entries.firstOrNull { it.value.id == id }?.key ?: c.getJSONObject("team").getString("displayName")
+            }
+            val homeId = homeC.getJSONObject("team").getString("id")
+            val ke = js.optJSONArray("keyEvents") ?: org.json.JSONArray()
+            val events = (0 until ke.length()).mapNotNull { k ->
+                val ev = ke.getJSONObject(k)
+                val kind = when (ev.optJSONObject("type")?.optString("type")) {
+                    "goal", "goal---header", "goal---free-kick" -> com.mactahmin.app.core.EventKind.GOAL
+                    "penalty---scored" -> com.mactahmin.app.core.EventKind.PENALTY
+                    "yellow-card" -> com.mactahmin.app.core.EventKind.YELLOW
+                    "red-card" -> com.mactahmin.app.core.EventKind.RED
+                    else -> null
+                } ?: return@mapNotNull null
+                val who = ev.optJSONArray("participants")?.optJSONObject(0)?.optJSONObject("athlete")?.optString("displayName")
+                com.mactahmin.app.core.MatchEvent(kind, ev.optJSONObject("team")?.optString("id") == homeId, "", 0, who)
+            }
+            for (dark in listOf(false, true)) {
+                org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1900dp-xxhdpi")
+                shot("dizilis_" + f.nameWithoutExtension + if (dark) "_koyu" else "", dark) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
+                        com.mactahmin.app.ui.LineupsSection(nameOf(homeC), nameOf(awayC), false, sum.lineups, events)
+                    }
+                }
+                org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+                if (!dark && !f.name.startsWith("E0")) break
+            }
+        }
+    }
 }

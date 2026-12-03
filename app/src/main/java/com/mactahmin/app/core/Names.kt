@@ -444,6 +444,21 @@ object Names {
      * Tek satırlık sıkışık listeler için ad (takım sayfası fikstürü, aralarındaki maçlar): ekrandaki ad uzunsa
      * kütüphanedeki ESPN kısa adı ("Manchester City" -> "Man City", "Tottenham Hotspur" -> "Spurs").
      */
+    /** En kısa bilinen ad (ESPN kısa adı; yoksa ekrandaki ad): tam ad sığmadığında kullanılır */
+    fun shortest(name: String): String {
+        val d = display(name)
+        return libShort[name]?.takeIf { it.isNotBlank() && it.length < d.length } ?: DISPLAY_SHORT[d] ?: d
+    }
+
+    /** Kütüphanede kısa adı olmayan bilinen uzun adlar */
+    private val DISPLAY_SHORT = mapOf(
+        "Brighton & Hove Albion" to "Brighton",
+        "Wolverhampton Wanderers" to "Wolves",
+        "Paris Saint-Germain" to "PSG",
+        "Borussia Mönchengladbach" to "M'gladbach",
+        "Borussia Dortmund" to "Dortmund",
+    )
+
     fun short(name: String): String {
         val d = display(name)
         if (d.length <= 14) return d
