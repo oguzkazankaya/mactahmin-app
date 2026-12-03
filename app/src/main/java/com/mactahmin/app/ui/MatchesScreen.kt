@@ -425,6 +425,45 @@ private val CARD_RED = Color(0xFFE53935)
 /** Maç listesinde bütün takım adları aynı boyutta; sığmayan ad kısaltılmaz, iki satıra bölünür */
 private val TEAM_FONT = 13.sp
 
+/**
+ * Satırdaki takım adı (en çok 2 satır). Tek kelimesi sütuna sığmayan uzun adlarda ("Middlesbrough",
+ * "Kaiserslautern") kelime ortadan bölünmesin diye yazı, en uzun kelime sığana kadar (en az 10 sp) küçülür.
+ */
+@Composable
+private fun TeamName(name: String, bold: Boolean, textAlign: TextAlign, modifier: Modifier = Modifier) {
+    val weight = if (bold) FontWeight.Bold else FontWeight.Normal
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 8)
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val maxPx = constraints.maxWidth
+        // ölçüm yazının asıl stiliyle (temadaki harf aralığı dahil)
+        val base = androidx.compose.material3.LocalTextStyle.current
+        val size = remember(name, bold, maxPx, density, base) {
+            val longest = name.split(' ', '-').maxByOrNull { it.length }.orEmpty()
+            var sp = TEAM_FONT.value
+            if (maxPx != androidx.compose.ui.unit.Constraints.Infinity) {
+                while (sp > 10f && measurer.measure(
+                        longest,
+                        base.merge(fontSize = sp.sp, fontWeight = weight),
+                        softWrap = false,
+                        maxLines = 1,
+                    ).size.width > maxPx
+                ) sp -= 0.5f
+            }
+            sp.sp
+        }
+        Text(
+            name,
+            fontSize = size,
+            fontWeight = weight,
+            textAlign = textAlign,
+            maxLines = 2,
+            lineHeight = 15.sp,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 @Composable
 fun MatchRow(
     a: Analysis,
@@ -525,14 +564,10 @@ fun MatchRow(
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                    TeamName(
                         Names.display(a.home),
-                        fontSize = TEAM_FONT,
-                        fontWeight = if (hs != null && aws != null && hs > aws) FontWeight.Bold else FontWeight.Normal,
+                        bold = hs != null && aws != null && hs > aws,
                         textAlign = TextAlign.End,
-                        maxLines = 2,
-                        lineHeight = 15.sp,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     Spacer(Modifier.width(5.dp))
@@ -598,13 +633,10 @@ fun MatchRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TeamLogo(a.away, 18.dp)
                     Spacer(Modifier.width(5.dp))
-                    Text(
+                    TeamName(
                         Names.display(a.away),
-                        fontSize = TEAM_FONT,
-                        fontWeight = if (hs != null && aws != null && aws > hs) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 2,
-                        lineHeight = 15.sp,
-                        overflow = TextOverflow.Ellipsis,
+                        bold = hs != null && aws != null && aws > hs,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
