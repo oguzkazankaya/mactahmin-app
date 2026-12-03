@@ -75,6 +75,51 @@ jobs:
             ./gradlew assembleSiteDebug assemblePlayDebug --no-daemon --stacktrace
           fi
 
+      # Sanal telefonda deneme: APK bir Android öykünücüsüne kurulup açılır, birkaç ekran gezilir.
+      # Uygulama çökerse sürüm yayınlanmaz. Öykünücü kendisi açılamazsa (altyapı sorunu) yayın engellenmez.
+      # Ekran görüntüleri ve günlük: iş akışı sayfasındaki "telefon-denemesi" dosyası.
+      - name: Sanal telefon için donanım hızlandırma
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Sanal telefonda dene
+        id: smoke
+        if: steps.key.outputs.ok == 'true'
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: ./tools/ci/smoke.sh app/build/outputs/apk/site/release/app-site-release.apk
+
+      - name: Deneme görüntüleri
+        if: always() && steps.key.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: telefon-denemesi
+          path: smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Deneme sonucu
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          if [ -f smoke/CRASH ]; then
+            echo "::error::Uygulama sanal telefonda çöktü: sürüm yayınlanmadı. Ayrıntı: telefon-denemesi/logcat.txt"
+            exit 1
+          fi
+          if [ "${{ steps.smoke.outcome }}" != "success" ]; then
+            echo "::warning::Sanal telefon açılamadı (altyapı); deneme yapılamadan devam ediliyor."
+          fi
+
       # commit mesajında [yayınsız] varsa yalnızca derleme denetimi yapılır (ara çalışmayı yedeklemek için);
       # o commit'lerin notları bir sonraki sürümün yeniliklerine girer
       - name: Yayınla (Releases)
