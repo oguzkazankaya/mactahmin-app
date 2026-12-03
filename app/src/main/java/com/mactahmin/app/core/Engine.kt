@@ -74,6 +74,8 @@ class Analysis(
      * Tahmin için yeterli veri yok (yerel kupada lig verisi olmayan alt lig takımı): olasılıklar gösterilmez.
      */
     val limited: Boolean = false,
+    /** Açıklanan ilk 11'lere göre güncellendiyse kadro gücü (ev, deplasman); yoksa null */
+    val lineupXi: Pair<Double, Double>? = null,
 ) {
     val key: String get() = match?.key ?: "${comp.code}|$home|$away"
 }
@@ -333,8 +335,18 @@ class Engine(val data: DataSet, val today: LocalDate) {
             .sortedBy { it.kickoff }.toList()
 
     /** Takımın bu sezon oynadığı lig */
-    fun teamLeague(team: String): Competition? =
-        data.league.entries.firstOrNull { (_, ms) -> ms.any { it.season == currentSeason && it.involves(team) } }?.key
+    fun teamLeague(team: String): Competition? = currentLeagues[team]
+
+    /** takım -> bu sezon oynadığı lig (bir kez kurulur; arama sayfası yüzlerce takım için sorar) */
+    private val currentLeagues: Map<String, Competition> by lazy {
+        val out = HashMap<String, Competition>()
+        for ((comp, ms) in data.league) for (m in ms) {
+            if (m.season != currentSeason) continue
+            out.putIfAbsent(m.home, comp)
+            out.putIfAbsent(m.away, comp)
+        }
+        out
+    }
 
     /** Lig fikstürlerinin bilinen son günü (sonrasında yalnızca Avrupa maçları listelenir). */
     val lastDomesticFixtureDay: LocalDate? by lazy {
@@ -510,6 +522,33 @@ class Engine(val data: DataSet, val today: LocalDate) {
                 seed = (match?.key ?: "${comp.code}|$home|$away").hashCode().toLong(),
             ),
             limited = limited,
+        )
+    }
+
+    /**
+     * Açıklanan ilk 11'lere göre güncellenmiş tahmin: gol beklentileri [LineupEffect] çarpanlarıyla ölçeklenir,
+     * simülasyon ve piyasalar yeniden hesaplanır (aynı tohum: fark yalnızca kadrolardan gelir).
+     */
+    fun withLineups(a: Analysis, xiHome: Double, xiAway: Double): Analysis {
+        if (a.limited || a.preMatch) return a
+        val (fh, fa) = LineupEffect.factors(xiHome, xiAway)
+        val p = Prediction.of(a.prediction.lambdaHome * fh, a.prediction.lambdaAway * fa)
+        val m = a.match
+        return Analysis(
+            comp = a.comp, home = a.home, away = a.away, match = m,
+            prediction = p, method = a.method,
+            homeForm = a.homeForm, awayForm = a.awayForm, h2h = a.h2h,
+            homeRank = a.homeRank, awayRank = a.awayRank, homeElo = a.homeElo, awayElo = a.awayElo,
+            eloLabel = a.eloLabel, stageLabel = a.stageLabel, cupNote = a.cupNote,
+            homeRating = a.homeRating, awayRating = a.awayRating,
+            markets = markets(p, m?.odds),
+            corners = a.corners, cards = a.cards, preMatch = false,
+            sim = Simulator.run(
+                p, a.corners, a.cards, m?.odds, a.home, a.away, m,
+                seed = (m?.key ?: "${a.comp.code}|${a.home}|${a.away}").hashCode().toLong(),
+            ),
+            limited = false,
+            lineupXi = xiHome to xiAway,
         )
     }
 

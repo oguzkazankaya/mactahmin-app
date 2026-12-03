@@ -59,7 +59,8 @@ class MainActivity : ComponentActivity() {
         }
         val uri = intent?.data ?: return
         if (uri.scheme != "santralive" && uri.scheme != "mactahmin") return
-        lifecycleScope.launch { com.mactahmin.app.data.Forum.handleLink(uri) }
+        // dışarıdan gelen bağlantı: beklenmedik bir hata uygulamayı kapatmasın
+        lifecycleScope.launch { runCatching { com.mactahmin.app.data.Forum.handleLink(uri) } }
     }
 }
 

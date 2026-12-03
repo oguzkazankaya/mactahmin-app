@@ -122,7 +122,7 @@ object Forum {
             .put("email", e)
             .put("password", password)
             .put("data", JSONObject().put("username", u).put("adult", true))
-        val js = JSONObject(call("POST", "/auth/v1/signup?$REDIRECT", body.toString()))
+        val js = obj(call("POST", "/auth/v1/signup?$REDIRECT", body.toString()))
         if (js.has("access_token")) {
             save(sessionOf(js, u))
             return false
@@ -135,7 +135,7 @@ object Forum {
         val e = email.trim().lowercase()
         emailError(e)?.let { throw ForumException(it) }
         val body = JSONObject().put("email", e).put("password", password)
-        val js = JSONObject(call("POST", "/auth/v1/token?grant_type=password", body.toString()))
+        val js = obj(call("POST", "/auth/v1/token?grant_type=password", body.toString()))
         rememberMe = remember
         prefs?.edit()?.apply {
             putBoolean("remember", remember)
@@ -179,11 +179,11 @@ object Forum {
         if (new.length < 6) throw ForumException("Yeni şifre en az 6 karakter olmalı")
         val s = session ?: throw ForumException("Önce giriş yapmalısın")
         val email = s.email.ifEmpty {
-            JSONObject(call("GET", "/auth/v1/user", null, token())).optString("email")
+            obj(call("GET", "/auth/v1/user", null, token())).optString("email")
         }
         // mevcut şifreyi doğrula (yanlışsa "E-posta ya da şifre yanlış" döner)
         val js = try {
-            JSONObject(call("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", current).toString()))
+            obj(call("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", current).toString()))
         } catch (e: ForumException) {
             throw if (e.code == 400) ForumException("Mevcut şifre yanlış") else e
         }
@@ -209,7 +209,7 @@ object Forum {
 
     suspend fun accountStatus(): AccountStatus? {
         if (session == null) return null
-        val arr = JSONArray(call("POST", "/rest/v1/rpc/my_account_status", "{}", token()))
+        val arr = arr(call("POST", "/rest/v1/rpc/my_account_status", "{}", token()))
         val o = arr.optJSONObject(0) ?: return null
         return AccountStatus(
             deleteRequested = ts(o, "delete_requested_at") != null,
@@ -225,9 +225,9 @@ object Forum {
      */
     suspend fun requestDeletion(password: String) {
         val s = session ?: throw ForumException("Önce giriş yapmalısın")
-        val email = s.email.ifEmpty { JSONObject(call("GET", "/auth/v1/user", null, token())).optString("email") }
+        val email = s.email.ifEmpty { obj(call("GET", "/auth/v1/user", null, token())).optString("email") }
         val js = try {
-            JSONObject(call("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password).toString()))
+            obj(call("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password).toString()))
         } catch (e: ForumException) {
             throw if (e.code == 400) ForumException("Şifre yanlış") else e
         }
@@ -245,11 +245,12 @@ object Forum {
     /** Favori maçların anahtarları */
     /** favori maç anahtarı -> ESPN maç kimliği (bilinmiyorsa null) */
     suspend fun favoriteKeys(): Map<String, String?> {
-        val arr = JSONArray(call("GET", "/rest/v1/favorites?select=match_key,espn_id&limit=2000", null, token()))
-        return (0 until arr.length()).associate {
-            val o = arr.getJSONObject(it)
-            o.getString("match_key") to (if (o.isNull("espn_id")) null else o.optString("espn_id"))
-        }
+        val arr = arr(call("GET", "/rest/v1/favorites?select=match_key,espn_id&limit=2000", null, token()))
+        return (0 until arr.length()).mapNotNull {
+            val o = arr.optJSONObject(it) ?: return@mapNotNull null
+            val key = o.optString("match_key").takeIf { k -> k.isNotEmpty() && !o.isNull("match_key") } ?: return@mapNotNull null
+            key to (if (o.isNull("espn_id")) null else o.optString("espn_id"))
+        }.toMap()
     }
 
     /** Sonradan bulunan ESPN kimliğini favoriye yazar (bildirimler bununla eşleşir) */
@@ -362,7 +363,8 @@ object Forum {
         val frag = uri.encodedFragment ?: uri.encodedQuery ?: return
         val p = frag.split('&').mapNotNull {
             val i = it.indexOf('=')
-            if (i <= 0) null else it.substring(0, i) to java.net.URLDecoder.decode(it.substring(i + 1), "UTF-8")
+            // bozuk kaçış dizisi (ör. "%zz") olan parça atlanır: bağlantıyı her site / uygulama açabilir
+            if (i <= 0) null else runCatching { it.substring(0, i) to java.net.URLDecoder.decode(it.substring(i + 1), "UTF-8") }.getOrNull()
         }.toMap()
         // bağlantıdaki metin gösterilmez (bir web sayfası buraya istediği yazıyı koyabilir)
         p["error_description"]?.let {
@@ -379,7 +381,7 @@ object Forum {
             return
         }
         try {
-            val user = JSONObject(call("GET", "/auth/v1/user", null, at))
+            val user = obj(call("GET", "/auth/v1/user", null, at))
             // bağlantının hesabı bu telefonda kaydolunan e-posta değilse oturum açılmaz
             if (!user.optString("email").equals(pending, ignoreCase = true)) {
                 notice = "E-postan onaylandı. Şimdi e-posta ve şifrenle giriş yapabilirsin."
@@ -400,8 +402,10 @@ object Forum {
         val user = js.optJSONObject("user")
         val name = user?.optJSONObject("user_metadata")?.optString("username")?.takeIf { it.isNotEmpty() } ?: fallbackName
         return Session(
-            accessToken = js.getString("access_token"),
-            refreshToken = js.getString("refresh_token"),
+            accessToken = js.optString("access_token").takeIf { it.isNotEmpty() && !js.isNull("access_token") }
+                ?: throw ForumException("Sunucu yanıtı okunamadı, biraz sonra tekrar dene"),
+            refreshToken = js.optString("refresh_token").takeIf { it.isNotEmpty() && !js.isNull("refresh_token") }
+                ?: throw ForumException("Sunucu yanıtı okunamadı, biraz sonra tekrar dene"),
             userId = user?.optString("id").orEmpty(),
             username = name,
             expiresAt = js.optLong("expires_at", System.currentTimeMillis() / 1000 + js.optLong("expires_in", 3600)),
@@ -414,7 +418,7 @@ object Forum {
         val s = session ?: throw ForumException("Yorum yazmak için giriş yapmalısın")
         if (s.expiresAt - 60 > System.currentTimeMillis() / 1000) return s.accessToken
         return try {
-            val js = JSONObject(call("POST", "/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", s.refreshToken).toString()))
+            val js = obj(call("POST", "/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", s.refreshToken).toString()))
             val n = sessionOf(js, s.username).let { if (it.email.isEmpty()) it.copy(email = s.email) else it }
             save(n)
             n.accessToken
@@ -436,12 +440,13 @@ object Forum {
         val bearer = tokenOrNull()
         val q = "/rest/v1/comments?select=id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)" +
             "&match_key=eq.${enc(matchKey)}&order=created_at.desc&limit=500"
-        val arr = JSONArray(call("GET", q, null, bearer))
-        val list = (arr.length() - 1 downTo 0).map { i ->
-            val o = arr.getJSONObject(i)
+        val arr = arr(call("GET", q, null, bearer))
+        val list = (arr.length() - 1 downTo 0).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            if (o.isNull("id") || !o.has("id")) return@mapNotNull null
             val likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0
             Comment(
-                id = o.getLong("id"),
+                id = o.optLong("id"),
                 userId = o.optString("user_id"),
                 username = o.optString("username"),
                 body = o.optString("body"),
@@ -456,8 +461,8 @@ object Forum {
         // benim beğendiklerim
         val ids = list.joinToString(",") { it.id.toString() }
         val mine = runCatching {
-            val la = JSONArray(call("GET", "/rest/v1/comment_likes?select=comment_id&user_id=eq.$me&comment_id=in.($ids)", null, bearer))
-            (0 until la.length()).map { la.getJSONObject(it).getLong("comment_id") }.toSet()
+            val la = arr(call("GET", "/rest/v1/comment_likes?select=comment_id&user_id=eq.$me&comment_id=in.($ids)", null, bearer))
+            (0 until la.length()).mapNotNull { la.optJSONObject(it)?.takeIf { o -> o.has("comment_id") }?.optLong("comment_id") }.toSet()
         }.getOrDefault(emptySet())
         return list.map { if (it.id in mine) it.copy(likedByMe = true) else it }
     }
@@ -478,11 +483,12 @@ object Forum {
         val me = session?.userId ?: return emptyList()
         val q = "/rest/v1/comments?select=id,match_key,body,created_at,parent_id,hidden,comment_likes(count)" +
             "&user_id=eq.$me&order=created_at.desc&limit=1000"
-        val arr = JSONArray(call("GET", q, null, token()))
-        return (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
+        val arr = arr(call("GET", q, null, token()))
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            if (o.isNull("id") || !o.has("id")) return@mapNotNull null
             MyComment(
-                id = o.getLong("id"),
+                id = o.optLong("id"),
                 matchKey = o.optString("match_key"),
                 body = o.optString("body"),
                 createdAt = o.optString("created_at"),
@@ -559,6 +565,13 @@ object Forum {
                 c.disconnect()
             }
         }
+
+    /** Sunucu yanıtı beklenen JSON değilse (ör. vekil sunucunun HTML hata sayfası) uygulama çökmesin: ForumException */
+    private fun obj(text: String): JSONObject =
+        try { JSONObject(text) } catch (e: org.json.JSONException) { throw ForumException("Sunucu yanıtı okunamadı, biraz sonra tekrar dene") }
+
+    private fun arr(text: String): JSONArray =
+        try { JSONArray(text) } catch (e: org.json.JSONException) { throw ForumException("Sunucu yanıtı okunamadı, biraz sonra tekrar dene") }
 
     private fun errorText(code: Int, body: String): String {
         val js = runCatching { JSONObject(body) }.getOrNull()

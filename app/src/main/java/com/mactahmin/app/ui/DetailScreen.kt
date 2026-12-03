@@ -113,6 +113,38 @@ fun DetailScreen(
     var summaryLoaded by remember(a.key) { mutableStateOf(false) }
     var summary by remember(a.key) { mutableStateOf<com.mactahmin.app.core.MatchSummary?>(null) }
     val currentSeason = m0 != null && m0.season == engine.currentSeason
+    // İlk 11'ler açıklanınca (genelde maçtan ~1 saat önce) tahmin kadrolara göre güncellenir
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val lineupAnalysis by produceState<Analysis?>(null, a.key, started) {
+        val m = m0 ?: return@produceState
+        if (started || a.limited || m.played || !currentSeason) return@produceState
+        val home = engine.data.teamInfo[a.home]?.id ?: return@produceState
+        val away = engine.data.teamInfo[a.away]?.id ?: return@produceState
+        while (true) {
+            val toKick = java.time.Duration.between(java.time.LocalDateTime.now(com.mactahmin.app.core.ISTANBUL), m.kickoff).toMinutes()
+            if (toKick < -30) return@produceState
+            if (toKick > 75) {
+                kotlinx.coroutines.delay(((toKick - 75) * 60_000L).coerceIn(60_000L, 15 * 60_000L))
+                continue
+            }
+            val lu = runCatching { loadSummary(m) }.getOrNull()?.lineups
+            val hs = lu?.home?.starters?.map { it.id }?.filter { it.isNotBlank() }.orEmpty()
+            val aws = lu?.away?.starters?.map { it.id }?.filter { it.isNotBlank() }.orEmpty()
+            if (hs.size >= 10 && aws.size >= 10) {
+                val sh = com.mactahmin.app.data.Players.squad(appCtx, engine.currentSeason, home)
+                val sa = com.mactahmin.app.data.Players.squad(appCtx, engine.currentSeason, away)
+                val xh = sh?.let { com.mactahmin.app.core.LineupEffect.xi(hs, it.recentMinutes(m.date)) }
+                val xa = sa?.let { com.mactahmin.app.core.LineupEffect.xi(aws, it.recentMinutes(m.date)) }
+                if (xh != null && xa != null) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        runCatching { engine.withLineups(a, xh, xa) }.getOrNull()
+                    }
+                }
+                return@produceState
+            }
+            kotlinx.coroutines.delay(3 * 60_000L)
+        }
+    }
     val p = a.prediction
     val tabs = remember(a, started) {
         buildList {
@@ -188,10 +220,12 @@ fun DetailScreen(
                             RecMode.LIVE -> (liveSim ?: liveSimLocal)?.recs.orEmpty()
                             // veride henüz olmayan korner / kart sonuçları ESPN'in maç sonu verisinden değerlendirilir
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
-                            RecMode.UPCOMING -> a.sim.recs
+                            RecMode.UPCOMING -> (lineupAnalysis ?: a).sim.recs
                         }
                         // başlamamış maçta olasılık kartı; oynanan / canlı maçta tahmin listesi tek başına yeterli
-                        if (mode == RecMode.UPCOMING || a.limited) item(key = "summary") { PredictionSummary(a, mode) }
+                        if (mode == RecMode.UPCOMING || a.limited) item(key = "summary") {
+                            PredictionSummary(if (mode == RecMode.UPCOMING) lineupAnalysis ?: a else a, mode)
+                        }
                         if (!a.limited) item(key = "rh") {
                             RecsHeader(
                                 mode, recs,
@@ -850,6 +884,16 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
+            a.lineupXi?.let { (h, w) ->
+                // kadro gücü: 100 = takımın alışılmış ilk 11'i
+                fun pct(x: Double) = (x * 100).roundToInt().coerceIn(0, 120)
+                Text(
+                    "İlk 11'lere göre güncellendi · kadro gücü ${pct(h)} / ${pct(w)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             Spacer(Modifier.height(10.dp))
             // sayılar tahmin listesiyle aynı simülasyondan (yoksa doğrudan model)
             val o = a.sim.outcomes

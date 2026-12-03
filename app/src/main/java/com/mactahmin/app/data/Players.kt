@@ -85,6 +85,16 @@ class PlayerInfo(
 
 class Squad(val teamId: String, val season: String, val players: List<PlayerInfo>) {
     fun player(id: String) = players.firstOrNull { it.id == id }
+
+    /** Takımın [before] gününden önceki maçlarında oyuncu -> dakika (eskiden yeniye); kadro gücü hesabı için */
+    fun recentMinutes(before: LocalDate): List<Map<String, Int>> {
+        val byEvent = HashMap<String, Pair<LocalDate, HashMap<String, Int>>>()
+        for (p in players) for (g in p.games) {
+            if (g.team != teamId || !g.date.isBefore(before)) continue
+            byEvent.getOrPut(g.event) { g.date to HashMap() }.second[p.id] = g.minutes ?: 0
+        }
+        return byEvent.entries.sortedWith(compareBy({ it.value.first }, { it.key })).map { it.value.second }
+    }
 }
 
 /** Oyuncu arama dizini satırı */
@@ -111,6 +121,22 @@ object Players {
         memory.put("$season/$teamId", parse(text, teamId, season))
     }
 
+    private val trimmed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Telefondaki oyuncu önbelleği büyümesin: uygulama açılışında bir kez, eski sezonların dosyaları ve
+     * üç haftadır açılmayan takımların dosyaları silinir (açılan takım dosyası tazelenirken yeniden yazılır).
+     */
+    private fun trim(ctx: Context, season: String) {
+        if (!trimmed.compareAndSet(false, true)) return
+        runCatching {
+            val root = dir(ctx)
+            root.listFiles()?.forEach { if (it.isDirectory && it.name != season) it.deleteRecursively() }
+            val old = System.currentTimeMillis() - 21L * 24 * 60 * 60 * 1000
+            File(root, "$season/team").listFiles()?.forEach { if (it.lastModified() < old) it.delete() }
+        }
+    }
+
     /** Bellekteki kopya (ağ ve disk beklenmez); yoksa null */
     fun peek(season: String, teamId: String): Squad? = memory.get("$season/$teamId")
 
@@ -121,6 +147,7 @@ object Players {
     suspend fun squad(ctx: Context, season: String, teamId: String, allowNetwork: Boolean = true): Squad? =
         withContext(Dispatchers.IO) {
             val key = "$season/$teamId"
+            trim(ctx, season)
             lock(key).withLock {
                 val file = File(dir(ctx), "$season/team/$teamId.json")
                 val age = if (file.isFile) System.currentTimeMillis() - file.lastModified() else Long.MAX_VALUE

@@ -87,10 +87,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (favKeysChecked || favorites.isEmpty() || com.mactahmin.app.data.Forum.session == null) return
         favKeysChecked = true
         viewModelScope.launch {
+            // ana iş parçacığında anlık kopya: arka planda okunurken değişmesin
+            val favNow = favorites.toList()
+            val busyNow = favBusy.toSet()
             val moves = withContext(Dispatchers.Default) {
                 val all = engine.calendar.values.flatten()
                 val keys = all.mapTo(HashSet()) { it.key }
-                favorites.filter { it !in keys && it !in favBusy }.mapNotNull { old ->
+                favNow.filter { it !in keys && it !in busyNow }.mapNotNull { old ->
                     val p = old.split('|')
                     if (p.size != 4) return@mapNotNull null
                     val d = runCatching { java.time.LocalDate.parse(p[1]) }.getOrNull() ?: return@mapNotNull null

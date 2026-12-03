@@ -58,14 +58,17 @@ fun SearchPage(
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val all = remember(engine) {
-        val names = LinkedHashSet<String>()
-        names += engine.knownTeams
-        for (ms in engine.calendar.values) for (m in ms) { names += m.home; names += m.away }
-        names.map { n ->
-            val d = Names.display(n)
-            TeamHit(n, d, Names.normalize(d) + " " + Names.normalize(n), engine.teamLeague(n)?.label)
-        }.sortedBy { it.display }
+    // takım listesi arka planda kurulur (sayfa açılırken klavye ve animasyon takılmasın)
+    val all by androidx.compose.runtime.produceState(emptyList<TeamHit>(), engine) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val names = LinkedHashSet<String>()
+            names += engine.knownTeams
+            for (ms in engine.calendar.values) for (m in ms) { names += m.home; names += m.away }
+            names.map { n ->
+                val d = Names.display(n)
+                TeamHit(n, d, Names.normalize(d) + " " + Names.normalize(n), engine.teamLeague(n)?.label)
+            }.sortedBy { it.display }
+        }
     }
     val q = Names.normalize(query.trim())
     val hits = remember(q, all) {
