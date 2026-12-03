@@ -202,11 +202,13 @@ fun IntroOverlay(ready: Boolean, onDone: () -> Unit) {
         // maçlar hazır olana kadar yörünge döner; hazır olunca turun bitmesi beklenmez
         val spinning = launch { kotlinx.coroutines.delay(650); while (true) spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing)) }
         androidx.compose.runtime.snapshotFlow { readyState.value }.first { it }
-        spinning.cancel()
-        // logo bir an görünüp kaybolmasın diye en az 0,4 sn
+        // giriş (halka / top / yazı) tamamlansın, maçlar hazır olduktan sonra yarım saniye daha dönsün,
+        // ardından dönerek saydamlaşıp kaybolsun
         val shown = System.currentTimeMillis() - start
-        if (shown < 400) kotlinx.coroutines.delay(400 - shown)
-        fade.animateTo(0f, tween(200))
+        if (shown < 650) kotlinx.coroutines.delay(650 - shown)
+        kotlinx.coroutines.delay(500)
+        fade.animateTo(0f, tween(450, easing = FastOutSlowInEasing))
+        spinning.cancel()
         onDone()
     }
     Box(
