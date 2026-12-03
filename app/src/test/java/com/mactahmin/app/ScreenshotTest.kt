@@ -104,6 +104,13 @@ class ScreenshotTest {
         }
         shot("karne") { com.mactahmin.app.ui.RecordPage(e) {} }
         shot("auth") { com.mactahmin.app.ui.AuthPage {} }
+        shot("iskelet") {
+            androidx.compose.foundation.layout.Column(Modifier.padding(14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    com.mactahmin.app.ui.SoftChip("Bugüne dön") {}; com.mactahmin.app.ui.SoftChip("Tüm ligleri daralt") {}
+                }
+            }
+        }
         for (dark in listOf(false, true)) shot("altcubuk" + if (dark) "_koyu" else "", dark) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
                 com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Favorites) {}

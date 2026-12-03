@@ -218,9 +218,8 @@ fun MatchesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (analyses == null) {
-                item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                }
+                // yüklenirken dönen simge yerine listenin silik bir taslağı
+                items(3, key = { "iskelet$it" }) { SkeletonCard(rows = 3 - it % 2) }
             } else if (groups.isEmpty() && favList.isEmpty()) {
                 item(key = "empty") { InfoCard("Bu tarihte listelenmiş maç yok.") }
             } else {
@@ -304,7 +303,7 @@ private fun ListTools(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (notToday) {
-            androidx.compose.material3.AssistChip(onClick = onToday, label = { Text("Bugüne dön") })
+            SoftChip("Bugüne dön", onToday)
         }
         if (liveTotal > 0) {
             androidx.compose.material3.FilterChip(
@@ -317,10 +316,7 @@ private fun ListTools(
             )
         }
         if (showCollapse) {
-            androidx.compose.material3.AssistChip(
-                onClick = { onCollapse(!allClosed) },
-                label = { Text(if (allClosed) "Tüm ligleri aç" else "Tüm ligleri daralt") },
-            )
+            SoftChip(if (allClosed) "Tüm ligleri aç" else "Tüm ligleri daralt", { onCollapse(!allClosed) })
         }
     }
 }
@@ -713,14 +709,7 @@ fun MatchRow(
                 val favs = LocalFavorites.current
                 favs.toggle?.let { toggle ->
                     val on = a.key in favs.keys
-                    IconButton(onClick = { toggle(a) }, modifier = Modifier.size(30.dp)) {
-                        Icon(
-                            if (on) Icons.Filled.Star else androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.mactahmin.app.R.drawable.ic_star_border),
-                            contentDescription = if (on) "Favorilerden çıkar" else "Favorile",
-                            tint = if (on) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
+                    FavStar(on, Modifier.size(30.dp), 19.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) { toggle(a) }
                 }
             }
         }

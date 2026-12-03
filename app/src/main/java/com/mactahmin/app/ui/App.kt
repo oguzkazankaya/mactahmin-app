@@ -1,7 +1,6 @@
 package com.mactahmin.app.ui
 
 import kotlinx.coroutines.launch
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -216,7 +216,27 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             }
         }
     }
-    BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
+    // önizlemeli geri hareketi (Android 14+): kenardan çekerken sayfa parmağı izler; eski sürümlerde düz geri tuşu
+    var backGesture by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var backEdgeLeft by remember { mutableStateOf(true) }
+    var backFrozen by remember { mutableStateOf<Pair<Page?, Float>>(null to 0f) }
+    androidx.activity.compose.PredictiveBackHandler(enabled = stack.isNotEmpty()) { events ->
+        try {
+            events.collect { e ->
+                backEdgeLeft = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
+                backGesture = e.progress
+            }
+            // onaylandı: sayfa küçülmüş hâliyle kayarak çıkar
+            backFrozen = stack.lastOrNull() to backGesture
+            backGesture = 0f
+            if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            // vazgeçildi: sayfa yumuşakça eski hâline döner
+            val from = backGesture
+            androidx.compose.animation.core.animate(from, 0f, animationSpec = Motion.softSpring()) { v, _ -> backGesture = v }
+            throw e
+        }
+    }
 
     UpdateDialog(vm)
 
@@ -315,13 +335,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     if (page is Page.Detail) {
                         val a = page.analysis
                         val fav = a.key in favState.keys
-                        IconButton(onClick = { favState.toggle?.invoke(a) }) {
-                            Icon(
-                                if (fav) Icons.Filled.Star else androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.mactahmin.app.R.drawable.ic_star_border),
-                                contentDescription = if (fav) "Favorilerden çıkar" else "Favorilere ekle",
-                                tint = if (fav) Color(0xFFFFD54F) else Color.White,
-                            )
-                        }
+                        FavStar(fav, Modifier, 24.dp, Color.White, onColor = Color(0xFFFFD54F)) { favState.toggle?.invoke(a) }
                         IconButton(onClick = { shareMatch(ctx, a) }) {
                             Icon(Icons.Filled.Share, contentDescription = "Paylaş")
                         }
@@ -577,6 +591,26 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         label = "sayfa",
                     ) { nav ->
                     val page = nav.page
+                    // geri hareketi sürerken üstteki sayfa parmağa göre küçülür ve köşeleri yuvarlanır;
+                    // geri onaylanınca bu hâliyle çıkış geçişine devam eder
+                    val g = when {
+                        page != null && page == stack.lastOrNull() -> backGesture
+                        page != null && page == backFrozen.first -> backFrozen.second
+                        else -> 0f
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                if (g > 0f) {
+                                    val s = 1f - 0.1f * g
+                                    scaleX = s; scaleY = s
+                                    translationX = (if (backEdgeLeft) 1f else -1f) * 16.dp.toPx() * g
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp * g)
+                                    clip = true
+                                }
+                            },
+                    ) {
                     when (page) {
                         is Page.Detail -> androidx.compose.runtime.CompositionLocalProvider(
                             LocalOpenMatch provides { m -> if (m.key != page.analysis.key) openMatch(engine, m, null) },
@@ -664,6 +698,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onAllFavorites = { stack.add(Page.Favorites) },
                         )
                         }
+                    }
                     }
                     }
                     }

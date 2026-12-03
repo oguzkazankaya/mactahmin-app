@@ -23,6 +23,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.material3.Card
@@ -217,5 +223,93 @@ fun PillTabRow(selected: Int, titles: List<String>, onSelect: (Int) -> Unit, scr
             divider = {},
             tabs = tabs,
         )
+    }
+}
+
+
+/** Favori yıldızı: dokununca hafif titreşim, yıldız küçük bir zıplamayla dolar / boşalır */
+@Composable
+fun FavStar(on: Boolean, modifier: Modifier, size: androidx.compose.ui.unit.Dp, offColor: Color, onColor: Color = Color(0xFFFFC107), onClick: () -> Unit) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
+    // ilk çizimde zıplamaz, yalnızca değişince
+    val first = remember { booleanArrayOf(true) }
+    androidx.compose.runtime.LaunchedEffect(on) {
+        if (first[0]) { first[0] = false; return@LaunchedEffect }
+        bounce.snapTo(0.6f)
+        bounce.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium))
+    }
+    androidx.compose.material3.IconButton(
+        onClick = {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            onClick()
+        },
+        modifier = modifier,
+    ) {
+        androidx.compose.material3.Icon(
+            if (on) androidx.compose.material.icons.Icons.Filled.Star
+            else androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.mactahmin.app.R.drawable.ic_star_border),
+            contentDescription = if (on) "Favorilerden çıkar" else "Favorilere ekle",
+            tint = if (on) onColor else offColor,
+            modifier = Modifier.size(size).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value },
+        )
+    }
+}
+
+/** Kenarsız, yumuşak hap düğme (liste araçları) */
+@Composable
+fun SoftChip(text: String, onClick: () -> Unit) {
+    val dark = isDarkTheme()
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        shape = shape,
+        color = if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = softBorder(),
+        modifier = Modifier.softShadow(shape, dark, 2.dp),
+    ) {
+        androidx.compose.material3.Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/** Yüklenirken gösterilen silik kart taslağı (yavaşça nefes alır) */
+@Composable
+fun SkeletonCard(rows: Int = 3) {
+    val a by androidx.compose.animation.core.rememberInfiniteTransition(label = "iskelet").animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.9f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            tween(900, easing = Motion.Emphasized),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "nefes",
+    )
+    val c = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+    val bar: @Composable (androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp) -> Unit = { w, h ->
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(w, h).background(c, androidx.compose.foundation.shape.RoundedCornerShape(50)),
+        )
+    }
+    SoftCard(Modifier.fillMaxWidth().graphicsLayer { alpha = a }) {
+        androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+            bar(160.dp, 14.dp)
+            repeat(rows) {
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    bar(34.dp, 10.dp)
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    bar(90.dp, 12.dp)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+                    bar(18.dp, 12.dp)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+                    bar(90.dp, 12.dp)
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
