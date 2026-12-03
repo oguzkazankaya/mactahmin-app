@@ -85,6 +85,8 @@ sealed interface Page {
     data class Info(val match: com.mactahmin.app.core.Match) : Page
     /** Takım arama */
     data object Search : Page
+    /** Favori maçlarım (bütün günler) */
+    data object Favorites : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -274,6 +276,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             is Page.MyComments -> "Yorumlarım"
                             is Page.Info -> "Maç Bilgisi"
                             is Page.Search -> "Takım Ara"
+                            is Page.Favorites -> "Favori Maçlarım"
                             null -> APP_NAME
                         }
                     )
@@ -378,6 +381,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 },
                             )
                             if (readyEngine != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Favori maçlarım") },
+                                    onClick = {
+                                        menu = false
+                                        if (stack.lastOrNull() != Page.Favorites) stack.add(Page.Favorites)
+                                    },
+                                )
                                 DropdownMenuItem(
                                     text = { Text("Puan durumları") },
                                     onClick = {
@@ -542,6 +552,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             // seçiciden başka yarışma: aynı sayfa yerinde değişir (geri tuşu yığını büyümesin)
                             onComp = { c -> if (stack.isNotEmpty()) stack[stack.lastIndex] = Page.Table(c) },
                         )
+                        is Page.Favorites -> FavoritesPage(engine, vm.live, vm.goals, vm.penalties) { stack.add(Page.Detail(it)) }
                         is Page.Search -> SearchPage(engine, searchQuery, { searchQuery = it }) { stack.add(Page.Team(it)) }
                         is Page.Team -> TeamPage(
                             engine = engine,
@@ -582,6 +593,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             penalties = vm.penalties,
                             onTable = { stack.add(Page.Table(it)) },
                             onSetAll = { close, codes -> vm.setAllLeagues(close, codes) },
+                            onAllFavorites = { stack.add(Page.Favorites) },
                         )
                         }
                     }

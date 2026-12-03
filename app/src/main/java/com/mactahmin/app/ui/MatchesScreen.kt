@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,6 +114,8 @@ fun MatchesScreen(
     penalties: Map<String, Boolean> = emptyMap(),
     /** bütün lig bölümlerini daralt (true) / aç (false) */
     onSetAll: (Boolean, Collection<String>) -> Unit = { _, _ -> },
+    /** bütün günlerin favori maçları sayfası */
+    onAllFavorites: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val changeDay: (LocalDate) -> Unit = { d ->
@@ -178,7 +181,7 @@ fun MatchesScreen(
                 }
                 if (favList.isNotEmpty()) {
                     item(key = "favoriler") {
-                        FavoritesSection(favList, live, goals, liveRecs, cards, penalties, onOpen)
+                        FavoritesSection(favList, live, goals, liveRecs, cards, penalties, onOpen, onAllFavorites)
                     }
                 }
                 groups.forEach { (comp, list) ->
@@ -761,6 +764,7 @@ private fun FavoritesSection(
     cards: Map<String, CardFlash>,
     penalties: Map<String, Boolean>,
     onOpen: (Analysis) -> Unit,
+    onAll: (() -> Unit)? = null,
 ) {
     Card(Modifier.fillMaxWidth(), border = cardBorder()) {
         Surface(color = Color(0xFF5A4A12), contentColor = Color(0xFFFFE08A)) {
@@ -770,6 +774,18 @@ private fun FavoritesSection(
                 Text("Favoriler", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 val liveCount = list.count { live[it.key]?.state == "in" }
                 Text(if (liveCount > 0) "$liveCount canlı • ${list.size} maç" else "${list.size} maç", style = MaterialTheme.typography.labelMedium)
+                if (onAll != null) {
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Tümü ›",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClickLabel = "Bütün favori maçları göster", onClick = onAll)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
         list.forEachIndexed { i, a ->
