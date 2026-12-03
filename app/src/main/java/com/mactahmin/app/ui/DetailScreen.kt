@@ -571,6 +571,8 @@ fun EventsCard(
                 modifier = Modifier.padding(vertical = 10.dp),
             )
         } else {
+            MatchTimeline(home, away, events, if (isLive) live?.clock?.let { com.mactahmin.app.core.eventSeconds(it) }?.takeIf { it > 0 } else null)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             // ilk yarı / ikinci yarı ayrımı ve devre arası skoru
             val firstHalf = events.filter { it.seconds <= 2700 }
             val secondHalf = events.filter { it.seconds > 2700 }
