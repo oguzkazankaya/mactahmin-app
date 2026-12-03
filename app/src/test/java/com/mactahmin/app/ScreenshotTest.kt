@@ -7,6 +7,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.mactahmin.app.core.Competition
 import com.mactahmin.app.core.DataAssembler
@@ -71,6 +73,12 @@ class ScreenshotTest {
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
+        shot("karsilastirma") { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, a) } }
+        // Avrupa maçı (farklı ligler)
+        e.calendar.tailMap(today, true).values.asSequence().flatten().firstOrNull { !it.comp.domestic && !it.comp.localCup && e.predictable(it) && e.teamLeague(it.home) != null && e.teamLeague(it.away) != null }?.let { em ->
+            val ea = e.analyze(em)
+            shot("karsilastirma_avrupa") { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, ea) } }
+        }
         shot("puan") { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
         shot("favoriler") {
@@ -83,6 +91,7 @@ class ScreenshotTest {
             .firstOrNull { it.played && e.predictable(it) }?.let { pm ->
                 val pa = e.analyze(pm)
                 shot("detay_oynandi") { DetailScreen(e, pa) }
+                shot("karsilastirma_oynandi") { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonComparison(e, pa) } }
             }
         shot("arama") { com.mactahmin.app.ui.SearchPage(e, "gala", {}) {} }
         shot("puan_sl") { StandingsPage(e, Competition.UCL, emptyMap(), onTeam = {}) }

@@ -233,6 +233,7 @@ fun DetailScreen(
                         item { SectionCard(tableTitle(a.comp, live = true)) { LeagueTable(engine, a.comp, setOf(a.home, a.away), liveAll, onTeam) } }
                     }
                     "Karşılaştırma" -> {
+                        item(key = "cmp") { SeasonComparison(engine, a) }
                         item {
                             SectionCard("Son 5 Maç") {
                                 TeamForm(Names.display(a.home), a.homeForm)
@@ -268,6 +269,136 @@ fun DetailScreen(
                 }
             }
         }
+    }
+}
+
+/** Bir takımın sezon özeti (kendi liginde, maçtan önceki maçlarla) */
+private class SeasonLine(
+    val league: com.mactahmin.app.core.Competition,
+    val rank: Int?,
+    val played: Int,
+    val won: Int,
+    val drawn: Int,
+    val lost: Int,
+    val points: Int,
+    val goalsFor: Int,
+    val goalsAgainst: Int,
+    val cleanSheets: Int,
+    val over25: Int,
+    val btts: Int,
+    /** ev sahibi için iç saha, deplasman takımı için dış saha maçları: (maç, puan) */
+    val venueGames: Int,
+    val venuePoints: Int,
+)
+
+private fun seasonLine(engine: Engine, team: String, atHome: Boolean, season: String, before: java.time.LocalDate?): SeasonLine? {
+    val (league, all) = engine.data.league.entries
+        .firstOrNull { (_, ms) -> ms.any { it.season == season && it.involves(team) } }
+        ?.let { (c, ms) -> c to ms.filter { it.season == season && it.played && (before == null || it.date.isBefore(before)) } }
+        ?: return null
+    val mine = all.filter { it.involves(team) }
+    if (mine.isEmpty()) return null
+    var w = 0; var d = 0; var l = 0; var gf = 0; var ga = 0; var cs = 0; var o25 = 0; var bt = 0; var vg = 0; var vp = 0
+    for (m in mine) {
+        val home = m.home == team
+        val f = if (home) m.homeGoals!! else m.awayGoals!!
+        val g = if (home) m.awayGoals!! else m.homeGoals!!
+        gf += f; ga += g
+        val pts = when { f > g -> { w++; 3 }; f == g -> { d++; 1 }; else -> { l++; 0 } }
+        if (g == 0) cs++
+        if (f + g >= 3) o25++
+        if (f > 0 && g > 0) bt++
+        if (home == atHome) { vg++; vp += pts }
+    }
+    // maç önündeki sıra: oynanmamış maçta güncel resmi tablo, oynanmışta o güne kadarki maçlarla kurulan tablo
+    val table = if (before == null || season == engine.currentSeason && before.isAfter(engine.today)) engine.standings(league)
+        else com.mactahmin.app.core.Stats.standings(all, engine.data.deductions[league].orEmpty())
+    val rank = table.indexOfFirst { it.team == team }.takeIf { it >= 0 }?.plus(1)
+    return SeasonLine(league, rank, mine.size, w, d, l, w * 3 + d, gf, ga, cs, o25, bt, vg, vp)
+}
+
+/**
+ * Karşılaştırma sekmesinin başı: iki takımın bu sezonki lig istatistikleri yan yana.
+ * Oynanmış maçta yalnızca maçtan önceki maçlar sayılır (sonradan gelen sonuçlar karşılaştırmayı değiştirmez).
+ */
+@Composable
+internal fun SeasonComparison(engine: Engine, a: Analysis) {
+    val season = a.match?.season ?: engine.currentSeason
+    val before = a.match?.date
+    val (h, w) = remember(engine, a.key) {
+        seasonLine(engine, a.home, true, season, before) to seasonLine(engine, a.away, false, season, before)
+    }
+    if (h == null && w == null) return
+    val tr = java.util.Locale.forLanguageTag("tr")
+    fun avg(x: Int, n: Int) = if (n == 0) "–" else String.format(tr, "%.2f", x.toDouble() / n)
+    fun share(x: Int, n: Int) = if (n == 0) "–" else "%${Math.round(100.0 * x / n)}"
+    // (etiket, ev değeri, deplasman değeri, karşılaştırma değeri: büyük olan iyi / küçük olan iyi / yok)
+    class Line(val label: String, val hv: String, val av: String, val hn: Double? = null, val an: Double? = null, val lowerBetter: Boolean = false)
+    val sameLeague = h != null && w != null && h.league == w.league
+    val lines = buildList {
+        val hr = h?.rank?.let { "$it." } ?: "–"
+        val ar = w?.rank?.let { "$it." } ?: "–"
+        // farklı liglerdeki sıralar (ör. Avrupa maçında) birbiriyle kıyaslanmaz
+        add(if (sameLeague) Line("Lig sırası", hr, ar, h?.rank?.toDouble(), w?.rank?.toDouble(), lowerBetter = true)
+            else Line("Lig sırası (kendi liginde)", hr, ar))
+        add(Line(a.eloLabel.ifBlank { "Reyting" }, "${Math.round(a.homeElo)}", "${Math.round(a.awayElo)}", a.homeElo, a.awayElo))
+        add(Line("Puan / maç", avg(h?.points ?: 0, h?.played ?: 0), avg(w?.points ?: 0, w?.played ?: 0),
+            h?.let { it.points.toDouble() / it.played }, w?.let { it.points.toDouble() / it.played }))
+        add(Line("G - B - M", h?.let { "${it.won}-${it.drawn}-${it.lost}" } ?: "–", w?.let { "${it.won}-${it.drawn}-${it.lost}" } ?: "–"))
+        add(Line("Evinde / deplasmanda puan", avg(h?.venuePoints ?: 0, h?.venueGames ?: 0), avg(w?.venuePoints ?: 0, w?.venueGames ?: 0),
+            h?.takeIf { it.venueGames > 0 }?.let { it.venuePoints.toDouble() / it.venueGames },
+            w?.takeIf { it.venueGames > 0 }?.let { it.venuePoints.toDouble() / it.venueGames }))
+        add(Line("Attığı gol / maç", avg(h?.goalsFor ?: 0, h?.played ?: 0), avg(w?.goalsFor ?: 0, w?.played ?: 0),
+            h?.let { it.goalsFor.toDouble() / it.played }, w?.let { it.goalsFor.toDouble() / it.played }))
+        add(Line("Yediği gol / maç", avg(h?.goalsAgainst ?: 0, h?.played ?: 0), avg(w?.goalsAgainst ?: 0, w?.played ?: 0),
+            h?.let { it.goalsAgainst.toDouble() / it.played }, w?.let { it.goalsAgainst.toDouble() / it.played }, lowerBetter = true))
+        add(Line("Gol yemediği maç", share(h?.cleanSheets ?: 0, h?.played ?: 0), share(w?.cleanSheets ?: 0, w?.played ?: 0),
+            h?.let { it.cleanSheets.toDouble() / it.played }, w?.let { it.cleanSheets.toDouble() / it.played }))
+        // bahis açısından: maçlarının ne kadarı 2,5 üst / karşılıklı golle bitti (iyi-kötü yok)
+        add(Line("2,5 Üst biten maç", share(h?.over25 ?: 0, h?.played ?: 0), share(w?.over25 ?: 0, w?.played ?: 0)))
+        add(Line("KG Var biten maç", share(h?.btts ?: 0, h?.played ?: 0), share(w?.btts ?: 0, w?.played ?: 0)))
+    }
+    SectionCard("Sezon Karşılaştırması") {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TeamLogo(a.home, 20.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(Names.display(a.home), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Names.display(a.away), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(6.dp))
+            TeamLogo(a.away, 20.dp)
+        }
+        lines.forEachIndexed { i, ln ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            val better = if (ln.hn == null || ln.an == null || ln.hn == ln.an) 0
+                else if ((ln.hn > ln.an) != ln.lowerBetter) 1 else 2
+            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    ln.hv, Modifier.width(64.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (better == 1) FontWeight.Bold else FontWeight.Normal,
+                    color = if (better == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(ln.label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    ln.av, Modifier.width(64.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.End,
+                    fontWeight = if (better == 2) FontWeight.Bold else FontWeight.Normal,
+                    color = if (better == 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        Text(
+            buildString {
+                append("Bu sezonun lig maçlarıyla")
+                if (a.match?.played == true || a.preMatch) append(", maçtan önceki maçlar")
+                append(". \"Evinde / deplasmanda\": ev sahibinin iç saha, konuk takımın dış saha maçları.")
+                if (!sameLeague && h != null && w != null) append(" Takımlar farklı liglerde: ${h.league.title} ve ${w.league.title}.")
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
