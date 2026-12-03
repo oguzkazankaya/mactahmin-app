@@ -7,6 +7,7 @@ on:
     paths-ignore:
       - "docs/**"
       - "supabase/**"
+      - "tools/**"
       - "**.md"
   workflow_dispatch:
 
@@ -73,8 +74,10 @@ jobs:
             ./gradlew assembleDebug --no-daemon --stacktrace
           fi
 
+      # commit mesajında [yayınsız] varsa yalnızca derleme denetimi yapılır (ara çalışmayı yedeklemek için);
+      # o commit'lerin notları bir sonraki sürümün yeniliklerine girer
       - name: Yayınla (Releases)
-        if: steps.key.outputs.ok == 'true'
+        if: steps.key.outputs.ok == 'true' && !contains(github.event.head_commit.message, '[yayınsız]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -84,7 +87,7 @@ jobs:
           # Yenilikler: önceki sürümden bu yana bütün commit mesajları (attribution satırları hariç)
           PREV=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
           if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then RANGE="$PREV..HEAD"; else RANGE="-1"; fi
-          NOTES=$(git log $RANGE --no-merges --pretty='%B' | grep -v -E '^(Co-Authored-By|Claude-Session):' | sed '/^[[:space:]]*$/N;/^\n$/D')
+          NOTES=$(git log $RANGE --no-merges --pretty='%B' | grep -v -E '^(Co-Authored-By|Claude-Session):' | sed 's/ *\[yayınsız\]//' | sed '/^[[:space:]]*$/N;/^\n$/D')
           cp app/build/outputs/apk/release/app-release.apk SantraLive.apk
           gh release create "v$VERSION" SantraLive.apk \
             --target "${{ github.sha }}" \

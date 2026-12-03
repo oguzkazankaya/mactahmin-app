@@ -1,0 +1,27 @@
+# Santra Live — çalışma notları
+
+Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santralive.com sitesi (`docs/`, GitHub Pages) ve Supabase arka ucu bu depoda; veriler `oguzkazankaya/mactahmin-data` deposunda.
+
+## Yayın akışı
+- Her push (docs/, supabase/, tools/ ve .md dışı) CI'da APK derler ve **sürüm yayınlar** (`.github/workflows/build.yml`).
+- Sürüm serisi `app/version.txt` (ör. `1.2`), yama numarası sırayla verilir (v1.2.0, v1.2.1 …).
+- Ara çalışmayı yayınlamadan yedeklemek için commit mesajına `[yayınsız]` yaz: yalnızca derlenir, notları bir sonraki sürüme girer.
+- Commit mesajları Türkçe ve sürüm notu olarak okunur (kullanıcı "Sürüm geçmişi"nde görür).
+
+## Yayından önce denetim
+- `tools/check/check.sh ../mactahmin-data/data` — tahmin motoru (`core/`) ve bülten üreticisi Kotlin ile derlenir (Android SDK gerekmez, ~15 sn), parmak izi yazdırılır.
+- Davranışı değiştirmemesi gereken düzenlemede (hızlandırma, yeniden düzenleme) hash önce ve sonra aynı olmalı.
+- `ui/` ve `data/` Android'e bağlı: yalnızca CI derler.
+
+## Site
+- Sayfalar `tools/site/build.py` ile üretilir (`python3 tools/site/build.py` → `docs/*.html`); `docs/*.html` elle düzenlenmez (`onay.html` hariç).
+- Bülten verisi veri deposundaki `data/bulletin/*.json` (aynı motor, `tools/bulletin/Export.kt`, `bulletin.sh` ile üretilir).
+
+## Supabase
+- Veritabanı değişiklikleri `supabase/push_vNN.sql` dosyalarında; uygulandıktan sonra dosya olarak saklanır.
+- Edge function (`supabase/functions/favori-bildirim`) bu oturumlardan dağıtılamaz: kullanıcı Supabase panelinden dağıtır.
+- Gizli anahtarlar (imza anahtarı, service_role, FCM hizmet hesabı) asla sohbete ya da depoya yazılmaz.
+
+## Dikkat
+- Bildirim zamanlayıcıları / cron değişiklikleri kullanıcı onayı ister.
+- Veri deposunun `main` dalına push her seferinde kullanıcı onayı ister.
