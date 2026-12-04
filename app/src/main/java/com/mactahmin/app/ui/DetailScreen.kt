@@ -806,8 +806,6 @@ fun EventsCard(
                 modifier = Modifier.padding(vertical = 10.dp),
             )
         } else {
-            MatchTimeline(home, away, events, if (isLive) live?.clock?.let { com.mactahmin.app.core.eventSeconds(it) }?.takeIf { it > 0 } else null)
-            Spacer(Modifier.height(6.dp))
             // dikey zaman akışı: ortada çizgi ve dakika, olay kendi takımının tarafında; gollerde o anki skor
             val goalKinds = setOf(EventKind.GOAL, EventKind.PENALTY, EventKind.OWN_GOAL)
             val firstHalf = events.filter { it.seconds <= 2700 }
