@@ -18,6 +18,8 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - İki dağıtım (product flavor): `site` (indirilen APK, uygulama içi güncelleyici: `src/site`) ve `play` (Google Play, AAB; güncelleyici ve kurulum izni yok: `src/play`). CI her sürümde `SantraLive.apk` ve `SantraLive-play.aab` yayınlar.
 
 ## Site
+- Paylaşılan maç bağlantısı `https://santralive.com/bulten#<tarih>/<maç anahtarı>`: uygulama yüklüyse App Links ile uygulamada açılır (`MainActivity.handleLink`, doğrulama `docs/.well-known/assetlinks.json`, site APK'sinin imza parmak izi). Play sürümü için Play Console'daki uygulama imzalama anahtarının parmak izi de bu dosyaya eklenmeli.
+- Uygulamanın yazı tipi: Plus Jakarta Sans (`res/font/jakarta.ttf`, değişken; `Theme.kt` `AppFont`), lisans `third_party/PlusJakartaSans-OFL.txt`.
 - Sayfalar `tools/site/build.py` ile üretilir (`python3 tools/site/build.py` → `docs/*.html`); `docs/*.html` elle düzenlenmez (`onay.html` hariç).
 - Bülten verisi veri deposundaki `data/bulletin/*.json` (aynı motor, `tools/bulletin/Export.kt`, `bulletin.sh` ile üretilir).
 
