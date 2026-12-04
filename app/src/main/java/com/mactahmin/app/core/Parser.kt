@@ -27,21 +27,24 @@ object Parser {
         // Java ayrıştırıcısı "1d", "1f" son eklerini kabul ediyor, toDoubleOrNull etmiyor: aynı davranış için elenir
         val last = s[s.length - 1]
         if (last == 'd' || last == 'D' || last == 'f' || last == 'F') return null
-        return try { java.lang.Double.parseDouble(s) } catch (e: NumberFormatException) { null }
+        // "NaN", "Infinity" gibi değerler sayı sayılmaz (oranlarda sıfıra bölme / NaN üretmesin)
+        return try { java.lang.Double.parseDouble(s).takeIf { it.isFinite() } } catch (e: NumberFormatException) { null }
     }
 
     private fun odds(r: Map<String, String>): Odds? {
-        val h = r.dbl("AvgH") ?: r.dbl("B365H") ?: return null
-        val d = r.dbl("AvgD") ?: r.dbl("B365D") ?: return null
-        val a = r.dbl("AvgA") ?: r.dbl("B365A") ?: return null
+        val book = MarketBook.parse(r["Mk"])
+        val h = r.dbl("AvgH") ?: r.dbl("B365H") ?: book["1"] ?: return null
+        val d = r.dbl("AvgD") ?: r.dbl("B365D") ?: book["X"] ?: return null
+        val a = r.dbl("AvgA") ?: r.dbl("B365A") ?: book["2"] ?: return null
         if (h <= 1.0 || d <= 1.0 || a <= 1.0) return null
         return Odds(
             h, d, a,
-            (r.dbl("Avg>2.5") ?: r.dbl("B365>2.5"))?.takeIf { it > 1.0 },
-            (r.dbl("Avg<2.5") ?: r.dbl("B365<2.5"))?.takeIf { it > 1.0 },
+            (r.dbl("Avg>2.5") ?: r.dbl("B365>2.5") ?: book["O2.5"])?.takeIf { it > 1.0 },
+            (r.dbl("Avg<2.5") ?: r.dbl("B365<2.5") ?: book["U2.5"])?.takeIf { it > 1.0 },
             r.dbl("AHh"),
             (r.dbl("AvgAHH") ?: r.dbl("B365AHH"))?.takeIf { it > 1.0 },
             (r.dbl("AvgAHA") ?: r.dbl("B365AHA"))?.takeIf { it > 1.0 },
+            book,
         )
     }
 
@@ -59,6 +62,7 @@ object Parser {
         "HS", "AS", "HST", "AST", "HC", "AC", "HY", "AY", "HR", "AR",
         "AvgH", "B365H", "AvgD", "B365D", "AvgA", "B365A", "Avg>2.5", "B365>2.5", "Avg<2.5", "B365<2.5",
         "AHh", "AvgAHH", "B365AHH", "AvgAHA", "B365AHA",
+        "Mk",
     )
 
     /** football-data.co.uk biçimindeki lig ya da fikstür dosyası. */
@@ -110,6 +114,7 @@ object Parser {
                 stats = if (played) stats(r) else null,
                 neutral = r["Neutral"]?.trim() == "1" || stage == "final",
                 cup = cup,
+                odds = if (r["Mk"].isNullOrBlank()) null else odds(r),
             )
         }
 

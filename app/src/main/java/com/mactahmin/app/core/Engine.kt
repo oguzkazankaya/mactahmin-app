@@ -25,6 +25,8 @@ class DataSet(
     val cup: List<Match> = emptyList(),
     /** Takım kütüphanesi: veri adı -> görünen ad, kısa ad, kaynak kimliği */
     val teamInfo: Map<String, TeamInfo> = emptyMap(),
+    /** Kilitli maç öncesi tahminler ([Frozen]): maç anahtarı -> tahmin */
+    val frozen: Map<String, FrozenPrediction> = emptyMap(),
 )
 
 /** Bir bahis piyasası için model ve piyasa karşılaştırması. */
@@ -38,6 +40,12 @@ data class Market(
     /** Beklenen getiri: model * oran - 1 (pozitifse modele göre değerli). */
     val edge: Double? get() = odds?.let { model * it - 1 }
 }
+
+/** Bizim modelimizin beklentileri (piyasa katılmamış) */
+class ModelView(val lambdaHome: Double, val lambdaAway: Double, val corners: CountPrediction?, val cards: CountPrediction?)
+
+/** Maçın kendi oranlarından piyasa beklentisi: goller, korner ve kart toplamı (o pazarın oranı yoksa null) */
+class MarketView(val lambdaHome: Double, val lambdaAway: Double, val corners: Double?, val cards: Double?)
 
 class Analysis(
     val comp: Competition,
@@ -76,6 +84,15 @@ class Analysis(
     val limited: Boolean = false,
     /** Açıklanan ilk 11'lere göre güncellendiyse kadro gücü (ev, deplasman); yoksa null */
     val lineupXi: Pair<Double, Double>? = null,
+    /**
+     * Yalnızca bizim modelimizin (piyasa oranı katılmamış) gol / korner / kart beklentileri. Canlı simülasyon bunları
+     * kullanır (canlıda oran yok); maç öncesi tahmin ise [prediction], [corners], [cards] (piyasa harmanı).
+     */
+    val model: ModelView = ModelView(prediction.lambdaHome, prediction.lambdaAway, corners, cards),
+    /** Maçın kendi oranlarından çıkarılan piyasa beklentisi (oranı yoksa null) */
+    val market: MarketView? = null,
+    /** Tahmin merkezdeki maç öncesi kayıttan geldi ([Frozen]; ilk 11 dahil, uygulamada yeniden hesaplanmaz) */
+    val fromRecord: Boolean = false,
 ) {
     val key: String get() = match?.key ?: "${comp.code}|$home|$away"
 }
@@ -86,7 +103,20 @@ class MatchModels(val goals: LeagueModel?, val corners: RateModel?, val cards: R
 /** Kupa modellerinin kurulduğu sezon sayısı (bu sezon dahil); veride tutulan kupa arşivi bundan uzun olabilir. */
 const val KNOCKOUT_MODEL_SEASONS = 3
 
-class Engine(val data: DataSet, val today: LocalDate) {
+class Engine(
+    val data: DataSet,
+    val today: LocalDate,
+    /**
+     * Maç öncesi tahmin merkezdeki kayıttan okunur ([Frozen]: maç öncesi motoru yazar, maç başlayınca kilitlenir).
+     * false: kayıt hiç kullanılmaz, her maç yeniden hesaplanır (isabet ölçümü ve kaydı yazan bülten üreticisi için).
+     */
+    val useRecords: Boolean = true,
+) {
+    companion object {
+        /** Tahminler bu andan (Türkiye saati) sonra başlayan maçlar için yapılır; öncesi hiç hesaplanmaz, yalnızca skor gösterilir */
+        val PREDICTIONS_SINCE: java.time.LocalDateTime = java.time.LocalDateTime.of(2026, 1, 1, 0, 0)
+    }
+
     val currentSeason = Seasons.current(today)
     val previousSeason = Seasons.previous(today)
 
@@ -316,7 +346,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
      * Bu maç için tahmin yapılır mı? Yalnızca bu sezon ve bir önceki sezon.
      * Daha eski sezonlar sadece modelin verisi olarak kullanılır.
      */
-    fun predictable(m: Match): Boolean = m.season >= previousSeason
+    fun predictable(m: Match): Boolean = m.season >= previousSeason && !m.kickoff.isBefore(PREDICTIONS_SINCE)
 
     /** Lig ve sezon bazında her takımın maç tarihleri (oynanmış + fikstür), hafta numarası için */
     private val seasonDates: Map<String, Map<String, List<LocalDate>>> by lazy {
@@ -461,12 +491,18 @@ class Engine(val data: DataSet, val today: LocalDate) {
 
     fun analyze(m: Match): Analysis = analyze(m.comp, m.home, m.away, m)
 
+    /** Maçın merkezdeki maç öncesi tahmin kaydı (kilitli ya da maç başlayana kadar güncellenen); yoksa null */
+    fun frozenFor(m: Match?): FrozenPrediction? = if (m == null || !useRecords) null else data.frozen[m.key]
+
     fun analyze(comp: Competition, home: String, away: String, match: Match? = null): Analysis {
+        if (match != null && match.comp == comp && match.home == home && match.away == away) {
+            frozenFor(match)?.let { return fromFrozen(match, it) }
+        }
         val pre = match?.played == true
         val neutral = match?.neutral == true
         val mm = modelsFor(comp, match)
         val prediction: Prediction
-        val method: String
+        var method: String
         var homeRating: TeamRating? = null
         var awayRating: TeamRating? = null
         var homeRank: Int? = null
@@ -520,8 +556,22 @@ class Engine(val data: DataSet, val today: LocalDate) {
                 awayRank = table.firstOrNull { it.team == away }?.rank
             }
         }
-        val corners = mm.corners?.predict(home, away, neutral)
-        val cards = mm.cards?.predict(home, away, neutral)
+        val modelCorners = mm.corners?.predict(home, away, neutral)
+        val modelCards = mm.cards?.predict(home, away, neutral)
+        // --- maç öncesi piyasa harmanı: yalnızca bu maçın kendi oranlarından
+        val modelPrediction = prediction
+        // verisi yetersiz maç (kupada alt lig takımı) hesaplanmaz: tahmin ve öneri yok
+        val odds = match?.odds?.takeIf { !limited }
+        val mkGoals = odds?.let { MarketFit.lambdas(it, modelPrediction.lambdaHome to modelPrediction.lambdaAway) }
+        val cornerScale = if (odds != null && modelCorners != null) MarketFit.countScale(modelCorners, odds, "C") else null
+        val cardScale = if (odds != null && modelCards != null) MarketFit.countScale(modelCards, odds, "K") else null
+        val blended = if (mkGoals == null) modelPrediction else Prediction.of(
+            Blend.mix(modelPrediction.lambdaHome, mkGoals.first, 1 - Blend.MARKET_GOALS),
+            Blend.mix(modelPrediction.lambdaAway, mkGoals.second, 1 - Blend.MARKET_GOALS),
+        )
+        val corners = Blend.scaleCounts(modelCorners, cornerScale)
+        val cards = Blend.scaleCounts(modelCards, cardScale)
+        if (mkGoals != null) method += Blend.marketNote(cornerScale != null, cardScale != null)
         val elo = if (comp.domestic) leagueElo(comp) else knockoutElo(comp)
         val eloBefore = if (pre) elo.ratingBefore(match!!) else null
         val before = if (pre) match!!.kickoff else null
@@ -529,7 +579,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
         val formSince = (match?.kickoff ?: today.atStartOfDay()).minusDays(365)
         return Analysis(
             comp = comp, home = home, away = away, match = match,
-            prediction = prediction, method = method,
+            prediction = blended, method = method,
             homeForm = Stats.form(home, teamHistory(home), before = before, since = formSince),
             awayForm = Stats.form(away, teamHistory(away), before = before, since = formSince),
             h2h = Stats.headToHead(home, away, teamHistory(home), before = before),
@@ -544,16 +594,19 @@ class Engine(val data: DataSet, val today: LocalDate) {
             stageLabel = stageLabel,
             cupNote = cupNote,
             homeRating = homeRating, awayRating = awayRating,
-            markets = markets(prediction, match?.odds),
+            markets = markets(blended, match?.odds),
             corners = corners,
             cards = cards,
             preMatch = pre,
             // yeterli veri yoksa öneri üretilmez (olasılıklar da gösterilmez)
-            sim = if (limited) SimResult(0, emptyList(), prediction.lambdaHome, prediction.lambdaAway) else Simulator.run(
-                prediction, corners, cards, home, away, match,
+            sim = if (limited) SimResult(0, emptyList(), blended.lambdaHome, blended.lambdaAway) else Simulator.run(
+                blended, corners, cards, home, away, match,
                 seed = (match?.key ?: "${comp.code}|$home|$away").hashCode().toLong(),
+                market = preMatchFilter(match),
             ),
             limited = limited,
+            model = ModelView(modelPrediction.lambdaHome, modelPrediction.lambdaAway, modelCorners, modelCards),
+            market = mkGoals?.let { MarketView(it.first, it.second, corners?.expected?.takeIf { cornerScale != null }, cards?.expected?.takeIf { cardScale != null }) },
         )
     }
 
@@ -562,7 +615,7 @@ class Engine(val data: DataSet, val today: LocalDate) {
      * simülasyon ve piyasalar yeniden hesaplanır (aynı tohum: fark yalnızca kadrolardan gelir).
      */
     fun withLineups(a: Analysis, xiHome: Double, xiAway: Double): Analysis {
-        if (a.limited || a.preMatch) return a
+        if (a.limited || a.preMatch || a.fromRecord) return a
         val (fh, fa) = LineupEffect.factors(xiHome, xiAway)
         val p = Prediction.of(a.prediction.lambdaHome * fh, a.prediction.lambdaAway * fa)
         val m = a.match
@@ -578,11 +631,91 @@ class Engine(val data: DataSet, val today: LocalDate) {
             sim = Simulator.run(
                 p, a.corners, a.cards, a.home, a.away, m,
                 seed = (m?.key ?: "${a.comp.code}|${a.home}|${a.away}").hashCode().toLong(),
+                market = preMatchFilter(m),
             ),
             limited = false,
             lineupXi = xiHome to xiAway,
+            model = ModelView(a.model.lambdaHome * fh, a.model.lambdaAway * fa, a.model.corners, a.model.cards),
+            market = a.market,
         )
     }
+
+    /**
+     * Kilitli tahminden analiz: tahminin bütün sayıları kayıttan gelir (yeniden hesaplanmaz); bağlam (form, ikili
+     * rekabet, sıra, reyting) eskisi gibi veriden. Öneriler maç sonucuna göre değerlendirilir.
+     */
+    private fun fromFrozen(m: Match, f: FrozenPrediction): Analysis {
+        val comp = m.comp
+        var homeRank: Int? = null
+        var awayRank: Int? = null
+        var stageLabel: String? = null
+        var cupNote: String? = null
+        if (comp.domestic) {
+            matchweek(m)?.let { stageLabel = "$it. hafta" }
+            val table = standings(comp)
+            homeRank = table.indexOfFirst { it.team == m.home }.takeIf { it >= 0 }?.plus(1)
+            awayRank = table.indexOfFirst { it.team == m.away }.takeIf { it >= 0 }?.plus(1)
+        } else {
+            val cup = cups[comp]
+            if (cup != null) {
+                stageLabel = cup.stageLabel(m)
+                cupNote = cupNote(cup, m)
+                homeRank = cup.table.firstOrNull { it.team == m.home }?.rank
+                awayRank = cup.table.firstOrNull { it.team == m.away }?.rank
+            }
+        }
+        val pre = m.played
+        val elo = if (comp.domestic) leagueElo(comp) else knockoutElo(comp)
+        val eloBefore = if (pre) elo.ratingBefore(m) else null
+        val before = if (pre) m.kickoff else null
+        val formSince = m.kickoff.minusDays(365)
+        val prediction = Prediction.of(f.lambdaHome, f.lambdaAway)
+        val corners = f.corners?.let { CountPrediction(it.first, it.second, it.third) }
+        val cards = f.cards?.let { CountPrediction(it.first, it.second, it.third) }
+        val played = m.takeIf { it.played }
+        val actual = mapOf(
+            "GOALS" to played?.let { (it.regHomeGoals ?: it.homeGoals!!) to (it.regAwayGoals ?: it.awayGoals!!) },
+            "CORNERS" to played?.let { RateModel.corners(it) },
+            "CARDS" to played?.let { RateModel.cards(it) },
+        )
+        val recs = f.recs.map { r ->
+            val t = Simulator.testFor(r.key)
+            Rec(
+                r.family, r.label, r.prob,
+                hit = if (t == null) null else actual[r.kind]?.let { (x, y) -> t.second(x, y) },
+                kind = r.kind, test = t?.second ?: { _, _ -> false }, odds = r.odds, key = r.key,
+            )
+        }
+        return Analysis(
+            comp = comp, home = m.home, away = m.away, match = m,
+            prediction = prediction, method = f.method,
+            homeForm = Stats.form(m.home, teamHistory(m.home), before = before, since = formSince),
+            awayForm = Stats.form(m.away, teamHistory(m.away), before = before, since = formSince),
+            h2h = Stats.headToHead(m.home, m.away, teamHistory(m.home), before = before),
+            homeRank = homeRank, awayRank = awayRank,
+            homeElo = eloBefore?.first ?: elo[m.home],
+            awayElo = eloBefore?.second ?: elo[m.away],
+            eloLabel = when {
+                comp.domestic -> "Lig reytingi"
+                comp.localCup -> "Kupa reytingi"
+                else -> "Avrupa reytingi"
+            },
+            stageLabel = stageLabel, cupNote = cupNote,
+            homeRating = f.homeRating, awayRating = f.awayRating,
+            markets = markets(prediction, m.odds),
+            corners = corners, cards = cards,
+            preMatch = pre,
+            sim = SimResult(f.runs, recs, f.goalHome, f.goalAway, f.outcomes),
+            limited = f.limited,
+            market = f.market,
+            model = f.model ?: ModelView(prediction.lambdaHome, prediction.lambdaAway, corners, cards),
+            fromRecord = true,
+            lineupXi = f.lineupXi,
+        )
+    }
+
+    /** Maç öncesi öneri süzgeci: yalnızca bu maçın piyasa oranı 1,30'u geçen seçenekleri (oranı yoksa öneri yok) */
+    private fun preMatchFilter(m: Match?): MarketFilter = MarketFilter { key -> MarketBook.price(m?.odds, key) }
 
     private fun cupNote(cup: CupView, m: Match): String? {
         val c = m.cup ?: return null

@@ -47,9 +47,10 @@ class CountPrediction(val home: Double, val away: Double, val dispersion: Double
         private const val MAX = 40
 
         private fun nb(mean: Double, k: Double): DoubleArray {
-            val mu = mean.coerceIn(0.01, 30.0)
+            val mu = (if (mean.isNaN()) 0.01 else mean).coerceIn(0.01, 30.0)
             val p = DoubleArray(MAX + 1)
-            if (k > 1e5) {
+            // geçersiz dağılım parametresi (0, negatif, NaN): Poisson
+            if (k > 1e5 || !(k > 0)) {
                 p[0] = kotlin.math.exp(-mu)
                 for (y in 1..MAX) p[y] = p[y - 1] * mu / y
             } else {
@@ -57,6 +58,7 @@ class CountPrediction(val home: Double, val away: Double, val dispersion: Double
                 for (y in 0 until MAX) p[y + 1] = p[y] * (y + k) / (y + 1) * mu / (k + mu)
             }
             val s = p.sum()
+            if (!(s > 0) || !s.isFinite()) return if (k > 1e5 || !(k > 0)) p else nb(mu, Double.POSITIVE_INFINITY)
             for (i in p.indices) p[i] /= s
             return p
         }

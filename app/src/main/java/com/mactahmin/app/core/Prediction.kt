@@ -86,8 +86,9 @@ class Prediction private constructor(
         }
 
         fun of(lambdaHome: Double, lambdaAway: Double, rho: Double = RHO): Prediction {
-            val lh = lambdaHome.coerceIn(0.05, 8.0)
-            val la = lambdaAway.coerceIn(0.05, 8.0)
+            // NaN (bozuk girdi) karşılaştırmalarda yakalanmaz: ortalama bir maç beklentisi kullanılır
+            val lh = (if (lambdaHome.isNaN()) 1.35 else lambdaHome).coerceIn(0.05, 8.0)
+            val la = (if (lambdaAway.isNaN()) 1.1 else lambdaAway).coerceIn(0.05, 8.0)
             val ph = poisson(lh)
             val pa = poisson(la)
             val m = Array(MAX + 1) { i -> DoubleArray(MAX + 1) { j -> ph[i] * pa[j] } }

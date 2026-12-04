@@ -15,23 +15,51 @@ import java.util.Locale
  */
 fun main(args: Array<String>) {
     val dataDir = File(args[0])
-    val from = args.getOrNull(2) ?: "2425"
+    val from = args.getOrNull(2) ?: "2627"
     val today = LocalDate.now(ZoneId.of("Europe/Istanbul"))
     val plan = DataAssembler.plan(today)
     val texts = DataAssembler.files(plan).associate { (p, _) -> p to File(dataDir, p).takeIf { it.isFile }?.readText() }
     val data = DataAssembler.build(plan, { texts[it] }, offline = false)
-    val engine = Engine(data, today)
-    val ms = data.league.values.flatten().filter { it.played && it.season >= from }.sortedBy { it.date }
+    // kayıtsız: kilitli kayıtlar ölçümü etkilemesin, her maç yeniden hesaplanır
+    val engine = Engine(data, today, useRecords = false)
+    var ms = (data.league.values.flatten() + data.euro + data.cup).filter { it.played && it.season >= from && engine.predictable(it) }.sortedBy { it.date }
+    // isteğe bağlı 4. argüman: maç öncesi tam oran defteri (Comp,HomeApi,AwayApi,Kickoff,Mk; prematch.csv biçimi).
+    // Verilince yalnızca defteri olan maçlar, bütün pazarlarla değerlendirilir.
+    args.getOrNull(3)?.let { path ->
+        val rows = com.mactahmin.app.core.Csv.parse(File(path).readText())
+        fun row(m: com.mactahmin.app.core.Match): Map<String, String>? {
+            val h = data.teamInfo[m.home]?.apiId?.toString() ?: return null
+            val a = data.teamInfo[m.away]?.apiId?.toString() ?: return null
+            return rows.firstOrNull { r ->
+                r["Comp"] == m.comp.code && r["HomeApi"] == h && r["AwayApi"] == a &&
+                    runCatching { java.time.OffsetDateTime.parse(r["Kickoff"]).atZoneSameInstant(ZoneId.of("Europe/Istanbul")).toLocalDateTime() }
+                        .getOrNull()?.let { kotlin.math.abs(java.time.Duration.between(it, m.kickoff).toHours()) < 24 } == true
+            }
+        }
+        ms = ms.mapNotNull { m ->
+            val book = row(m)?.get("Mk")?.let { com.mactahmin.app.core.MarketBook.parse(it) } ?: return@mapNotNull null
+            com.mactahmin.app.core.MarketBook.odds(book)?.let { m.copy(odds = it) }
+        }
+        System.err.println("oran defteri olan maç: ${ms.size}")
+    }
     fun f(x: Double?) = x?.let { "%.5f".format(Locale.ROOT, it) } ?: ""
     File(args[1]).bufferedWriter().use { out ->
         out.write("comp,season,date,home,away,hg,ag,pH,pD,pA,pO25,lh,la,oH,oD,oA,oO,oU\n")
+        val recOut = File(args[1].removeSuffix(".csv") + "_recs.csv").bufferedWriter()
+        recOut.write("comp,season,date,home,away,rank,family,label,prob,odds,hit\n")
         ms.forEachIndexed { i, m ->
-            val p = engine.analyze(m).prediction
+            val a = engine.analyze(m)
+            val p = a.prediction
+            a.sim.recs.forEachIndexed { k, r ->
+                if (r.hit != null) recOut.write(listOf(m.comp.code, m.season, m.date, m.home.replace(",", " "), m.away.replace(",", " "),
+                    k + 1, r.family, r.label.replace(",", "."), f(r.prob), f(r.odds), if (r.hit == true) 1 else 0).joinToString(",") + "\n")
+            }
             val o = m.odds
             out.write(listOf(m.comp.code, m.season, m.date, m.home.replace(",", " "), m.away.replace(",", " "), m.homeGoals, m.awayGoals,
                 f(p.home), f(p.draw), f(p.away), f(p.over(2.5)), f(p.lambdaHome), f(p.lambdaAway),
                 f(o?.home), f(o?.draw), f(o?.away), f(o?.over25), f(o?.under25)).joinToString(",") + "\n")
             if ((i + 1) % 1000 == 0) System.err.println("${i + 1} / ${ms.size}")
         }
+        recOut.close()
     }
 }

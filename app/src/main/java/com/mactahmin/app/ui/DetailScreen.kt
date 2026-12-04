@@ -118,7 +118,8 @@ fun DetailScreen(
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val lineupAnalysis by produceState<Analysis?>(null, a, started) { // veri yenilenip analiz yeniden kurulunca kadro ayarı da yenilenir
         val m = m0 ?: return@produceState
-        if (started || a.limited || m.played || !currentSeason) return@produceState
+        // merkezi tahmin kaydı varsa ilk 11 ayarını veri güncellemesi yapar (maç öncesi motoru, 15 dakikada bir)
+        if (started || a.limited || a.fromRecord || m.played || !currentSeason) return@produceState
         val home = engine.data.teamInfo[a.home]?.id ?: return@produceState
         val away = engine.data.teamInfo[a.away]?.id ?: return@produceState
         while (true) {

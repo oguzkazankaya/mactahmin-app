@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Tahmin isabet ölçümü (Android SDK gerekmez):
-#   tools/check/backtest.sh ../mactahmin-data/data [ilk sezon, ör. 2425]
-# Üst liglerin oynanmış maçları maç öncesi tahminle yeniden değerlendirilir ve piyasa oranlarıyla karşılaştırılır (~1-2 dk).
+#   tools/check/backtest.sh ../mactahmin-data/data [ilk sezon, ör. 2425] [oran defteri, prematch.csv biçimi]
+# Bu sezonun (ya da verilen sezondan sonraki) oynanmış maçları maç öncesi tahminle yeniden değerlendirilir ve piyasa oranlarıyla karşılaştırılır (~1-2 dk).
 set -euo pipefail
 DATA="${1:?veri klasörü gerekli (mactahmin-data/data)}"
-FROM="${2:-2425}"
+FROM="${2:-2627}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KV=2.0.21
 KC="$HOME/.cache/santra-kotlinc/$KV"
@@ -20,5 +20,5 @@ if ! "$KC/kotlinc/bin/kotlinc" "$ROOT"/app/src/main/java/com/mactahmin/app/core/
   grep -v '^warning' "$OUT/kc.log" || true
   echo "DERLEME HATASI"; exit 1
 fi
-java -cp "$OUT/bt.jar" com.mactahmin.tools.BacktestKt "$DATA" "$OUT/preds.csv" "$FROM" 2>&1 | grep -v '^Picked up' || true
+java -cp "$OUT/bt.jar" com.mactahmin.tools.BacktestKt "$DATA" "$OUT/preds.csv" "$FROM" ${3:+"$3"} 2>&1 | grep -v '^Picked up' || true
 python3 "$ROOT/tools/check/backtest.py" "$OUT/preds.csv"

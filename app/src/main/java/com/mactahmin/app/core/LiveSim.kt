@@ -39,8 +39,9 @@ object LiveSim {
         val minute = minuteOf(live.clock) ?: return null
         val remain = ((MATCH_MINUTES - minute).coerceAtLeast(2.0)) / MATCH_MINUTES
 
-        var lh = a.prediction.lambdaHome * remain
-        var la = a.prediction.lambdaAway * remain
+        // canlıda piyasa oranı yok: yalnızca bizim modelimizin maç öncesi beklentisi
+        var lh = a.model.lambdaHome * remain
+        var la = a.model.lambdaAway * remain
         // kırmızı kartlar
         val redH = live.events.count { it.home && it.kind == EventKind.RED }
         val redA = live.events.count { !it.home && it.kind == EventKind.RED }
@@ -58,10 +59,10 @@ object LiveSim {
 
         // korner: mevcut korner biliniyorsa kalan süre eklenir
         val cornersNow = statPair(live, "Korner")?.let { it.first.toInt() to it.second.toInt() }
-        val corners = if (cornersNow != null) a.corners?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) } else null
+        val corners = if (cornersNow != null) a.model.corners?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) } else null
         // kart: olaylardan (sarı + kırmızı)
         val cardsNow = cardCount(live.events, true) to cardCount(live.events, false)
-        val cards = a.cards?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) }
+        val cards = a.model.cards?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) }
 
         return Simulator.run(
             prediction = goals,

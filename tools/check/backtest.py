@@ -3,7 +3,8 @@
 # Ölçütler: log-loss, Brier, RPS (küçük daha iyi), lig / sezon kırılımı, kalibrasyon, 2.5 üst.
 #   python3 tools/check/backtest.py tahminler.csv
 import csv, math, sys, collections
-rows=[r for r in csv.DictReader(open(sys.argv[1])) if r['oH'] and r['pH']]
+ALL=[r for r in csv.DictReader(open(sys.argv[1]))]
+rows=[r for r in ALL if r['oH'] and r['pH']]
 def res(r):
     h,a=int(r['hg']),int(r['ag']); return 0 if h>a else (1 if h==a else 2)
 def mk(r):
@@ -77,3 +78,33 @@ print(f"Kısa öneri n={tn} tuttu %{100 * th / tn:.1f}")
 for k, q in sorted(Q.items(), key=lambda x: -x[1][0]):
     roi = f"getiri (piyasa oranıyla) %{100 * q[4] / q[3]:+.1f} (n={q[3]})" if q[3] else ""
     print(f"  {k}: n={q[0]:5d} tuttu %{100 * q[1] / q[0]:.1f}  beklenen %{100 * q[2] / q[0]:.1f}  {roi}")
+
+# maç öncesi öneriler (yalnızca piyasa oranı 1,30'u geçen seçenekler): tutma oranı ve gerçek ortalama oranla getiri
+import os
+rp = sys.argv[1][:-4] + "_recs.csv"
+if os.path.exists(rp):
+    RC = list(csv.DictReader(open(rp)))
+    print(f"\nÖneriler (oran > 1,30): {len(RC)} öneri, {len({(r['comp'], r['date'], r['home']) for r in RC})} maçta;"
+          f" oranı olan maçlar {sum(1 for r in ALL if r['oH'])} / {len(ALL)}")
+    def summ(xs, name):
+        if not xs: return
+        n = len(xs); h = sum(int(r['hit']) for r in xs)
+        roi = sum((float(r['odds']) - 1) if r['hit'] == '1' else -1 for r in xs) / n
+        print(f"  {name:22s} n={n:5d} tuttu %{100*h/n:5.1f}  beklenen %{100*sum(float(r['prob']) for r in xs)/n:5.1f}"
+              f"  ort. oran {sum(float(r['odds']) for r in xs)/n:.2f}  getiri %{100*roi:+.1f}")
+    summ(RC, "hepsi")
+    summ([r for r in RC if r['rank'] == '1'], "1. öneri")
+    for fam in sorted({r['family'] for r in RC}, key=lambda f: -sum(1 for r in RC if r['family'] == f)):
+        summ([r for r in RC if r['family'] == fam], fam)
+
+# olasılık eşiğine göre (yalnızca bu olasılığın üstündeki öneriler gösterilseydi)
+if os.path.exists(rp) and RC:
+    print("\nOlasılık eşiğine göre (öneri / maç başına en olası öneri):")
+    for t in (0.5, 0.6, 0.65, 0.7, 0.72, 0.75):
+        xs = [r for r in RC if float(r['prob']) >= t]
+        best = {}
+        for r in xs:
+            k = (r['comp'], r['date'], r['home'])
+            if k not in best or float(r['prob']) > float(best[k]['prob']): best[k] = r
+        summ(xs, f"olasılık ≥ %{int(t*100)}")
+        summ(list(best.values()), f"  maç başına 1 (≥%{int(t*100)})")

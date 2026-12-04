@@ -43,6 +43,12 @@ object DataAssembler {
         for (c in Competition.DOMESTIC) add("standings/$cur/${c.code}.csv" to Fresh.HOURS)
         // sezonun bütün lig fikstürü
         for (c in Competition.DOMESTIC) add("schedule/$cur/${c.code}.csv" to Fresh.HOURS)
+        // kilitli maç öncesi tahminler (Frozen): oynanmış maçın tahmini yeniden hesaplanmaz
+        for (s in p.seasons) if (s >= Frozen.FROM_SEASON) for (c in Competition.entries) add(
+            "frozen/$s/${c.code}.csv" to if (s == cur) Fresh.HOURS else Fresh.DAY,
+        )
+        // maç başlayana kadar güncellenen tahminler (ilk 11, son oranlar): küçük, sık değişen tek dosya
+        if (cur >= Frozen.FROM_SEASON) add("frozen/$cur/${Frozen.OPEN}.csv" to Fresh.HOURS)
     }
 
     fun build(p: Plan, text: (String) -> String?, offline: Boolean): DataSet {
@@ -135,6 +141,13 @@ object DataAssembler {
             correctionCount = corrections.size,
             cup = cup,
             teamInfo = teamInfo,
+            frozen = HashMap<String, FrozenPrediction>().apply {
+                // önce bekleyenler, sonra kilitliler (aynı maç ikisinde de varsa kilitli kayıt geçerli)
+                if (cur >= Frozen.FROM_SEASON) text("frozen/$cur/${Frozen.OPEN}.csv")?.let { t -> runCatching { putAll(Frozen.parse(t)) } }
+                for (s in seasons) if (s >= Frozen.FROM_SEASON) for (c in Competition.entries) {
+                    text("frozen/$s/${c.code}.csv")?.let { t -> runCatching { putAll(Frozen.parse(t)) } }
+                }
+            },
         )
     }
 }

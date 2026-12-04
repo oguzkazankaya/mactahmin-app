@@ -92,6 +92,11 @@ data class Odds(
     val ahLine: Double? = null,
     val ahHome: Double? = null,
     val ahAway: Double? = null,
+    /**
+     * Bütün pazarların ortalama oranları: kod -> oran (veri hattındaki "Mk" sütunu; bkz. [MarketBook]).
+     * Motor yalnızca burada oranı olan seçenekleri öneri için hesaplar.
+     */
+    val book: Map<String, Double> = emptyMap(),
 )
 
 data class MatchStats(

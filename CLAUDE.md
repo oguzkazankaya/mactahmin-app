@@ -12,7 +12,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - `tools/check/check.sh ../mactahmin-data/data` — tahmin motoru (`core/`) ve bülten üreticisi Kotlin ile derlenir (Android SDK gerekmez, ~15 sn), parmak izi yazdırılır.
 - Davranışı değiştirmemesi gereken düzenlemede (hızlandırma, yeniden düzenleme) hash önce ve sonra aynı olmalı.
 - `ui/` ve `data/` Android'e bağlı: yalnızca CI derler.
-- Tahmin motorunda davranış değiştiren bir değişiklikten sonra isabet ölçümü: `tools/check/backtest.sh ../mactahmin-data/data` (~35 sn; 2024-25'ten beri üst lig maçları maç öncesi tahminle yeniden değerlendirilir, piyasa oranlarıyla karşılaştırılır). Değişiklikten önce ve sonra log-loss / RPS karşılaştırılır.
+- Tahmin motorunda davranış değiştiren bir değişiklikten sonra isabet ölçümü: `tools/check/backtest.sh ../mactahmin-data/data [ilk sezon] [oran defteri]` (~20 sn; varsayılan 2026-27, lig + Avrupa + kupa maçları maç öncesi tahminle yeniden değerlendirilir, piyasa oranlarıyla ve önerilerin isabetiyle). Değişiklikten önce ve sonra log-loss / RPS karşılaştırılır.
 - Uygulama bu ortamda da derlenebilir: `ANDROID_HOME=$HOME/android-sdk ./gradlew assembleSiteDebug --no-daemon -q` (SDK yoksa önce kurulmalı: platform 36, build-tools 35). Ekran görüntüsü testleri: `testSiteDebugUnitTest -Pshots`.
 - Açılış profili (baseline profile): `baselineprofile/` modülü, `.github/workflows/build.yml` içindeki `profil` işi (commit mesajında `[profil]` olunca çalışır, sanal telefonda üretip `app/src/main/generated/baselineProfiles/`'e yazar). Arayüz çok değişince yeniden çalıştırılır.
 - İki dağıtım (product flavor): `site` (indirilen APK, uygulama içi güncelleyici: `src/site`) ve `play` (Google Play, AAB; güncelleyici ve kurulum izni yok: `src/play`). CI her sürümde `SantraLive.apk` ve `SantraLive-play.aab` yayınlar.
@@ -33,6 +33,15 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Ham API kaydı lisans gereği gizli depoda (`oguzkazankaya/mactahmin-apif`, veri deposunda `apif/store`); açık depoya ham veri konmaz.
 - Arşiv (2010-11 .. 2022-23): bir kez indirildi, ham kayıt `mactahmin-apif` deposunun `arsiv` dalında; dosyalar `apif_archive.py --csv` ile yazıldı (`data/events/`, `data/archive/teams.csv`, eski sezon CSV'leri). Uygulama arşivi `data/ArchiveService.kt` ile istenince indirir; motor yalnızca son 4 sezonu okur.
 - Bitmiş maçın ayrıntısı bir kez alınır; geçmiş sezonlar yeniden istenmez. Elle deneme yaparken `status` sorgusu (kotadan düşmez) ile kalan hak kontrol edilir.
+
+## Tahmin motoru: maç öncesi ve canlı (iki ayrı motor)
+- **Maç öncesi** (merkezde, veri CI'ı): modelimiz (reyting + istatistik + Elo, ilk 11) maçın kendi piyasa oranlarıyla harmanlanır (`core/MarketFit.kt`: kâr payı çıkarılır, 1X2 + 2,5 Alt/Üst + KG'ye skor dağılımı oturtulur; goller %90 piyasa, korner/kart toplamı %70 piyasa). Tahminler `Engine.PREDICTIONS_SINCE` (2026-01-01) ve sonrası başlayan maçlar için (`Engine.predictable`); öncesi hiç hesaplanmaz, yalnızca skor ve maç bilgisi gösterilir.
+- Öneri kuralı: yalnızca piyasa oranı **1,30'u geçen** seçenekler (`MarketBook.MIN_ODDS`), oranı olmayan seçenek hiç hesaplanmaz; olasılık **≥ %68** (`Simulator.PRE_MATCH_MIN_PROB`). Son hafta 238 maçlık ölçümde (bütün pazarların gerçek oranlarıyla) öneri isabeti %74,9.
+- Oranlar veri hattında `Mk` sütunu (`fetch_apif.market_book`, pazar kodları `MarketBook` belgesinde). Verisi yetersiz yerel kupa maçı (`limited`) hesaplanmaz.
+- **Kilitli tahminler**: `data/frozen/<sezon>/<KOD>.csv` (maç başlayınca kilitlenir, bir daha değişmez) ve `open.csv` (başlamamış maçlar, başlangıca kadar güncellenir). Bülten üreticisi (`tools/bulletin/Export.kt`, `Prematch`) yazar; uygulama ve site kaydı gösterir, yeniden hesaplamaz.
+- Son bilgiler: veri deposunda `prematch.py` + `.github/workflows/prematch.yml` (15 dakikada bir; 75 dk içinde başlayacak maçların ilk 11'i ve son oranları → `data/prematch/<sezon>.csv`; yaklaşan maç yoksa istek atmaz).
+- **Canlı** (uygulamada, `core/LiveSim.kt`): yalnızca kaydın model beklentisi (`Analysis.model`), piyasa oranı kullanmaz; maç bitince gösterilmez.
+- Motor değişikliğinden sonra: `check.sh` + `backtest.sh ../mactahmin-data/data 2627 [oran defteri]` (3. argüman prematch.csv biçiminde tam oran defteri: bütün pazarlarla ölçüm).
 
 ## Sezonluk güncelleme
 - Ulusal liglerde Avrupa kupası / küme düşme bölgeleri `core/Zones.kt` içinde (uygulama ve site aynı yerden okur). Sezon sonuna doğru (Mayıs) UEFA katsayı sıralamasına ve lig kurallarına göre gözden geçirilir; `SEASON` / `NEXT` güncellenir.

@@ -3,6 +3,7 @@ package com.mactahmin.app.core
 import java.util.Random
 import kotlin.math.ln
 import kotlin.math.exp
+import kotlin.math.pow
 
 /** Elo ile istatistik modelinin harmanlanması (geçmiş maçlarda ayarlandı). */
 object Blend {
@@ -13,7 +14,46 @@ object Blend {
     /** Avrupa maçlarında istatistik modelinin payı (kalanı Avrupa Elo'su) */
     const val EURO_STATS_WEIGHT = 0.4
 
-    fun mix(stat: Double, elo: Double, wStat: Double): Double = exp(wStat * ln(stat) + (1 - wStat) * ln(elo))
+    fun mix(stat: Double, elo: Double, wStat: Double): Double {
+        // geçersiz girdi (0, negatif, NaN) logaritmada NaN / -sonsuz üretmesin: geçerli olan taraf kullanılır
+        val okS = stat.isFinite() && stat > 0
+        val okE = elo.isFinite() && elo > 0
+        return when {
+            wStat <= 0.0 || (!okS && okE) -> if (okE) elo else MIN_LAMBDA
+            wStat >= 1.0 || (okS && !okE) -> if (okS) stat else MIN_LAMBDA
+            !okS -> MIN_LAMBDA
+            else -> exp(wStat * ln(stat) + (1 - wStat) * ln(elo))
+        }
+    }
+
+    /** Gol beklentisinin alt sınırı (geçersiz girdide) */
+    const val MIN_LAMBDA = 0.05
+
+    /**
+     * Maç öncesi: piyasa beklentisinin payı (kalanı bizim model). Goller: maçın kendi 1/X/2, Alt/Üst ve KG oranlarına
+     * oturtulan skor dağılımı ile bizim beklentimizin geometrik ortalaması. Geçmiş ~9.700 maçta ölçüldü (backtest.sh).
+     */
+    const val MARKET_GOALS = 0.9
+    /** Korner ve kart toplamında piyasanın payı (ana çizgiden); ev / deplasman payı ve dağılım bizim modelden */
+    const val MARKET_COUNTS = 0.7
+
+    fun scaleCounts(model: CountPrediction?, marketScale: Double?): CountPrediction? {
+        if (model == null || marketScale == null) return model
+        if (!marketScale.isFinite() || marketScale <= 0) return model
+        val f = marketScale.pow(MARKET_COUNTS)
+        return CountPrediction(model.home * f, model.away * f, model.dispersion)
+    }
+
+    fun marketNote(corners: Boolean, cards: Boolean): String {
+        val extra = listOfNotNull("korner".takeIf { corners }, "kart".takeIf { cards })
+        return "; maç öncesi piyasa beklentisiyle harmanlandı (goller %${(MARKET_GOALS * 100).toInt()} piyasa" +
+            (if (extra.isEmpty()) "" else ", ${extra.joinToString(" ve ")} toplamı %${(MARKET_COUNTS * 100).toInt()} piyasa") + ")"
+    }
+}
+
+/** Maç öncesi öneri süzgeci: seçeneğin piyasa oranı (kod -> ortalama oran; oranı yoksa null). */
+fun interface MarketFilter {
+    fun price(key: String?): Double?
 }
 
 /** Simülasyondan çıkan bir öneri. */
@@ -28,6 +68,10 @@ data class Rec(
     val kind: String = "GOALS",
     /** (ev, deplasman) sayısına göre tutup tutmadığı */
     val test: (Int, Int) -> Boolean = { _, _ -> false },
+    /** Maç öncesi önerilerde seçeneğin ortalama piyasa oranı (canlı önerilerde null) */
+    val odds: Double? = null,
+    /** Seçeneğin kodu ([MarketBook], [Simulator.testFor]) */
+    val key: String? = null,
 ) {
     /** Sonuç bilgisiyle değerlendir (ilgili sayı yoksa null) */
     fun evaluate(goals: Pair<Int, Int>?, corners: Pair<Int, Int>?, cards: Pair<Int, Int>?): Boolean? {
@@ -69,6 +113,11 @@ object Simulator {
     const val N = 10_000
     /** Bu olasılığın altındaki durumlar öneri sayılmaz */
     const val MIN_PROB = 0.40
+    /**
+     * Maç öncesi önerilerde (piyasa oranı 1,30'u geçen seçenekler) alt olasılık sınırı. Son haftanın 238 maçında
+     * (bütün pazarların gerçek oranlarıyla) bu sınırın üstündeki önerilerin %74'ü tuttu; maçların %88'inde en az bir öneri var.
+     */
+    const val PRE_MATCH_MIN_PROB = 0.68
     /** Bunun üstündeki (neredeyse kesin) durumlar öneri sayılmaz */
     const val MAX_PROB = 0.80
     /** Gösterilen en fazla öneri sayısı */
@@ -85,9 +134,62 @@ object Simulator {
         val label: String,
         val kind: Kind,
         val test: (Int, Int) -> Boolean,
+        /** Pazar kodu ([MarketBook]); piyasada karşılığı yoksa null */
+        val key: String? = null,
     )
 
     fun formatLine(line: Double): String = line.toString().replace('.', ',')
+
+    private val OU = Regex("""([HACK]?)([OU])(\d+\.5)""")
+    private val RES_BTTS = Regex("""([12X])([YN])""")
+    private val RES_OU = Regex("""([12X])([OU])(\d+\.5)""")
+    private val BTTS_OU = Regex("""([YN])([OU])(\d+\.5)""")
+
+    /**
+     * Seçenek kodundan (tür, tutma kuralı): kilitli önerilerin ([Frozen]) sonuca göre değerlendirilmesi için.
+     * Kurallar [run] içindeki olaylarla birebir aynıdır (bilinmeyen kod: null).
+     */
+    fun testFor(key: String): Pair<String, (Int, Int) -> Boolean>? {
+        fun res(c: Char): (Int, Int) -> Boolean = when (c) {
+            '1' -> { x, y -> x > y }
+            '2' -> { x, y -> x < y }
+            else -> { x, y -> x == y }
+        }
+        when (key) {
+            "1", "2", "X" -> return "GOALS" to res(key[0])
+            "BY" -> return "GOALS" to { x, y -> x > 0 && y > 0 }
+            "BN" -> return "GOALS" to { x, y -> x == 0 || y == 0 }
+            "C1" -> return "CORNERS" to { x, y -> x > y }
+            "C2" -> return "CORNERS" to { x, y -> x < y }
+            "K1" -> return "CARDS" to { x, y -> x > y }
+            "K2" -> return "CARDS" to { x, y -> x < y }
+        }
+        OU.matchEntire(key)?.let { m ->
+            val l = m.groupValues[3].toDouble()
+            val over = m.groupValues[2] == "O"
+            val (kind, v: (Int, Int) -> Int) = when (m.groupValues[1]) {
+                "H" -> "GOALS" to { x: Int, _: Int -> x }
+                "A" -> "GOALS" to { _: Int, y: Int -> y }
+                "C" -> "CORNERS" to { x: Int, y: Int -> x + y }
+                "K" -> "CARDS" to { x: Int, y: Int -> x + y }
+                else -> "GOALS" to { x: Int, y: Int -> x + y }
+            }
+            return kind to { x, y -> if (over) v(x, y) > l else v(x, y) < l }
+        }
+        RES_BTTS.matchEntire(key)?.let { m ->
+            val r = res(m.groupValues[1][0]); val yes = m.groupValues[2] == "Y"
+            return "GOALS" to { x, y -> r(x, y) && (if (yes) x > 0 && y > 0 else x == 0 || y == 0) }
+        }
+        RES_OU.matchEntire(key)?.let { m ->
+            val r = res(m.groupValues[1][0]); val over = m.groupValues[2] == "O"; val l = m.groupValues[3].toDouble()
+            return "GOALS" to { x, y -> r(x, y) && (if (over) x + y > l else x + y < l) }
+        }
+        BTTS_OU.matchEntire(key)?.let { m ->
+            val yes = m.groupValues[1] == "Y"; val over = m.groupValues[2] == "O"; val l = m.groupValues[3].toDouble()
+            return "GOALS" to { x, y -> (if (yes) x > 0 && y > 0 else x == 0 || y == 0) && (if (over) x + y > l else x + y < l) }
+        }
+        return null
+    }
 
     fun run(
         prediction: Prediction,
@@ -101,6 +203,11 @@ object Simulator {
         goalBase: Pair<Int, Int> = 0 to 0,
         cornerBase: Pair<Int, Int> = 0 to 0,
         cardBase: Pair<Int, Int> = 0 to 0,
+        /**
+         * Maç öncesi: yalnızca piyasa oranı [MarketBook.MIN_ODDS]'u geçen seçenekler hesaplanır ve önerilir
+         * (oranı olmayan seçenek hiç hesaplanmaz; maçın oranı yoksa öneri de yok). Canlıda null: eski düzen.
+         */
+        market: MarketFilter? = null,
     ): SimResult {
         val rnd = Random(seed)
         // --- örnekleme: histogramlar (kalan + mevcut)
@@ -136,58 +243,58 @@ object Simulator {
         val a = Names.display(awayName)
         val ev = ArrayList<Event>()
         val gk = Kind.GOALS
-        ev += Event("Maç sonucu", "MS 1 · $h kazanır", gk, { x, y -> x > y })
-        ev += Event("Maç sonucu", "MS X · Beraberlik", gk, { x, y -> x == y })
-        ev += Event("Maç sonucu", "MS 2 · $a kazanır", gk, { x, y -> x < y })
+        ev += Event("Maç sonucu", "MS 1 · $h kazanır", gk, { x, y -> x > y }, "1")
+        ev += Event("Maç sonucu", "MS X · Beraberlik", gk, { x, y -> x == y }, "X")
+        ev += Event("Maç sonucu", "MS 2 · $a kazanır", gk, { x, y -> x < y }, "2")
         for (l in listOf(0.5, 1.5, 2.5, 3.5, 4.5)) {
-            ev += Event("Toplam gol", "Gol ${formatLine(l)} Üst", gk, { x, y -> x + y > l })
-            ev += Event("Toplam gol", "Gol ${formatLine(l)} Alt", gk, { x, y -> x + y < l })
+            ev += Event("Toplam gol", "Gol ${formatLine(l)} Üst", gk, { x, y -> x + y > l }, "O${MarketBook.line(l)}")
+            ev += Event("Toplam gol", "Gol ${formatLine(l)} Alt", gk, { x, y -> x + y < l }, "U${MarketBook.line(l)}")
         }
         for (l in listOf(0.5, 1.5, 2.5)) {
-            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Üst gol", gk, { x, _ -> x > l })
-            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Alt gol", gk, { x, _ -> x < l })
-            ev += Event("Deplasman golü", "$a ${formatLine(l)} Üst gol", gk, { _, y -> y > l })
-            ev += Event("Deplasman golü", "$a ${formatLine(l)} Alt gol", gk, { _, y -> y < l })
+            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Üst gol", gk, { x, _ -> x > l }, "HO${MarketBook.line(l)}")
+            ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Alt gol", gk, { x, _ -> x < l }, "HU${MarketBook.line(l)}")
+            ev += Event("Deplasman golü", "$a ${formatLine(l)} Üst gol", gk, { _, y -> y > l }, "AO${MarketBook.line(l)}")
+            ev += Event("Deplasman golü", "$a ${formatLine(l)} Alt gol", gk, { _, y -> y < l }, "AU${MarketBook.line(l)}")
         }
-        ev += Event("Karşılıklı gol", "KG Var", gk, { x, y -> x > 0 && y > 0 })
-        ev += Event("Karşılıklı gol", "KG Yok", gk, { x, y -> x == 0 || y == 0 })
-        ev += Event("MS & KG", "MS 1 & KG Var", gk, { x, y -> x > y && y > 0 })
-        ev += Event("MS & KG", "MS 1 & KG Yok", gk, { x, y -> x > y && y == 0 })
-        ev += Event("MS & KG", "MS X & KG Var", gk, { x, y -> x == y && x > 0 })
-        ev += Event("MS & KG", "MS X & KG Yok", gk, { x, y -> x == 0 && y == 0 })
-        ev += Event("MS & KG", "MS 2 & KG Var", gk, { x, y -> x < y && x > 0 })
-        ev += Event("MS & KG", "MS 2 & KG Yok", gk, { x, y -> x < y && x == 0 })
+        ev += Event("Karşılıklı gol", "KG Var", gk, { x, y -> x > 0 && y > 0 }, "BY")
+        ev += Event("Karşılıklı gol", "KG Yok", gk, { x, y -> x == 0 || y == 0 }, "BN")
+        ev += Event("MS & KG", "MS 1 & KG Var", gk, { x, y -> x > y && y > 0 }, "1Y")
+        ev += Event("MS & KG", "MS 1 & KG Yok", gk, { x, y -> x > y && y == 0 }, "1N")
+        ev += Event("MS & KG", "MS X & KG Var", gk, { x, y -> x == y && x > 0 }, "XY")
+        ev += Event("MS & KG", "MS X & KG Yok", gk, { x, y -> x == 0 && y == 0 }, "XN")
+        ev += Event("MS & KG", "MS 2 & KG Var", gk, { x, y -> x < y && x > 0 }, "2Y")
+        ev += Event("MS & KG", "MS 2 & KG Yok", gk, { x, y -> x < y && x == 0 }, "2N")
         // Kombine: bahis sitelerinde bulunan "Maç sonucu & Alt/Üst" ve "KG & 2,5 Alt/Üst" seçenekleri
         for (l in listOf(1.5, 2.5)) {
             val lt = formatLine(l)
-            ev += Event("Kombine", "MS 1 & $lt Üst", gk, { x, y -> x > y && x + y > l })
-            ev += Event("Kombine", "MS 1 & $lt Alt", gk, { x, y -> x > y && x + y < l })
-            ev += Event("Kombine", "MS X & $lt Üst", gk, { x, y -> x == y && x + y > l })
-            ev += Event("Kombine", "MS X & $lt Alt", gk, { x, y -> x == y && x + y < l })
-            ev += Event("Kombine", "MS 2 & $lt Üst", gk, { x, y -> x < y && x + y > l })
-            ev += Event("Kombine", "MS 2 & $lt Alt", gk, { x, y -> x < y && x + y < l })
+            ev += Event("Kombine", "MS 1 & $lt Üst", gk, { x, y -> x > y && x + y > l }, "1O${MarketBook.line(l)}")
+            ev += Event("Kombine", "MS 1 & $lt Alt", gk, { x, y -> x > y && x + y < l }, "1U${MarketBook.line(l)}")
+            ev += Event("Kombine", "MS X & $lt Üst", gk, { x, y -> x == y && x + y > l }, "XO${MarketBook.line(l)}")
+            ev += Event("Kombine", "MS X & $lt Alt", gk, { x, y -> x == y && x + y < l }, "XU${MarketBook.line(l)}")
+            ev += Event("Kombine", "MS 2 & $lt Üst", gk, { x, y -> x < y && x + y > l }, "2O${MarketBook.line(l)}")
+            ev += Event("Kombine", "MS 2 & $lt Alt", gk, { x, y -> x < y && x + y < l }, "2U${MarketBook.line(l)}")
         }
-        ev += Event("Kombine", "KG Var & 2,5 Üst", gk, { x, y -> x > 0 && y > 0 && x + y > 2.5 })
-        ev += Event("Kombine", "KG Var & 2,5 Alt", gk, { x, y -> x > 0 && y > 0 && x + y < 2.5 })
-        ev += Event("Kombine", "KG Yok & 2,5 Üst", gk, { x, y -> (x == 0 || y == 0) && x + y > 2.5 })
-        ev += Event("Kombine", "KG Yok & 2,5 Alt", gk, { x, y -> (x == 0 || y == 0) && x + y < 2.5 })
+        ev += Event("Kombine", "KG Var & 2,5 Üst", gk, { x, y -> x > 0 && y > 0 && x + y > 2.5 }, "YO2.5")
+        ev += Event("Kombine", "KG Var & 2,5 Alt", gk, { x, y -> x > 0 && y > 0 && x + y < 2.5 }, "YU2.5")
+        ev += Event("Kombine", "KG Yok & 2,5 Üst", gk, { x, y -> (x == 0 || y == 0) && x + y > 2.5 }, "NO2.5")
+        ev += Event("Kombine", "KG Yok & 2,5 Alt", gk, { x, y -> (x == 0 || y == 0) && x + y < 2.5 }, "NU2.5")
         if (corners != null) {
             for (i in 0..8) {
                 val l = 5.5 + i
-                ev += Event("Korner", "Korner ${formatLine(l)} Üst", Kind.CORNERS, { x, y -> x + y > l })
-                ev += Event("Korner", "Korner ${formatLine(l)} Alt", Kind.CORNERS, { x, y -> x + y < l })
+                ev += Event("Korner", "Korner ${formatLine(l)} Üst", Kind.CORNERS, { x, y -> x + y > l }, "CO${MarketBook.line(l)}")
+                ev += Event("Korner", "Korner ${formatLine(l)} Alt", Kind.CORNERS, { x, y -> x + y < l }, "CU${MarketBook.line(l)}")
             }
-            ev += Event("Korner üstünlüğü", "$h daha çok korner", Kind.CORNERS, { x, y -> x > y })
-            ev += Event("Korner üstünlüğü", "$a daha çok korner", Kind.CORNERS, { x, y -> x < y })
+            ev += Event("Korner üstünlüğü", "$h daha çok korner", Kind.CORNERS, { x, y -> x > y }, "C1")
+            ev += Event("Korner üstünlüğü", "$a daha çok korner", Kind.CORNERS, { x, y -> x < y }, "C2")
         }
         if (cards != null) {
             for (i in 0..6) {
                 val l = 1.5 + i
-                ev += Event("Kart", "Kart ${formatLine(l)} Üst", Kind.CARDS, { x, y -> x + y > l })
-                ev += Event("Kart", "Kart ${formatLine(l)} Alt", Kind.CARDS, { x, y -> x + y < l })
+                ev += Event("Kart", "Kart ${formatLine(l)} Üst", Kind.CARDS, { x, y -> x + y > l }, "KO${MarketBook.line(l)}")
+                ev += Event("Kart", "Kart ${formatLine(l)} Alt", Kind.CARDS, { x, y -> x + y < l }, "KU${MarketBook.line(l)}")
             }
-            ev += Event("Kart üstünlüğü", "$h daha çok kart görür", Kind.CARDS, { x, y -> x > y })
-            ev += Event("Kart üstünlüğü", "$a daha çok kart görür", Kind.CARDS, { x, y -> x < y })
+            ev += Event("Kart üstünlüğü", "$h daha çok kart görür", Kind.CARDS, { x, y -> x > y }, "K1")
+            ev += Event("Kart üstünlüğü", "$a daha çok kart görür", Kind.CARDS, { x, y -> x < y }, "K2")
         }
 
         // --- gerçekleşen değerler (oynanmış maç)
@@ -199,6 +306,8 @@ object Simulator {
 
         val best = LinkedHashMap<String, Rec>()
         for (e in ev) {
+            // maç öncesi: piyasa oranı eşiği geçmeyen (ya da oranı olmayan) seçenek hiç hesaplanmaz
+            val price = if (market != null) market.price(e.key)?.takeIf { it > MarketBook.MIN_ODDS } ?: continue else null
             val (hist, size) = when (e.kind) {
                 Kind.GOALS -> goalHist to G
                 Kind.CORNERS -> cornerHist!! to C
@@ -210,7 +319,7 @@ object Simulator {
                 if (c != 0 && e.test(i, j)) cnt += c
             }
             val p = cnt.toDouble() / N
-            if (p < MIN_PROB || p > MAX_PROB) continue
+            if (p < (if (market != null) PRE_MATCH_MIN_PROB else MIN_PROB) || p > MAX_PROB || p.isNaN()) continue
             val actual = when (e.kind) {
                 Kind.GOALS -> actualGoals
                 Kind.CORNERS -> actualCorners
@@ -218,7 +327,7 @@ object Simulator {
             }
             val rec = Rec(
                 e.family, e.label, p, actual?.let { e.test(it.first, it.second) },
-                kind = e.kind.name, test = e.test,
+                kind = e.kind.name, test = e.test, odds = price, key = e.key,
             )
             val cur = best[e.family]
             if (cur == null || rec.prob > cur.prob) best[e.family] = rec

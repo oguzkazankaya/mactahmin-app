@@ -25,6 +25,15 @@ fun main(args: Array<String>) {
     val outDir = File(args[1]).apply { mkdirs() }
     val today = LocalDate.now(ISTANBUL)
     val plan = DataAssembler.plan(today)
+    // 1) maç öncesi motoru: tahmin kayıtları (data/frozen) güncellenir; hata bülteni durdurmaz, kayıtta görünür
+    try {
+        val raw = DataAssembler.build(plan, { p -> File(dataDir, p).takeIf { it.isFile }?.readText() }, offline = false)
+        println(Prematch.run(raw, dataDir, plan.cur, today))
+    } catch (e: Exception) {
+        System.err.println("UYARI tahmin kayıtları yazılamadı: $e")
+        e.printStackTrace()
+    }
+    // 2) bülten: uygulamayla aynı yoldan (maç öncesi tahmin kayıttan)
     val data = DataAssembler.build(plan, { p -> File(dataDir, p).takeIf { it.isFile }?.readText() }, offline = false)
     val engine = Engine(data, today)
 
@@ -296,4 +305,113 @@ fun testTable(r: com.mactahmin.app.core.Rec): String {
     }
     if (bits > 0) sb.append("0123456789abcdef"[acc shl (4 - bits)])
     return sb.toString()
+}
+
+/**
+ * Maç öncesi motoru: tahmin kayıtları (data/frozen/<sezon>/, bkz. core/Frozen.kt).
+ *  - Başlamamış maç (önümüzdeki [AHEAD_DAYS] gün): her çalışmada yeniden hesaplanır ve bekleyenlere (open.csv) yazılır.
+ *    15 dakikalık maç öncesi görevinin (veri deposunda prematch.py) son oranları ve açıklanan ilk 11'ler kullanılır.
+ *  - Maç başladı: son bekleyen kayıt hiç değiştirilmeden kilitlenir (<KOD>.csv); bir daha hesaplanmaz.
+ *    Bekleyen kaydı olmayan başlamış maç (ör. ilk çalışma) maç öncesi tahminiyle bir kez kilitlenir.
+ */
+internal object Prematch {
+    const val AHEAD_DAYS = 8L
+
+    private class Info(val comp: String, val kickoff: java.time.LocalDateTime, val home: String, val away: String,
+                       val book: Map<String, Double>, val homeXi: List<String>, val awayXi: List<String>)
+
+    fun run(data: com.mactahmin.app.core.DataSet, dataDir: File, cur: String, today: LocalDate,
+            now: java.time.LocalDateTime = java.time.LocalDateTime.now(ISTANBUL)): String {
+        val F = com.mactahmin.app.core.Frozen
+        val engine = Engine(data, today, useRecords = false)
+        val dir = File(dataDir, "frozen/$cur")
+        val locked = HashMap<Competition, java.util.TreeMap<String, com.mactahmin.app.core.FrozenPrediction>>()
+        for (c in Competition.entries) File(dir, "${c.code}.csv").takeIf { it.isFile }?.let { f ->
+            locked[c] = java.util.TreeMap(F.parse(f.readText()))
+        }
+        val prevOpen = File(dir, "${F.OPEN}.csv").takeIf { it.isFile }?.let { F.parse(it.readText()) }.orEmpty()
+        val infos = readInfos(File(dataDir, "prematch/$cur.csv"))
+        val matches = (data.league.values.flatten() + data.fixtures + data.euro + data.cup).filter { it.season == cur }
+            .groupBy { it.key }.values.map { same -> same.firstOrNull { it.played } ?: same.first() }
+        val horizon = now.plusDays(AHEAD_DAYS)
+        val open = java.util.TreeMap<String, com.mactahmin.app.core.FrozenPrediction>()
+        var kept = 0; var lockedNow = 0; var updated = 0; var withXi = 0; var withLate = 0
+        for (m in matches) {
+            if (!engine.predictable(m)) continue
+            val started = m.played || !m.kickoff.isAfter(now)
+            val map = locked.getOrPut(m.comp) { java.util.TreeMap() }
+            if (started) {
+                if (m.key in map) { kept++; continue }
+                map[m.key] = prevOpen[m.key] ?: com.mactahmin.app.core.Frozen.of(engine.analyze(m))
+                lockedNow++
+            } else if (m.kickoff.isBefore(horizon)) {
+                val info = infoFor(data, infos, m)
+                var x = m
+                info?.book?.takeIf { it.isNotEmpty() }?.let { b -> com.mactahmin.app.core.MarketBook.odds(b)?.let { x = m.copy(odds = it); withLate++ } }
+                var a = engine.analyze(x)
+                if (info != null && info.homeXi.size >= 10 && info.awayXi.size >= 10) {
+                    val xh = xi(dataDir, cur, data.teamInfo[m.home]?.id, info.homeXi, m.date)
+                    val xa = xi(dataDir, cur, data.teamInfo[m.away]?.id, info.awayXi, m.date)
+                    if (xh != null && xa != null) { a = engine.withLineups(a, xh, xa); withXi++ }
+                }
+                open[m.key] = com.mactahmin.app.core.Frozen.of(a)
+                updated++
+            }
+        }
+        dir.mkdirs()
+        for ((c, map) in locked) if (map.isNotEmpty()) writeIfChanged(File(dir, "${c.code}.csv"), F.write(map))
+        writeIfChanged(File(dir, "${F.OPEN}.csv"), F.write(open))
+        return "Maç öncesi motoru: $kept kilitli, $lockedNow yeni kilitlendi, $updated yaklaşan maç " +
+            "($withLate son oranla, $withXi ilk 11 ile)"
+    }
+
+    private fun writeIfChanged(file: File, text: String) {
+        if (file.isFile && file.readText() == text) return
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+    }
+
+    private fun readInfos(file: File): List<Info> {
+        if (!file.isFile) return emptyList()
+        return com.mactahmin.app.core.Csv.parse(file.readText()).mapNotNull { r ->
+            val ko = runCatching { java.time.OffsetDateTime.parse(r["Kickoff"]).atZoneSameInstant(ISTANBUL).toLocalDateTime() }.getOrNull()
+                ?: return@mapNotNull null
+            Info(r["Comp"].orEmpty(), ko, r["HomeApi"].orEmpty(), r["AwayApi"].orEmpty(),
+                com.mactahmin.app.core.MarketBook.parse(r["Mk"]),
+                r["HomeXI"].orEmpty().split(';').filter { it.isNotBlank() },
+                r["AwayXI"].orEmpty().split(';').filter { it.isNotBlank() })
+        }
+    }
+
+    /** Maçın maç öncesi bilgisi: aynı yarışma, aynı takımlar (veri kaynağı kimliği), başlama saati 1 gün içinde */
+    private fun infoFor(data: com.mactahmin.app.core.DataSet, infos: List<Info>, m: com.mactahmin.app.core.Match): Info? {
+        val h = data.teamInfo[m.home]?.apiId?.toString() ?: return null
+        val a = data.teamInfo[m.away]?.apiId?.toString() ?: return null
+        return infos.firstOrNull {
+            it.comp == m.comp.code && it.home == h && it.away == a &&
+                kotlin.math.abs(java.time.Duration.between(it.kickoff, m.kickoff).toHours()) < 24
+        }
+    }
+
+    /** Kadro gücü: uygulamadaki hesapla aynı (data/players/<sezon>/team/<id>.json "log" satırları, LineupEffect.xi) */
+    fun xi(dataDir: File, season: String, teamId: String?, starters: List<String>, before: LocalDate): Double? {
+        val f = teamId?.let { File(dataDir, "players/$season/team/$it.json") }?.takeIf { it.isFile } ?: return null
+        val js = Json.parse(f.readText()) as? Map<*, *> ?: return null
+        val byEvent = HashMap<String, Pair<LocalDate, HashMap<String, Int>>>()
+        for (p in js["players"] as? List<*> ?: emptyList<Any>()) {
+            val pm = p as? Map<*, *> ?: continue
+            val id = pm["id"]?.toString()?.takeIf { it.isNotBlank() } ?: continue
+            for (g in pm["log"] as? List<*> ?: emptyList<Any>()) {
+                val row = g as? List<*> ?: continue
+                if (row.size < 18) continue
+                val date = runCatching { LocalDate.parse(row[1].toString()) }.getOrNull() ?: continue
+                if (row[3]?.toString() != teamId || !date.isBefore(before)) continue
+                val min = (row[9] as? Number)?.toInt()?.takeIf { it in 1..130 } ?: 0
+                byEvent.getOrPut(row[0].toString()) { date to HashMap() }.second[id] = min
+            }
+        }
+        val recent = byEvent.entries.sortedWith(compareBy({ it.value.first }, { it.key })).map { it.value.second }
+        return com.mactahmin.app.core.LineupEffect.xi(starters, recent)
+    }
 }
