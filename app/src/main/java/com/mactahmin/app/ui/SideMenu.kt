@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
@@ -97,6 +98,7 @@ fun BoxScope.SideMenu(
     onSearch: () -> Unit = {},
     onFavoriteTeams: () -> Unit = {},
     onRecord: () -> Unit = {},
+    onStandings: () -> Unit = {},
     onShareApp: () -> Unit = {},
     onWebsite: () -> Unit = {},
 ) {
@@ -226,6 +228,7 @@ fun BoxScope.SideMenu(
                 MenuSection("Kısayollar") {
                     MenuItem(Icons.Filled.Star, "Favori takımlarım", onClick = onFavoriteTeams)
                     MenuItem(Icons.Filled.Search, "Takım ve oyuncu ara", onClick = onSearch)
+                    MenuItem(Icons.AutoMirrored.Filled.List, "Puan durumu", onClick = onStandings)
                     MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", onClick = onRecord)
                     if (username != null) MenuItem(Icons.Filled.Edit, "Yorumlarım", onClick = onMyComments)
                 }

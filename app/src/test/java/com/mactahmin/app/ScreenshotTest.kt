@@ -1,6 +1,8 @@
 package com.mactahmin.app
 
 import com.mactahmin.app.ui.SideMenu
+import com.mactahmin.app.ui.revealStyle
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -200,10 +202,21 @@ class ScreenshotTest {
                 action = "Bugüne dön" to {},
             )
         }
-        for (dark in listOf(false, true)) shot("altcubuk" + if (dark) "_koyu" else "", dark) {
-            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
-                com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Record) {}
+        // kenardan geri kaydırma: kayan sayfanın altında önceki sayfa bulanık ve soluk belirir
+        for (dark in listOf(false, true)) shot("geri_kaydirma" + if (dark) "_koyu" else "", dark) {
+            val g = 0.45f
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { revealStyle(g) }
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                MatchesScreen(engine = e, day = day, onDay = {}, collapsed = emptySet(), onToggle = {}, listState = rememberLazyListState(), onOpen = {}, live = emptyMap(), goals = emptyMap(), onTable = {})
             }
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { translationX = size.width * g; shadowElevation = 24.dp.toPx() }
+                    .background(MaterialTheme.colorScheme.background),
+            ) { DetailScreen(e, a) }
         }
         // telefonda büyük yazı boyutu (1,3): kesilen / kayan yazı var mı
         @androidx.compose.runtime.Composable
@@ -217,15 +230,6 @@ class ScreenshotTest {
         shot("buyuk_takim") { big { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = true, onMatch = {}) } }
         shot("buyuk_karne") { big { com.mactahmin.app.ui.RecordPage(e) {} } }
         if (com.mactahmin.app.data.Players.peek(e.currentSeason, "47") != null) shot("buyuk_oyuncu") { big { com.mactahmin.app.ui.PlayerPage(e, "18784", "47", "James Maddison", {}, {}) } }
-        // büyük sistem yazı boyutu: "Puan durumu" sığmazsa küçülür / kısalır, her zaman ortalı
-        for (fs in listOf(1.0f, 1.3f, 1.6f)) shot("altcubuk_yazi" + (fs * 10).toInt()) {
-            val d = androidx.compose.ui.platform.LocalDensity.current
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fs)) {
-                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
-                    com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Matches) {}
-                }
-            }
-        }
     }
 
     /** Takım adı standardı: oynanmış maçlar (kazanan vurgulu), normal ve büyük sistem yazı boyutu */

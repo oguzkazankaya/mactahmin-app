@@ -43,6 +43,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -139,6 +143,19 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     LaunchedEffect(liveKeys) {
         savedKeys.filter { it !in liveKeys }.forEach { pageStates.removeState(it); savedKeys.remove(it) }
         savedKeys += liveKeys
+    }
+    // sayfa gövdeleri taşınabilir: kenardan geri kaydırırken altta çizilen önceki sayfa, geri onaylanınca
+    // sekmesi ve kaydırma konumuyla birlikte sayfa geçişine aynen taşınır (yeniden kurulmaz)
+    val pageHosts = remember { HashMap<String, @Composable (Page?, @Composable (Page?) -> Unit) -> Unit>() }
+    fun pageHost(key: String) = pageHosts.getOrPut(key) {
+        androidx.compose.runtime.movableContentOf { p: Page?, body: @Composable (Page?) -> Unit ->
+            pageStates.SaveableStateProvider(key) { body(p) }
+        }
+    }
+    LaunchedEffect(liveKeys) {
+        // çıkış geçişi bitince yığında olmayan sayfaların gövdesi bırakılır
+        kotlinx.coroutines.delay(Motion.PAGE_IN + 400L)
+        pageHosts.keys.retainAll(liveKeys)
     }
     val snackbar = remember { SnackbarHostState() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -264,6 +281,19 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     // sol kenardan elle kaydırma: sayfa küçülmez, parmakla birlikte sağa kayar
     var backSlide by remember { mutableStateOf(false) }
     var backFrozen by remember { mutableStateOf<Pair<Page?, Float>>(null to 0f) }
+    // geri hareketiyle açılan sayfa ve bulanıklığının açılması (0: alttaki hâli, 1: net)
+    var reveal by remember { mutableStateOf<NavTarget?>(null) }
+    val popReveal = remember { androidx.compose.animation.core.Animatable(1f) }
+    val revealScope = androidx.compose.runtime.rememberCoroutineScope()
+    // geri onaylandı: alttaki önceki sayfa yerinde kalır, bulanıklığı açılarak netleşir
+    suspend fun startReveal(g: Float) {
+        reveal = NavTarget(stack.getOrNull(stack.size - 2), stack.size - 1)
+        popReveal.snapTo(g.coerceIn(0f, 1f))
+        revealScope.launch {
+            popReveal.animateTo(1f, androidx.compose.animation.core.tween(Motion.PAGE_IN, easing = Motion.EmphasizedDecelerate))
+            reveal = null
+        }
+    }
     // vazgeçilen hareketin geri dönüş animasyonu; yeni hareket başlayınca durdurulur (ikisi aynı değeri yazmasın)
     val settleScope = androidx.compose.runtime.rememberCoroutineScope()
     val settle = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
@@ -279,6 +309,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 backGesture = e.progress
             }
             // onaylandı: sayfa küçülmüş hâliyle kayarak çıkar
+            if (stack.isNotEmpty()) startReveal(backGesture)
             backFrozen = stack.lastOrNull() to backGesture
             backGesture = 0f
             if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
@@ -395,8 +426,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     }
                 },
                 navigationIcon = {
-                    // ana bölümlerin ilk sayfasında geri oku yok (alt çubuk var; geri tuşu maç listesine döner)
-                    if (sub && mainTab(stack) == null) {
+                    // maç listesi dışındaki her sayfada geri oku var
+                    if (sub) {
                         IconButton(onClick = {
                             // kenar kaydırmasının çıkış animasyonu sürüyorsa durdurulur (yeni sayfa kaymış açılmasın)
                             settle[0]?.cancel()
@@ -488,37 +519,6 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        // ana bölümler (maçlar, favoriler, puan durumu, karne) alt çubukta: bölümün ilk sayfasındayken görünür
-        bottomBar = {
-            val tab = mainTab(stack)
-            // çubuk gizlenirken seçili sekme "Maçlar"a kaymasın: son sekme hatırlanır
-            val shownTab = remember { arrayOf(MainTab.Matches) }
-            if (tab != null) shownTab[0] = tab
-            androidx.compose.animation.AnimatedVisibility(
-                visible = vm.state is UiState.Ready && tab != null,
-                enter = androidx.compose.animation.expandVertically(Motion.softSpring(), expandFrom = Alignment.Top) +
-                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.SHORT)),
-                exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.SHORT, easing = Motion.Emphasized), shrinkTowards = Alignment.Top) +
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
-            ) {
-                MainNavBar(tab ?: shownTab[0]) { t ->
-                    // gizlenmekte olan çubuğa dokunuş yeni açılan sayfayı silmesin
-                    val now = mainTab(stack) ?: return@MainNavBar
-                    if (t == now) {
-                        // aynı sekmeye tekrar dokununca maç listesi başa döner
-                        if (t == MainTab.Matches) appScope.launch { matchesList.animateScrollToItem(0) }
-                        return@MainNavBar
-                    }
-                    val lastTable = (stack.lastOrNull() as? Page.Table)?.comp?.takeIf { it.kind != com.mactahmin.app.core.Kind.CUP } ?: vm.lastTableComp
-                    stack.clear()
-                    when (t) {
-                        MainTab.Matches -> Unit
-                        MainTab.Table -> stack.add(Page.Table(lastTable ?: com.mactahmin.app.core.Competition.T1))
-                        MainTab.Record -> stack.add(Page.Record)
-                    }
-                }
-            }
-        },
     ) { pad ->
         Box(
             Modifier
@@ -548,6 +548,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             val top = stack.lastOrNull()
                             settle[0] = settleScope.launch {
                                 androidx.compose.animation.core.animate(from, 1f, animationSpec = androidx.compose.animation.core.tween(160)) { v, _ -> backGesture = v }
+                                if (stack.isNotEmpty() && stack.last() == top) startReveal(1f)
                                 backFrozen = top to 1f
                                 backGesture = 0f
                                 if (stack.isNotEmpty() && stack.last() == top) stack.removeAt(stack.lastIndex)
@@ -619,57 +620,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             }
                         }
                     }
-                    // sayfa en üstteyken aşağı çekince veriler yenilenir 
-                    PullRefresh(
-                        enabled = pullable(page),
-                        refreshing = vm.refreshing,
-                        onRefresh = { vm.load(force = true) },
-                    ) {
-                    // sayfa geçişi: ileri giderken yeni sayfa sağdan kayarak, geri dönerken eski sayfa soldan belirir;
-                    // her sayfanın kendi durumu olur (ör. sekme seçimi)
-                    androidx.compose.animation.AnimatedContent(
-                        targetState = NavTarget(page, stack.size, mainTab(stack) != null),
-                        transitionSpec = {
-                            if (initialState.tab && targetState.tab) tabTransition()
-                            else pageTransition(initialState.depth, targetState.depth)
-                        },
-                        // içerik anahtarı sayfa durumunun anahtarıyla aynı: aynı sayfanın yeni hâli (takımda sezon / sekme,
-                        // maçta yorum odağı) yerinde güncellenir; iki kopya aynı anda çizilip aynı durum anahtarını
-                        // kullanmaz (SaveableStateProvider aynı anahtarı iki kez görünce uygulama çöküyordu)
-                        contentKey = { pageStateKey(it.page, it.depth) },
-                        label = "sayfa",
-                    ) { nav ->
-                    val page = nav.page
-                    val isTop = page != null && page == stack.lastOrNull()
-                    // çıkmakta olan sayfa dokunuş almaz (hızlı dokunuş alttaki yığını değiştirmesin)
-                    val exiting = transition.targetState == androidx.compose.animation.EnterExitState.PostExit
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            // geri hareketi sürerken üstteki sayfa parmağa göre küçülür ve köşeleri yuvarlanır;
-                            // geri onaylanınca bu hâliyle çıkış geçişine devam eder (yalnızca katman yeniden çizilir)
-                            .graphicsLayer {
-                                val g = when {
-                                    isTop -> backGesture
-                                    page != null && page == backFrozen.first -> backFrozen.second
-                                    else -> 0f
-                                }
-                                if (g > 0f && backSlide) {
-                                    // elle kaydırma: sayfa parmağın altında sağa kayar, sol kenarında gölge
-                                    translationX = size.width * g
-                                    shadowElevation = 24.dp.toPx()
-                                } else if (g > 0f) {
-                                    val s = 1f - 0.1f * g
-                                    scaleX = s; scaleY = s
-                                    translationX = (if (backEdgeLeft) 1f else -1f) * 16.dp.toPx() * g
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp * g)
-                                    clip = true
-                                }
-                            },
-                    ) {
-                    // sayfanın durumu (sekme, kaydırma konumu) sayfa yığında durduğu sürece saklanır: üstüne açılan
-                    // sayfadan (ör. oyuncu profili) geri dönünce kalınan sekmeye ve yere dönülür
-                    pageStates.SaveableStateProvider(pageStateKey(page, nav.depth)) {
+                    // sayfanın gövdesi (geçişte ve kenardan kaydırırken alttaki önceki sayfada aynı)
+                    val pageBody: @Composable (Page?) -> Unit = { page ->
                     when (page) {
                         is Page.Detail -> androidx.compose.runtime.CompositionLocalProvider(
                             LocalOpenMatch provides { m -> if (m.key != page.analysis.key) openMatch(engine, m, null) },
@@ -783,6 +735,98 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         }
                     }
                     }
+                    // sayfa en üstteyken aşağı çekince veriler yenilenir 
+                    PullRefresh(
+                        enabled = pullable(page),
+                        refreshing = vm.refreshing,
+                        onRefresh = { vm.load(force = true) },
+                    ) {
+                    // sayfa geçişi: ileri giderken yeni sayfa sağdan kayarak, geri dönerken eski sayfa soldan belirir;
+                    // her sayfanın kendi durumu olur (ör. sekme seçimi)
+                    val navTransition = androidx.compose.animation.core.updateTransition(NavTarget(page, stack.size), label = "sayfa")
+                    Box(Modifier.fillMaxSize()) {
+                    // kenardan geri kaydırırken önceki sayfa altta görünür: kaydırma ilerledikçe bulanıklığı azalarak belirir
+                    // (yalnızca geçiş bitmişken: aynı sayfa iki yerde birden çizilmesin)
+                    val under = remember(navTransition) {
+                        androidx.compose.runtime.derivedStateOf {
+                            if (backGesture > 0f && stack.isNotEmpty() && navTransition.currentState == navTransition.targetState) {
+                                NavTarget(stack.getOrNull(stack.size - 2), stack.size - 1)
+                            } else null
+                        }
+                    }.value
+                    // kapsayıcı hep yerinde kalır, yalnızca içi değişir: geri onaylanınca sayfa buradan geçişe taşınırken
+                    // kapsayıcısı aynı karede kaldırılırsa Compose çöküyor (SwipeRevealTest)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (under != null) Modifier.graphicsLayer { revealStyle(backGesture) }.background(MaterialTheme.colorScheme.background)
+                                else Modifier,
+                            ),
+                    ) {
+                        if (under != null) {
+                            pageHost(pageStateKey(under.page, under.depth))(under.page, pageBody)
+                            // alttaki sayfa dokunuş almaz
+                            Box(
+                                Modifier.matchParentSize().pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    navTransition.AnimatedContent(
+                        transitionSpec = {
+                            // geri hareketiyle dönülen sayfa zaten altta görünüyordu: yeniden kayarak gelmez, bulanıklığı açılır
+                            if (reveal != null && targetState == reveal && targetState.depth < initialState.depth) {
+                                (androidx.compose.animation.EnterTransition.None togetherWith
+                                    (slideOutHorizontally(tween(Motion.PAGE_OUT, easing = Motion.EmphasizedAccelerate)) { it / 6 } + fadeOut(tween(Motion.PAGE_OUT))))
+                                    .apply { targetContentZIndex = targetState.depth.toFloat() }
+                                    .using(androidx.compose.animation.SizeTransform(clip = false))
+                            } else pageTransition(initialState.depth, targetState.depth)
+                        },
+                        // içerik anahtarı sayfa durumunun anahtarıyla aynı: aynı sayfanın yeni hâli (takımda sezon / sekme,
+                        // maçta yorum odağı) yerinde güncellenir; iki kopya aynı anda çizilip aynı durum anahtarını
+                        // kullanmaz (SaveableStateProvider aynı anahtarı iki kez görünce uygulama çöküyordu)
+                        contentKey = { pageStateKey(it.page, it.depth) },
+                    ) { nav ->
+                    val page = nav.page
+                    val isTop = page != null && page == stack.lastOrNull()
+                    // çıkmakta olan sayfa dokunuş almaz (hızlı dokunuş alttaki yığını değiştirmesin)
+                    val exiting = transition.targetState == androidx.compose.animation.EnterExitState.PostExit
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            // geri hareketi sürerken üstteki sayfa parmağa göre küçülür ve köşeleri yuvarlanır;
+                            // geri onaylanınca bu hâliyle çıkış geçişine devam eder (yalnızca katman yeniden çizilir)
+                            .graphicsLayer {
+                                val g = when {
+                                    isTop -> backGesture
+                                    page != null && page == backFrozen.first -> backFrozen.second
+                                    else -> 0f
+                                }
+                                if (g > 0f && backSlide) {
+                                    // elle kaydırma: sayfa parmağın altında sağa kayar, sol kenarında gölge
+                                    translationX = size.width * g
+                                    shadowElevation = 24.dp.toPx()
+                                } else if (g > 0f) {
+                                    val s = 1f - 0.1f * g
+                                    scaleX = s; scaleY = s
+                                    translationX = (if (backEdgeLeft) 1f else -1f) * 16.dp.toPx() * g
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp * g)
+                                    clip = true
+                                } else if (nav == reveal) {
+                                    // geri hareketiyle açılan sayfa: alttayken kalan bulanıklık yumuşakça açılır
+                                    revealStyle(popReveal.value)
+                                }
+                            }
+                            // sayfalar opak: kayan sayfanın altından önceki sayfa görünsün, içinden görünmesin
+                            .background(MaterialTheme.colorScheme.background),
+                    ) {
+                    // sayfanın durumu (sekme, kaydırma konumu) sayfa yığında durduğu sürece saklanır: üstüne açılan
+                    // sayfadan (ör. oyuncu profili) geri dönünce kalınan sekmeye ve yere dönülür
+                    pageHost(pageStateKey(page, nav.depth))(page, pageBody)
                     if (exiting) Box(
                         Modifier.matchParentSize().pointerInput(Unit) {
                             awaitPointerEventScope {
@@ -790,6 +834,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             }
                         },
                     )
+                    }
                     }
                     }
                     }
@@ -833,11 +878,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         onMyComments = { menu = false; if (stack.lastOrNull() != Page.MyComments) stack.add(Page.MyComments) },
         onSearch = { menu = false; if (stack.lastOrNull() != Page.Search) stack.add(Page.Search) },
         onFavoriteTeams = { menu = false; if (stack.lastOrNull() != Page.FavoriteTeams) stack.add(Page.FavoriteTeams) },
-        onRecord = {
+        onRecord = { menu = false; if (stack.lastOrNull() != Page.Record) stack.add(Page.Record) },
+        onStandings = {
             menu = false
-            // karne alt çubuktaki ana bölüm: yığın onunla başlar
-            stack.clear()
-            stack.add(Page.Record)
+            val comp = vm.lastTableComp ?: com.mactahmin.app.core.Competition.T1
+            if ((stack.lastOrNull() as? Page.Table)?.comp != comp) stack.add(Page.Table(comp))
         },
         onShareApp = {
             menu = false
@@ -988,7 +1033,7 @@ private fun pageStateKey(p: Page?, depth: Int): String = "$depth|" + when (p) {
 }
 
 /** Sayfa geçişinin yönü için: gösterilen sayfa ve yığın derinliği */
-private data class NavTarget(val page: Page?, val depth: Int, val tab: Boolean = false)
+private data class NavTarget(val page: Page?, val depth: Int)
 
 /** Başlık değişmeyen sayfa değişikliklerinde (ör. aynı takımın başka sezonu) başlık geçişi olmasın */
 private fun titleKey(p: Page?): Any? = when (p) {
@@ -1098,3 +1143,18 @@ private fun Modifier.edgeSwipeBack(
             }
         }
     }
+
+/**
+ * Kenardan geri kaydırırken alttaki önceki sayfanın görünümü: p (0..1) arttıkça bulanıklık ve solukluk azalır,
+ * sayfa hafifçe soldan yerine kayar. p = 1'de hiçbir etki yok.
+ */
+internal fun androidx.compose.ui.graphics.GraphicsLayerScope.revealStyle(p: Float) {
+    val q = (1f - p).coerceIn(0f, 1f)
+    if (q <= 0f) return
+    translationX = -size.width * 0.06f * q
+    alpha = 1f - 0.3f * q
+    val r = 6.dp.toPx() * q
+    if (r >= 0.5f && android.os.Build.VERSION.SDK_INT >= 31) {
+        renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp)
+    }
+}
