@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -102,6 +103,9 @@ fun TeamPage(
     // turnuvalara göre bölümler (ana sayfadaki gibi): önce lig, sonra Avrupa kupaları
     val groups = remember(matches) { matches.groupBy { it.comp }.toSortedMap(compareBy { it.ordinal }) }
     var closed by remember(team, season) { mutableStateOf(emptySet<com.mactahmin.app.core.Competition>()) }
+    // süzgeç: null = bütün turnuvalar tarih sırasıyla tek listede (kupa maçları lig maçlarının arasında görünür)
+    var only by rememberSaveable(team, season) { mutableStateOf<String?>(null) }
+    val onlyComp = groups.keys.firstOrNull { it.code == only }
     // sayfa her zaman en üstten (takım özeti) açılır
     LazyColumn(
         state = listState,
@@ -244,7 +248,46 @@ fun TeamPage(
                 InfoCard(if (archiveFailed) "Arşiv indirilemedi (internet bağlantısını kontrol et)." else "Bu sezon için kayıtlı maç yok.")
             }
         }
-        groups.forEach { (comp, list) ->
+        if (groups.size > 1) {
+            item(key = "filter") {
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    item { SoftChip("Tümü", { only = null }, selected = onlyComp == null) }
+                    groups.forEach { (c, l) ->
+                        item {
+                            SoftChip(
+                                "${c.title.removePrefix("UEFA ")} (${l.size})",
+                                { only = c.code },
+                                selected = onlyComp == c,
+                                leading = if (!c.domestic) ({ CupLogo(c, 16.dp) }) else null,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (groups.size > 1 && onlyComp == null && matches.isNotEmpty()) {
+            // bütün turnuvalar: tek kart, tarih sırasıyla; kupa / Avrupa maçında satırda kupanın logosu
+            val all = matches
+            itemsIndexed(all, key = { _, m -> "t" + m.key }) { i, m ->
+                val shape = when {
+                    all.size == 1 -> RoundedCornerShape(12.dp)
+                    i == 0 -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+                    i == all.lastIndex -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
+                    else -> RoundedCornerShape(0.dp)
+                }
+                Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(top = if (i == 0) 8.dp else 0.dp)) {
+                    Column {
+                        if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                        SeasonRow(m, team, live[m.key], showComp = !m.comp.domestic) { onMatch(m) }
+                    }
+                }
+            }
+        }
+        if (groups.size <= 1 || onlyComp != null) groups.filterKeys { onlyComp == null || it == onlyComp }.forEach { (comp, list) ->
             val isClosed = comp in closed
             val played = list.count { scoreOf(it) != null }
             item(key = "h${comp.code}") {
@@ -339,7 +382,7 @@ private val SHORT_DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM", T
 
 /** Sezon listesindeki kompakt maç satırı: tarih + turnuva, ev - deplasman, skor (canlıda kırmızı) ya da saat, G/B/M */
 @Composable
-private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> Unit) {
+private fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boolean = false, onClick: () -> Unit) {
     val isLive = !m.played && live?.state == "in"
     val liveDone = !m.played && live?.state == "post"
     val sc: Pair<Int, Int>? = when {
@@ -358,7 +401,15 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, onClick: () -> U
         val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
         Column(Modifier.width((40f * fs).dp).padding(end = 4.dp)) {
             Text(m.kickoff.format(SHORT_DATE), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-            shortStage(m)?.let {
+            if (showComp) {
+                // bütün turnuvalar listesinde kupa maçı: kupanın logosu + kısa adı (ŞL, TK…)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CupLogo(m.comp, 12.dp)
+                    Spacer(Modifier.width(2.dp))
+                    Text(m.comp.short, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.tertiary, maxLines = 1, softWrap = false)
+                }
+            } else shortStage(m)?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.labelSmall,
