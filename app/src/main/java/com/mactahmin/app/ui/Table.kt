@@ -447,7 +447,6 @@ fun tableTitle(comp: Competition, live: Boolean = false): String {
     }
 }
 
-private val LIVE_TEXT = Color(0xFFE53935)
 
 /**
  * Canlı puan durumu: güncel tablo + oynanmakta olan maçların anlık skorları ("şu an bitse").
@@ -497,7 +496,8 @@ fun LeagueTable(
         lines.forEachIndexed { i, l ->
             val rank = i + 1
             val mine = l.team in highlight
-            val color = if (l.playing) LIVE_TEXT else Color.Unspecified
+            // sahadaki takımlar ayrıca işaretlenmez; yalnızca vurgulanan (analizdeki maçın) takımları belirgin
+            val color = Color.Unspecified
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -522,17 +522,13 @@ fun LeagueTable(
                     }
                 }
                 TeamLogo(l.team, 16.dp)
-                if (l.playing) {
-                    Spacer(Modifier.width(4.dp))
-                    PulsingDot(LIVE_TEXT)
-                }
                 Spacer(Modifier.width(6.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         teamWithRating(Names.display(l.team), elo(l.team)),
                         style = MaterialTheme.typography.bodySmall,
                         color = color,
-                        fontWeight = if (mine || l.playing) FontWeight.Bold else FontWeight.Normal,
+                        fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -563,7 +559,7 @@ fun LeagueTable(
         }
         Text(
             buildString {
-                if (anyLive) append("Canlı: oynanmakta olan maçlar \"şu an bitse\" gibi işlendi. Kırmızı takımlar şu an sahada; ▲/▼ sıra değişimi. ")
+                if (anyLive) append("Canlı: oynanmakta olan maçlar \"şu an bitse\" gibi işlendi; ▲/▼ sıra değişimi. ")
                 append(
                     if (comp.domestic) "Parantez içindeki sayı lig reytingidir."
                     else "Yeşil: doğrudan Son 16, mavi: play-off. Parantez içi Avrupa reytingidir."
