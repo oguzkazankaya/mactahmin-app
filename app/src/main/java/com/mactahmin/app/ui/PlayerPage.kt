@@ -871,9 +871,7 @@ private fun SquadRow(p: PlayerInfo, ab: com.mactahmin.app.data.Absence?, onClick
                     AbsenceChip(ab)
                 }
             }
-            if (ab != null && abColor != null) {
-                Text(ab.reasonTr, style = MaterialTheme.typography.labelSmall, color = abColor, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            if (ab != null) AbsenceReason(ab)
             val sub = listOfNotNull(
                 p.no?.takeIf { it.isNotBlank() && p.photo != null }?.let { "#$it" },
                 positionLabel(p.pos)?.takeIf { it != GROUP_SINGULAR[p.group] },
@@ -920,7 +918,7 @@ private fun AbsenceNote(all: List<com.mactahmin.app.data.Absence>, nextTitle: St
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(ab.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                        Text(ab.reasonTr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        AbsenceReason(ab)
                     }
                     AbsenceChip(ab)
                 }

@@ -234,7 +234,7 @@ fun AbsencesCard(
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(ab.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(ab.reasonTr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        AbsenceReason(ab)
                     }
                     AbsenceChip(ab)
                 }
@@ -256,8 +256,23 @@ fun absenceStyle(ab: Absence): Pair<String, Color> = when {
     else -> "Yok" to OUT_RED
 }
 
+/** eksik olma nedeni, eksik türünün renginde (kesin eksik kırmızı, cezalı mor, şüpheli turuncu) */
+@Composable
+fun AbsenceReason(ab: Absence) {
+    Text(
+        ab.reasonTr,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Medium,
+        color = absenceStyle(ab).second,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** Şüpheli / Cezalı etiketi; kesin eksikte ("Yok") etiket yok, nedeni kırmızı yazılır */
 @Composable
 fun AbsenceChip(ab: Absence) {
+    if (!ab.doubtful && !ab.suspended) return
     val (text, color) = absenceStyle(ab)
     Box(Modifier.background(color.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp)) {
         Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = color)
