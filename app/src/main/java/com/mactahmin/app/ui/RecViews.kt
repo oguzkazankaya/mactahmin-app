@@ -95,16 +95,20 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
                 RecMode.UPCOMING -> Text("Tahminler", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             }
         }
-        Text(
-            when (mode) {
-                RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve reytingler ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
-                RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan tahminler ve sonuçları."
-                RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi (reyting + maç istatistikleri). En olası durumlar."
-            },
+        // canlı maçta açıklama sayfanın en altında (DetailScreen), kartlar yukarı çıksın
+        if (mode != RecMode.LIVE) Text(
+            recsNote(mode),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** Tahminlerin nasıl hesaplandığı (canlıda sayfanın en altında, diğerlerinde başlığın altında) */
+fun recsNote(mode: RecMode): String = when (mode) {
+    RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve reytingler ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
+    RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan tahminler ve sonuçları."
+    RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi (reyting + maç istatistikleri). En olası durumlar."
 }
 
 /**

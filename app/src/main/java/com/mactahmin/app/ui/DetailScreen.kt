@@ -335,7 +335,8 @@ fun DetailScreen(
                         }
                         item(key = "rf") {
                             Text(
-                                "Tahminler istatistikseldir, kesinlik içermez ve bahis tavsiyesi değildir.",
+                                (if (mode == RecMode.LIVE && !a.limited) recsNote(mode) + "\n" else "") +
+                                    "Tahminler istatistikseldir, kesinlik içermez ve bahis tavsiyesi değildir.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 4.dp),
