@@ -3,7 +3,8 @@ package com.mactahmin.app.core
 import kotlin.math.pow
 
 /**
- * Devam eden maç için canlı öneriler: kalan süre maç öncesi harman modelle (Elo + istatistik) simüle edilir,
+ * Devam eden maç için canlı öneriler: kalan süre modelimiz (Elo + istatistik) ile kilitli maç öncesi tahminin
+ * harmanıyla simüle edilir ([PREMATCH_WEIGHT]),
  * mevcut skorun / kornerin / kartın üstüne eklenir. Kırmızı kartlar ve isabetli şut dengesi kalan
  * süredeki gol beklentisini ayarlar. Her canlı skor yenilemesinde yeniden hesaplanır.
  */
@@ -30,7 +31,26 @@ object LiveSim {
             hv to av
         }
 
-    fun run(a: Analysis, live: LiveScore): SimResult? {
+    /**
+     * Kilitli maç öncesi tahminin (piyasa harmanlı son tahmin) canlı başlangıç beklentisindeki payı: kalan sürenin
+     * gol / korner / kart beklentisi model ile maç öncesi tahminin geometrik harmanıdır. Maçın gidişatı (skor, kırmızı
+     * kart, isabetli şut) bunun üstüne eklenir.
+     * Ölçüm (2026'dan beri 3.661 maç, başlama ve devre arası durumundan maç sonu): pay arttıkça maç sonucu ve
+     * 2,5 gol isabeti düzenli iyileşiyor (devre arasında 1X2 log-loss 0,832 -> 0,824); 0,75 modelin kendi
+     * katkısını korurken kazancın çoğunu alıyor.
+     */
+    const val PREMATCH_WEIGHT = 0.75
+
+    private fun mix(model: Double, pre: Double?, w: Double): Double =
+        if (pre == null || !(pre > 0) || !pre.isFinite() || !(model > 0)) model else model.pow(1 - w) * pre.pow(w)
+
+    private fun mixCount(model: CountPrediction?, pre: CountPrediction?, w: Double): CountPrediction? = when {
+        model == null -> pre
+        pre == null -> model
+        else -> CountPrediction(mix(model.home, pre.home, w), mix(model.away, pre.away, w), model.dispersion)
+    }
+
+    fun run(a: Analysis, live: LiveScore, prematchWeight: Double = PREMATCH_WEIGHT): SimResult? {
         if (live.state != "in") return null
         // tahmin için yeterli veri olmayan maç (kupada alt lig takımı): canlı öneri de yok
         if (a.limited) return null
@@ -39,9 +59,10 @@ object LiveSim {
         val minute = minuteOf(live.clock) ?: return null
         val remain = ((MATCH_MINUTES - minute).coerceAtLeast(2.0)) / MATCH_MINUTES
 
-        // canlıda piyasa oranı yok: yalnızca bizim modelimizin maç öncesi beklentisi
-        var lh = a.model.lambdaHome * remain
-        var la = a.model.lambdaAway * remain
+        // başlangıç: modelimiz + kilitli maç öncesi tahmin (son oranlar ve ilk 11 dahil)
+        val w = prematchWeight.coerceIn(0.0, 1.0)
+        var lh = mix(a.model.lambdaHome, a.prediction.lambdaHome, w) * remain
+        var la = mix(a.model.lambdaAway, a.prediction.lambdaAway, w) * remain
         // kırmızı kartlar
         val redH = live.events.count { it.home && it.kind == EventKind.RED }
         val redA = live.events.count { !it.home && it.kind == EventKind.RED }
@@ -59,10 +80,12 @@ object LiveSim {
 
         // korner: mevcut korner biliniyorsa kalan süre eklenir
         val cornersNow = statPair(live, "Korner")?.let { it.first.toInt() to it.second.toInt() }
-        val corners = if (cornersNow != null) a.model.corners?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) } else null
+        val baseCorners = mixCount(a.model.corners, a.corners, w)
+        val baseCards = mixCount(a.model.cards, a.cards, w)
+        val corners = if (cornersNow != null) baseCorners?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) } else null
         // kart: olaylardan (sarı + kırmızı)
         val cardsNow = cardCount(live.events, true) to cardCount(live.events, false)
-        val cards = a.model.cards?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) }
+        val cards = baseCards?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) }
 
         return Simulator.run(
             prediction = goals,

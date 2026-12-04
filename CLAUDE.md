@@ -40,7 +40,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Oranlar veri hattında `Mk` sütunu (`fetch_apif.market_book`, pazar kodları `MarketBook` belgesinde). Verisi yetersiz yerel kupa maçı (`limited`) hesaplanmaz.
 - **Kilitli tahminler**: `data/frozen/<sezon>/<KOD>.csv` (maç başlayınca kilitlenir, bir daha değişmez) ve `open.csv` (başlamamış maçlar, başlangıca kadar güncellenir). Bülten üreticisi (`tools/bulletin/Export.kt`, `Prematch`) yazar; uygulama ve site kaydı gösterir, yeniden hesaplamaz.
 - Son bilgiler: veri deposunda `prematch.py` + `.github/workflows/prematch.yml` (15 dakikada bir; 75 dk içinde başlayacak maçların ilk 11'i ve son oranları → `data/prematch/<sezon>.csv`; yaklaşan maç yoksa istek atmaz).
-- **Canlı** (uygulamada, `core/LiveSim.kt`): yalnızca kaydın model beklentisi (`Analysis.model`), piyasa oranı kullanmaz; maç bitince gösterilmez.
+- **Canlı** (uygulamada, `core/LiveSim.kt`): kalan sürenin başlangıç beklentisi modelimiz (`Analysis.model`) ile kilitli maç öncesi tahminin (son oranlar + ilk 11 dahil) geometrik harmanı (`LiveSim.PREMATCH_WEIGHT` = 0,75, ölçümle seçildi); üstüne skor, kırmızı kart, isabetli şut; maç bitince gösterilmez.
 - Motor değişikliğinden sonra: `check.sh` + `backtest.sh ../mactahmin-data/data 2627 [oran defteri]` (3. argüman prematch.csv biçiminde tam oran defteri: bütün pazarlarla ölçüm).
 
 ## Sezonluk güncelleme
