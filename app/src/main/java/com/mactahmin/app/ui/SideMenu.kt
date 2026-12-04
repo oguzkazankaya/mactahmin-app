@@ -180,22 +180,40 @@ fun BoxScope.SideMenu(
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val white = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0B4D2C))
-                    if (username == null) {
-                        Button(onClick = onLogin, colors = white, modifier = Modifier.weight(1f)) { Text("Giriş yap", fontWeight = FontWeight.SemiBold) }
-                    } else {
-                        Button(onClick = onAccount, colors = white, modifier = Modifier.weight(1f)) { Text("Hesabım", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                val white = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0B4D2C))
+                if (username == null) {
+                    Button(onClick = onLogin, colors = white, modifier = Modifier.fillMaxWidth().padding(end = 12.dp)) {
+                        Text("Giriş yap", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                } else {
+                    val account = @Composable { m: Modifier ->
+                        Button(onClick = onAccount, colors = white, modifier = m) {
+                            Text("Hesabım", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    val logout = @Composable { m: Modifier ->
                         OutlinedButton(
                             onClick = onLogout,
-                            modifier = Modifier.weight(1f),
+                            modifier = m,
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text("Çıkış yap", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    // büyük yazı boyutunda iki düğme yan yana sığmaz: alt alta, tam genişlikte
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) {
+                        Column(Modifier.fillMaxWidth().padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            account(Modifier.fillMaxWidth())
+                            logout(Modifier.fillMaxWidth())
+                        }
+                    } else {
+                        Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            account(Modifier.weight(1f))
+                            logout(Modifier.weight(1f))
                         }
                     }
                 }

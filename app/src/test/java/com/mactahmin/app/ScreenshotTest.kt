@@ -82,13 +82,14 @@ class ScreenshotTest {
         shot("detay") { DetailScreen(e, a) }
         // menü uygulamada Scaffold dışında (kök kutuda) çizilir: yazı rengi devralınmaz (varsayılan siyah) —
         // test de aynı koşulda; "_buyuk": telefonun büyük yazı boyutu (1,3)
-        for (dark in listOf(false, true)) for (user in listOf<String?>(null, "oguz")) for (big in listOf(false, true)) {
+        for (dark in listOf(false, true)) for (user in listOf<String?>(null, "oguz")) for (scale in listOf(0f, 1.3f, 2f)) {
+            val big = scale > 0f
             if (big && !(dark && user != null)) continue
-            shot("menu" + (if (user != null) "_uye" else "") + (if (dark) "_koyu" else "") + if (big) "_buyuk" else "", dark) {
+            shot("menu" + (if (user != null) "_uye" else "") + (if (dark) "_koyu" else "") + if (big) "_yazi" + (scale * 10).toInt() else "", dark) {
                 val d = androidx.compose.ui.platform.LocalDensity.current
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.Black,
-                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, if (big) 1.3f else d.fontScale),
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, if (big) scale else d.fontScale),
                 ) {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(800.dp)) {
                         SideMenu(
