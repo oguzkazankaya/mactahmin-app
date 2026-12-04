@@ -41,6 +41,12 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -61,7 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Sağdan açılan menü (üst çubuktaki üç çizgi): üstte hesap (giriş / çıkış), altında AYARLAR,
+ * Sağdan açılan menü (üst çubuktaki üç çizgi): üstte hesap (giriş / çıkış), altında KISAYOLLAR, AYARLAR,
  * KVKK VE HAKKINDA, DESTEK bölümleri. Sayfanın önünde açılır; arka plana ya da geri tuşuna dokununca kapanır.
  */
 @Composable
@@ -82,6 +88,12 @@ fun BoxScope.SideMenu(
     onPrivacy: () -> Unit,
     onAbout: () -> Unit,
     onBug: () -> Unit,
+    onFavorites: () -> Unit = {},
+    onMyComments: () -> Unit = {},
+    onSearch: () -> Unit = {},
+    onRecord: () -> Unit = {},
+    onShareApp: () -> Unit = {},
+    onWebsite: () -> Unit = {},
 ) {
     BackHandler(enabled = open, onBack = onClose)
     AnimatedVisibility(
@@ -183,6 +195,12 @@ fun BoxScope.SideMenu(
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             ) {
+                MenuSection("Kısayollar") {
+                    MenuItem(Icons.Filled.Star, "Favori maçlarım", "Bütün günlerin favorileri", onClick = onFavorites)
+                    MenuItem(Icons.Filled.Search, "Takım ve oyuncu ara", null, onClick = onSearch)
+                    MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", "Geçmiş tahminlerin isabeti", onClick = onRecord)
+                    if (username != null) MenuItem(Icons.Filled.Edit, "Yorumlarım", null, onClick = onMyComments)
+                }
                 MenuSection("Ayarlar") {
                     MenuItem(
                         Icons.Filled.Notifications, "Bildirim ayarları",
@@ -199,6 +217,8 @@ fun BoxScope.SideMenu(
                 }
                 MenuSection("Destek") {
                     MenuItem(Icons.Filled.Email, "Hata bildir", "İstek ve önerilerini de yazabilirsin", onClick = onBug)
+                    MenuItem(Icons.Filled.Share, "Uygulamayı paylaş", "Arkadaşlarına indirme bağlantısını gönder", onClick = onShareApp)
+                    MenuItem(Icons.Filled.Home, "santralive.com", "Bülten ve tahminler sitede de", onClick = onWebsite)
                 }
             }
             Text(

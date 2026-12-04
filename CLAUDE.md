@@ -17,6 +17,10 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Açılış profili (baseline profile): `baselineprofile/` modülü, `.github/workflows/build.yml` içindeki `profil` işi (commit mesajında `[profil]` olunca çalışır, sanal telefonda üretip `app/src/main/generated/baselineProfiles/`'e yazar). Arayüz çok değişince yeniden çalıştırılır.
 - İki dağıtım (product flavor): `site` (indirilen APK, uygulama içi güncelleyici: `src/site`) ve `play` (Google Play, AAB; güncelleyici ve kurulum izni yok: `src/play`). CI her sürümde `SantraLive.apk` ve `SantraLive-play.aab` yayınlar.
 
+## Arayüz kuralı
+- Her yeni ekran / öğe uygulamanın temasına uygun yapılır (tekdüze liste bırakılmaz): kartlar `SoftCard` (geniş köşe, yumuşak gölge), vurgu `MaterialTheme.colorScheme.primary` (marka yeşili) ve açık tonları, başlık bantları `BrandGradient`, sekmeler `PillTabRow`, düğmeler `SoftChip`, bölüm başlıkları renkli çizgi / büyük harf; açık ve koyu temada ekran görüntüsüyle (`-Pshots`) denetlenir.
+- Menü (`ui/SideMenu.kt`, üst çubuktaki üç çizgi): sağdan açılan panel; hesap, KISAYOLLAR, AYARLAR, KVKK VE HAKKINDA, DESTEK. Yeni ayar / bağlantı uygun kategoriye eklenir.
+
 ## Site
 - Paylaşılan maç bağlantısı `https://santralive.com/bulten#<tarih>/<maç anahtarı>`: uygulama yüklüyse App Links ile uygulamada açılır (`MainActivity.handleLink`, doğrulama `docs/.well-known/assetlinks.json`, site APK'sinin imza parmak izi). Play sürümü için Play Console'daki uygulama imzalama anahtarının parmak izi de bu dosyaya eklenmeli.
 - Uygulamanın yazı tipi: Plus Jakarta Sans (`res/font/jakarta.ttf`, değişken; `Theme.kt` `AppFont`), lisans `third_party/PlusJakartaSans-OFL.txt`.

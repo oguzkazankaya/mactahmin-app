@@ -805,6 +805,32 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         onPrivacy = { menu = false; legalDialog = true },
         onAbout = { menu = false; if (stack.lastOrNull() != Page.Changelog) stack.add(Page.Changelog) },
         onBug = { menu = false; bugDialog = true },
+        onFavorites = { menu = false; if (stack.lastOrNull() != Page.Favorites) stack.add(Page.Favorites) },
+        onMyComments = { menu = false; if (stack.lastOrNull() != Page.MyComments) stack.add(Page.MyComments) },
+        onSearch = { menu = false; if (stack.lastOrNull() != Page.Search) stack.add(Page.Search) },
+        onRecord = {
+            menu = false
+            // karne alt çubuktaki ana bölüm: yığın onunla başlar
+            stack.clear()
+            stack.add(Page.Record)
+        },
+        onShareApp = {
+            menu = false
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent.createChooser(
+                        android.content.Intent(android.content.Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, "Santra Live: canlı skorlar, maç analizleri ve tahminler\nhttps://santralive.com/indir"),
+                        "Uygulamayı paylaş",
+                    )
+                )
+            }
+        },
+        onWebsite = {
+            menu = false
+            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://santralive.com"))) }
+        },
     )
     if (intro) IntroOverlay(
         ready = vm.state !is UiState.Loading,
