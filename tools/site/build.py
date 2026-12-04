@@ -1256,6 +1256,24 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     return { d: i >= 0 ? h.slice(0, i) : h, k: k || null };
   }
   function hashKey() { var w = parseHash(); return w.d === sel ? w.k : null; }
+  // paylaşılan maç bültende yok (eski maç): karşılama kartı, maç uygulamada (anahtar: KOD|yyyy-aa-gg|ev|deplasman)
+  var TEAMS = __TEAM_NAMES__;
+  function missCard() {
+    var k = parseHash().k || '', p = k.split('|'), title = '', sub = '';
+    if (p.length === 4) {
+      title = esc(TEAMS[p[2]] || p[2]) + ' <span>–</span> ' + esc(TEAMS[p[3]] || p[3]);
+      var d = new Date(p[1] + 'T12:00:00Z');
+      sub = [TITLES[p[0]], isNaN(d) ? '' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).map(esc).join(' · ');
+    }
+    return '<div class="share-miss" role="status">' +
+      '<img src="assets/logo.svg" alt="" width="56" height="56">' +
+      '<small>Sana bir maç paylaşıldı</small>' +
+      (title ? '<b>' + title + '</b>' + (sub ? '<em>' + sub + '</em>' : '') : '') +
+      '<p>Bu maçın skoru, gol ve kart olayları, istatistikleri, kadroları ve teknik direktörleri <strong>Santra Live</strong> uygulamasında. ' +
+      'Uygulamayı ücretsiz indir, bağlantıya yeniden dokun: maç doğrudan uygulamada açılır.</p>' +
+      '<a class="btn green small-btn" href="/indir">Uygulamayı indir</a>' +
+      '<span class="share-miss-note">Aşağıda bültenin güncel maçları var.</span></div>';
+  }
   function share(k) {
     var m = carry.concat(day.matches).filter(function (x) { return x.key === k; })[0];
     var url = location.origin + location.pathname + '#' + sel + '/' + encodeURIComponent(k);
@@ -1315,7 +1333,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     });
     var list = document.getElementById('list');
     // paylaşılan maç bültende yoksa (eski bağlantı) sessizce başka gün gösterilmesin
-    list.innerHTML = (missK ? '<p class="note" role="status" style="margin:0 0 12px">Paylaşılan maç bültende bulunamadı. Bülten son iki günün ve önümüzdeki haftanın maçlarını gösterir.</p>' : '') +
+    list.innerHTML = (missK ? missCard() : '') +
       (html || '<div class="empty"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zM7 11h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2z" fill="currentColor"/></svg></i>' +
         '<b>Bu tarihte maç yok</b><p>Başka bir güne geçmek için üstteki günlere dokun.</p></div>');
     // tahmin rozeti olan günde masaüstü satırlarına dar bir 5. sütun eklenir (bütün satırlar hizalı kalır)

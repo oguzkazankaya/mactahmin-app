@@ -48,6 +48,22 @@ def _js(v):
 FLAG_FONT_URL = ("https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap&text="
                  + __import__("urllib.parse").parse.quote("".join(sorted({c[4] for c in COMPS if c[4]}))))
 
+def _team_names():
+    """Uygulamadaki takım adları (core/Names.kt DISPLAY): veri adı -> ekranda gösterilen ad (yalnızca farklı olanlar)."""
+    import os
+    import re
+    p = os.path.join(os.path.dirname(__file__), "..", "..", "app", "src", "main", "java", "com", "mactahmin", "app", "core", "Names.kt")
+    try:
+        text = open(p, encoding="utf-8").read()
+    except OSError:
+        return {}
+    i = text.find("private val DISPLAY = mapOf(")
+    j = text.find("\n    )", i)
+    if i < 0 or j < 0:
+        return {}
+    return {a: b for a, b in re.findall(r'"([^"]+)" to "([^"]+)"', text[i:j]) if a != b}
+
+
 VALUES = {
     "__COMP_ORDER__": _js([c[0] for c in COMPS]),
     "__COMP_NAMES__": _js({c[0]: c[1] for c in COMPS}),
@@ -56,6 +72,7 @@ VALUES = {
     # kupa logosu: lisanslı veri kaynağının lig logosu (yalnızca kupalar)
     "__COMP_CUPLOGO__": _js({c[0]: c[2] for c in COMPS if c[3] != "league"}),
     "__COMP_KIND__": _js({c[0]: c[3] for c in COMPS}),
+    "__TEAM_NAMES__": _js(_team_names()),
 }
 
 
