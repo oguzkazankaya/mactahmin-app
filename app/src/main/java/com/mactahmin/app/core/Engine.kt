@@ -26,7 +26,7 @@ class DataSet(
     /** Takım kütüphanesi: veri adı -> görünen ad, kısa ad, kaynak kimliği */
     val teamInfo: Map<String, TeamInfo> = emptyMap(),
     /** Kilitli maç öncesi tahminler ([Frozen]): maç anahtarı -> tahmin */
-    val frozen: Map<String, FrozenPrediction> = emptyMap(),
+    val frozen: FrozenStore = FrozenStore(),
 )
 
 /** Bir bahis piyasası için model ve piyasa karşılaştırması. */

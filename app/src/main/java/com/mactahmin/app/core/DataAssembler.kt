@@ -141,11 +141,11 @@ object DataAssembler {
             correctionCount = corrections.size,
             cup = cup,
             teamInfo = teamInfo,
-            frozen = HashMap<String, FrozenPrediction>().apply {
+            frozen = FrozenStore().apply {
                 // önce bekleyenler, sonra kilitliler (aynı maç ikisinde de varsa kilitli kayıt geçerli)
-                if (cur >= Frozen.FROM_SEASON) text("frozen/$cur/${Frozen.OPEN}.csv")?.let { t -> runCatching { putAll(Frozen.parse(t)) } }
+                if (cur >= Frozen.FROM_SEASON) text("frozen/$cur/${Frozen.OPEN}.csv")?.let { t -> runCatching { add(t) } }
                 for (s in seasons) if (s >= Frozen.FROM_SEASON) for (c in Competition.entries) {
-                    text("frozen/$s/${c.code}.csv")?.let { t -> runCatching { putAll(Frozen.parse(t)) } }
+                    text("frozen/$s/${c.code}.csv")?.let { t -> runCatching { add(t) } }
                 }
             },
         )

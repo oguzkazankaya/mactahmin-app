@@ -129,3 +129,72 @@ object Frozen {
         return out
     }
 }
+
+/**
+ * Kayıt deposu: açılışta yalnızca anahtarlar dizinlenir (satırın dosyadaki yeri), bir maçın kaydı ilk istendiğinde
+ * okunur ve saklanır. Sezon sonunda binlerce kilitli kayıt olur; hepsini açılışta okumak telefonda saniyeler ve
+ * onlarca MB bellek demekti, kullanıcı ise yalnızca açtığı maçların kaydını görür.
+ * Sonra eklenen dosya öncekini geçersiz kılar (bekleyenler önce, kilitliler sonra eklenir).
+ */
+class FrozenStore {
+    private class Src(val text: String, val header: String)
+    private class Loc(val src: Src, val start: Int, val end: Int)
+
+    private val index = HashMap<String, Loc>()
+    private val cache = HashMap<String, FrozenPrediction?>()
+
+    val size: Int get() = index.size
+
+    fun add(text: String) {
+        val t = text.removePrefix("﻿")
+        val nl = t.indexOf('\n').takeIf { it > 0 } ?: return
+        val src = Src(t, t.substring(0, nl).trimEnd('\r'))
+        var i = nl + 1
+        while (i < t.length) {
+            // kaydın sonu: tırnak dışındaki ilk satır sonu
+            val start = i
+            var q = false
+            while (i < t.length) {
+                val c = t[i]
+                if (c == '"') q = !q else if (c == '\n' && !q) break
+                i++
+            }
+            val end = i
+            i++
+            if (end <= start) continue
+            val key = keyOf(t, start, end) ?: continue
+            index[key] = Loc(src, start, end)
+        }
+        synchronized(cache) { cache.clear() }
+    }
+
+    private fun keyOf(t: String, start: Int, end: Int): String? {
+        if (t[start] != '"') {
+            val c = t.indexOf(',', start).let { if (it < 0 || it > end) end else it }
+            return t.substring(start, c).trim().takeIf { it.isNotEmpty() }
+        }
+        val sb = StringBuilder()
+        var i = start + 1
+        while (i < end) {
+            val c = t[i]
+            if (c == '"') {
+                if (i + 1 < end && t[i + 1] == '"') { sb.append('"'); i += 2; continue }
+                break
+            }
+            sb.append(c); i++
+        }
+        return sb.toString().trim().takeIf { it.isNotEmpty() }
+    }
+
+    operator fun get(key: String): FrozenPrediction? {
+        val loc = index[key] ?: return null
+        synchronized(cache) { if (cache.containsKey(key)) return cache[key] }
+        val p = runCatching {
+            Frozen.parse(loc.src.header + "\n" + loc.src.text.substring(loc.start, loc.end))[key]
+        }.getOrNull()
+        synchronized(cache) { cache[key] = p }
+        return p
+    }
+
+    operator fun contains(key: String): Boolean = key in index
+}
