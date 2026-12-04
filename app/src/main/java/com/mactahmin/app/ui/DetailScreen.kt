@@ -156,7 +156,6 @@ fun DetailScreen(
             // yerel kupada puan tablosu yok (yalnızca eleme turları)
             if (!a.comp.localCup) add("Canlı puan durumu")
             add("Karşılaştırma")
-            if (ODDS_VISIBLE) add("Oranlar")
             add(FORUM_TAB)
         }
     }
@@ -282,9 +281,6 @@ fun DetailScreen(
                                 }
                             }
                         }
-                    }
-                    "Oranlar" -> {
-                        item { OddsSection(a) }
                     }
                 }
                 if (footNotes.isNotEmpty()) {
@@ -457,13 +453,6 @@ private fun Outcome(label: String, team: String, prob: Double, modifier: Modifie
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(pct(prob), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(team, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        if (ODDS_VISIBLE && prob > 0.001) {
-            Text(
-                "adil oran ${dec(1 / prob)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 

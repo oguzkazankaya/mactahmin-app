@@ -62,7 +62,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 favNoFx = map.filterValues { it == null || !it.startsWith("a") }.keys
                 favKeysChecked = false
                 favLoaded = true
+                com.mactahmin.app.data.Push.syncTopics(topicIds(map))
             }
+        }
+    }
+
+    /** Bildirim konuları: oynanmamış ya da dün / bugün oynanan favori maçların canlı veri kimlikleri */
+    private fun topicIds(map: Map<String, String?>): List<String> {
+        val from = java.time.LocalDate.now(ISTANBUL).minusDays(1).toString()
+        return map.filter { (k, v) -> v != null && v.startsWith("a") && k.split('|').getOrNull(1).orEmpty() >= from }.values.filterNotNull()
+    }
+
+    private var topicJob: kotlinx.coroutines.Job? = null
+
+    /** Favori değişince (art arda dokunuşlar tek seferde) bildirim konuları sunucudaki listeye göre eşitlenir */
+    private fun syncTopicsSoon() {
+        if (com.mactahmin.app.data.Forum.session == null) return
+        topicJob?.cancel()
+        topicJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(2_000)
+            val map = runCatching { com.mactahmin.app.data.Forum.favoriteKeys() }.getOrNull() ?: return@launch
+            com.mactahmin.app.data.Push.syncTopics(topicIds(map))
         }
     }
 
@@ -134,6 +154,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val id = ls.fxId ?: continue
                 if (runCatching { com.mactahmin.app.data.Forum.setFavoriteMatchId(k, "a$id") }.isSuccess) favNoFx = favNoFx - k
             }
+            if (found.isNotEmpty()) syncTopicsSoon()
         }
     }
 
@@ -165,6 +186,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (favSeq[key] == seq) {
                         com.mactahmin.app.data.Forum.setFavorite(key, on, fx, m.home, m.away, ko)
                         if (on && fx == null) { favNoFx = favNoFx + key; lastFxFix = 0L }
+                        syncTopicsSoon()
                     }
                 }
             } catch (e: com.mactahmin.app.data.ForumException) {

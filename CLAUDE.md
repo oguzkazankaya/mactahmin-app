@@ -14,6 +14,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - `ui/` ve `data/` Android'e bağlı: yalnızca CI derler.
 - Tahmin motorunda davranış değiştiren bir değişiklikten sonra isabet ölçümü: `tools/check/backtest.sh ../mactahmin-data/data` (~35 sn; 2024-25'ten beri üst lig maçları maç öncesi tahminle yeniden değerlendirilir, piyasa oranlarıyla karşılaştırılır). Değişiklikten önce ve sonra log-loss / RPS karşılaştırılır.
 - Uygulama bu ortamda da derlenebilir: `ANDROID_HOME=$HOME/android-sdk ./gradlew assembleSiteDebug --no-daemon -q` (SDK yoksa önce kurulmalı: platform 36, build-tools 35). Ekran görüntüsü testleri: `testSiteDebugUnitTest -Pshots`.
+- Açılış profili (baseline profile): `baselineprofile/` modülü, `.github/workflows/profil.yml` (elle başlatılır, sanal telefonda üretip `app/src/main/generated/baselineProfiles/`'e yazar). Arayüz çok değişince yeniden çalıştırılır.
 - İki dağıtım (product flavor): `site` (indirilen APK, uygulama içi güncelleyici: `src/site`) ve `play` (Google Play, AAB; güncelleyici ve kurulum izni yok: `src/play`). CI her sürümde `SantraLive.apk` ve `SantraLive-play.aab` yayınlar.
 
 ## Site
@@ -23,6 +24,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 ## Supabase
 - Veritabanı değişiklikleri `supabase/push_vNN.sql` dosyalarında; uygulandıktan sonra dosya olarak saklanır.
 - Edge function (`supabase/functions/favori-bildirim`) bu oturumlardan dağıtılamaz: kullanıcı Supabase panelinden dağıtır.
+- Ölçek (v31): canlı skor `live_fx.changed_at` ile yalnızca değişen satırlar istenir; bildirimler yeni sürümlerde FCM konusu (`m_<maç>`, `push_tokens.topics`) ile maç başına tek mesaj; forum küfür/bağlantı süzgeci `comments_filter`.
 - Gizli anahtarlar (imza anahtarı, service_role, FCM hizmet hesabı) asla sohbete ya da depoya yazılmaz.
 
 ## API-Football hakkı (Pro: günde 7500, dakikada 300)

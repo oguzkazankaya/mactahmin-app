@@ -26,3 +26,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "SantraLive"
 include(":app")
+include(":baselineprofile")

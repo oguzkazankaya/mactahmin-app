@@ -1,6 +1,7 @@
 // Santra Live — favori maç bildirimleri.
 // Veritabanı tetikleyicisi (live_events_push) yeni olay yazınca bu fonksiyonu çağırır.
-// Kuyruk push_take() ile alınır ve her cihaza FCM HTTP v1 ile gönderilir.
+// Kuyruk push_take() ile alınır ve FCM HTTP v1 ile gönderilir: eski uygulama sürümlerine cihaz başına,
+// yeni sürümlere maç başına tek "konu" mesajıyla (token sütunu 'topic:m_<maç>'; push_v31.sql).
 // Gizli anahtar: FCM_SERVICE_ACCOUNT (Firebase hizmet hesabı JSON'u, Supabase panelinde Edge Function Secrets).
 // SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY Supabase tarafından otomatik verilir.
 
@@ -8,6 +9,8 @@ const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 type Row = { id: number; token: string; title: string; body: string; match_key: string; tag: string | null; silent: boolean | null; tries?: number | null };
+
+const isTopic = (r: Row) => typeof r.token === "string" && /^topic:[A-Za-z0-9_.~%-]{1,900}$/.test(r.token);
 
 // aynı anda en fazla bu kadar FCM isteği (çok kalabalık kuyrukta bağlantı sınırına takılmasın)
 const CHUNK = 100;
@@ -91,7 +94,7 @@ Deno.serve(async (req: Request) => {
           headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             message: {
-              token: r.token,
+              ...(isTopic(r) ? { topic: r.token.slice(6) } : { token: r.token }),
               // yalnızca veri: uygulama bildirimi kendisi gösterir (kapalıyken de)
               // tag: aynı etiketli bildirim telefonda yerinde güncellenir; silent: ses çalmadan güncelleme (ör. golü atan oyuncu sonradan geldi)
               data: { title: r.title, body: r.body, match_key: r.match_key ?? "", tag: r.tag ?? "", silent: r.silent ? "1" : "0" },
@@ -102,6 +105,8 @@ Deno.serve(async (req: Request) => {
         if (res.ok) { sent++; return; }
         failed++;
         const txt = await res.text();
+        // konu mesajında "ölü cihaz" yoktur: kalıcı hata yalnızca günlüğe yazılır
+        if (isTopic(r)) { if (res.status === 429 || res.status >= 500) retry.push(r); else console.error("fcm konu", res.status, txt.slice(0, 300)); return; }
         if (res.status === 404 || /UNREGISTERED|registration-token-not-registered/.test(txt)) dead.push(r.token);
         // geçersiz anahtar biçimi ya da başka Firebase projesine ait anahtar: bir daha denemenin anlamı yok
         else if ((res.status === 400 && /registration token/i.test(txt)) || /SENDER_ID_MISMATCH/.test(txt)) dead.push(r.token);
@@ -114,8 +119,9 @@ Deno.serve(async (req: Request) => {
         console.error("fcm ağ hatası", String(e));
       }
     };
-    // kuyruk boşalana kadar (bir çağrıda en fazla 5 tur)
-    for (let round = 0; round < 5; round++) {
+    // kuyruk boşalana kadar (bir çağrıda en fazla 30 tur ya da 100 saniye; kalanı bir sonraki dürtmede)
+    const started = Date.now();
+    for (let round = 0; round < 30 && Date.now() - started < 100_000; round++) {
       const rows: Row[] = (await rpc("push_take", { n: 200 })) ?? [];
       if (!rows.length) break;
       for (let i = 0; i < rows.length; i += CHUNK) await Promise.all(rows.slice(i, i + CHUNK).map(send));

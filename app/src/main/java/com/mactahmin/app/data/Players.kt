@@ -176,16 +176,12 @@ object Players {
                     parseFile(file, teamId, season)?.let { memory.put(key, it); return@withLock it }
                     if (!allowNetwork) return@withLock null
                 }
-                val text = runCatching { download(DataRepository.BASE + teamPath(season, teamId)) }.getOrNull()
-                if (text != null) {
-                    val sq = lowPriority { runCatching { parse(text, teamId, season) }.getOrNull() }
+                val got = runCatching { fetchTo(DataRepository.BASE + teamPath(season, teamId), file, validate = { t -> runCatching { JSONObject(t) }.isSuccess }) }.getOrNull()
+                if (got != null) {
+                    // değişmediyse (sunucu "aynı" dedi) bellekteki kopya yeniden ayrıştırılmadan kullanılır
+                    if (!got.changed) memory.get(key)?.let { return@withLock it }
+                    val sq = lowPriority { runCatching { parse(got.text, teamId, season) }.getOrNull() }
                     if (sq != null) {
-                        runCatching {
-                            file.parentFile?.mkdirs()
-                            val tmp = File(file.path + ".tmp")
-                            tmp.writeText(text)
-                            if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
-                        }
                         memory.put(key, sq)
                         return@withLock sq
                     }
@@ -206,8 +202,7 @@ object Players {
             var text: String? = null
             var downloaded = false
             if (age >= INDEX_STALE_MS) {
-                text = runCatching { download(DataRepository.BASE + "players/$season/index.csv") }.getOrNull()
-                if (text != null) runCatching { file.parentFile?.mkdirs(); file.writeText(text) }
+                text = runCatching { fetchTo(DataRepository.BASE + "players/$season/index.csv", file) }.getOrNull()?.text
                 downloaded = text != null
             }
             if (text == null) text = runCatching { file.takeIf { it.isFile }?.readText() }.getOrNull()
@@ -255,8 +250,7 @@ object Players {
             var text: String? = if (fresh) runCatching { file.readText() }.getOrNull() else null
             var downloaded = false
             if (text == null) {
-                text = runCatching { download(DataRepository.BASE + "players/$season/leaders.csv") }.getOrNull()
-                if (text != null) runCatching { file.parentFile?.mkdirs(); file.writeText(text) }
+                text = runCatching { fetchTo(DataRepository.BASE + "players/$season/leaders.csv", file) }.getOrNull()?.text
                 downloaded = text != null
             }
             if (text == null) text = runCatching { file.takeIf { it.isFile }?.readText() }.getOrNull()
@@ -327,17 +321,47 @@ object Players {
     private fun photoOf(id: String, ph: Any?): String? =
         (ph as? String)?.takeIf { it.startsWith("https://media.api-sports.io/") }
 
-    /** 404 ise null; diğer hatalarda IOException */
-    private fun download(url: String): String? {
+    private class Got(val text: String, val changed: Boolean)
+
+    /**
+     * [url]'yi [file]'a indirir. Dosyanın sunucudaki sürüm etiketi (ETag) saklanır; dosya değişmediyse sunucu
+     * içeriği yeniden göndermez (304) ve telefondaki kopya kullanılır. 404 ise null; diğer hatalarda IOException.
+     * [validate] false dönerse (bozuk içerik) dosya yazılmaz.
+     */
+    private fun fetchTo(url: String, file: File, validate: (String) -> Boolean = { true }): Got? {
+        val tag = File(file.path + ".etag")
+        val etag = if (file.isFile) runCatching { tag.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() } else null
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
             c.setRequestProperty("Cache-Control", "no-cache")
+            if (etag != null) c.setRequestProperty("If-None-Match", etag)
             val code = c.responseCode
+            if (code == 304 && etag != null) {
+                val old = runCatching { file.readText() }.getOrNull()
+                if (old != null) {
+                    file.setLastModified(System.currentTimeMillis())
+                    return Got(old, false)
+                }
+                // dosya okunamadı: etiket olmadan baştan istenir
+                tag.delete()
+                return fetchTo(url, file, validate)
+            }
             if (code == 404) return null
             if (code != 200) throw IOException("HTTP $code")
-            return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            val text = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            if (validate(text)) {
+                runCatching {
+                    file.parentFile?.mkdirs()
+                    val tmp = File(file.path + ".tmp")
+                    tmp.writeText(text)
+                    if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+                    val newTag = c.getHeaderField("ETag")?.takeIf { it.length in 1..200 }
+                    if (newTag != null) tag.writeText(newTag) else tag.delete()
+                }
+            }
+            return Got(text, true)
         } finally {
             c.disconnect()
         }

@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -96,21 +95,7 @@ fun TeamPage(
     // turnuvalara göre bölümler (ana sayfadaki gibi): önce lig, sonra Avrupa kupaları
     val groups = remember(matches) { matches.groupBy { it.comp }.toSortedMap(compareBy { it.ordinal }) }
     var closed by remember(team, season) { mutableStateOf(emptySet<com.mactahmin.app.core.Competition>()) }
-    // sıradaki maça kaydır: özet + başlık + (bölüm başlıkları ve maçlar)
-    LaunchedEffect(team, season) {
-        if (tab != 0) return@LaunchedEffect
-        var idx = if (hasSquad) 3 else 2
-        for ((_, list) in groups) {
-            idx++ // bölüm başlığı
-            val next = list.indexOfFirst { scoreOf(it) == null }
-            if (next >= 0) {
-                if (next > 3) listState.scrollToItem(idx + next - 2)
-                return@LaunchedEffect
-            }
-            idx += list.size
-        }
-    }
-
+    // sayfa her zaman en üstten (takım özeti) açılır
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),

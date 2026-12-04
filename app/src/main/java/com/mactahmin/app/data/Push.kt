@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 
 /**
@@ -134,8 +135,68 @@ object Push {
                 Forum.registerPushToken(t)
                 prefs?.edit()?.putString("token", t)?.apply()
             }
+            // anahtar kaydından önce gelen favori listesiyle konular şimdi eşitlenir
+            lastIds?.let { syncTopics(it) }
         }
     }
+
+    /**
+     * Favori maçların FCM konularına (m_<maç kimliği>) abone olur, artık favori olmayanlardan çıkar (push_v31).
+     * Hepsi başarılıysa sunucu bu cihaza maç başına tek konu mesajı gönderir (binlerce cihaza tek istek);
+     * bir abonelik başarısız olursa cihaz eskisi gibi tek tek gönderime döner, hiçbir bildirim kaçmaz.
+     * [matchIds]: favori maçların canlı veri kimlikleri ("a<kimlik>"), yalnızca oynanmamış ya da süren maçlar.
+     */
+    fun syncTopics(matchIds: Collection<String>) {
+        lastIds = matchIds.toList()
+        if (Forum.session == null || !ready) return
+        val want = matchIds.filter { TOPIC_ID.matches(it) }.take(MAX_TOPICS).map { "m_$it" }.toSet()
+        scope.launch {
+            topicLock.withLock {
+                val t = prefs?.getString("token", null) ?: return@withLock
+                // anahtar değiştiyse abonelikler yenilenir (eski anahtarın abonelikleri yeni anahtara geçmeyebilir)
+                val sameToken = prefs?.getString("topics_token", null) == t
+                val have = if (sameToken) prefs?.getStringSet("topics", null).orEmpty() else emptySet()
+                val fm = runCatching { FirebaseMessaging.getInstance() }.getOrNull() ?: return@withLock
+                var ok = true
+                val now = have.toMutableSet()
+                for (x in want - have) if (fm.subscribeToTopic(x).ok()) now += x else ok = false
+                for (x in have - want) if (fm.unsubscribeFromTopic(x).ok()) now -= x
+                prefs?.edit()?.putStringSet("topics", now)?.apply()
+                runCatching {
+                    if (ok && !sameToken) {
+                        Forum.setPushTopics(t, true)
+                        prefs?.edit()?.putString("topics_token", t)?.apply()
+                    } else if (!ok && sameToken) {
+                        // abone olunamayan maç var: sunucu bu cihaza yeniden tek tek göndersin
+                        Forum.setPushTopics(t, false)
+                        prefs?.edit()?.remove("topics_token")?.apply()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun leaveTopics() {
+        val have = prefs?.getStringSet("topics", null).orEmpty()
+        lastIds = null
+        prefs?.edit()?.remove("topics")?.remove("topics_token")?.apply()
+        if (have.isEmpty() || !ready) return
+        scope.launch {
+            val fm = runCatching { FirebaseMessaging.getInstance() }.getOrNull() ?: return@launch
+            for (x in have) fm.unsubscribeFromTopic(x).ok()
+        }
+    }
+
+    private suspend fun com.google.android.gms.tasks.Task<Void>.ok(): Boolean = suspendCancellableCoroutine { cont ->
+        runCatching { addOnCompleteListener { if (cont.isActive) cont.resume(it.isSuccessful) } }
+            .onFailure { if (cont.isActive) cont.resume(false) }
+    }
+
+    private val topicLock = kotlinx.coroutines.sync.Mutex()
+    @Volatile private var lastIds: List<String>? = null
+    private val TOPIC_ID = Regex("^[A-Za-z0-9_-]{1,60}$")
+    /** FCM sınırı cihaz başına 2000 konu; fazlası tek tek gönderimle gelir */
+    private const val MAX_TOPICS = 500
 
     /**
      * Uygulama açılışında (Forum.init'ten sonra) çağrılır: oturum yoksa ("Beni hatırla" kapalıydı ya da çıkış
@@ -147,6 +208,8 @@ object Push {
 
     /** Çıkış yapılınca bu cihaz bildirim almaz. */
     fun unregister() {
+        // çıkış yapan cihaz favori maç konularından da çıkar (yoksa konu mesajları gelmeye devam ederdi)
+        leaveTopics()
         val t = prefs?.getString("token", null) ?: return
         // kayıt ancak sunucudan silinince unutulur; çevrimdışıysa sonraki açılışta yeniden denenir
         scope.launch { runCatching { Forum.dropPushToken(t) }.onSuccess { prefs?.edit()?.remove("token")?.apply() } }

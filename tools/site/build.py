@@ -1001,16 +1001,43 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     if (age < 10 * 60e3) return true;
     return now - last >= (age < 2 * 3600e3 ? 30 * 60e3 : 4 * 3600e3);
   }
+  // Canlı satırlar: ilk yoklamada hepsi, sonrakilerde yalnızca o zamandan beri değişen maçlar istenir (sunucudaki changed_at);
+  // çoğu yoklamanın yanıtı boş liste olur. 3 dakikada bir bütün liste yeniden alınır.
+  var LIVE_COLS = 'id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,pen_home,pen_away,kickoff,events,home_stats,away_stats,ended_at';
+  var snap = null, deltaOk = true;
+  async function liveRows(q) {
+    var now = Date.now(), url = SB_URL + '/rest/v1/live_fx_v?select=' + LIVE_COLS;
+    var opt = { headers: { apikey: SB_KEY }, cache: 'no-store' };
+    if (deltaOk && snap && snap.q === q && snap.mark && now - snap.at < 180e3) {
+      var since = new Date(Date.parse(snap.mark) - 20e3).toISOString();
+      var d = await fetch(url + ',changed_at' + q + '&changed_at=gt.' + encodeURIComponent(since), opt);
+      if (!d.ok) return null;
+      (await d.json()).forEach(function (x) {
+        snap.rows[x.id] = x;
+        if (x.changed_at && Date.parse(x.changed_at) > Date.parse(snap.mark)) snap.mark = x.changed_at;
+      });
+      return Object.keys(snap.rows).map(function (k) { return snap.rows[k]; });
+    }
+    var r = await fetch(url + (deltaOk ? ',changed_at' : '') + q, opt);
+    // sunucuda changed_at sütunu yoksa (veritabanı güncellemesi uygulanmadıysa) her seferinde bütün liste alınır
+    if (r.status === 400 && deltaOk) { deltaOk = false; r = await fetch(url + q, opt); }
+    if (!r.ok) return null;
+    var rows = await r.json();
+    if (deltaOk) {
+      var m = null, by = {};
+      rows.forEach(function (x) { by[x.id] = x; if (x.changed_at && (!m || Date.parse(x.changed_at) > Date.parse(m))) m = x.changed_at; });
+      snap = { q: q, rows: by, mark: m, at: now };
+    }
+    return rows;
+  }
   async function refreshLive(gen) {
     var now = Date.now();
     var ms = day.matches.concat(carry).filter(function (m) { return due(m, now); });
     if (!ms.length) return;
     var comps = {}, days = {};
     ms.forEach(function (m) { comps[m.comp] = 1; var d = ymd(new Date(m.kickoff)); days[d] = days[dayShift(d, -1)] = days[dayShift(d, 1)] = 1; });
-    var r = await fetch(SB_URL + '/rest/v1/live_fx_v?select=id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,pen_home,pen_away,kickoff,events,home_stats,away_stats,ended_at' +
-      '&comp=in.(' + Object.keys(comps).join(',') + ')&day=in.(' + Object.keys(days).join(',') + ')', { headers: { apikey: SB_KEY }, cache: 'no-store' });
-    if (!r.ok) return;
-    var rows = await r.json();
+    var rows = await liveRows('&comp=in.(' + Object.keys(comps).sort().join(',') + ')&day=in.(' + Object.keys(days).sort().join(',') + ')');
+    if (!rows) return;
     ms.forEach(function (m) { var x = findRow(m, rows); if (x) setLive(m.key, x); });
     if (gen === undefined || gen === G) lastLive = Date.now();
   }

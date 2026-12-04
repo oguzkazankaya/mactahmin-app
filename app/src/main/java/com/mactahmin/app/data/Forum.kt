@@ -164,6 +164,11 @@ object Forum {
         call("POST", "/rest/v1/rpc/register_push_token", JSONObject().put("t", t).put("platform", "android").toString(), token())
     }
 
+    /** Bu cihaz favori maçların konularına abone mi (abone cihaza sunucu maç başına tek konu mesajı gönderir) */
+    suspend fun setPushTopics(t: String, enabled: Boolean) {
+        call("POST", "/rest/v1/rpc/set_push_topics", JSONObject().put("t", t).put("enabled", enabled).toString(), token())
+    }
+
     /** Cihaz anahtarını siler (oturum gerekmez: anahtarı bilen cihazdır) */
     suspend fun dropPushToken(t: String) {
         call("POST", "/rest/v1/rpc/drop_push_token", JSONObject().put("t", t).toString())
@@ -645,6 +650,9 @@ object Forum {
         return when {
             "same_password" in raw || "should be different" in raw -> "Yeni şifre eskisiyle aynı olamaz"
             "bad_parent" in raw -> "Yanıtlanan yorum bulunamadı"
+            "profanity" in raw -> "Yorumunda uygunsuz bir ifade var; düzenleyip tekrar gönderebilirsin"
+            "no_links" in raw -> "Yorumlarda bağlantı paylaşılamaz (santralive.com bağlantıları hariç)"
+            "repeat_comment" in raw -> "Aynı yorumu kısa süre önce gönderdin"
             code == 409 -> "Bu işlem zaten yapılmış"
             "not confirmed" in raw || "email_not_confirmed" in raw -> NOT_CONFIRMED
             "already registered" in raw || "user_already_exists" in raw || "email_exists" in raw -> "Bu e-posta adresiyle zaten bir hesap var"

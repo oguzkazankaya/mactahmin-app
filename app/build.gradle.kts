@@ -2,6 +2,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    // uygulamaya özel açılış profili (baselineprofile modülü üretir, iş akışı: profil.yml)
+    id("androidx.baselineprofile")
 }
 
 // GitHub Actions her derlemede numarayı artırır; böylece yeni APK eskisinin üzerine kurulur.
@@ -95,6 +97,13 @@ android {
     }
 }
 
+// profil her derlemede değil, yalnızca "Açılış profili" iş akışıyla üretilir; üretilen dosya
+// app/src/main/generated/baselineProfiles/ altında depoda durur ve her sürüme girer (site ve Play)
+baselineProfile {
+    mergeIntoMain = true
+    automaticGenerationDuringBuild = false
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
@@ -110,6 +119,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     // açılış ekranı (Android 12+ ve öncesi için uyumlu)
     implementation("androidx.core:core-splashscreen:1.0.1")
+    // açılış profilinin telefona kurulması (Play dışından kurulan APK'da da)
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    baselineProfile(project(":baselineprofile"))
     // favori maç bildirimleri (google-services eklentisi olmadan, Push.kt içinde elle başlatılır)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")

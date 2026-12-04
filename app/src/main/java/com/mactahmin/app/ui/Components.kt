@@ -45,12 +45,6 @@ import kotlin.math.roundToInt
 
 val TR: Locale = Locale.forLanguageTag("tr-TR")
 
-/**
- * Oranlar şimdilik gizli (Oranlar sekmesi ve önerilerdeki oran etiketleri). Kod duruyor;
- * tekrar göstermek için true yapmak yeterli.
- */
-const val ODDS_VISIBLE = false
-
 /** Sitedeki yasal sayfalar (Google Play: gizlilik politikası ve kullanım koşulları uygulamanın içinden de açılabilmeli) */
 object Links {
     const val PRIVACY = "https://santralive.com/gizlilik.html"
@@ -80,7 +74,6 @@ fun pcts100(vararg p: Double): List<Int> {
     scaled.indices.sortedByDescending { scaled[it] - base[it] }.forEach { if (left > 0) { base[it]++; left-- } }
     return base
 }
-fun dec(x: Double): String = String.format(TR, "%.2f", x)
 fun dec1(x: Double): String = String.format(TR, "%.1f", x)
 
 fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {

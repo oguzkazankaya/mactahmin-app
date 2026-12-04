@@ -33,10 +33,69 @@ class LiveService {
         val comps = matches.map { it.comp }.toSet()
         val days = matches.map { it.kickoff.toLocalDate() }.toSet()
         runCatching {
-            val q = "select=$LIST_COLS&comp=in.(${comps.joinToString(",") { it.code }})&day=in.(${days.joinToString(",")})"
-            parseRows(get("/rest/v1/live_fx_v?$q"))
+            val q = "comp=in.(${comps.joinToString(",") { it.code }})&day=in.(${days.sorted().joinToString(",")})"
+            parseArray(rowsFor(q))
         }.getOrDefault(emptyList())
     }
+
+    /**
+     * Önceki yoklamanın satırları; sonraki yoklamalarda yalnızca o zamandan beri değişen maçlar istenir
+     * (sunucudaki changed_at sütunu). Çoğu 10 saniyelik yoklamada yanıt boş liste olur: binlerce kullanıcıda
+     * sunucunun veri çıkışı ve telefonun interneti bunun sayesinde çok azalır.
+     */
+    private class Snapshot(val rows: LinkedHashMap<Long, JSONObject>, var mark: Instant?, val fullAt: Long)
+
+    private val snapshots = HashMap<String, Snapshot>()
+
+    /** sunucuda changed_at sütunu yoksa (veritabanı güncellemesi uygulanmadıysa) her seferinde bütün satırlar alınır */
+    @Volatile private var deltaSupported = true
+
+    private fun rowsFor(q: String): JSONArray {
+        val now = System.currentTimeMillis()
+        val snap = synchronized(snapshots) { snapshots[q] }
+        val mark = snap?.mark
+        if (deltaSupported && snap != null && mark != null && now - snap.fullAt < FULL_EVERY_MS) {
+            // aynı anda yazılan kayıtlar kaçmasın diye biraz geriden başlanır
+            val since = java.net.URLEncoder.encode(mark.minusSeconds(DELTA_OVERLAP_S).toString(), "UTF-8")
+            val changed = JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS,changed_at&$q&changed_at=gt.$since"))
+            synchronized(snapshots) {
+                for (i in 0 until changed.length()) {
+                    val o = changed.optJSONObject(i) ?: continue
+                    snap.rows[o.optLong("id")] = o
+                    parseInstant(o.optString("changed_at"))?.let { t -> if (snap.mark?.isBefore(t) != false) snap.mark = t }
+                }
+                return JSONArray(snap.rows.values)
+            }
+        }
+        val arr = if (deltaSupported) {
+            try {
+                JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS,changed_at&$q"))
+            } catch (e: HttpStatus) {
+                if (e.code != 400) throw e
+                deltaSupported = false
+                JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS&$q"))
+            }
+        } else {
+            JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS&$q"))
+        }
+        if (deltaSupported) {
+            val rows = LinkedHashMap<Long, JSONObject>()
+            var top: Instant? = null
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                rows[o.optLong("id")] = o
+                parseInstant(o.optString("changed_at"))?.let { t -> if (top?.isBefore(t) != false) top = t }
+            }
+            // boş günde işaret, sunucu saatine bağlı kalmamak için alınmaz: sonraki yoklama yine tam olur
+            synchronized(snapshots) {
+                if (snapshots.size > 8) snapshots.clear()
+                snapshots[q] = Snapshot(rows, top, now)
+            }
+        }
+        return arr
+    }
+
+    private class HttpStatus(val code: Int) : java.io.IOException("canlı skor $code")
 
     /** Maç özeti: kadrolar (açıklanmadıysa boş), ayrıntılı istatistikler ve asistler; hata olursa null. */
     suspend fun summaryOf(fxId: Long): MatchSummary? = withContext(Dispatchers.IO) {
@@ -55,7 +114,7 @@ class LiveService {
             c.useCaches = false
             c.setRequestProperty("apikey", SUPABASE_ANON_KEY)
             c.setRequestProperty("Accept", "application/json")
-            if (c.responseCode != 200) throw java.io.IOException("canlı skor ${c.responseCode}")
+            if (c.responseCode != 200) throw HttpStatus(c.responseCode)
             return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
         } finally {
             c.disconnect()
@@ -63,8 +122,9 @@ class LiveService {
     }
 
     /** live_fx_v satırları -> canlı maçlar (ağdan bağımsız; testler de kullanır) */
-    fun parseRows(text: String): List<FeedEvent> {
-        val arr = JSONArray(text)
+    fun parseRows(text: String): List<FeedEvent> = parseArray(JSONArray(text))
+
+    private fun parseArray(arr: JSONArray): List<FeedEvent> {
         val out = ArrayList<FeedEvent>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
@@ -275,6 +335,9 @@ class LiveService {
 
     companion object {
         private const val LIST_COLS = "id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,kickoff,events,home_stats,away_stats"
+        /** değişenleri alma yöntemine rağmen arada bir bütün liste yeniden alınır */
+        private const val FULL_EVERY_MS = 3 * 60_000L
+        private const val DELTA_OVERLAP_S = 20L
         private val NOT_PLAYED = setOf("PST", "CANC", "ABD", "AWD", "WO", "TBD")
 
         /** Maç satırında gösterilen kısa istatistikler (kaynak adı -> Türkçe) */
