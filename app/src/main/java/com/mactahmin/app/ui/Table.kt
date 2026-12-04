@@ -85,10 +85,9 @@ fun StandingsPage(
     val comps by produceState(compsCache[engine].orEmpty(), engine) {
         if (compsCache[engine] == null) {
             value = withContext(Dispatchers.Default) {
-                Competition.entries.filter { c ->
-                    if (c.domestic) engine.standings(c).isNotEmpty()
-                    else engine.cups[c]?.let { it.ties.isNotEmpty() || it.table.isNotEmpty() } == true
-                }
+                // seçicide yalnızca ligler: kupaların (yerel ve Avrupa) tablosu / turnuva ağacı maç listesindeki
+                // kupa başlığından açılır
+                Competition.entries.filter { c -> c.domestic && engine.standings(c).isNotEmpty() }
             }.also { compsCache[engine] = it }
         }
     }
@@ -108,7 +107,7 @@ fun StandingsPage(
         else -> "Lig aşaması$week"
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        if (onComp != null && comps.size > 1) {
+        if (onComp != null && comp.domestic && comps.size > 1) {
             // yatay kaydırmalı yarışma seçici (sitedeki gibi)
             item {
                 // seçili çip görünür olsun (ör. sondaki bir kupa seçildiğinde satır başa dönmesin)
