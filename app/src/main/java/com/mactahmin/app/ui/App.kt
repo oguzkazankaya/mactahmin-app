@@ -74,6 +74,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -606,6 +608,29 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 .padding(pad)
                 // üst/alt çubuk boşluğu klavye boşluğundan düşülsün (yazma kutusu klavyenin hemen üstünde kalsın)
                 .consumeWindowInsets(pad)
+                // ekranın sol kenarından sağa kaydırınca önceki sayfaya dönülür (düğmeli gezinmede de);
+                // sayfa sistemin geri hareketindeki gibi parmağı izler
+                .edgeSwipeBack(
+                    enabled = stack.isNotEmpty(),
+                    onProgress = { p ->
+                        settle[0]?.cancel()
+                        settle[0] = null
+                        backEdgeLeft = true
+                        backGesture = p
+                    },
+                    onRelease = { go ->
+                        if (go && stack.isNotEmpty()) {
+                            backFrozen = stack.lastOrNull() to backGesture
+                            backGesture = 0f
+                            stack.removeAt(stack.lastIndex)
+                        } else {
+                            val from = backGesture
+                            settle[0] = settleScope.launch {
+                                androidx.compose.animation.core.animate(from, 0f, animationSpec = Motion.softSpring()) { v, _ -> backGesture = v }
+                            }
+                        }
+                    },
+                )
         ) {
             // maç analizi hazırlanıyor (takım sayfası, yorumlarım, form satırından açılırken)
             if (analyzing) {
@@ -1018,3 +1043,42 @@ internal fun SeasonPill(label: String, open: Boolean, onClick: () -> Unit) {
         }
     }
 }
+
+/**
+ * Sol kenardan (ilk 28 dp) sağa sürükleme: [onProgress] 0..1 ilerleme, bırakınca [onRelease] (yeterince çekildiyse true).
+ * Hareket ilk geçişte yakalanır; böylece sekmeler arası kaydırma (pager) ya da yatay listeler araya girmez.
+ * Dikey başlayan hareket bırakılır (liste kaydırma etkilenmez).
+ */
+private fun Modifier.edgeSwipeBack(enabled: Boolean, onProgress: (Float) -> Unit, onRelease: (Boolean) -> Unit): Modifier =
+    if (!enabled) this else pointerInput(Unit) {
+        val edge = 28.dp.toPx()
+        val slop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (down.position.x > edge) return@awaitEachGesture
+            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
+            var dragging = false
+            var dx = 0f
+            while (true) {
+                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                tracker.addPosition(c.uptimeMillis, c.position)
+                dx = c.position.x - down.position.x
+                val dy = c.position.y - down.position.y
+                if (!dragging) {
+                    if (kotlin.math.abs(dy) > slop && kotlin.math.abs(dy) > dx) return@awaitEachGesture
+                    if (dx > slop) dragging = true
+                }
+                if (dragging) {
+                    c.consume()
+                    onProgress((dx / size.width).coerceIn(0f, 1f))
+                }
+            }
+            if (dragging) {
+                val v = tracker.calculateVelocity().x
+                onRelease(dx / size.width > 0.3f || (v > 900f && dx > 0f))
+            }
+        }
+    }
