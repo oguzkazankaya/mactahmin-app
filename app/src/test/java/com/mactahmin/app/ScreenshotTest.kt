@@ -79,6 +79,9 @@ class ScreenshotTest {
         val m = e.calendar[day].orEmpty().first { e.predictable(it) }
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
+        shot("sekme_canli", dark = true) {
+            com.mactahmin.app.ui.PillTabRow(2, listOf("Maç olayları", "İstatistikler", "Tahminler", "Kadrolar"), {}, live = setOf(2))
+        }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
         java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/leaders.csv").takeIf { it.isFile }
             ?.let { com.mactahmin.app.data.Players.primeLeaders(e.currentSeason, it.readText()) }

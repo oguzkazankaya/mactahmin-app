@@ -179,7 +179,8 @@ fun animatedShare(target: Float, start: Float = 0f, delayMillis: Int = 0): Float
  * [scrollable] false ise sekmeler genişliği eşit paylaşır.
  */
 @Composable
-fun PillTabRow(selected: Int, titles: List<String>, onSelect: (Int) -> Unit, scrollable: Boolean = true) {
+/** live: yanında yanıp sönen canlı işareti olan sekmeler (ör. canlı maçta Tahminler) */
+fun PillTabRow(selected: Int, titles: List<String>, onSelect: (Int) -> Unit, scrollable: Boolean = true, live: Set<Int> = emptySet()) {
     val cs = MaterialTheme.colorScheme
     val indicator: @Composable (List<androidx.compose.material3.TabPosition>) -> Unit = { positions ->
         if (selected in positions.indices) {
@@ -200,11 +201,17 @@ fun PillTabRow(selected: Int, titles: List<String>, onSelect: (Int) -> Unit, scr
                 selectedContentColor = cs.primary,
                 unselectedContentColor = cs.onSurfaceVariant,
                 text = {
-                    androidx.compose.material3.Text(
-                        t,
-                        maxLines = 1,
-                        fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
-                    )
+                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        if (i in live) {
+                            PulsingDot()
+                            androidx.compose.foundation.layout.Spacer(Modifier.width(7.dp))
+                        }
+                        androidx.compose.material3.Text(
+                            t,
+                            maxLines = 1,
+                            fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                        )
+                    }
                 },
             )
         }

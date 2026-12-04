@@ -443,8 +443,19 @@ private fun PitchPlayer(
                 }
             }
             if (p.subbedOut) {
-                Badge(Modifier.align(Alignment.BottomEnd), SUB_OUT) {
-                    Text("▼" + (p.subMinute?.substringBefore("'")?.let { "$it'" } ?: ""), color = Color.White, fontSize = 8.sp * k, lineHeight = badgeLh, fontWeight = FontWeight.Bold)
+                // çıkış dakikası: küçük rozet, fotoğrafın sağ alt köşesinin biraz dışında (yüzü örtmesin)
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(x = 8.dp * scale, y = 1.dp)
+                        .background(SUB_OUT, RoundedCornerShape(50)).padding(horizontal = 2.5.dp, vertical = 0.5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "▼" + (p.subMinute?.substringBefore("'")?.let { "$it'" } ?: ""),
+                        color = Color.White,
+                        fontSize = 6.5.sp * k,
+                        lineHeight = 7.sp * k,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }

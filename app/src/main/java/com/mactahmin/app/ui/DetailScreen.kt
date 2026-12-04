@@ -275,7 +275,9 @@ fun DetailScreen(
             }
         }
         Box(Modifier.onSizeChanged { tabsH = it.height }) {
-            PillTabRow(pager.currentPage, tabs, { i -> scope.launch { pager.animateScrollToPage(i) } })
+            // canlı maçta Tahminler sekmesinde canlı işareti (sekmedeki başlık yerine)
+            val liveTabs = if (live?.state == "in" && a.match?.played != true) setOf(tabs.indexOf("Tahminler")).filter { it >= 0 }.toSet() else emptySet()
+            PillTabRow(pager.currentPage, tabs, { i -> scope.launch { pager.animateScrollToPage(i) } }, live = liveTabs)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalViewportHeight provides viewport) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
@@ -380,7 +382,8 @@ fun DetailScreen(
                         if (mode == RecMode.UPCOMING || a.limited) item(key = "summary") {
                             PredictionSummary(if (mode == RecMode.UPCOMING) lineupAnalysis ?: a else a, mode)
                         }
-                        if (!a.limited) item(key = "rh") {
+                        // canlıda başlık yok: canlı olduğu sekmedeki işaretten ve kırmızı kartlardan anlaşılır
+                        if (!a.limited && mode != RecMode.LIVE) item(key = "rh") {
                             RecsHeader(
                                 mode, recs,
                                 if (mode == RecMode.LIVE) "${live!!.clock}  ${live.home}-${live.away}" else null,

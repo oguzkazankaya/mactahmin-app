@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -49,7 +50,7 @@ fun PlayerMatchSheet(
     onProfile: (() -> Unit)?,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -66,32 +67,35 @@ fun PlayerMatchSheet(
 @Composable
 fun PlayerMatchContent(p: LineupPlayer, st: PlayerMatchStats?, rating: Double?, team: String) {
     val r = rating ?: st?.rating
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PlayerAvatar(p.photo, p.jersey.ifBlank { initialsOf(p.name) }, 56.dp)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamLogo(team, 16.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    listOfNotNull(
-                        positionLabel(st?.position ?: p.position),
-                        p.jersey.takeIf { it.isNotBlank() }?.let { "#$it" },
-                        if (st?.captain == true) "Kaptan" else null,
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+    val dark = isDarkTheme()
+    // üst kart: maç kartındaki gibi marka renginin açık tonuyla başlayan degrade
+    val heroTint = androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.2f else 0.11f), Color.Transparent),
+    )
+    SoftCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.background(heroTint).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            PlayerAvatar(p.photo, p.jersey.ifBlank { initialsOf(p.name) }, 60.dp, ring = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TeamLogo(team, 16.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        listOfNotNull(positionLabel(st?.position ?: p.position), p.jersey.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                if (st != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill(if (st.substitute) "Yedekten girdi" else "İlk 11", MaterialTheme.colorScheme.primary)
+                    if (st.captain) Pill("Kaptan", Color(0xFFE08A00))
+                }
             }
-        }
-        if (r != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.background(ratingColor(r), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
-                ) { Text(fmtRating(r), color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-                Text("maç puanı", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (r != null) {
+                Spacer(Modifier.width(8.dp))
+                RatingRing(r)
             }
         }
     }
@@ -100,92 +104,153 @@ fun PlayerMatchContent(p: LineupPlayer, st: PlayerMatchStats?, rating: Double?, 
         return
     }
     // öne çıkanlar
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Tile("Dakika", st.minutes?.let { "$it'" } ?: "–", Modifier.weight(1f))
-        Tile("Gol", (st.goals ?: 0).toString(), Modifier.weight(1f))
-        Tile("Asist", (st.assists ?: 0).toString(), Modifier.weight(1f))
-        Tile("Şut", (st.shots ?: 0).toString(), Modifier.weight(1f), "${st.shotsOn ?: 0} isabetli")
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Tile("Dakika", st.minutes?.let { "$it'" } ?: "–", Modifier.weight(1f), "⏱")
+        Tile("Gol", (st.goals ?: 0).toString(), Modifier.weight(1f), "⚽", strong = (st.goals ?: 0) > 0)
+        Tile("Asist", (st.assists ?: 0).toString(), Modifier.weight(1f), "👟", strong = (st.assists ?: 0) > 0)
+        Tile("Şut", (st.shots ?: 0).toString(), Modifier.weight(1f), "🎯", "${st.shotsOn ?: 0} isabetli")
     }
     val keeper = (st.position ?: p.position).uppercase().startsWith("G")
     if (keeper) Group(
-        "Kalecilik",
-        listOf("Kurtarış" to st.saves?.toString(), "Yenilen gol" to st.conceded?.toString(), "Kurtarılan penaltı" to st.penaltySaved?.toString()),
+        "Kalecilik", GK_PURPLE,
+        listOf(Stat("Kurtarış", st.saves), Stat("Yenilen gol", st.conceded), Stat("Kurtarılan penaltı", st.penaltySaved)),
     )
     Group(
-        "Pas",
+        "Pas", PASS_BLUE,
         listOf(
-            "Pas" to st.passes?.toString(),
-            "İsabetli pas" to st.passesAccurate?.let { acc -> acc.toString() + (st.passes?.takeIf { it > 0 }?.let { " (%${(acc * 100 + it / 2) / it})" } ?: "") },
-            "Kilit pas" to st.keyPasses?.toString(),
+            Stat("Pas", st.passes),
+            st.passesAccurate?.let { acc ->
+                val pct = st.passes?.takeIf { it > 0 }?.let { (acc * 100 + it / 2) / it }
+                Stat("İsabetli pas", acc.toString() + (pct?.let { " (%$it)" } ?: ""), pct?.let { it / 100f })
+            } ?: Stat("İsabetli pas", null as String?),
+            Stat("Kilit pas", st.keyPasses),
         ),
     )
     Group(
-        "Hücum",
+        "Hücum", ATTACK_ORANGE,
         listOf(
-            "Başarılı çalım" to ratio(st.dribblesWon, st.dribbles).takeIf { st.dribbles != null },
-            "Maruz kaldığı faul" to st.foulsDrawn?.toString(),
-            "Ofsayt" to st.offsides?.toString(),
+            ratioStat("Başarılı çalım", st.dribblesWon, st.dribbles),
+            Stat("Maruz kaldığı faul", st.foulsDrawn),
+            Stat("Ofsayt", st.offsides),
         ),
     )
     Group(
-        "Savunma",
+        "Savunma", DEFENCE_TEAL,
         listOf(
-            "Top kapma" to st.tackles?.toString(),
-            "Pas arası" to st.interceptions?.toString(),
-            "Şut engelleme" to st.blocks?.toString(),
-            "Kazanılan ikili" to ratio(st.duelsWon, st.duels).takeIf { st.duels != null },
-            "Çalımla geçildi" to st.dribbledPast?.toString(),
+            Stat("Top kapma", st.tackles),
+            Stat("Pas arası", st.interceptions),
+            Stat("Şut engelleme", st.blocks),
+            ratioStat("Kazanılan ikili", st.duelsWon, st.duels),
+            Stat("Çalımla geçildi", st.dribbledPast),
         ),
     )
     Group(
-        "Disiplin",
-        listOf(
-            "Yaptığı faul" to st.foulsCommitted?.toString(),
-            "Sarı kart" to st.yellow?.toString(),
-            "Kırmızı kart" to st.red?.toString(),
-        ),
+        "Disiplin", DISCIPLINE_AMBER,
+        listOf(Stat("Yaptığı faul", st.foulsCommitted), Stat("Sarı kart", st.yellow), Stat("Kırmızı kart", st.red)),
     )
     val pens = listOf(
         "Kazandırdığı penaltı" to st.penaltyWon, "Yaptırdığı penaltı" to st.penaltyCommitted,
         "Penaltı golü" to st.penaltyScored, "Kaçırdığı penaltı" to st.penaltyMissed,
     ).filter { (it.second ?: 0) > 0 }
-    if (pens.isNotEmpty()) Group("Penaltı", pens.map { it.first to it.second.toString() })
-    Text(
-        if (st.substitute) "Yedek kulübesinden oyuna girdi." else "İlk 11'de başladı.",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (pens.isNotEmpty()) Group("Penaltı", OUT_RED, pens.map { Stat(it.first, it.second) })
 }
 
-private fun ratio(a: Int?, b: Int?): String = when {
-    a == null && b == null -> "–"
-    else -> "${a ?: 0} / ${b ?: 0}"
+private val PASS_BLUE = Color(0xFF3D7DD8)
+private val ATTACK_ORANGE = Color(0xFFE0782A)
+private val DEFENCE_TEAL = Color(0xFF1E9C8C)
+private val DISCIPLINE_AMBER = Color(0xFFD9A400)
+private val GK_PURPLE = Color(0xFF7E57C2)
+
+/** istatistik satırı; frac doluysa (oran) altında ince çubuk çizilir */
+private class Stat(val label: String, val value: String?, val frac: Float? = null) {
+    constructor(label: String, v: Int?) : this(label, v?.toString())
+}
+
+private fun ratioStat(label: String, a: Int?, b: Int?): Stat =
+    if (b == null) Stat(label, null as String?)
+    else Stat(label, "${a ?: 0} / $b", if (b > 0) (a ?: 0).toFloat() / b else 0f)
+
+@Composable
+private fun Pill(text: String, color: Color) {
+    Box(Modifier.background(color.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = color)
+    }
+}
+
+/** maç puanı halkası: 10 üzerinden dolu yay, puanın renginde */
+@Composable
+private fun RatingRing(r: Double) {
+    val c = ratingColor(r)
+    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size(58.dp)) {
+                val w = 5.dp.toPx()
+                val inset = w / 2
+                val arcSize = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+                val tl = androidx.compose.ui.geometry.Offset(inset, inset)
+                drawArc(track, -90f, 360f, false, tl, arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                drawArc(
+                    c, -90f, 360f * (r / 10.0).toFloat().coerceIn(0f, 1f), false, tl, arcSize,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+            }
+            Text(fmtRating(r), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = c)
+        }
+        Text("maç puanı", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
-private fun Tile(label: String, value: String, modifier: Modifier, hint: String? = null) {
+private fun Tile(label: String, value: String, modifier: Modifier, icon: String, hint: String? = null, strong: Boolean = false) {
+    val accent = MaterialTheme.colorScheme.primary
     Column(
-        modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)).padding(vertical = 10.dp, horizontal = 6.dp),
+        modifier
+            .fillMaxHeight()
+            .background(if (strong) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(14.dp))
+            .padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(icon, style = MaterialTheme.typography.labelMedium)
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1, color = if (strong) accent else Color.Unspecified)
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.85f), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
+/** istatistik grubu: kendi renginde başlık çizgisi; oranlarda ince dolum çubuğu */
 @Composable
-private fun Group(title: String, rows: List<Pair<String, String?>>) {
-    val shown = rows.filter { it.second != null }
+private fun Group(title: String, color: Color, rows: List<Stat>) {
+    val shown = rows.filter { it.value != null }
     if (shown.isEmpty()) return
-    Column {
-        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(4.dp))
-        shown.forEachIndexed { i, (k, v) ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Text(v!!, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    SoftCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 4.dp, height = 16.dp).background(color, RoundedCornerShape(2.dp)))
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(4.dp))
+            shown.forEachIndexed { i, s ->
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(s.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        val zero = s.value == "0" || s.value == "0 / 0"
+                        Text(
+                            s.value!!,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (zero) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else Color.Unspecified,
+                        )
+                    }
+                    if (s.frac != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Box(Modifier.fillMaxWidth().height(5.dp).background(color.copy(alpha = 0.15f), RoundedCornerShape(50))) {
+                            Box(Modifier.fillMaxWidth(s.frac.coerceIn(0f, 1f)).height(5.dp).background(color, RoundedCornerShape(50)))
+                        }
+                    }
+                }
             }
         }
     }
