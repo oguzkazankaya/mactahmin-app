@@ -134,7 +134,12 @@ jobs:
           # Yenilikler: önceki sürümden bu yana bütün commit mesajları (attribution satırları hariç)
           PREV=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
           if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then RANGE="$PREV..HEAD"; else RANGE="-1"; fi
-          NOTES=$(git log $RANGE --no-merges --pretty='%B' | grep -v -E '^(Co-Authored-By|Claude-Session):' | sed 's/ *\[yayınsız\]//; s/ *\[profil\]//' | sed '/^[[:space:]]*$/N;/^\n$/D')
+          # yalnızca uygulamayı değiştiren commit'ler (site, veritabanı, araçlar ve belgeler sürüm notuna girmez)
+          NOTES=$(for c in $(git log $RANGE --no-merges --pretty='%H'); do
+                    if git diff-tree --no-commit-id --name-only -r "$c" | grep -qvE '^(docs/|supabase/|tools/)|\.md$'; then
+                      git log -1 --pretty='%B' "$c"; echo
+                    fi
+                  done | grep -v -E '^(Co-Authored-By|Claude-Session):' | sed 's/ *\[yayınsız\]//; s/ *\[profil\]//' | sed '/^[[:space:]]*$/N;/^\n$/D')
           cp app/build/outputs/apk/site/release/app-site-release.apk SantraLive.apk
           # Play Console'a yüklenecek paket (uygulama içi güncelleyici yalnızca .apk dosyasına bakar)
           cp app/build/outputs/bundle/playRelease/app-play-release.aab SantraLive-play.aab
