@@ -772,7 +772,14 @@ private fun PeriodRow(text: String, live: Boolean = false) {
 }
 
 
-/** Maç özetini (kadro + istatistik) yükler; canlı maçta 30 saniyede bir, oynanmamışta 5 dakikada bir yeniler. */
+/** Maçın başlamasına 80 dakikadan az kaldı (ilk 11 açıklanmak üzere ya da açıklandı) */
+internal fun lineupSoon(m: Match): Boolean {
+    if (m.played) return false
+    val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul"))
+    return now.isAfter(m.kickoff.minusMinutes(80)) && now.isBefore(m.kickoff.plusMinutes(5))
+}
+
+/** Maç özetini (kadro + istatistik) yükler; canlı maçta 30 saniyede bir, ilk 11 beklenirken 2, oynanmamışta 5 dakikada bir yeniler. */
 @Composable
 private fun SummaryPoller(
     m: Match,
@@ -784,7 +791,7 @@ private fun SummaryPoller(
         while (true) {
             onResult(load(m))
             if (m.played || state == "post") break
-            kotlinx.coroutines.delay(if (state == "in") 30_000 else 5 * 60_000)
+            kotlinx.coroutines.delay(if (state == "in") 30_000 else if (lineupSoon(m)) 2 * 60_000 else 5 * 60_000)
         }
     }
 }

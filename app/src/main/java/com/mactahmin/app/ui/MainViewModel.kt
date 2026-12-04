@@ -429,6 +429,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 sm == null -> 60_000L
                 m.played || state == "post" -> Long.MAX_VALUE
                 state == "in" -> 30_000L
+                // ilk 11 açıklanmak üzere (maça 80 dakikadan az): kadro gelene kadar 2 dakikada bir
+                sm.lineups?.announced != true && lineupSoon(m) -> 2 * 60_000L
                 else -> 5 * 60_000L
             }
             if (nowMs - at < ttl) return sm
