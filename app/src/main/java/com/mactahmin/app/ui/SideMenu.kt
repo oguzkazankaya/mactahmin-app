@@ -8,10 +8,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -214,7 +216,7 @@ fun BoxScope.SideMenu(
                     MenuItem(if (isDarkTheme()) ThemeIcons.Moon else ThemeIcons.Sun, "Tema", themeLabel, onClick = onTheme)
                     // Alternatif renk temaları: yer tutucu, temalar eklenince etkinleştirilir (enabled + onClick)
                     MenuItem(
-                        ThemeIcons.Palette, "Renk temaları", "Farklı renk seçenekleri",
+                        ThemeIcons.Palette, "Renk temaları", "Açık ve koyu ayrı tasarım",
                         enabled = false, badge = "Yakında", swatches = THEME_SWATCHES,
                         onClick = {},
                     )
@@ -284,14 +286,24 @@ private fun MenuItem(
                 style = MaterialTheme.typography.labelSmall,
                 color = if (subColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else subColor,
             )
-            if (swatches.isNotEmpty()) Row(Modifier.padding(top = 5.dp)) {
-                swatches.forEachIndexed { i, c ->
+            if (swatches.isNotEmpty()) Row(
+                Modifier.padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // Güneş ... ay: her dairenin sol yarısı açık mod, sağ yarısı koyu mod (her tema iki ayrı tasarımla gelecek)
+                val ink = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(ThemeIcons.Sun, contentDescription = "Açık mod", tint = ink, modifier = Modifier.size(13.dp))
+                swatches.forEach { c ->
+                    val dark = lerp(c, Color(0xFF0E1411), 0.55f)
                     Box(
-                        Modifier.offset(x = (-4 * i).dp).size(14.dp)
-                            .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                            .padding(1.dp).background(c, CircleShape),
+                        Modifier.size(14.dp).clip(CircleShape).drawBehind {
+                            drawRect(c, size = size.copy(width = size.width / 2))
+                            drawRect(dark, topLeft = Offset(size.width / 2, 0f), size = size.copy(width = size.width / 2))
+                        },
                     )
                 }
+                Icon(ThemeIcons.Moon, contentDescription = "Koyu mod", tint = ink, modifier = Modifier.size(12.dp))
             }
         }
       }
@@ -312,5 +324,5 @@ private fun MenuItem(
     }
 }
 
-/** Renk temaları önizlemesi: marka yeşili + eklenecek seçenekler (mavi, mor, turuncu, kırmızı) */
+/** Renk temaları önizlemesi (her biri açık + koyu mod): marka yeşili + eklenecek seçenekler (mavi, mor, turuncu, kırmızı) */
 private val THEME_SWATCHES = listOf(Color(0xFF13804A), Color(0xFF3D7DD8), Color(0xFF7E57C2), Color(0xFFE0782A), Color(0xFFD64545))
