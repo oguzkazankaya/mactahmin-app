@@ -257,6 +257,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     // önizlemeli geri hareketi (Android 14+): kenardan çekerken sayfa parmağı izler; eski sürümlerde düz geri tuşu
     var backGesture by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var backEdgeLeft by remember { mutableStateOf(true) }
+    // sol kenardan elle kaydırma: sayfa küçülmez, parmakla birlikte sağa kayar
+    var backSlide by remember { mutableStateOf(false) }
     var backFrozen by remember { mutableStateOf<Pair<Page?, Float>>(null to 0f) }
     // vazgeçilen hareketin geri dönüş animasyonu; yeni hareket başlayınca durdurulur (ikisi aynı değeri yazmasın)
     val settleScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -264,6 +266,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     androidx.activity.compose.PredictiveBackHandler(enabled = stack.isNotEmpty()) { events ->
         settle[0]?.cancel()
         settle[0] = null
+        backSlide = false
         try {
             events.collect { e ->
                 backEdgeLeft = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
@@ -616,13 +619,20 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         settle[0]?.cancel()
                         settle[0] = null
                         backEdgeLeft = true
+                        backSlide = true
                         backGesture = p
                     },
                     onRelease = { go ->
                         if (go && stack.isNotEmpty()) {
-                            backFrozen = stack.lastOrNull() to backGesture
-                            backGesture = 0f
-                            stack.removeAt(stack.lastIndex)
+                            // sayfa parmağın bıraktığı yerden sağa kayarak tamamen çıkar, sonra önceki sayfaya geçilir
+                            val from = backGesture
+                            val top = stack.lastOrNull()
+                            settle[0] = settleScope.launch {
+                                androidx.compose.animation.core.animate(from, 1f, animationSpec = androidx.compose.animation.core.tween(160)) { v, _ -> backGesture = v }
+                                backFrozen = top to 1f
+                                backGesture = 0f
+                                if (stack.isNotEmpty() && stack.last() == top) stack.removeAt(stack.lastIndex)
+                            }
                         } else {
                             val from = backGesture
                             settle[0] = settleScope.launch {
@@ -725,7 +735,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                     page != null && page == backFrozen.first -> backFrozen.second
                                     else -> 0f
                                 }
-                                if (g > 0f) {
+                                if (g > 0f && backSlide) {
+                                    // elle kaydırma: sayfa parmağın altında sağa kayar, sol kenarında gölge
+                                    translationX = size.width * g
+                                    shadowElevation = 24.dp.toPx()
+                                } else if (g > 0f) {
                                     val s = 1f - 0.1f * g
                                     scaleX = s; scaleY = s
                                     translationX = (if (backEdgeLeft) 1f else -1f) * 16.dp.toPx() * g
