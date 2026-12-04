@@ -87,8 +87,8 @@ fun PlayerAvatar(
     label: String,
     size: Dp,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    content: Color = MaterialTheme.colorScheme.onSurface,
+    background: Color = MaterialTheme.colorScheme.secondaryContainer,
+    content: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     ring: Color? = null,
     /** fotoğraf ekrana geldiğinde (rozet / çerçeve fotoğrafa göre değişsin diye) */
     onShown: () -> Unit = {},
