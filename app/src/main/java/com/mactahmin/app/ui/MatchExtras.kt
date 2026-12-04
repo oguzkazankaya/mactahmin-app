@@ -256,14 +256,14 @@ fun absenceStyle(ab: Absence): Pair<String, Color> = when {
     else -> "Yok" to OUT_RED
 }
 
-/** eksik olma nedeni, eksik türünün renginde (kesin eksik kırmızı, cezalı mor, şüpheli turuncu) */
+/** eksik olma nedeni, her zaman kırmızı (şüpheli / cezalı olduğu yanındaki etiketten anlaşılır) */
 @Composable
 fun AbsenceReason(ab: Absence) {
     Text(
         ab.reasonTr,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Medium,
-        color = absenceStyle(ab).second,
+        color = OUT_RED,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
