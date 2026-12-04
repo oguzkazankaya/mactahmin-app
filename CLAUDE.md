@@ -7,6 +7,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Sürüm serisi `app/version.txt` (ör. `1.2`), yama numarası sırayla verilir (v1.2.0, v1.2.1 …).
 - Ara çalışmayı yayınlamadan yedeklemek için commit mesajına `[yayınsız]` yaz: yalnızca derlenir, notları bir sonraki sürüme girer.
 - Commit mesajları Türkçe ve sürüm notu olarak okunur (kullanıcı "Sürüm geçmişi"nde görür).
+- **Her sürümden önce hata ve çökme denetimi (kullanıcı kuralı, her zaman geçerli):** son sürümden bu yana bütün değişiklikler (`git diff <son sürüm etiketi>..HEAD`) çökme ve hata açısından incelenir (boş liste / sıfıra bölme / NaN boyut / `weight(0f)` / yinelenen LazyColumn anahtarı / `!!`, jest ve geri tuşu durumu, eşzamanlılık), derleme + `check.sh` + ekran görüntüsü testleri çalıştırılır; sorun varsa sürümden önce düzeltilir. Bu yüzden ara işler `[yayınsız]` ile gönderilir, sürümü yayınlayan push denetimden sonra yapılır. Denetimsiz bir derleme yayına gidecekse iptal edilir (`gh api -X POST repos/oguzkazankaya/mactahmin-app/actions/runs/<id>/cancel`).
 
 ## Yayından önce denetim
 - `tools/check/check.sh ../mactahmin-data/data` — tahmin motoru (`core/`) ve bülten üreticisi Kotlin ile derlenir (Android SDK gerekmez, ~15 sn), parmak izi yazdırılır.
