@@ -285,13 +285,24 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     var reveal by remember { mutableStateOf<NavTarget?>(null) }
     val popReveal = remember { androidx.compose.animation.core.Animatable(1f) }
     val revealScope = androidx.compose.runtime.rememberCoroutineScope()
+    // önceki sayfa son çizilen karede altta görünüyor muydu (görünmediyse geri, olağan geçişle yapılır:
+    // düğmeli gezinmede geri tuşu, ya da ileri geçiş sürerken onaylanan hareket)
+    val underShown = remember { booleanArrayOf(false) }
+    val revealSeq = remember { intArrayOf(0) }
     // geri onaylandı: alttaki önceki sayfa yerinde kalır, bulanıklığı açılarak netleşir
     suspend fun startReveal(g: Float) {
-        reveal = NavTarget(stack.getOrNull(stack.size - 2), stack.size - 1)
+        if (!underShown[0] || g <= 0f) return
+        val target = NavTarget(stack.getOrNull(stack.size - 2), stack.size - 1)
+        val seq = ++revealSeq[0]
         popReveal.snapTo(g.coerceIn(0f, 1f))
+        reveal = target
         revealScope.launch {
-            popReveal.animateTo(1f, androidx.compose.animation.core.tween(Motion.PAGE_IN, easing = Motion.EmphasizedDecelerate))
-            reveal = null
+            try {
+                popReveal.animateTo(1f, androidx.compose.animation.core.tween(Motion.PAGE_IN, easing = Motion.EmphasizedDecelerate))
+            } finally {
+                // yarıda kesilse de sayfa bulanık kalmasın (yeni bir açılış başladıysa onunkine dokunulmaz)
+                if (revealSeq[0] == seq) reveal = null
+            }
         }
     }
     // vazgeçilen hareketin geri dönüş animasyonu; yeni hareket başlayınca durdurulur (ikisi aynı değeri yazmasın)
@@ -360,6 +371,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     LaunchedEffect(page) { if (page is Page.Table && page.comp.kind != com.mactahmin.app.core.Kind.CUP) vm.lastTableComp = page.comp }
     var intro by rememberSaveable { mutableStateOf(true) }
     ProvideLogos(vm.logos) {
+    // menü kısayolu: sayfa yığında zaten açıksa ona dönülür (her dokunuşta yığın büyümesin), değilse açılır
+    fun openSection(match: (Page) -> Boolean, make: () -> Page) {
+        val i = stack.indexOfLast(match)
+        if (i < 0) stack.add(make())
+        else while (stack.size > i + 1) stack.removeAt(stack.lastIndex)
+    }
     val openPlayer: (String, String?, String) -> Unit = remember(stack) { { id, teamId, name -> stack.add(Page.Player(id, teamId, name)) } }
     androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer) {
     Box(Modifier.fillMaxSize()) {
@@ -754,6 +771,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             } else null
                         }
                     }.value
+                    androidx.compose.runtime.SideEffect { underShown[0] = under != null }
                     // kapsayıcı hep yerinde kalır, yalnızca içi değişir: geri onaylanınca sayfa buradan geçişe taşınırken
                     // kapsayıcısı aynı karede kaldırılırsa Compose çöküyor (SwipeRevealTest)
                     Box(
@@ -875,14 +893,15 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         onPrivacy = { menu = false; legalDialog = true },
         onAbout = { menu = false; if (stack.lastOrNull() != Page.Changelog) stack.add(Page.Changelog) },
         onBug = { menu = false; bugDialog = true },
-        onMyComments = { menu = false; if (stack.lastOrNull() != Page.MyComments) stack.add(Page.MyComments) },
-        onSearch = { menu = false; if (stack.lastOrNull() != Page.Search) stack.add(Page.Search) },
-        onFavoriteTeams = { menu = false; if (stack.lastOrNull() != Page.FavoriteTeams) stack.add(Page.FavoriteTeams) },
-        onRecord = { menu = false; if (stack.lastOrNull() != Page.Record) stack.add(Page.Record) },
+        onMyComments = { menu = false; openSection({ it == Page.MyComments }) { Page.MyComments } },
+        onSearch = { menu = false; openSection({ it == Page.Search }) { Page.Search } },
+        onFavoriteTeams = { menu = false; openSection({ it == Page.FavoriteTeams }) { Page.FavoriteTeams } },
+        onRecord = { menu = false; openSection({ it == Page.Record }) { Page.Record } },
         onStandings = {
             menu = false
-            val comp = vm.lastTableComp ?: com.mactahmin.app.core.Competition.T1
-            if ((stack.lastOrNull() as? Page.Table)?.comp != comp) stack.add(Page.Table(comp))
+            openSection({ it is Page.Table && it.comp.kind != com.mactahmin.app.core.Kind.CUP }) {
+                Page.Table(vm.lastTableComp ?: com.mactahmin.app.core.Competition.T1)
+            }
         },
         onShareApp = {
             menu = false
