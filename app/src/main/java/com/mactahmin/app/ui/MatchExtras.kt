@@ -133,7 +133,7 @@ fun PlayerMatchContent(p: LineupPlayer, st: PlayerMatchStats?, rating: Double?, 
             "Top kapma" to st.tackles?.toString(),
             "Pas arası" to st.interceptions?.toString(),
             "Şut engelleme" to st.blocks?.toString(),
-            "Kazanılan ikili mücadele" to ratio(st.duelsWon, st.duels).takeIf { st.duels != null },
+            "Kazanılan ikili" to ratio(st.duelsWon, st.duels).takeIf { st.duels != null },
             "Çalımla geçildi" to st.dribbledPast?.toString(),
         ),
     )

@@ -32,6 +32,10 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Tüketiciler: canlı skor sunucusu (`supabase/live_v29.sql`, `api_usage` tablosu günlük sayaç ve kalan hak; kalan <1500 tasarruf, <300 yalnız canlı skor) ve veri güncellemesi (`fetch_apif.py --write`, çalışma başına ≤500, 2500 hak canlı skora bırakılır; kullanım gizli depodaki `usage.csv`).
 - Ham API kaydı lisans gereği gizli depoda (`oguzkazankaya/mactahmin-apif`, veri deposunda `apif/store`); açık depoya ham veri konmaz.
 - Arşiv (2010-11 .. 2022-23): bir kez indirildi, ham kayıt `mactahmin-apif` deposunun `arsiv` dalında; dosyalar `apif_archive.py --csv` ile yazıldı (`data/events/`, `data/archive/teams.csv`, eski sezon CSV'leri). Uygulama arşivi `data/ArchiveService.kt` ile istenince indirir; motor yalnızca son 4 sezonu okur.
+- Sakatlık / ceza: `injuries?date=` (günde ~20 istek; bugün-yarın 2,5 saatte, sonraki 2 gün 12 saatte bir) → yan dosya `injuries` → `data/matchinfo/<sc>.json` (−3..+7 gün maçlar: eksikler, **muhtemel 11**, stadyum, şehir, hakem, teknik direktör). Muhtemel 11: son 45 günde yerel kupa dışı son maçın kadrosu; sakat/cezalı ya da kadroda olmayanın yerine son 6 maçta aynı mevkide en çok oynayan (bayrak 1 yeni, 2 şüpheli). Uygulama: `data/MatchData.kt`.
+- Bitmiş maç dosyaları: `data/match/<sc>/<Londra tarihi>_<evApi>_<depApi>.json` (istatistikler, kadrolar, olaylar, oyuncu başına 20 alanlı ayrıntı `fetch_apif._detail_stats`); canlı tabloda olmayan maçlarda uygulama bunları okur (`MainViewModel.matchFile`). Oyuncu günlüğü satırının 20. alanı aynı ayrıntı dizisi.
+- Canlı maçta oyuncu istatistikleri: `supabase/live_players_v34.sql` (`live_fx.ratings` / `pstats`, ek API isteği yok).
+- Krallıklar `leaders.csv`: gol, asist (ilk 25) + şut, kilit pas, top kapma+araya girme, çalım, kurtarış, kart, puan ortalaması (ilk 15).
 - Bitmiş maçın ayrıntısı bir kez alınır; geçmiş sezonlar yeniden istenmez. Elle deneme yaparken `status` sorgusu (kotadan düşmez) ile kalan hak kontrol edilir.
 
 ## Tahmin motoru: maç öncesi ve canlı (iki ayrı motor)

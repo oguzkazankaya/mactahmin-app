@@ -385,9 +385,14 @@ fun DetailScreen(
 @Composable
 private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String? = null) {
     // olasılık kartı, yüzde kadar alttan dolar
-    val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+    val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
     val fill = animatedShare((prob ?: 0.0).toFloat().coerceIn(0f, 1f), delayMillis = 120)
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
+    // zemin hafif tonlu: kutunun sınırı kart zemininden ayrılsın, dolgu kutunun içinde bir seviye gibi okunsun
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme()) 0.10f else 0.06f),
+        modifier = modifier,
+    ) {
         Column(
             Modifier
                 .drawBehind {

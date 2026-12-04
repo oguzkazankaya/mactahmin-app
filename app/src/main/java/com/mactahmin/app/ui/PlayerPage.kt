@@ -660,7 +660,7 @@ private fun DetailStatsCard(p: PlayerInfo) {
             Triple("Pas", passes, pct(acc, passes)),
             Triple("Kilit pas", sum(1), ""),
             Triple("Başarılı çalım", drbOk, pct(drbOk, drb)),
-            Triple("Kazanılan ikili mücadele", won, pct(won, duels)),
+            Triple("Kazanılan ikili", won, pct(won, duels)),
             Triple("Top kapma", sum(3), ""),
             Triple("Pas arası", sum(5), ""),
             Triple("Şut engelleme", sum(4), ""),
@@ -686,22 +686,28 @@ private fun DetailStatsCard(p: PlayerInfo) {
     }
 }
 
+/** sayı sütunu genişliği: büyük yazı boyutunda sütun başlıkları bölünmesin diye yazıyla birlikte büyür */
+@Composable
+private fun statColW() = 46.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+
 @Composable
 private fun StatHeader(cols: List<String>) {
+    val w = statColW()
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Spacer(Modifier.weight(1f))
         cols.forEach {
-            Text(it, Modifier.width(44.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+            Text(it, Modifier.width(w), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
         }
     }
 }
 
 @Composable
 private fun StatLine(label: String, values: List<String>) {
+    val w = statColW()
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         values.forEach {
-            Text(it, Modifier.width(44.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+            Text(it, Modifier.width(w), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1)
         }
     }
 }
