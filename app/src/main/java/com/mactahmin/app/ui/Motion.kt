@@ -269,6 +269,7 @@ fun SoftChip(
     selected: Boolean = false,
     /** yalnızca simgeli çipin ekran okuyucu açıklaması */
     description: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val dark = isDarkTheme()
     val cs = MaterialTheme.colorScheme
@@ -295,7 +296,7 @@ fun SoftChip(
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
     ) {
         androidx.compose.foundation.layout.Row(
-            Modifier.padding(start = if (leading != null) 10.dp else 16.dp, end = if (text.isEmpty()) 10.dp else 16.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.padding(start = if (leading != null) 10.dp else 16.dp, end = if (text.isEmpty() || trailing != null) 10.dp else 16.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
         ) {
@@ -307,6 +308,7 @@ fun SoftChip(
                 maxLines = 1,
                 softWrap = false,
             )
+            trailing?.invoke()
         }
     }
 }

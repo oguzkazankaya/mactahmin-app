@@ -414,6 +414,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return res
     }
 
+    private val coachCache = HashMap<String, Pair<String?, String?>?>()
+
+    /** Bitmiş maçın o maçtaki teknik direktörleri (sezonun teknik direktör dosyasından; bir kez) */
+    suspend fun loadCoaches(engine: Engine, m: com.mactahmin.app.core.Match): Pair<String?, String?>? {
+        if (!m.played) return null
+        if (coachCache.containsKey(m.key)) return coachCache[m.key]
+        val r = runCatching { archive.coaches(m, engine.knownTeams, engine.currentSeason) }.getOrNull()
+        if (r != null) coachCache[m.key] = r
+        return r
+    }
+
     /** Maç özetleri (kadro + istatistik): anahtar Match.key -> (çekilme zamanı, özet) */
     private val summaryCache = HashMap<String, Pair<Long, com.mactahmin.app.core.MatchSummary?>>()
 

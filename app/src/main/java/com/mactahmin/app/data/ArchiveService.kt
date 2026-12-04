@@ -163,6 +163,43 @@ class ArchiveService(context: Context) {
         }
     }
 
+    private val coachFiles = HashMap<String, org.json.JSONObject>()
+    private val coachLoaded = HashMap<String, Long>()
+
+    /**
+     * Maçın o maçtaki teknik direktörleri (ev sahibi, deplasman): sezonun teknik direktör dosyasından
+     * (data/coaches/<sezon>.json, kadro kaydından). Kayıt yoksa null.
+     */
+    suspend fun coaches(m: Match, known: Set<String>, current: String): Pair<String?, String?>? {
+        if (!m.played) return null
+        val path = "coaches/${m.season}.json"
+        if (m.season == current && System.currentTimeMillis() - (coachLoaded[path] ?: 0L) > FRESH_MS) {
+            coachFiles.remove(path)
+            lock.withLock { texts.remove(path) }
+        }
+        val obj = coachFiles[path] ?: run {
+            val t = text(path, if (m.season == current) FRESH_MS else null) ?: return null
+            withContext(Dispatchers.Default) { runCatching { org.json.JSONObject(t) }.getOrNull() }?.also {
+                coachFiles[path] = it
+                coachLoaded[path] = System.currentTimeMillis()
+            } ?: return null
+        }
+        val arr = obj.optJSONArray(m.comp.code) ?: return null
+        if (index == null) index(known)
+        val k = archiveKnown ?: known
+        val date = m.date.format(DMY)
+        return withContext(Dispatchers.Default) {
+            for (i in 0 until arr.length()) {
+                val row = arr.optJSONArray(i) ?: continue
+                if (row.optString(0) != date) continue
+                if (Names.canonical(row.optString(1), k) != m.home || Names.canonical(row.optString(2), k) != m.away) continue
+                fun str(j: Int) = row.optString(j).takeIf { it.isNotBlank() }
+                return@withContext str(3) to str(4)
+            }
+            null
+        }
+    }
+
     private fun download(url: String): String? {
         val c = URL(url).openConnection() as HttpURLConnection
         try {

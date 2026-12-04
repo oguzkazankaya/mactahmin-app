@@ -705,6 +705,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             liveAll = vm.live,
                             loadEvents = { m -> vm.loadEvents(engine, m) },
                             loadSummary = { m -> vm.loadSummary(engine, m) },
+                            loadCoaches = { m -> vm.loadCoaches(engine, m) },
                             liveSim = vm.liveRecs[page.analysis.key],
                             goal = vm.goals[page.analysis.key],
                             penalty = vm.penalties[page.analysis.key],
@@ -767,6 +768,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             loadEvents = { m -> vm.loadEvents(engine, m) },
                             loadSummary = { m -> vm.loadSummary(engine, m) },
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
+                            loadCoaches = { m -> vm.loadCoaches(engine, m) },
                         )
                         is Page.Changelog -> ChangelogPage(vm.currentVersion, listOfNotNull(vm.startupInfo, vm.introStats).joinToString("\n").ifEmpty { null }) { vm.loadChangelog() }
                         is Page.Auth -> AuthPage(onMyComments = { if (stack.lastOrNull() == Page.Auth) stack.add(Page.MyComments) }) {

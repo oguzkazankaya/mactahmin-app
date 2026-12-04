@@ -101,7 +101,7 @@ class ScreenshotTest {
         e.calendar.headMap(today).entries.reversed().asSequence().flatMap { it.value.asSequence() }
             .firstOrNull { it.played && e.predictable(it) }?.let { pm ->
                 val pa = e.analyze(pm)
-                shot("detay_oynandi") { DetailScreen(e, pa) }
+                shot("detay_oynandi") { DetailScreen(e, pa, loadCoaches = { "Okan Buruk" to "Vincenzo Italiano" }) }
             }
         // oyuncu verisi: veri kopyasındaki takım dosyası belleğe yüklenir (ağ yok)
         val spurs = e.data.teamInfo.entries.firstOrNull { it.value.id == "47" }?.key

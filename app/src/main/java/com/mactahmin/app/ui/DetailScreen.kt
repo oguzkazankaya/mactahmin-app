@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,6 +94,8 @@ fun DetailScreen(
     liveAll: Map<String, LiveScore> = emptyMap(),
     loadEvents: suspend (Match) -> LiveScore? = { null },
     loadSummary: suspend (Match) -> com.mactahmin.app.core.MatchSummary? = { null },
+    /** bitmiş maçın o maçtaki teknik direktörleri (veri deposundaki teknik direktör dosyasından) */
+    loadCoaches: suspend (Match) -> Pair<String?, String?>? = { null },
     liveSim: SimResult? = null,
     goal: GoalEvent? = null,
     penalty: Boolean? = null,
@@ -162,6 +165,18 @@ fun DetailScreen(
     // maç özeti (kadrolar + ayrıntılı istatistikler): ilgili sekme açılınca yüklenir, canlı maçta yenilenir
     var summaryLoaded by remember(a.key) { mutableStateOf(false) }
     var summary by remember(a.key) { mutableStateOf<com.mactahmin.app.core.MatchSummary?>(null) }
+    // skor kartındaki teknik direktörler: yalnızca bu maçınkiler. Açıklanmış kadrodan (canlı / bitmiş / ilk 11'i
+    // açıklanmış maç), yoksa bitmiş maçta teknik direktör dosyasından, başlamamış maçta muhtemel 11'in kaydından.
+    LaunchedEffect(a.key, live?.state) {
+        val m = m0 ?: return@LaunchedEffect
+        if (summary == null && (started || lineupSoon(m))) {
+            loadSummary(m)?.let { summary = it }
+            summaryLoaded = true
+        }
+    }
+    val fileCoaches by produceState<Pair<String?, String?>?>(null, a.key) {
+        m0?.takeIf { it.played }?.let { value = loadCoaches(it) }
+    }
     // İlk 11'ler açıklanınca (genelde maçtan ~1 saat önce) tahmin kadrolara göre güncellenir
     val lineupAnalysis by produceState<Analysis?>(null, a, started) { // veri yenilenip analiz yeniden kurulunca kadro ayarı da yenilenir
         val m = m0 ?: return@produceState
@@ -235,7 +250,15 @@ fun DetailScreen(
                 Box(
                     Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)
                         .graphicsLayer { alpha = 1f - collapse.fraction },
-                ) { Header(a, live, goal, penalty, engine.today, onTeam) }
+                ) {
+                    val lu = summary?.lineups?.takeIf { it.announced }
+                    val upcoming = m0?.played != true && !started
+                    Header(
+                        a, live, goal, penalty, engine.today, onTeam,
+                        lu?.home?.coach ?: fileCoaches?.first ?: extra?.expected?.home?.coach?.takeIf { upcoming },
+                        lu?.away?.coach ?: fileCoaches?.second ?: extra?.expected?.away?.coach?.takeIf { upcoming },
+                    )
+                }
                 Box(Modifier.graphicsLayer { alpha = collapse.fraction }) { CompactHeader(a, live, engine.today) }
             },
             modifier = Modifier.fillMaxWidth().clipToBounds(),
@@ -528,7 +551,10 @@ private val HEADER_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMMM EE
 private val SHORT_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMM", TR)
 
 @Composable
-private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boolean?, today: java.time.LocalDate, onTeam: (String) -> Unit) {
+private fun Header(
+    a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boolean?, today: java.time.LocalDate, onTeam: (String) -> Unit,
+    homeCoach: String? = null, awayCoach: String? = null,
+) {
     val blink = rememberGoalBlink(goal, a.key)
     val p = a.prediction
     val m = a.match
@@ -557,7 +583,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
             Spacer(Modifier.height(8.dp))
             // logolar aynı hizada kalsın (uzun ad iki satıra taşsa da); skor logoların hizasında
             Row(verticalAlignment = Alignment.Top) {
-                TeamHead(a.home, a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) }, penalty == true && live?.state == "in", a.homeElo, a.homeForm.map { it.result })
+                TeamHead(a.home, a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) }, penalty == true && live?.state == "in", a.homeElo, a.homeForm.map { it.result }, homeCoach)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
                     when {
                         played -> {
@@ -599,7 +625,7 @@ private fun Header(a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boo
                         }
                     }
                 }
-                TeamHead(a.away, a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) }, penalty == false && live?.state == "in", a.awayElo, a.awayForm.map { it.result })
+                TeamHead(a.away, a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) }, penalty == false && live?.state == "in", a.awayElo, a.awayForm.map { it.result }, awayCoach)
             }
             val notes = listOfNotNull(a.cupNote)
             if (notes.isNotEmpty()) {
@@ -620,6 +646,8 @@ private fun TeamHead(
     team: String, rank: Int?, modifier: Modifier, penalty: Boolean = false, rating: Double? = null,
     /** son 5 maç (G / B / M), en yenisi solda */
     form: List<Char> = emptyList(),
+    /** o maçtaki teknik direktör */
+    coach: String? = null,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         TeamLogo(team, 44.dp)
@@ -639,7 +667,25 @@ private fun TeamHead(
         val small = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp)
         rank?.let { Text("$it. sırada", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
         rating?.let { Text("Reyting ${it.roundToInt()}", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
+        CoachLine(coach)
     }
+}
+
+/** Skor kartında takımın altında o maçtaki teknik direktör */
+@Composable
+internal fun CoachLine(coach: String?) {
+    if (coach.isNullOrBlank()) return
+    Spacer(Modifier.height(4.dp))
+    Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append("TD ") }
+            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(coach) }
+        },
+        style = MaterialTheme.typography.labelSmall,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable

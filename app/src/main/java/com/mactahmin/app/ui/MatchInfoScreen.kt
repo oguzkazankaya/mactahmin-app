@@ -44,7 +44,10 @@ fun MatchInfoScreen(
     loadEvents: suspend (Match) -> LiveScore?,
     loadSummary: suspend (Match) -> com.mactahmin.app.core.MatchSummary?,
     onTeam: (String) -> Unit,
+    /** o maçtaki teknik direktörler (veri deposundaki teknik direktör dosyasından) */
+    loadCoaches: suspend (Match) -> Pair<String?, String?>? = { null },
 ) {
+    val coaches by produceState<Pair<String?, String?>?>(null, m.key) { if (m.played) value = loadCoaches(m) }
     var infoLoading by remember(m.key) { mutableStateOf(true) }
     val info by produceState<LiveScore?>(null, m.key) {
         try {
@@ -84,7 +87,7 @@ fun MatchInfoScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        InfoTeam(m.home, Modifier.weight(1f).clickable { onTeam(m.home) })
+                        InfoTeam(m.home, Modifier.weight(1f).clickable { onTeam(m.home) }, coaches?.first)
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
                             Text(
                                 if (m.played) "${m.homeGoals} - ${m.awayGoals}" else "-",
@@ -93,7 +96,7 @@ fun MatchInfoScreen(
                             )
                             if (m.played) Text("MS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        InfoTeam(m.away, Modifier.weight(1f).clickable { onTeam(m.away) })
+                        InfoTeam(m.away, Modifier.weight(1f).clickable { onTeam(m.away) }, coaches?.second)
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -128,11 +131,12 @@ fun MatchInfoScreen(
 }
 
 @Composable
-private fun InfoTeam(team: String, modifier: Modifier) {
+private fun InfoTeam(team: String, modifier: Modifier, coach: String? = null) {
     // maç ayrıntısındaki başlıkla aynı: arma + standart başlık ölçüsünde ad
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         TeamLogo(team, 44.dp)
         androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
         TeamNameText(team, Modifier.fillMaxWidth(), style = TeamType.title, textAlign = TextAlign.Center, maxLines = 2, preferFull = true)
+        CoachLine(coach)
     }
 }

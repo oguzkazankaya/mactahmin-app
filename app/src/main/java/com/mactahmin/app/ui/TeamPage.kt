@@ -3,6 +3,9 @@ package com.mactahmin.app.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -249,45 +252,35 @@ fun TeamPage(
             }
         }
         if (groups.size > 1) {
+            // turnuva seçici: tek düğme, dokununca açılan listeden Tümü ya da bir turnuva
             item(key = "filter") {
-                androidx.compose.foundation.lazy.LazyRow(
-                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                ) {
-                    item { SoftChip("Tümü", { only = null }, selected = onlyComp == null) }
-                    groups.forEach { (c, l) ->
-                        item {
-                            SoftChip(
-                                "${c.title.removePrefix("UEFA ")} (${l.size})",
-                                { only = c.code },
-                                selected = onlyComp == c,
-                                leading = if (!c.domestic) ({ CupLogo(c, 16.dp) }) else null,
+                var open by remember { mutableStateOf(false) }
+                Box(Modifier.padding(bottom = 4.dp, top = 4.dp)) {
+                    SoftChip(
+                        onlyComp?.let { "${it.title.removePrefix("UEFA ")} (${groups[it]?.size ?: 0})" } ?: "Tümü (${matches.size})",
+                        { open = true },
+                        leading = onlyComp?.takeIf { !it.domestic }?.let { c -> { CupLogo(c, 16.dp) } },
+                        trailing = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                        description = "Turnuva seç",
+                    )
+                    androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Tümü (${matches.size})", fontWeight = if (onlyComp == null) FontWeight.Bold else null) },
+                            onClick = { only = null; open = false },
+                        )
+                        groups.forEach { (c, l) ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                leadingIcon = if (!c.domestic) ({ CupLogo(c, 20.dp) }) else null,
+                                text = { Text("${c.title.removePrefix("UEFA ")} (${l.size})", fontWeight = if (onlyComp == c) FontWeight.Bold else null) },
+                                onClick = { only = c.code; open = false },
                             )
                         }
                     }
                 }
             }
         }
-        if (groups.size > 1 && onlyComp == null && matches.isNotEmpty()) {
-            // bütün turnuvalar: tek kart, tarih sırasıyla; kupa / Avrupa maçında satırda kupanın logosu
-            val all = matches
-            itemsIndexed(all, key = { _, m -> "t" + m.key }) { i, m ->
-                val shape = when {
-                    all.size == 1 -> RoundedCornerShape(12.dp)
-                    i == 0 -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-                    i == all.lastIndex -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
-                    else -> RoundedCornerShape(0.dp)
-                }
-                Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(top = if (i == 0) 8.dp else 0.dp)) {
-                    Column {
-                        if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                        SeasonRow(m, team, live[m.key], showComp = !m.comp.domestic) { onMatch(m) }
-                    }
-                }
-            }
-        }
-        if (groups.size <= 1 || onlyComp != null) groups.filterKeys { onlyComp == null || it == onlyComp }.forEach { (comp, list) ->
+        // Tümü: her turnuva / lig kendi başlığıyla alt alta; seçiliyse yalnızca o turnuva
+        groups.filterKeys { onlyComp == null || it == onlyComp }.forEach { (comp, list) ->
             val isClosed = comp in closed
             val played = list.count { scoreOf(it) != null }
             item(key = "h${comp.code}") {
