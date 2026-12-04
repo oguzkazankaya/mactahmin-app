@@ -150,7 +150,7 @@ class ScreenshotTest {
         }
         for (dark in listOf(false, true)) shot("altcubuk" + if (dark) "_koyu" else "", dark) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
-                com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Favorites) {}
+                com.mactahmin.app.ui.MainNavBar(com.mactahmin.app.ui.MainTab.Record) {}
             }
         }
         // telefonda büyük yazı boyutu (1,3): kesilen / kayan yazı var mı
@@ -298,6 +298,19 @@ class ScreenshotTest {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats)
                 com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, h, a, sm.lineups?.home?.coach, sm.lineups?.away?.coach)
+            }
+        }
+        // küçük ekran + büyük yazı: saha sayfanın görünen yüksekliğine sığdırılır (başlık küçülmüş: ~560 dp)
+        org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h1400dp-xxhdpi")
+        for (fs in listOf(1.0f, 1.3f)) shot("dizilis_sigdir" + (fs * 10).toInt(), dark = true) {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fs),
+                com.mactahmin.app.ui.LocalViewportHeight provides 560.dp,
+            ) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
+                    com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats)
+                }
             }
         }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")

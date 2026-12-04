@@ -525,18 +525,6 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 onClick = { menu = false; themeDialog = true },
                             )
                             DropdownMenuItem(
-                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Refresh, contentDescription = null) },
-                                text = { Text("Verileri yenile") },
-                                enabled = !vm.refreshing,
-                                onClick = { menu = false; vm.load(force = true) },
-                            )
-                            // Play sürümünde güncellemeyi Google Play yapar
-                            if (com.mactahmin.app.BuildConfig.SELF_UPDATE) DropdownMenuItem(
-                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Build, contentDescription = null) },
-                                text = { Text("Güncellemeleri denetle") },
-                                onClick = { menu = false; vm.checkUpdate(manual = true) },
-                            )
-                            DropdownMenuItem(
                                 leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = null) },
                                 text = { Text("Gizlilik ve koşullar") },
                                 onClick = { menu = false; legalDialog = true },
@@ -589,7 +577,6 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     stack.clear()
                     when (t) {
                         MainTab.Matches -> Unit
-                        MainTab.Favorites -> stack.add(Page.Favorites)
                         MainTab.Table -> stack.add(Page.Table(lastTable ?: com.mactahmin.app.core.Competition.T1))
                         MainTab.Record -> stack.add(Page.Record)
                     }
@@ -621,17 +608,18 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     LaunchedEffect(openKey, engine) {
                         val k = openKey ?: return@LaunchedEffect
                         // anahtar iş bitince temizlenir: önce temizlenirse efekt kendi kendini iptal eder
-                        val an = try {
+                        // tahmin yapılan maçta analiz sayfası, diğerlerinde (paylaşılan eski maç bağlantısı) maç bilgisi sayfası
+                        val an: Page? = try {
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                                 engine.calendar.values.asSequence().flatten().firstOrNull { it.key == k }
-                                    ?.takeIf { engine.predictable(it) }?.let { engine.analyze(it) }
+                                    ?.let { if (engine.predictable(it)) Page.Detail(engine.analyze(it)) else Page.Info(it) }
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             null
                         }
-                        if (an != null) stack.add(Page.Detail(an))
+                        if (an != null) stack.add(an)
                         if (com.mactahmin.app.data.Push.pendingOpen == k) com.mactahmin.app.data.Push.pendingOpen = null
                     }
                     // Canlı skorlar: hangi sayfada olursa olsun, uygulama ekrandayken 10 saniyede bir
@@ -661,7 +649,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             }
                         }
                     }
-                    // sayfa en üstteyken aşağı çekince veriler yenilenir (menüdeki "Verileri yenile" ile aynı)
+                    // sayfa en üstteyken aşağı çekince veriler yenilenir 
                     PullRefresh(
                         enabled = pullable(page),
                         refreshing = vm.refreshing,
@@ -890,6 +878,10 @@ private fun UpdateDialog(vm: MainViewModel) {
     )
 }
 
+/** Maçın paylaşılan bağlantısı: https://santralive.com/bulten#<tarih>/<maç anahtarı> */
+internal fun matchLink(date: java.time.LocalDate, key: String): String =
+    "https://santralive.com/bulten#$date/" + android.net.Uri.encode(key)
+
 /** Maçı metin olarak paylaş: takımlar, tarih, tahmin ve sitedeki bağlantı (sitede o maç açılır). */
 private fun shareMatch(ctx: android.content.Context, a: com.mactahmin.app.core.Analysis) {
     val m = a.match
@@ -907,12 +899,9 @@ private fun shareMatch(ctx: android.content.Context, a: com.mactahmin.app.core.A
             val (ph, pd, pa) = pcts100(o?.home ?: p.home, o?.draw ?: p.draw, o?.away ?: p.away)
             append("\nSantra Live tahmini: 1 %$ph · X %$pd · 2 %$pa")
         }
-        // sitedeki bülten bugünden 2 gün öncesini ve 7 gün sonrasını kapsar (tools/bulletin/Export.kt): bağlantı yalnızca o aralıkta açılır
-        val today = java.time.LocalDate.now(com.mactahmin.app.core.ISTANBUL)
-        val d = m?.kickoff?.toLocalDate()
-        if (m != null && d != null && !d.isBefore(today.minusDays(2)) && !d.isAfter(today.plusDays(7))) {
-            append("\nhttps://santralive.com/bulten#").append(m.kickoff.toLocalDate()).append('/').append(android.net.Uri.encode(a.key))
-        }
+        // maçın bağlantısı: uygulaması olan telefonda maç uygulamada açılır (MainActivity.handleLink, App Links),
+        // olmayanda sitedeki bültende o maç açılır (bülten bugünden 2 gün öncesini ve 7 gün sonrasını kapsar)
+        if (m != null) append("\n").append(matchLink(m.kickoff.toLocalDate(), a.key))
     }
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
     runCatching { ctx.startActivity(android.content.Intent.createChooser(send, "Maçı paylaş")) }

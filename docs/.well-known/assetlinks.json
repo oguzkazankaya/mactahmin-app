@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mactahmin.yeni",
+      "sha256_cert_fingerprints": [
+        "2F:E5:32:64:7A:E6:E6:03:28:57:7C:89:7B:F0:0C:F3:7B:D1:EA:17:17:17:2B:B7:F1:2F:8C:D5:00:41:1B:B9"
+      ]
+    }
+  }
+]

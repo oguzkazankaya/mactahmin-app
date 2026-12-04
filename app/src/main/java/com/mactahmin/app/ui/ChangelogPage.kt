@@ -90,7 +90,8 @@ fun ChangelogPage(currentVersion: String, startup: String? = null, load: suspend
         item(key = "credits") {
             Text(
                 "Bildirim sesleri: gol sevinci \"Crowd Cheering Sounds\" – Gregor Quendel (CC BY 4.0, OpenGameArt), " +
-                    "bitiş düdüğü – splicesound (CC0, Freesound). Seslerin kısaltılmış hâlleri kullanılmaktadır.",
+                    "bitiş düdüğü – splicesound (CC0, Freesound). Seslerin kısaltılmış hâlleri kullanılmaktadır.\n" +
+                    "Yazı tipi: Plus Jakarta Sans – The Plus Jakarta Sans Project Authors (SIL Open Font License 1.1).",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),

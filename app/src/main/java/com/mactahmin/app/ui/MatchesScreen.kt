@@ -234,7 +234,7 @@ fun MatchesScreen(
             } else {
                 // küçük araç satırı: bugüne dön, yalnızca canlı maçlar, bütün ligleri daralt / aç
                 val notToday = day != engine.defaultDay()
-                if (notToday || liveTotal > 0 || allGroups.size > 1) {
+                if (notToday || liveTotal > 0 || allGroups.size > 1 || onAllFavorites != null) {
                     item(key = "araclar") {
                         ListTools(
                             notToday = notToday,
@@ -245,6 +245,7 @@ fun MatchesScreen(
                             allClosed = allGroups.isNotEmpty() && allGroups.keys.all { it.code in collapsed },
                             showCollapse = allGroups.size > 1 && !showLiveOnly,
                             onCollapse = { close -> onSetAll(close, allGroups.keys.map { it.code }) },
+                            onFavorites = onAllFavorites,
                         )
                     }
                 }
@@ -293,7 +294,7 @@ fun MatchesScreen(
     }
 }
 
-/** Liste üstündeki küçük araçlar: "Bugün", "Canlı (n)" süzgeci, bütün ligleri daralt / aç. */
+/** Liste üstündeki küçük araçlar: "Bugüne dön", "Canlı (n)" süzgeci, bütün ligleri daralt / aç (simge); en sağda Favoriler. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ListTools(
@@ -305,25 +306,46 @@ private fun ListTools(
     allClosed: Boolean,
     showCollapse: Boolean,
     onCollapse: (Boolean) -> Unit,
+    onFavorites: (() -> Unit)? = null,
 ) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (notToday) {
-            SoftChip("Bugüne dön", onToday)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (notToday) {
+                SoftChip("Bugüne dön", onToday)
+            }
+            if (liveTotal > 0) {
+                SoftChip(
+                    "Canlı ($liveTotal)",
+                    { onOnlyLive(!onlyLive) },
+                    selected = onlyLive,
+                    leading = { Box(Modifier.size(8.dp).background(LIVE_RED, androidx.compose.foundation.shape.CircleShape)) },
+                )
+            }
+            if (showCollapse) {
+                SoftChip(
+                    "",
+                    { onCollapse(!allClosed) },
+                    leading = {
+                        Icon(
+                            if (allClosed) ThemeIcons.UnfoldMore else ThemeIcons.UnfoldLess, contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    description = if (allClosed) "Tüm ligleri aç" else "Tüm ligleri daralt",
+                )
+            }
         }
-        if (liveTotal > 0) {
+        if (onFavorites != null) {
+            Spacer(Modifier.width(8.dp))
             SoftChip(
-                "Yalnızca canlı ($liveTotal)",
-                { onOnlyLive(!onlyLive) },
-                selected = onlyLive,
-                leading = { Box(Modifier.size(8.dp).background(LIVE_RED, androidx.compose.foundation.shape.CircleShape)) },
+                "Favoriler",
+                onFavorites,
+                leading = { Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFC107), modifier = Modifier.size(18.dp)) },
             )
-        }
-        if (showCollapse) {
-            SoftChip(if (allClosed) "Tüm ligleri aç" else "Tüm ligleri daralt", { onCollapse(!allClosed) })
         }
     }
 }

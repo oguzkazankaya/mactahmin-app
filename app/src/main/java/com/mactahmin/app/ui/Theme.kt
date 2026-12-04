@@ -137,6 +137,7 @@ fun MacTahminTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isDarkTheme()) DarkColors else LightColors,
         shapes = AppShapes,
+        typography = AppTypography,
         content = content,
     )
 }
@@ -146,6 +147,16 @@ object ThemeIcons {
     private fun icon(name: String, d: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
         .addPath(PathParser().parsePathString(d).toNodes(), fill = SolidColor(Color.Black))
         .build()
+
+    /** Bütün ligleri daralt (Material "unfold_less") */
+    val UnfoldLess: ImageVector by lazy {
+        icon("Daralt", "M7.41,18.59L8.83,20 12,16.83 15.17,20l1.41,-1.41L12,14l-4.59,4.59zM16.59,5.41L15.17,4 12,7.17 8.83,4 7.41,5.41 12,10l4.59,-4.59z")
+    }
+
+    /** Bütün ligleri aç (Material "unfold_more") */
+    val UnfoldMore: ImageVector by lazy {
+        icon("Aç", "M12,5.83L15.17,9l1.41,-1.41L12,3 7.41,7.59 8.83,9 12,5.83zM12,18.17L8.83,15l-1.41,1.41L12,21l4.59,-4.59L15.17,15 12,18.17z")
+    }
 
     val Moon: ImageVector by lazy {
         icon(
@@ -169,4 +180,31 @@ object ThemeIcons {
                 "M7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0L7.05,18.36z",
         )
     }
+}
+
+/**
+ * Uygulamanın tek yazı tipi: Plus Jakarta Sans (SIL Open Font License 1.1, third_party/PlusJakartaSans-OFL.txt).
+ * Değişken yazı tipi (200..800 kalınlık): her kalınlık aynı dosyadan. Telefonun sistem yazı tipi (ör. Samsung) ne
+ * olursa olsun bütün yazılar aynı görünür; kalın başlıklar başka yazı tipine düşmez.
+ */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val AppFont: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily(
+    listOf(300, 400, 500, 600, 700, 800).map { w ->
+        androidx.compose.ui.text.font.Font(
+            com.mactahmin.app.R.font.jakarta,
+            androidx.compose.ui.text.font.FontWeight(w),
+            variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(w)),
+        )
+    },
+)
+
+private val AppTypography: androidx.compose.material3.Typography = androidx.compose.material3.Typography().run {
+    fun androidx.compose.ui.text.TextStyle.f() = copy(fontFamily = AppFont)
+    copy(
+        displayLarge = displayLarge.f(), displayMedium = displayMedium.f(), displaySmall = displaySmall.f(),
+        headlineLarge = headlineLarge.f(), headlineMedium = headlineMedium.f(), headlineSmall = headlineSmall.f(),
+        titleLarge = titleLarge.f(), titleMedium = titleMedium.f(), titleSmall = titleSmall.f(),
+        bodyLarge = bodyLarge.f(), bodyMedium = bodyMedium.f(), bodySmall = bodySmall.f(),
+        labelLarge = labelLarge.f(), labelMedium = labelMedium.f(), labelSmall = labelSmall.f(),
+    )
 }

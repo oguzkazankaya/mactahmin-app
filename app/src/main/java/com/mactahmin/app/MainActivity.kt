@@ -94,6 +94,13 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(com.mactahmin.app.data.Push.EXTRA_MATCH)
         }
         val uri = intent?.data ?: return
+        // paylaşılan maç bağlantısı (https://santralive.com/bulten#<tarih>/<maç anahtarı>): maçı uygulamada aç
+        if (uri.scheme == "https" && uri.host?.removePrefix("www.") == "santralive.com") {
+            val key = uri.fragment?.substringAfter('/', "")?.takeIf { it.isNotBlank() }
+            if (key != null) com.mactahmin.app.data.Push.pendingOpen = key
+            intent.data = null
+            return
+        }
         if (uri.scheme != "santralive" && uri.scheme != "mactahmin") return
         // dışarıdan gelen bağlantı: beklenmedik bir hata uygulamayı kapatmasın
         lifecycleScope.launch { runCatching { com.mactahmin.app.data.Forum.handleLink(uri) } }

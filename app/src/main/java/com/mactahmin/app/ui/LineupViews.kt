@@ -39,7 +39,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mactahmin.app.core.EventKind
@@ -240,27 +242,36 @@ private fun PitchCard(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(14.dp)),
             ) {
                 val w = maxWidth
-                // her hatta ~64 dp: yuvarlak + ad etiketi bir sonraki hatta değmez
-                val rows = maxOf(homeRows.size, awayRows.size)
-                val h = maxOf(w * 1.55f, (64.dp + 64.dp * (rows - 1)) * 2 + 8.dp)
+                val density = LocalDensity.current
+                // her hatta ~64 dp (ölçek 1): yuvarlak + ad etiketi bir sonraki hatta değmez
+                val rows = maxOf(homeRows.size, awayRows.size).coerceAtLeast(1)
+                val need = 64.dp * rows * 2 + 8.dp
+                val natural = maxOf(w * 1.55f, need)
+                // saha ekrana sığsın: sayfanın görünen yüksekliğinden (başlık küçülmüş hâliyle) iki takım şeridi ve
+                // kenar boşlukları düşülür; sığmazsa oyuncu işaretleri en çok %70'e kadar küçülür
+                val viewport = LocalViewportHeight.current
+                val bar = 24.dp + maxOf(24.dp, with(density) { TeamType.title.lineHeight.toDp() })
+                val fit = if (viewport.isSpecified) viewport - bar * 2 - 28.dp else natural
+                val h = fit.coerceIn(minOf(natural, need * 0.7f), natural)
+                val s = (h / need).coerceIn(0.7f, 1f)
                 Box(Modifier.fillMaxWidth().height(h)) {
                     PitchCanvas(Modifier.fillMaxSize())
                     // ev sahibi üst yarıda aşağı hücum eder: kaleci en üstte, oyuncunun solu ekranın sağında
-                    val homeTop = 28.dp
-                    val homeBottom = h / 2 - 36.dp
+                    val homeTop = 28.dp * s
+                    val homeBottom = h / 2 - 40.dp * s
                     homeRows.forEachIndexed { r, row ->
                         val y = homeTop + (homeBottom - homeTop) * (r / (homeRows.size - 1).coerceAtLeast(1).toFloat())
                         row.reversed().forEachIndexed { i, p ->
-                            PitchPlayer(p, lineups.home.teamId, homeEvents, if (r == 0) kits.homeKeeper else kits.home, xOf(w, i, row.size), y, slotOf(w, row.size), row.size >= 4)
+                            PitchPlayer(p, lineups.home.teamId, homeEvents, if (r == 0) kits.homeKeeper else kits.home, xOf(w, i, row.size), y, slotOf(w, row.size), row.size >= 4, s)
                         }
                     }
                     // deplasman alt yarıda yukarı hücum eder: kaleci en altta
-                    val awayTop = h / 2 + 28.dp
-                    val awayBottom = h - 36.dp
+                    val awayTop = h / 2 + 30.dp * s
+                    val awayBottom = h - 42.dp * s
                     awayRows.forEachIndexed { r, row ->
                         val y = awayBottom - (awayBottom - awayTop) * (r / (awayRows.size - 1).coerceAtLeast(1).toFloat())
                         row.forEachIndexed { i, p ->
-                            PitchPlayer(p, lineups.away.teamId, awayEvents, if (r == 0) kits.awayKeeper else kits.away, xOf(w, i, row.size), y, slotOf(w, row.size), row.size >= 4)
+                            PitchPlayer(p, lineups.away.teamId, awayEvents, if (r == 0) kits.awayKeeper else kits.away, xOf(w, i, row.size), y, slotOf(w, row.size), row.size >= 4, s)
                         }
                     }
                 }
@@ -362,13 +373,21 @@ private fun PitchPlayer(
     y: Dp,
     slot: Dp,
     crowded: Boolean,
+    /** saha ekrana sığsın diye işaretlerin ölçeği (0,7..1) */
+    scale: Float = 1f,
 ) {
     val mine = events.filter { it.player != null && it.player == p.name }
     val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
     val red = mine.any { it.kind == EventKind.RED }
     val yellow = mine.any { it.kind == EventKind.YELLOW }
     val open = LocalOpenPlayer.current
-    val avatar = 38.dp
+    val avatar = 38.dp * scale
+    // sahadaki yazılar işaretlerle birlikte ölçeklenir; büyük yazı ayarı en çok %15 büyütür (etiketler komşusuna taşmasın)
+    val density = LocalDensity.current
+    val fs = density.fontScale
+    val k = scale * minOf(fs, 1.15f) / fs
+    val badge = 8.5.sp * k
+    val badgeLh = 9.sp * k
     Column(
         Modifier
             .offset(x = x - slot / 2, y = y - avatar / 2)
@@ -391,12 +410,12 @@ private fun PitchPlayer(
             )
             if (hasPhoto && p.jersey.isNotBlank()) {
                 Badge(Modifier.align(Alignment.BottomStart), kit.fill) {
-                    Text(p.jersey, color = kit.text, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, lineHeight = 9.sp)
+                    Text(p.jersey, color = kit.text, fontSize = badge, fontWeight = FontWeight.Bold, lineHeight = badgeLh)
                 }
             }
             if (goals > 0) {
                 Badge(Modifier.align(Alignment.TopStart), Color.White) {
-                    Text(if (goals > 1) "⚽$goals" else "⚽", color = Color(0xFF151515), fontSize = 8.5.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(if (goals > 1) "⚽$goals" else "⚽", color = Color(0xFF151515), fontSize = badge, lineHeight = badgeLh, fontWeight = FontWeight.Bold)
                 }
             }
             val rating = LocalRatings.current[p.id]
@@ -413,19 +432,19 @@ private fun PitchPlayer(
                     }
                     if (rating != null) {
                         Badge(Modifier, ratingColor(rating)) {
-                            Text(fmtRating(rating), color = Color.White, fontSize = 8.5.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(fmtRating(rating), color = Color.White, fontSize = badge, lineHeight = badgeLh, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
             if (p.note == 1 || p.note == 2) {
                 Badge(Modifier.align(Alignment.BottomEnd), if (p.note == 1) NOTE_NEW else NOTE_DOUBT) {
-                    Text(if (p.note == 1) "+" else "?", color = Color.White, fontSize = 9.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(if (p.note == 1) "+" else "?", color = Color.White, fontSize = 9.sp * k, lineHeight = badgeLh, fontWeight = FontWeight.Bold)
                 }
             }
             if (p.subbedOut) {
                 Badge(Modifier.align(Alignment.BottomEnd), SUB_OUT) {
-                    Text("▼" + (p.subMinute?.substringBefore("'")?.let { "$it'" } ?: ""), color = Color.White, fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("▼" + (p.subMinute?.substringBefore("'")?.let { "$it'" } ?: ""), color = Color.White, fontSize = 8.sp * k, lineHeight = badgeLh, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -436,7 +455,7 @@ private fun PitchPlayer(
         ) {
             Text(
                 if (crowded) surname(p.shortName) else p.shortName,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 13.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp * k, lineHeight = 13.sp * k),
                 fontWeight = FontWeight.Medium,
                 color = Color.White,
                 maxLines = 1,
@@ -463,7 +482,9 @@ private val SUB_IN = Color(0xFF2E9D5B)
 
 /** "J. Pickford" -> "Pickford"; "M. van Ewijk" -> "van Ewijk" */
 private fun surname(short: String): String =
-    short.substringAfter(". ", short).ifBlank { short }
+    if (". " in short) short.substringAfter(". ").ifBlank { short }
+    // "Pablo Ibáñez" -> "Ibáñez" (kalabalık hatta tam ad sığmıyor)
+    else short.trim().substringAfterLast(' ').ifBlank { short }
 
 // ---------------------------------------------------------------------------------------------
 // Listeler
@@ -631,3 +652,6 @@ internal fun ratingColor(r: Double): Color = when {
  */
 private fun playerEvents(events: List<MatchEvent>, home: Boolean): List<MatchEvent> =
     events.filter { if (it.kind == EventKind.OWN_GOAL) it.home != home else it.home == home }
+
+/** Sayfanın görünen yüksekliği (maç başlığı küçülmüş hâliyle); saha bu yüksekliğe sığdırılır. Bilinmiyorsa belirsiz. */
+val LocalViewportHeight = androidx.compose.runtime.compositionLocalOf { Dp.Unspecified }

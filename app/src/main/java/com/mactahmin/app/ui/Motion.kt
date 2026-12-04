@@ -1,5 +1,7 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -265,6 +267,8 @@ fun SoftChip(
     leading: (@Composable () -> Unit)? = null,
     // son parametre bir işlev değil: sondaki { } yanlışlıkla simge yerine geçmesin
     selected: Boolean = false,
+    /** yalnızca simgeli çipin ekran okuyucu açıklaması */
+    description: String? = null,
 ) {
     val dark = isDarkTheme()
     val cs = MaterialTheme.colorScheme
@@ -287,15 +291,16 @@ fun SoftChip(
         contentColor = if (selected) cs.onPrimaryContainer else cs.onSurface,
         border = if (selected) null else softBorder(),
         interactionSource = press,
-        modifier = Modifier.pressScale(press).softShadow(shape, dark, if (selected) 0.dp else 2.dp),
+        modifier = Modifier.pressScale(press).softShadow(shape, dark, if (selected) 0.dp else 2.dp)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
     ) {
         androidx.compose.foundation.layout.Row(
-            Modifier.padding(start = if (leading != null) 10.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.padding(start = if (leading != null) 10.dp else 16.dp, end = if (text.isEmpty()) 10.dp else 16.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
         ) {
             leading?.invoke()
-            androidx.compose.material3.Text(
+            if (text.isNotEmpty()) androidx.compose.material3.Text(
                 text,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else null,

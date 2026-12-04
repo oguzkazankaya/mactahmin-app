@@ -31,6 +31,17 @@
                 <data android:scheme="santralive" android:host="onay" />
                 <data android:scheme="mactahmin" android:host="onay" />
             </intent-filter>
+            <!-- paylaşılan maç bağlantısı (https://santralive.com/bulten#...): uygulama yüklüyse maç uygulamada açılır.
+                 Doğrulama: docs/.well-known/assetlinks.json (imza sertifikasının parmak izi) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="santralive.com" />
+                <data android:path="/bulten" />
+                <data android:path="/bulten.html" />
+            </intent-filter>
         </activity>
 
         <!-- favori maç bildirimleri -->

@@ -32,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 /** short: büyük yazı boyutunda ad sığmazsa gösterilen kısa ad */
 enum class MainTab(val label: String, val icon: ImageVector, val short: String = label) {
     Matches("Maçlar", Icons.Filled.Home),
-    Favorites("Favoriler", Icons.Filled.Star),
     Table("Puan durumu", Icons.AutoMirrored.Filled.List, "Puan"),
     Record("Karne", Icons.Filled.CheckCircle),
 }
@@ -74,7 +73,6 @@ fun mainTab(stack: List<Page>): MainTab? = when {
     stack.isEmpty() -> MainTab.Matches
     stack.size > 1 -> null
     else -> when (stack[0]) {
-        is Page.Favorites -> MainTab.Favorites
         // yerel kupa sayfası sekme değil: maç listesindeki başlıktan açılan alt sayfa (geri okuyla döner)
         is Page.Table -> if ((stack[0] as Page.Table).comp.kind != com.mactahmin.app.core.Kind.CUP) MainTab.Table else null
         is Page.Record -> MainTab.Record

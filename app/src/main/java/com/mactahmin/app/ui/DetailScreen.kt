@@ -38,6 +38,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -193,8 +202,8 @@ fun DetailScreen(
             add(RECS_TAB)
             if (currentSeason) add("Kadrolar")
             // yerel kupada puan tablosu yok (yalnızca eleme turları)
-            if (!a.comp.localCup) add("Canlı puan durumu")
             add("Karşılaştırma")
+            if (!a.comp.localCup) add("Canlı puan durumu")
             add(FORUM_TAB)
         }
     }
@@ -211,9 +220,41 @@ fun DetailScreen(
         val i = selectedTab?.let { tabs.indexOf(it) } ?: -1
         if (i >= 0 && i != pager.currentPage) pager.scrollToPage(i)
     }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) { Header(a, live, goal, penalty, engine.today, onTeam) }
-        PillTabRow(pager.currentPage, tabs, { i -> scope.launch { pager.animateScrollToPage(i) } })
+    // maç başlığı sayfa aşağı kaydırılınca küçülüp ince skor şeridine dönüşür: içerik (kadro sahası vb.) ekranın
+    // tamamını kullanır. Yukarı dönülünce yeniden açılır.
+    val collapse = remember(a.key) { HeaderCollapse() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var tabsH by remember { mutableStateOf(0) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // başlık küçükken sayfanın görünen yüksekliği (saha bu ölçüye sığdırılır)
+    val viewport = if (collapse.min > 0 && tabsH > 0) with(density) { (constraints.maxHeight - tabsH - collapse.min).toDp() }
+        else androidx.compose.ui.unit.Dp.Unspecified
+    Column(Modifier.fillMaxSize().nestedScroll(collapse.conn)) {
+        androidx.compose.ui.layout.Layout(
+            content = {
+                Box(
+                    Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)
+                        .graphicsLayer { alpha = 1f - collapse.fraction },
+                ) { Header(a, live, goal, penalty, engine.today, onTeam) }
+                Box(Modifier.graphicsLayer { alpha = collapse.fraction }) { CompactHeader(a, live, engine.today) }
+            },
+            modifier = Modifier.fillMaxWidth().clipToBounds(),
+        ) { ms, c ->
+            val loose = c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
+            val full = ms[0].measure(loose)
+            val compact = ms[1].measure(loose)
+            if (collapse.full != full.height) collapse.full = full.height
+            if (collapse.min != compact.height) collapse.min = compact.height
+            val o = (-collapse.offset).roundToInt().coerceIn(0, (full.height - compact.height).coerceAtLeast(0))
+            layout(c.maxWidth, full.height - o) {
+                full.place(0, -o)
+                if (o > 0) compact.place(0, 0)
+            }
+        }
+        Box(Modifier.onSizeChanged { tabsH = it.height }) {
+            PillTabRow(pager.currentPage, tabs, { i -> scope.launch { pager.animateScrollToPage(i) } })
+        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalViewportHeight provides viewport) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
             // her maçın kendi forumu: yorum listesi ve altta yazma kutusu
             if (tabs[page] == FORUM_TAB) {
@@ -379,6 +420,73 @@ fun DetailScreen(
                 }
             }
         }
+        }
+    }
+    }
+}
+
+/** Başlığın küçülme durumu: [offset] 0 (açık) .. -(full - min) (ince şerit) */
+private class HeaderCollapse {
+    var full by mutableIntStateOf(0)
+    var min by mutableIntStateOf(0)
+    var offset by mutableFloatStateOf(0f)
+    private val range get() = (full - min).coerceAtLeast(0).toFloat()
+    val fraction get() = if (range > 0f) (-offset / range).coerceIn(0f, 1f) else 0f
+    private fun move(dy: Float): Float {
+        val old = offset
+        offset = (offset + dy).coerceIn(-range, 0f)
+        return offset - old
+    }
+    val conn = object : NestedScrollConnection {
+        // yukarı kaydırma önce başlığı küçültür; aşağı kaydırma liste en üste varınca başlığı açar
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+            if (available.y < 0) Offset(0f, move(available.y)) else Offset.Zero
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+            if (available.y > 0) Offset(0f, move(available.y)) else Offset.Zero
+    }
+}
+
+/** Küçülmüş başlık: armalar, kısa adlar ve skor (canlıda dakika) tek satırda */
+@Composable
+private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalDate) {
+    val m = a.match
+    val played = m?.played == true
+    val liveOn = !played && live != null && live.state != "pre" && live.home != null && live.away != null
+    val red = Color(0xFFE53935)
+    val (score, sub) = when {
+        played -> "${m!!.homeGoals} - ${m.awayGoals}" to "MS"
+        liveOn -> "${live!!.home} - ${live.away}" to (if (live.state == "in") live.clock else "MS")
+        m != null && !m.timeTbd -> m.kickoff.format(HOUR_MIN) to when (m.kickoff.toLocalDate()) {
+            today -> "Bugün"
+            today.plusDays(1) -> "Yarın"
+            else -> m.kickoff.format(SHORT_DAY)
+        }
+        else -> "v" to ""
+    }
+    val inPlay = liveOn && live?.state == "in"
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TeamLogo(a.home, 24.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            Names.display(a.home), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 10.dp)) {
+            Text(score, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = if (inPlay) red else Color.Unspecified)
+            if (sub.isNotEmpty()) Text(
+                sub, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                color = if (inPlay) red else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            Names.display(a.away), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+        )
+        Spacer(Modifier.width(8.dp))
+        TeamLogo(a.away, 24.dp)
     }
 }
 
@@ -623,13 +731,18 @@ fun EventsCard(
     assists: Map<String, String> = emptyMap(),
 ) {
     val isLive = live?.state == "in"
+    val red = Color(0xFFE53935)
     SectionCard(if (isLive) "Maç olayları · canlı ${live!!.clock}" else "Maç olayları") {
-        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TeamNameText(home, Modifier.weight(1f), fontWeight = TeamType.emphasis, textAlign = TextAlign.End)
-            Text("dk", Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TeamNameText(away, Modifier.weight(1f), fontWeight = TeamType.emphasis)
+        // takımlar: ev sahibi solda, deplasman sağda (olaylar da kendi tarafında)
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TeamLogo(home, 22.dp)
+            Spacer(Modifier.width(8.dp))
+            TeamNameText(home, Modifier.weight(1f), fontWeight = TeamType.emphasis)
+            Spacer(Modifier.width(56.dp))
+            TeamNameText(away, Modifier.weight(1f), fontWeight = TeamType.emphasis, textAlign = TextAlign.End)
+            Spacer(Modifier.width(8.dp))
+            TeamLogo(away, 22.dp)
         }
-        HorizontalDivider()
         // goller / kartlar ve oyuncu değişiklikleri maç saatine göre tek listede (aynı dakikada önce gol ve kart)
         val events = (info?.events.orEmpty() + info?.subs.orEmpty()).sortedBy { it.seconds }
         if (info == null) {
@@ -648,35 +761,130 @@ fun EventsCard(
             )
         } else {
             MatchTimeline(home, away, events, if (isLive) live?.clock?.let { com.mactahmin.app.core.eventSeconds(it) }?.takeIf { it > 0 } else null)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            // ilk yarı / ikinci yarı ayrımı ve devre arası skoru
+            Spacer(Modifier.height(6.dp))
+            // dikey zaman akışı: ortada çizgi ve dakika, olay kendi takımının tarafında; gollerde o anki skor
+            val goalKinds = setOf(EventKind.GOAL, EventKind.PENALTY, EventKind.OWN_GOAL)
             val firstHalf = events.filter { it.seconds <= 2700 }
             val secondHalf = events.filter { it.seconds > 2700 }
-            fun goals(list: List<MatchEvent>, home: Boolean) = list.count { it.home == home && it.kind in setOf(EventKind.GOAL, EventKind.PENALTY, EventKind.OWN_GOAL) }
-            firstHalf.forEach { EventRow(it, assists) }
-            val halfDone = secondHalf.isNotEmpty() || m?.played == true || info.state == "post" || info.clock == "İY"
-            if (halfDone) {
-                PeriodRow("İlk yarı  ${goals(firstHalf, true)} - ${goals(firstHalf, false)}")
+            var hg = 0
+            var ag = 0
+            fun scoreAfter(e: MatchEvent): String? {
+                if (e.kind !in goalKinds) return null
+                if (e.home) hg++ else ag++
+                return "$hg - $ag"
             }
-            secondHalf.forEach { EventRow(it, assists) }
+            TimelineMark("Başlama", first = true)
+            firstHalf.forEach { EventRow(it, assists, scoreAfter(it)) }
+            val halfDone = secondHalf.isNotEmpty() || m?.played == true || info.state == "post" || info.clock == "İY"
+            if (halfDone) TimelineMark("İlk yarı  ${firstHalf.count { it.kind in goalKinds && it.home }} - ${firstHalf.count { it.kind in goalKinds && !it.home }}")
+            secondHalf.forEach { EventRow(it, assists, scoreAfter(it)) }
+            val hs = if (m?.played == true) m.homeGoals else info.home
+            val aws = if (m?.played == true) m.awayGoals else info.away
+            when {
+                hs != null && aws != null && (m?.played == true || info.state == "post") -> TimelineMark("Maç sonu  $hs - $aws", last = true, strong = true)
+                isLive -> TimelineMark("Canlı ${live!!.clock}", last = true, color = red)
+            }
         }
-        val hs = if (m?.played == true) m.homeGoals else info?.home
-        val aws = if (m?.played == true) m.awayGoals else info?.away
-        if (hs != null && aws != null) {
-            if (m?.played == true || info?.state == "post") PeriodRow("Maç sonu  $hs - $aws")
+    }
+}
+
+/** Sarı / kırmızı kart simgesi */
+@Composable
+private fun CardIcon(color: Color, w: androidx.compose.ui.unit.Dp = 9.dp) {
+    Box(Modifier.width(w).height(w * 1.4f).background(color, RoundedCornerShape(2.dp)))
+}
+
+/** Zaman akışının orta çizgisi (satırın tam yüksekliğinde) */
+private fun Modifier.timelineLine(color: Color, top: Boolean = true, bottom: Boolean = true) = drawBehind {
+    val x = size.width / 2
+    val w = 2.dp.toPx()
+    drawLine(color, androidx.compose.ui.geometry.Offset(x, if (top) 0f else size.height / 2), androidx.compose.ui.geometry.Offset(x, if (bottom) size.height else size.height / 2), w)
+}
+
+/** Akıştaki durak: başlama, devre arası, maç sonu, canlı dakika */
+@Composable
+private fun TimelineMark(text: String, first: Boolean = false, last: Boolean = false, strong: Boolean = false, color: Color? = null) {
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().timelineLine(cs.outlineVariant, top = !first, bottom = !last), contentAlignment = Alignment.Center) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = when {
+                color != null -> color.copy(alpha = 0.14f)
+                strong -> cs.primary
+                else -> cs.surfaceContainerHigh
+            },
+            border = if (strong || color != null) null else androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
+            modifier = Modifier.padding(vertical = 6.dp),
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (color != null) { PulsingDot(color); Spacer(Modifier.width(6.dp)) }
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        color != null -> color
+                        strong -> cs.onPrimary
+                        else -> cs.onSurface
+                    },
+                )
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("⚽ gol", style = MaterialTheme.typography.labelSmall)
-            Text("(P) penaltı", style = MaterialTheme.typography.labelSmall)
-            Text("(K.K.) kendi kalesine", style = MaterialTheme.typography.labelSmall)
-            Row(verticalAlignment = Alignment.CenterVertically) { CardIcon(ResultColors.value); Text(" sarı kart", style = MaterialTheme.typography.labelSmall) }
-            Row(verticalAlignment = Alignment.CenterVertically) { CardIcon(ResultColors.loss); Text(" kırmızı kart", style = MaterialTheme.typography.labelSmall) }
-            if (info?.subs?.isNotEmpty() == true) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("↑", style = MaterialTheme.typography.labelSmall, color = ResultColors.win, fontWeight = FontWeight.Bold)
-                    Text("↓", style = MaterialTheme.typography.labelSmall, color = ResultColors.loss, fontWeight = FontWeight.Bold)
-                    Text(" oyuncu değişikliği (giren / çıkan)", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** Olayın içeriği: gol balonu (asist, o anki skor), kart ya da oyuncu değişikliği */
+@Composable
+private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>, score: String?) {
+    val cs = MaterialTheme.colorScheme
+    val align = if (end) Alignment.End else Alignment.Start
+    val textAlign = if (end) TextAlign.End else TextAlign.Start
+    when (e.kind) {
+        EventKind.SUB -> {
+            // giren oyuncu üstte, çıkan altta (soluk)
+            Column(horizontalAlignment = align) {
+                e.assist?.let { SubLine("▲", it, ResultColors.win, cs.onSurface, end, FontWeight.SemiBold) }
+                e.player?.let { SubLine("▼", it, ResultColors.loss, cs.onSurfaceVariant, end, FontWeight.Normal) }
+            }
+        }
+        EventKind.YELLOW, EventKind.RED -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val icon: @Composable () -> Unit = { CardIcon(if (e.kind == EventKind.RED) ResultColors.loss else ResultColors.value, 10.dp) }
+                if (!end) { icon(); Spacer(Modifier.width(8.dp)) }
+                Column(Modifier.weight(1f, fill = false), horizontalAlignment = align) {
+                    Text(e.player ?: "–", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (e.kind == EventKind.RED) "Kırmızı kart" else "Sarı kart",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                if (end) { Spacer(Modifier.width(8.dp)); icon() }
+            }
+        }
+        else -> {
+            // gol: hafif renkli balon; altında asist / penaltı / kendi kalesine, köşede o anki skor
+            val assist = if (e.kind == EventKind.GOAL && e.player != null) assists[com.mactahmin.app.core.assistKey(e.minute, e.player)] ?: e.assist else null
+            val note = when (e.kind) {
+                EventKind.PENALTY -> "Penaltı"
+                EventKind.OWN_GOAL -> "Kendi kalesine"
+                else -> assist?.let { "Asist: $it" }
+            }
+            // skor ortadaki dakikanın altında: balonda ad ve asist için yer kalsın
+            Surface(shape = RoundedCornerShape(12.dp), color = cs.primary.copy(alpha = if (isDarkTheme()) 0.18f else 0.10f)) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val ball: @Composable () -> Unit = { Text("⚽", style = MaterialTheme.typography.bodyMedium) }
+                    if (!end) { ball(); Spacer(Modifier.width(6.dp)) }
+                    Column(Modifier.weight(1f, fill = false), horizontalAlignment = align) {
+                        Text(
+                            e.player ?: "–", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign,
+                        )
+                        note?.let {
+                            Text(it, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = textAlign)
+                        }
+                    }
+                    if (end) { Spacer(Modifier.width(6.dp)); ball() }
                 }
             }
         }
@@ -684,94 +892,55 @@ fun EventsCard(
 }
 
 @Composable
-private fun CardIcon(color: Color) {
-    Box(Modifier.width(9.dp).height(13.dp).background(color, RoundedCornerShape(2.dp)))
-}
-
-@Composable
-private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>) {
-    if (e.kind == EventKind.SUB) {
-        // giren oyuncu üstte, çıkan altta (soluk)
-        Column(horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
-            e.assist?.let { SubLine("↑", it, ResultColors.win, MaterialTheme.colorScheme.onSurface, end) }
-            e.player?.let { SubLine("↓", it, ResultColors.loss, MaterialTheme.colorScheme.onSurfaceVariant, end) }
-        }
-        return
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (end) Arrangement.End else Arrangement.Start) {
-        val icon: @Composable () -> Unit = {
-            when (e.kind) {
-                EventKind.YELLOW -> CardIcon(ResultColors.value)
-                EventKind.RED -> CardIcon(ResultColors.loss)
-                else -> Text("⚽", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        val suffix = when (e.kind) {
-            EventKind.PENALTY -> " (P)"
-            EventKind.OWN_GOAL -> " (K.K.)"
-            else -> ""
-        }
-        // golden sonra asist yapan oyuncu parantez içinde (asist yoksa hiçbir şey yazılmaz)
-        val assist = if (e.kind == EventKind.GOAL && e.player != null) assists[com.mactahmin.app.core.assistKey(e.minute, e.player)] ?: e.assist else null
-        val name = (e.player ?: "–") + suffix + (assist?.let { " ($it)" } ?: "")
-        val goal = e.kind == EventKind.GOAL || e.kind == EventKind.PENALTY || e.kind == EventKind.OWN_GOAL
-        if (!end) { icon(); Spacer(Modifier.width(6.dp)) }
-        Text(
-            name,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (goal) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = if (end) TextAlign.End else TextAlign.Start,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (end) { Spacer(Modifier.width(6.dp)); icon() }
-    }
-}
-
-@Composable
-private fun SubLine(arrow: String, name: String, arrowColor: Color, color: Color, end: Boolean) {
+private fun SubLine(arrow: String, name: String, arrowColor: Color, color: Color, end: Boolean, weight: FontWeight) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (!end) Text("$arrow ", style = MaterialTheme.typography.bodySmall, color = arrowColor, fontWeight = FontWeight.Bold)
-        Text(name, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (end) Text(" $arrow", style = MaterialTheme.typography.bodySmall, color = arrowColor, fontWeight = FontWeight.Bold)
+        if (!end) Text("$arrow ", style = MaterialTheme.typography.labelSmall, color = arrowColor)
+        Text(name, style = MaterialTheme.typography.bodySmall, color = color, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (end) Text(" $arrow", style = MaterialTheme.typography.labelSmall, color = arrowColor)
     }
 }
 
 @Composable
-private fun EventRow(e: MatchEvent, assists: Map<String, String> = emptyMap()) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { if (e.home) EventLabel(e, end = true, assists) }
-        Text(
-            e.minute,
-            Modifier.width(64.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { if (!e.home) EventLabel(e, end = false, assists) }
-    }
-}
-
-@Composable
-private fun PeriodRow(text: String, live: Boolean = false) {
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+private fun EventRow(e: MatchEvent, assists: Map<String, String> = emptyMap(), score: String? = null) {
+    val cs = MaterialTheme.colorScheme
+    val goal = score != null
+    Row(
+        Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = if (live) Color(0xFFE53935) else Color.Unspecified,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
+        Box(Modifier.weight(1f).padding(vertical = 5.dp), contentAlignment = Alignment.CenterEnd) { if (e.home) EventLabel(e, end = true, assists, score) }
+        // orta sütun: çizgi ve dakika rozeti (golde dolu yeşil)
+        Column(
+            Modifier.width(56.dp).fillMaxHeight().timelineLine(cs.outlineVariant),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (goal) cs.primary else cs.surfaceContainerHigh,
+                border = if (goal) null else androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
+            ) {
+                Text(
+                    e.minute,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (goal) cs.onPrimary else cs.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                )
+            }
+            // golden sonraki skor (zeminle çizgiyi örter)
+            if (score != null) Text(
+                score,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 3.dp).background(if (isDarkTheme()) cs.surfaceContainerLow else cs.surfaceContainerLowest, RoundedCornerShape(4.dp)).padding(horizontal = 3.dp),
+            )
+        }
+        Box(Modifier.weight(1f).padding(vertical = 5.dp), contentAlignment = Alignment.CenterStart) { if (!e.home) EventLabel(e, end = false, assists, score) }
     }
 }
-
 
 /** Maçın başlamasına 80 dakikadan az kaldı (ilk 11 açıklanmak üzere ya da açıklandı) */
 internal fun lineupSoon(m: Match): Boolean {
