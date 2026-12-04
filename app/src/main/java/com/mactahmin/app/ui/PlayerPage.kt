@@ -288,6 +288,19 @@ private fun PlayerHeader(p: PlayerInfo, teamName: String?, onTeam: (String) -> U
                 if (info.isNotEmpty()) {
                     Text(info.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                // doğum tarihi ve kilo (profil verisi)
+                val born = listOfNotNull(
+                    p.dob?.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.forLanguageTag("tr"))),
+                    p.birthPlace,
+                    p.birthCountry?.takeIf { it != p.nation }?.let { nationTr(it) },
+                )
+                val body = listOfNotNull(
+                    born.takeIf { it.isNotEmpty() }?.let { "Doğum: " + it.joinToString(", ") },
+                    p.weightKg?.let { "$it kg" },
+                )
+                if (body.isNotEmpty()) {
+                    Text(body.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

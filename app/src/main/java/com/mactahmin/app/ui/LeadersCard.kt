@@ -1,6 +1,8 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,8 +45,38 @@ fun rememberLeaders(engine: Engine, comp: Competition): List<Leader>? {
     return remember(all, comp) { all?.filter { it.comp == comp.code } }
 }
 
+/** Krallık kategorisi: değer, eşitlikte ikinci ölçüt ve satırdaki ek bilgi */
+private enum class LeaderCat(
+    val chip: String,
+    val title: String,
+    val top: Int,
+    val value: (Leader) -> Double,
+    val second: (Leader) -> Double,
+    val note: (Leader) -> String?,
+) {
+    GOALS("Gol", "Gol krallığı", 25, { it.goals.toDouble() }, { it.assists.toDouble() },
+        { l -> l.assists.takeIf { it > 0 }?.let { "$it asist" } }),
+    ASSISTS("Asist", "Asist krallığı", 25, { it.assists.toDouble() }, { it.goals.toDouble() },
+        { l -> l.goals.takeIf { it > 0 }?.let { "$it gol" } }),
+    RATING("Puan", "En yüksek puan ortalaması", 15, { it.rating }, { it.rated.toDouble() },
+        { l -> l.rated.takeIf { it < l.games }?.let { "$it maçta puan" } }),
+    SHOTS("Şut", "En çok şut", 15, { it.stat("Shots").toDouble() }, { it.stat("OnTarget").toDouble() },
+        { l -> "${l.stat("OnTarget")} isabetli" }),
+    KEY("Kilit pas", "En çok kilit pas", 15, { it.stat("KeyPasses").toDouble() }, { it.assists.toDouble() },
+        { l -> l.assists.takeIf { it > 0 }?.let { "$it asist" } }),
+    TACKLES("Top kapma", "Top kapma + araya girme", 15, { it.stat("Tackles").toDouble() }, { 0.0 }, { null }),
+    DRIBBLES("Çalım", "En çok başarılı çalım", 15, { it.stat("Dribbles").toDouble() }, { 0.0 }, { null }),
+    SAVES("Kurtarış", "En çok kurtarış", 15, { it.stat("Saves").toDouble() }, { 0.0 }, { null }),
+    CARDS("Kart", "En çok sarı kart", 15, { it.stat("Yellow").toDouble() }, { it.stat("Red").toDouble() },
+        { l -> l.stat("Red").takeIf { it > 0 }?.let { "$it kırmızı" } }),
+    ;
+
+    fun shown(l: Leader): String = if (this == RATING) String.format(java.util.Locale.forLanguageTag("tr"), "%.2f", l.rating) else value(l).toInt().toString()
+}
+
 /**
- * Gol / asist krallığı: maç maç oyuncu istatistiklerinden (bütün sezon, yalnızca bu yarışma).
+ * Krallıklar: maç maç oyuncu istatistiklerinden (bütün sezon, yalnızca bu yarışma). Gol, asist, puan ortalaması,
+ * şut, kilit pas, top kapma, çalım, kurtarış ve kart; verisi olmayan kategori gösterilmez.
  * İlk 10 gösterilir, gerisi "Tümünü göster" ile açılır; oyuncuya dokununca oyuncu sayfası.
  */
 @Composable
@@ -53,67 +85,73 @@ fun LeadersCard(
     list: List<Leader>,
     onPlayer: ((id: String, teamId: String, name: String) -> Unit)?,
     onTeam: ((String) -> Unit)?,
+    initial: String = "GOALS",
 ) {
-    var assists by rememberSaveable { mutableStateOf(false) }
+    var catName by rememberSaveable { mutableStateOf(initial) }
     var all by rememberSaveable { mutableStateOf(false) }
-    val ranked = remember(list, assists) {
-        fun v(l: Leader) = if (assists) l.assists else l.goals
-        val sorted = list.filter { v(it) > 0 }
-            .sortedWith(
-                if (assists) compareBy<Leader>({ -it.assists }, { -it.goals }, { it.minutes })
-                else compareBy({ -it.goals }, { -it.assists }, { it.minutes }),
-            )
-        // dosyada her iki listenin ilk 25'i var: öbür liste için girenler bu listeyi eksik göstermesin
-        if (sorted.size > 25) sorted.filter { v(it) >= v(sorted[24]) } else sorted
+    val cats = remember(list) { LeaderCat.entries.filter { c -> list.any { c.value(it) > 0 } } }
+    val cat = cats.firstOrNull { it.name == catName } ?: LeaderCat.GOALS
+    val ranked = remember(list, cat) {
+        val sorted = list.filter { cat.value(it) > 0 }
+            .sortedWith(compareBy<Leader>({ -cat.value(it) }, { -cat.second(it) }, { it.minutes }))
+        // dosyada her kategorinin ilk N'i var: başka kategori için girenler bu listeyi eksik göstermesin
+        if (sorted.size > cat.top) sorted.filter { cat.value(it) >= cat.value(sorted[cat.top - 1]) } else sorted
     }
     SoftCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (assists) "Asist krallığı" else "Gol krallığı",
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                SoftChip("Gol", { assists = false; all = false }, selected = !assists)
-                SoftChip("Asist", { assists = true; all = false }, selected = assists)
-            }
-            Spacer(Modifier.height(8.dp))
-            if (ranked.isEmpty()) {
-                Text("Bu yarışmada henüz kayıt yok.", style = MaterialTheme.typography.bodyMedium)
-                return@Column
-            }
-            val shown = if (all) ranked else ranked.take(10)
-            var prevValue = -1
-            var rank = 0
-            shown.forEachIndexed { i, p ->
-                val v = if (assists) p.assists else p.goals
-                if (v != prevValue) { rank = i + 1; prevValue = v }
-                val team = engine.teamById[p.teamId]
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                LeaderRow(
-                    rank = if (i > 0 && rank != i + 1) null else rank,
-                    leader = p,
-                    team = team,
-                    value = v,
-                    other = if (assists) p.goals else p.assists,
-                    otherLabel = if (assists) "gol" else "asist",
-                    top = rank == 1,
-                    modifier = Modifier.clickable(enabled = onPlayer != null || (team != null && onTeam != null)) {
-                        if (onPlayer != null) onPlayer(p.id, p.teamId, p.name) else if (team != null) onTeam?.invoke(team)
-                    },
-                )
-            }
-            if (ranked.size > 10) {
-                TextButton({ all = !all }, Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(if (all) "Daha az göster" else "Tümünü göster (${ranked.size})")
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Text(
+                cat.title,
+                Modifier.padding(horizontal = 12.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                (cats.ifEmpty { listOf(LeaderCat.GOALS, LeaderCat.ASSISTS) }).forEach { c ->
+                    SoftChip(c.chip, { catName = c.name; all = false }, selected = c == cat)
                 }
             }
-            Text(
-                "Maç maç oyuncu istatistiklerinden; eşitlikte daha az dakikada yapan önde.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.height(4.dp))
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                if (ranked.isEmpty()) {
+                    Text("Bu yarışmada henüz kayıt yok.", style = MaterialTheme.typography.bodyMedium)
+                    return@Column
+                }
+                val shown = if (all) ranked else ranked.take(10)
+                var prevValue = -1.0
+                var rank = 0
+                shown.forEachIndexed { i, p ->
+                    val v = cat.value(p)
+                    if (v != prevValue) { rank = i + 1; prevValue = v }
+                    val team = engine.teamById[p.teamId]
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    LeaderRow(
+                        rank = if (i > 0 && rank != i + 1) null else rank,
+                        leader = p,
+                        team = team,
+                        value = cat.shown(p),
+                        note = cat.note(p),
+                        top = rank == 1,
+                        modifier = Modifier.clickable(enabled = onPlayer != null || (team != null && onTeam != null)) {
+                            if (onPlayer != null) onPlayer(p.id, p.teamId, p.name) else if (team != null) onTeam?.invoke(team)
+                        },
+                    )
+                }
+                if (ranked.size > 10) {
+                    TextButton({ all = !all }, Modifier.align(Alignment.CenterHorizontally)) {
+                        Text(if (all) "Daha az göster" else "Tümünü göster (${ranked.size})")
+                    }
+                }
+                Text(
+                    if (cat == LeaderCat.RATING) "Maç puanlarının ortalaması; yarışmada en çok maç oynayanların en az %40'ı kadar maçta puan alanlar."
+                    else "Maç maç oyuncu istatistiklerinden; eşitlikte daha az dakikada yapan önde.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -123,9 +161,8 @@ private fun LeaderRow(
     rank: Int?,
     leader: Leader,
     team: String?,
-    value: Int,
-    other: Int,
-    otherLabel: String,
+    value: String,
+    note: String?,
     top: Boolean,
     modifier: Modifier,
 ) {
@@ -164,7 +201,7 @@ private fun LeaderRow(
                     listOfNotNull(
                         team?.let { Names.display(it) },
                         "${leader.games} maç",
-                        other.takeIf { it > 0 }?.let { "$it $otherLabel" },
+                        note,
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -175,7 +212,7 @@ private fun LeaderRow(
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            value.toString(),
+            value,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = if (top) accent else MaterialTheme.colorScheme.onSurface,

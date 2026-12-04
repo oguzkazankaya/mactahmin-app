@@ -73,6 +73,9 @@ class PlayerInfo(
     val games: List<PlayerGame>,
     /** fotoğraf adresi (yalnızca fotoğrafı bilinen oyuncular; yoksa null, istek atılmaz) */
     val photo: String? = null,
+    /** doğum yeri ve ülkesi (profil verisi; eski dosyada yok) */
+    val birthPlace: String? = null,
+    val birthCountry: String? = null,
 ) {
     val apps get() = games.size
     val starts get() = games.count { it.starter }
@@ -123,8 +126,22 @@ object PlayerPhotos {
 /** Oyuncu arama dizini satırı */
 class PlayerHit(val id: String, val name: String, val teamId: String, val pos: String, val key: String)
 
-/** Yarışmanın gol / asist krallığındaki oyuncu (data/players/<sezon>/leaders.csv) */
-class Leader(val comp: String, val id: String, val name: String, val teamId: String, val goals: Int, val assists: Int, val games: Int, val minutes: Int)
+/**
+ * Yarışmanın krallıklarındaki oyuncu (data/players/<sezon>/leaders.csv). [stats]: Shots, OnTarget, KeyPasses,
+ * Tackles (top kapma + araya girme), Dribbles, Saves, Yellow, Red; [rating]: ortalama maç puanı (yeterli maçta
+ * puan almadıysa 0), [rated]: puan alınan maç. Eski dosyada bu sütunlar yoktur.
+ */
+class Leader(
+    val comp: String, val id: String, val name: String, val teamId: String, val goals: Int, val assists: Int,
+    val games: Int, val minutes: Int,
+    val stats: Map<String, Int> = emptyMap(), val rating: Double = 0.0, val rated: Int = 0,
+) {
+    fun stat(key: String) = stats[key] ?: 0
+
+    companion object {
+        val EXTRA = listOf("Shots", "OnTarget", "KeyPasses", "Tackles", "Dribbles", "Saves", "Yellow", "Red")
+    }
+}
 
 /**
  * Oyuncu verisi: takım dosyaları isteğe bağlı indirilir (takım sayfasında kadro, oyuncu sayfası).
@@ -247,6 +264,8 @@ object Players {
             r["Comp"].orEmpty(), id, name, r["Team"].orEmpty(),
             r["Goals"]?.toIntOrNull() ?: 0, r["Assists"]?.toIntOrNull() ?: 0,
             r["Games"]?.toIntOrNull() ?: 0, r["Minutes"]?.toIntOrNull() ?: 0,
+            Leader.EXTRA.mapNotNull { k -> r[k]?.toIntOrNull()?.takeIf { it > 0 }?.let { k to it } }.toMap(),
+            r["Rating"]?.toDoubleOrNull() ?: 0.0, r["Rated"]?.toIntOrNull() ?: 0,
         )
     }
 
@@ -323,6 +342,7 @@ object Players {
                 heightCm = int("h")?.takeIf { it in 140..220 }, weightKg = int("w")?.takeIf { it in 40..130 },
                 nation = str("nat"), left = p.optBoolean("left"), nowTeam = str("now"), games = games,
                 photo = photoOf(id, p.opt("ph")),
+                birthPlace = str("bp"), birthCountry = str("bc"),
             )
         }
         return Squad(teamId, season, players)

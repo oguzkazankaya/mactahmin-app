@@ -83,7 +83,11 @@ class ScreenshotTest {
         }
         shot("krallik_koyu", dark = true) {
             val l = com.mactahmin.app.ui.rememberLeaders(e, Competition.E0)
-            if (!l.isNullOrEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.LeadersCard(e, l, null, {}) }
+            if (!l.isNullOrEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.LeadersCard(e, l, null, {}, initial = "RATING") }
+        }
+        shot("krallik_kilit") {
+            val l = com.mactahmin.app.ui.rememberLeaders(e, Competition.E0)
+            if (!l.isNullOrEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.LeadersCard(e, l, null, {}, initial = "SHOTS") }
         }
         if ("Man City" in e.knownTeams) shot("takim_ing") { TeamPage(e, "Man City", "2324", emptyMap(), followed = false, onMatch = {}) }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }

@@ -115,8 +115,10 @@ BODY = """
 #leaders { margin-top: 28px; }
 #leaders .lh { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 #leaders .lh h3 { flex: 1; margin: 0; font-size: 20px; font-weight: 700; }
-#leaders .lh button { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 16px; font: inherit; font-weight: 600; cursor: pointer; }
-#leaders .lh button.on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+#leaders .lcats { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; scrollbar-width: none; }
+#leaders .lcats::-webkit-scrollbar { display: none; }
+#leaders .lcats button { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+#leaders .lcats button.on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .ld { list-style: none; margin: 0; padding: 0; }
 .ld li { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
 .ld .rk { width: 24px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -332,32 +334,49 @@ SCRIPT = r"""
     if (old) old.remove();
     var c = data && data.comps[sel];
     if (!leaders || !c || c.missing) return;
-    var g = lmode === 'g', key = g ? 'Goals' : 'Assists';
-    var list = leaders.filter(function (r) { return r.Comp === sel && n(r[key]) > 0; });
+    // kategoriler: [düğme, başlık, sütun, eşitlikte ikinci sütun, alt bilgi, ilk N]
+    var CATS = {
+      g: ['Gol', 'Gol krallığı', 'Goals', 'Assists', function (p) { return n(p.Assists) ? n(p.Assists) + ' asist' : ''; }, 25],
+      a: ['Asist', 'Asist krallığı', 'Assists', 'Goals', function (p) { return n(p.Goals) ? n(p.Goals) + ' gol' : ''; }, 25],
+      r: ['Puan', 'En yüksek puan ortalaması', 'Rating', 'Rated', function (p) { return n(p.Rated) < n(p.Games) ? n(p.Rated) + ' maçta puan' : ''; }, 15],
+      s: ['Şut', 'En çok şut', 'Shots', 'OnTarget', function (p) { return n(p.OnTarget) + ' isabetli'; }, 15],
+      k: ['Kilit pas', 'En çok kilit pas', 'KeyPasses', 'Assists', function (p) { return n(p.Assists) ? n(p.Assists) + ' asist' : ''; }, 15],
+      t: ['Top kapma', 'Top kapma + araya girme', 'Tackles', 'Games', function () { return ''; }, 15],
+      d: ['Çalım', 'En çok başarılı çalım', 'Dribbles', 'Games', function () { return ''; }, 15],
+      v: ['Kurtarış', 'En çok kurtarış', 'Saves', 'Games', function () { return ''; }, 15],
+      y: ['Kart', 'En çok sarı kart', 'Yellow', 'Red', function (p) { return n(p.Red) ? n(p.Red) + ' kırmızı' : ''; }, 15]
+    };
+    var mine = leaders.filter(function (r) { return r.Comp === sel; });
+    var avail = Object.keys(CATS).filter(function (k) { var c = CATS[k]; return mine.some(function (r) { return n(r[c[2]]) > 0; }); });
+    if (avail.indexOf(lmode) < 0) lmode = 'g';
+    var cat = CATS[lmode], key = cat[2], key2 = cat[3], rate = lmode === 'r';
+    var list = mine.filter(function (r) { return n(r[key]) > 0; });
     if (!list.length) return;
-    list.sort(function (a, b) { return n(b[key]) - n(a[key]) || n(b[g ? 'Assists' : 'Goals']) - n(a[g ? 'Assists' : 'Goals']) || n(a.Minutes) - n(b.Minutes); });
-    if (list.length > 25) { var cut = n(list[24][key]); list = list.filter(function (r) { return n(r[key]) >= cut; }); }
+    list.sort(function (a, b) { return n(b[key]) - n(a[key]) || n(b[key2]) - n(a[key2]) || n(a.Minutes) - n(b.Minutes); });
+    if (list.length > cat[5]) { var cut = n(list[cat[5] - 1][key]); list = list.filter(function (r) { return n(r[key]) >= cut; }); }
     // takım adı ve logosu puan tablosundakiyle aynı (logo adresindeki takım kimliğinden)
     var byId = {};
     (c.rows || c.table || []).forEach(function (r) { var m = /(?:teams|logos\/t)\/(\d+)\.png/.exec(r.logo || ''); if (m) byId[m[1]] = r; });
     var shown = lall ? list : list.slice(0, 10), prev = -1, rank = 0;
-    var h = '<div class="lh"><h3>' + (g ? 'Gol krallığı' : 'Asist krallığı') + '</h3><button data-m="g"' + (g ? ' class="on"' : '') + '>Gol</button><button data-m="a"' + (g ? '' : ' class="on"') + '>Asist</button></div><ul class="ld">';
+    var h = '<div class="lh"><h3>' + cat[1] + '</h3></div><div class="lcats">' + avail.map(function (k) {
+      return '<button data-m="' + k + '"' + (k === lmode ? ' class="on"' : '') + '>' + CATS[k][0] + '</button>';
+    }).join('') + '</div><ul class="ld">';
     shown.forEach(function (p, i) {
       var v = n(p[key]); if (v !== prev) { rank = i + 1; prev = v; }
       var id = /^\d+$/.test(p.Team || '') ? p.Team : '', t = byId[id], tn = t ? t.team : (p.TeamName || '');
-      var other = n(p[g ? 'Assists' : 'Goals']);
+      var note = cat[4](p);
       var pid = /^\d+$/.test(p.Player || '') ? p.Player : '';
       var ph = pid ? '<img class="ph" alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + pid + '.png" onerror="this.outerHTML=\'<span class=ph>' + esc(initials(p.Name)).replace(/'/g, '') + '</span>\'">' : '<span class="ph">' + esc(initials(p.Name)) + '</span>';
       h += '<li' + (rank === 1 ? ' class="top"' : '') + '><span class="rk">' + (rank === i + 1 ? rank : '') + '</span>' + ph +
         '<span class="who"><b>' + esc(p.Name) + '</b><small>' + (id ? logo(t ? t.logo : 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/t/' + id + '.png', tn, t ? t.raw : tn) : '') + esc(tn) +
-        ' · ' + n(p.Games) + ' maç' + (other ? ' · ' + other + (g ? ' asist' : ' gol') : '') + '</small></span><span class="v">' + v + '</span></li>';
+        ' · ' + n(p.Games) + ' maç' + (note ? ' · ' + note : '') + '</small></span><span class="v">' + (rate ? v.toFixed(2).replace('.', ',') : v) + '</span></li>';
     });
     h += '</ul>' + (list.length > 10 ? '<button class="more">' + (lall ? 'Daha az göster' : 'Tümünü göster (' + list.length + ')') + '</button>' : '') +
-      '<p class="leg-note" style="margin-top:8px">Maç maç oyuncu istatistiklerinden; eşitlikte daha az dakikada yapan önde.</p>';
+      '<p class="leg-note" style="margin-top:8px">' + (rate ? 'Maç puanlarının ortalaması; yarışmada en çok maç oynayanların en az %40\'ı kadar maçta puan alanlar.' : 'Maç maç oyuncu istatistiklerinden; eşitlikte daha az dakikada yapan önde.') + '</p>';
     var box = document.createElement('div');
     box.id = 'leaders';
     box.innerHTML = h;
-    box.querySelectorAll('.lh button').forEach(function (b) { b.onclick = function () { lmode = b.getAttribute('data-m'); lall = false; showLeaders(); }; });
+    box.querySelectorAll('.lcats button').forEach(function (b) { b.onclick = function () { lmode = b.getAttribute('data-m'); lall = false; showLeaders(); }; });
     var more = box.querySelector('.more');
     if (more) more.onclick = function () { lall = !lall; showLeaders(); };
     document.getElementById('body').appendChild(box);
