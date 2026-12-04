@@ -49,6 +49,8 @@ fun main(args: Array<String>) {
         recOut.write("comp,season,date,home,away,rank,family,label,prob,odds,hit\n")
         ms.forEachIndexed { i, m ->
             val a = engine.analyze(m)
+            // verisi yetersiz maç (kupada alt lig takımı): tahmin yapılmaz, ölçüme girmez
+            if (a.limited) return@forEachIndexed
             val p = a.prediction
             a.sim.recs.forEachIndexed { k, r ->
                 if (r.hit != null) recOut.write(listOf(m.comp.code, m.season, m.date, m.home.replace(",", " "), m.away.replace(",", " "),
