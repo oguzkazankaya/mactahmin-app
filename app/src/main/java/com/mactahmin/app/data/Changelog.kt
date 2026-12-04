@@ -9,14 +9,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 
-/** Bir sürümün yenilikleri. */
+/** Bir yenilik: kısa cümle ve (varsa) açıklaması. [heading]: altındaki maddelerin başlığı. */
+data class NoteItem(val text: String, val detail: String? = null, val heading: Boolean = false)
+
+/** Bir sürümün yenilikleri. [title] boşsa sürümün yalnızca maddeleri gösterilir. */
 data class ReleaseNote(
     val version: String,
     /** Sıralama değeri (bkz. [Versions.order]) */
     val order: Long,
     val date: Instant?,
     val title: String,
-    val items: List<String>,
+    val items: List<NoteItem>,
 )
 
 /**
@@ -33,7 +36,7 @@ class ChangelogService(context: Context) {
         // GitHub'da olmayan (ör. internet yokken) eski sürümler için elle yazılmış notlar
         val known = fromGithub.map { it.version }.toSet()
         val extra = CURATED.filterKeys { "1.0.$it" !in known }.map { (code, n) ->
-            ReleaseNote("1.0.$code", Versions.order("1.0.$code") ?: 0L, null, n.first, n.second)
+            ReleaseNote("1.0.$code", Versions.order("1.0.$code") ?: 0L, null, n.first, n.second.map { NoteItem(it) })
         }
         (fromGithub + extra).distinctBy { it.version }.sortedByDescending { it.order }
     }
@@ -63,34 +66,58 @@ class ChangelogService(context: Context) {
             val date = runCatching { Instant.parse(o.optString("published_at")) }.getOrNull()
             // elle yazılmış notlar yalnızca 1.0 serisi (etiketin son sayısı derleme numarası) içindir
             val curated = if (tag.startsWith("v1.0.")) tag.substringAfterLast('.').toIntOrNull()?.let { CURATED[it] } else null
-            val (title, items) = curated ?: split(o.optString("body"))
-            out += ReleaseNote(tag.removePrefix("v"), order, date, title, items)
+            val (title, items) = curated?.let { (t, l) -> t to l.map { NoteItem(it) } } ?: ("" to split(o.optString("body")))
+            out += ReleaseNote(tag.removePrefix("v"), order, date, title, items.ifEmpty { listOf(NoteItem("Küçük düzeltmeler ve iyileştirmeler")) })
         }
         return out
     }
 
-    /** Commit mesajı biçimindeki notu başlık + maddelere ayırır. */
-    private fun split(body: String): Pair<String, List<String>> {
-        val lines = body.lines().map { it.trimEnd() }
-        val items = ArrayList<String>()
-        var title = ""
-        for (l in lines) {
-            val t = l.trim()
-            when {
-                t.isEmpty() -> Unit
-                t.startsWith("Derleme düzeltmesi") -> Unit
-                t.startsWith("- ") -> items += t.removePrefix("- ")
-                l.startsWith("  ") && items.isNotEmpty() -> items[items.lastIndex] = items.last() + " " + t
-                title.isEmpty() -> title = t
-                else -> items += t
-            }
-        }
-        if (title.isEmpty()) title = "Hata düzeltmeleri"
-        return title to items
-    }
-
     companion object {
+        /**
+         * Sürüm notu (o sürüme giren commit mesajları alt alta) -> maddeler.
+         *  - her satır ayrı bir yeniliktir; "- " ile başlayanlar da (hemen öncelerindeki düz satır başlıkları olur)
+         *  - nokta ile biten uzun bir paragraf, bir önceki maddenin açıklamasıdır (commit gövdesi)
+         *  - kullanıcıyı ilgilendirmeyen satırlar atılır: veritabanı / sunucu dosyaları, derleme ve deneme altyapısı,
+         *    yalnızca siteyi (santralive.com) ilgilendiren değişiklikler
+         *  - aynı yenilik iki kez yazıldıysa bir kez gösterilir
+         */
+        fun split(body: String): List<NoteItem> {
+            val items = ArrayList<NoteItem>()
+            val bullets = ArrayList<Boolean>()
+            val seen = HashSet<String>()
+            var skipDetail = false
+            for (raw in body.lines()) {
+                val t = raw.trim().removePrefix("- ").removePrefix("• ").trim()
+                if (t.isEmpty()) continue
+                val bullet = raw.trim().startsWith("- ")
+                val paragraph = !bullet && t.length > 80 && (t.endsWith(".") || t.endsWith(".)"))
+                if (paragraph && (items.isNotEmpty() || skipDetail)) {
+                    // açıklama: atılan bir maddeye aitse o da atılır
+                    if (!skipDetail && items.last().detail == null) items[items.lastIndex] = items.last().copy(detail = t)
+                    continue
+                }
+                if (hidden(t)) { skipDetail = true; continue }
+                skipDetail = false
+                val key = t.lowercase().filter { it.isLetterOrDigit() }
+                if (!seen.add(key)) { skipDetail = true; continue }
+                items += NoteItem(t)
+                bullets += bullet
+            }
+            // "- " maddelerinden hemen önceki düz satır onların başlığıdır
+            return items.mapIndexed { i, it -> if (!bullets[i] && bullets.getOrElse(i + 1) { false }) it.copy(heading = true) else it }
+        }
+
+        private fun hidden(t: String): Boolean {
+            val l = t.lowercase(java.util.Locale.forLanguageTag("tr-TR"))
+            return TECH.containsMatchIn(t) || HIDE_PREFIX.any { l.startsWith(it) } || HIDE_ANY.any { it in l }
+        }
+
         const val API = "https://api.github.com/repos/oguzkazankaya/mactahmin-app/releases?per_page=100"
+
+        /** veritabanı / sunucu dosyası adları (ör. "live_v28: ...", "push_v30.sql") */
+        private val TECH = Regex("""^[a-z]+_v\d+\b|\.sql\b|\bv\d+\.sql""")
+        private val HIDE_PREFIX = listOf("site", "bülten", "derleme düzeltmesi", "henüz uygulanmadı", "sanal telefon", "ekran görüntüsü testi", "iş akışı")
+        private val HIDE_ANY = listOf("[yayınsız]", "derleme günlüğü", "ekran görüntüsü testleri")
 
         /** Yanlışlıkla yeni numarayla yayınlanmış ara derleme (içeriği 1.0 serisinin aynısı) */
         private val HIDDEN = setOf("v1.1.84")

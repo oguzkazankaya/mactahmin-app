@@ -173,6 +173,23 @@ class ScreenshotTest {
 
     /** Takım adı standardı: oynanmış maçlar (kazanan vurgulu), normal ve büyük sistem yazı boyutu */
     @Test
+    fun changelog() {
+        // sürüm geçmişi: GitHub sürüm listesi (SANTRA_RELEASES, api.github.com/.../releases yanıtı)
+        val f = System.getenv("SANTRA_RELEASES")?.let { java.io.File(it) }?.takeIf { it.isFile } ?: return
+        val arr = org.json.JSONArray(f.readText())
+        val notes = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("tag_name").startsWith("v1.2.") }.map { o ->
+            com.mactahmin.app.data.ReleaseNote(
+                o.optString("tag_name").removePrefix("v"), 0L,
+                runCatching { java.time.Instant.parse(o.optString("published_at")) }.getOrNull(), "",
+                com.mactahmin.app.data.ChangelogService.split(o.optString("body")),
+            )
+        }
+        for ((i, v) in listOf(notes[0].version, notes[2].version, notes[4].version).withIndex()) {
+            shot("surumler_$i", dark = i == 1) { com.mactahmin.app.ui.ChangelogPage(v) { notes } }
+        }
+    }
+
+    @Test
     fun names() {
         val e = engine
         val day = System.getenv("SANTRA_NAMES_DAY")?.let(LocalDate::parse) ?: LocalDate.of(2026, 11, 21)

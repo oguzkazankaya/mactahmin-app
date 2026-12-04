@@ -14,7 +14,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - `ui/` ve `data/` Android'e bağlı: yalnızca CI derler.
 - Tahmin motorunda davranış değiştiren bir değişiklikten sonra isabet ölçümü: `tools/check/backtest.sh ../mactahmin-data/data` (~35 sn; 2024-25'ten beri üst lig maçları maç öncesi tahminle yeniden değerlendirilir, piyasa oranlarıyla karşılaştırılır). Değişiklikten önce ve sonra log-loss / RPS karşılaştırılır.
 - Uygulama bu ortamda da derlenebilir: `ANDROID_HOME=$HOME/android-sdk ./gradlew assembleSiteDebug --no-daemon -q` (SDK yoksa önce kurulmalı: platform 36, build-tools 35). Ekran görüntüsü testleri: `testSiteDebugUnitTest -Pshots`.
-- Açılış profili (baseline profile): `baselineprofile/` modülü, `.github/workflows/profil.yml` (elle başlatılır, sanal telefonda üretip `app/src/main/generated/baselineProfiles/`'e yazar). Arayüz çok değişince yeniden çalıştırılır.
+- Açılış profili (baseline profile): `baselineprofile/` modülü, `.github/workflows/build.yml` içindeki `profil` işi (commit mesajında `[profil]` olunca çalışır, sanal telefonda üretip `app/src/main/generated/baselineProfiles/`'e yazar). Arayüz çok değişince yeniden çalıştırılır.
 - İki dağıtım (product flavor): `site` (indirilen APK, uygulama içi güncelleyici: `src/site`) ve `play` (Google Play, AAB; güncelleyici ve kurulum izni yok: `src/play`). CI her sürümde `SantraLive.apk` ve `SantraLive-play.aab` yayınlar.
 
 ## Site
