@@ -24,9 +24,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -73,8 +70,6 @@ fun TeamPage(
     initialTab: Int = 0,
     /** arşiv sezonunun maçları (uygulamanın açılışta okumadığı eski sezonlar; indirilemezse null) */
     loadArchive: suspend (String) -> List<Match>? = { null },
-    /** sayfa içindeki sezon seçici (maç listesinin başında, turnuva seçicinin yanında); null ise gösterilmez */
-    seasonPicker: (@Composable () -> Unit)? = null,
     onMatch: (Match) -> Unit,
 ) {
     val archived = remember(engine, season) { season !in com.mactahmin.app.core.DataAssembler.plan(engine.today).seasons }
@@ -246,31 +241,13 @@ fun TeamPage(
                 }
             }
         } }
-        if (seasonPicker != null) {
-            // sezon ve turnuva seçicileri yan yana, altında sezonun özeti
-            item(key = "title") {
-                Column(Modifier.padding(bottom = 6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        seasonPicker()
-                        compChip?.invoke()
-                    }
-                    Text(
-                        "${matches.size} maç · ${done.size} oynandı · ${matches.size - done.size} kaldı",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                    )
-                }
-            }
-        } else {
-            item(key = "title") {
-                Text(
-                    "${seasonLabel(season)} · ${matches.size} maç (${done.size} oynandı, ${matches.size - done.size} kaldı)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-                )
-            }
+        item(key = "title") {
+            Text(
+                "${seasonLabel(season)} · ${matches.size} maç (${done.size} oynandı, ${matches.size - done.size} kaldı)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
         }
         if (archived && archiveMatches == null) {
             item(key = "loading") { InfoCard("Arşivden yükleniyor…") }
@@ -279,7 +256,7 @@ fun TeamPage(
                 InfoCard(if (archiveFailed) "Arşiv indirilemedi (internet bağlantısını kontrol et)." else "Bu sezon için kayıtlı maç yok.")
             }
         }
-        if (compChip != null && seasonPicker == null) {
+        if (compChip != null) {
             item(key = "filter") { compChip() }
         }
         // Tümü: her turnuva / lig kendi başlığıyla alt alta; seçiliyse yalnızca o turnuva
@@ -453,24 +430,3 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boolea
     }
 }
 
-/** Sayfa içindeki sezon seçici: maç listesinin başında, dolu renkli hap (takvim simgesi + sezon + ok) */
-@Composable
-internal fun SeasonChip(label: String, open: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = androidx.compose.foundation.shape.CircleShape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.padding(vertical = 4.dp).semantics { contentDescription = "Sezon seç: $label" },
-    ) {
-        Row(
-            Modifier.padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            ExpandChevron(!open, Modifier.size(20.dp))
-        }
-    }
-}
