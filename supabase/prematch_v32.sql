@@ -2,16 +2,17 @@
 -- Supabase zamanlayıcısı tetikler. GitHub'ın kendi zamanlayıcısı yoğunlukta 1-2 saat gecikiyor; elle tetikleme
 -- (workflow_dispatch) ise hemen başlar.
 --
+-- Deneme: select public.prematch_kick(true);  (maç olmasa da işi bir kez başlatır)
 -- 15 dakikada bir: 80 dakika içinde başlayacak maç yoksa hiçbir şey yapmaz (istek de atmaz).
 -- Anahtar: Vault'ta 'github_dispatch_token' (yalnızca mactahmin-data deposu, "Actions: Read and write" izinli
 -- ince ayarlı GitHub anahtarı). Anahtar yoksa sessizce çıkar.
 
-create or replace function public.prematch_kick() returns void
+create or replace function public.prematch_kick(force boolean default false) returns void
 language plpgsql security definer set search_path = public as $$
 declare
   tok text;
 begin
-  if not exists (
+  if not force and not exists (
     select 1 from public.live_fx x
     where x.state = 'pre' and x.kickoff > now() and x.kickoff <= now() + interval '80 minutes'
   ) then
@@ -34,7 +35,7 @@ exception when others then
   -- tetikleme hatası başka hiçbir işi bozmasın
   return;
 end; $$;
-revoke all on function public.prematch_kick() from public, anon, authenticated;
+revoke all on function public.prematch_kick(boolean) from public, anon, authenticated;
 
 select cron.unschedule(jobid) from cron.job where jobname = 'mac-oncesi';
 select cron.schedule('mac-oncesi', '4,19,34,49 * * * *', 'select public.prematch_kick()');
