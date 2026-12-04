@@ -674,7 +674,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             if (initialState.tab && targetState.tab) tabTransition()
                             else pageTransition(initialState.depth, targetState.depth)
                         },
-                        contentKey = { it.page },
+                        // içerik anahtarı sayfa durumunun anahtarıyla aynı: aynı sayfanın yeni hâli (takımda sezon / sekme,
+                        // maçta yorum odağı) yerinde güncellenir; iki kopya aynı anda çizilip aynı durum anahtarını
+                        // kullanmaz (SaveableStateProvider aynı anahtarı iki kez görünce uygulama çöküyordu)
+                        contentKey = { pageStateKey(it.page, it.depth) },
                         label = "sayfa",
                     ) { nav ->
                     val page = nav.page
@@ -944,7 +947,7 @@ private fun pageStateKey(p: Page?, depth: Int): String = "$depth|" + when (p) {
     null -> "ana"
     is Page.Detail -> "detay:" + p.analysis.key
     is Page.Team -> "takim:" + p.name
-    is Page.Table -> "puan"
+    is Page.Table -> "puan:" + p.comp.code
     is Page.Player -> "oyuncu:" + p.id
     is Page.Info -> "bilgi:" + p.match.key
     else -> p::class.simpleName.orEmpty()
