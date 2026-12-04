@@ -39,7 +39,15 @@ class PlayerGame(
     val conceded: Int,
     /** maç puanı (API-Football, 0-10); kısa süre oynayana ya da eski kayıtta yok */
     val rating: Double? = null,
+    /**
+     * Ayrıntılı maç istatistikleri (20 alan, bilinmeyen -1): pas, kilit pas, isabetli pas, top kapma, şut engelleme,
+     * pas arası, ikili mücadele, kazanılan ikili, çalım denemesi, başarılı çalım, geçilme, maruz kalınan faul,
+     * yapılan faul, ofsayt, kazandırdığı / yaptırdığı penaltı, penaltı golü, kaçan, kurtarılan penaltı, kaptan.
+     * Eski kayıtta null.
+     */
+    val detail: IntArray? = null,
 ) {
+    fun d(i: Int): Int? = detail?.getOrNull(i)?.takeIf { it >= 0 }
     val comp: Competition? get() = Competition.entries.firstOrNull { it.code == compCode }
     /** 'W' / 'D' / 'L' */
     val result: Char get() = when { gf > ga -> 'W'; gf == ga -> 'D'; else -> 'L' }
@@ -303,6 +311,7 @@ object Players {
                     goals = g.optInt(10), assists = g.optInt(11), shots = g.optInt(12), onTarget = g.optInt(13),
                     yellow = g.optInt(14), red = g.optInt(15), saves = g.optInt(16), conceded = g.optInt(17),
                     rating = if (g.length() > 18 && !g.isNull(18)) g.optDouble(18).takeIf { it > 0 && it <= 10 } else null,
+                    detail = g.optJSONArray(19)?.let { d -> IntArray(20) { k -> if (k < d.length() && !d.isNull(k)) d.optDouble(k).toInt() else -1 } },
                 )
             }
             games.sortWith(compareBy({ it.date }, { it.event }))
@@ -324,14 +333,14 @@ object Players {
     private fun photoOf(id: String, ph: Any?): String? =
         (ph as? String)?.takeIf { it.startsWith("https://media.api-sports.io/") }
 
-    private class Got(val text: String, val changed: Boolean)
+    internal class Got(val text: String, val changed: Boolean)
 
     /**
      * [url]'yi [file]'a indirir. Dosyanın sunucudaki sürüm etiketi (ETag) saklanır; dosya değişmediyse sunucu
      * içeriği yeniden göndermez (304) ve telefondaki kopya kullanılır. 404 ise null; diğer hatalarda IOException.
      * [validate] false dönerse (bozuk içerik) dosya yazılmaz.
      */
-    private fun fetchTo(url: String, file: File, validate: (String) -> Boolean = { true }): Got? {
+    internal fun fetchTo(url: String, file: File, validate: (String) -> Boolean = { true }): Got? {
         val tag = File(file.path + ".etag")
         val etag = if (file.isFile) runCatching { tag.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() } else null
         val c = URL(url).openConnection() as HttpURLConnection

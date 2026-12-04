@@ -82,6 +82,13 @@ fun TeamPage(
     val hasSquad = isCurrent && teamId != null
     var tab by androidx.compose.runtime.saveable.rememberSaveable(team, season) { mutableStateOf(initialTab) }
     val squad = if (hasSquad && tab == 1) rememberSquad(season, teamId).value else null
+    val teamApi = engine.data.teamInfo[team]?.let { it.apiId ?: it.id?.toIntOrNull() }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val nextAbsences by androidx.compose.runtime.produceState<Pair<com.mactahmin.app.data.MatchExtra, List<com.mactahmin.app.data.Absence>>?>(null, team, hasSquad && tab == 1) {
+        if (hasSquad && tab == 1 && teamApi != null) value = runCatching {
+            com.mactahmin.app.data.MatchData.nextAbsences(appCtx, season, teamApi, engine.today)
+        }.getOrNull()
+    }
 
     // oynanmış (veri ya da canlı sonuç) maçlar
     fun scoreOf(m: Match): Pair<Int, Int>? = when {
@@ -191,6 +198,34 @@ fun TeamPage(
             }
         }
         if (squad != null) {
+            // sıradaki maçta sakat / cezalı / şüpheli oyuncular (veri deposundaki maç bilgisi)
+            if (nextAbsences != null && nextAbsences!!.second.isNotEmpty()) item(key = "absences") {
+                val (x, list) = nextAbsences!!
+                val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag("tr"))
+                val opp = engine.apiTeams[if (x.homeApi == teamApi) x.awayApi else x.homeApi]
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalOpenPlayer provides { id, _, _ -> (squad as? SquadLoad.Ready)?.squad?.player(id)?.let { onPlayer(it, teamId!!) } },
+                ) {
+                    Column(Modifier.padding(bottom = 10.dp)) {
+                        SectionCard("Sıradaki maçta eksikler" + (opp?.let { " · ${Names.display(it)}, ${fmt.format(x.date)}" } ?: "")) {
+                            list.forEach { ab ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { (squad as? SquadLoad.Ready)?.squad?.player(ab.id)?.let { onPlayer(it, teamId!!) } }.padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    PlayerAvatar(ab.id.toIntOrNull()?.let { com.mactahmin.app.core.Media.player(it) }, initialsOf(ab.name), 32.dp)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(ab.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                        Text(ab.reasonTr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    }
+                                    AbsenceChip(ab)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             squadItems(squad) { p -> onPlayer(p, teamId!!) }
             return@LazyColumn
         }

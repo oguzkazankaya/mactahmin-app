@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -143,7 +146,15 @@ fun SearchPage(
                         Modifier.fillMaxWidth().clickable { onPlayer(p.id, p.teamId, p.name) }.padding(vertical = 10.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (team != null) TeamLogo(team, 24.dp) else Spacer(Modifier.width(24.dp))
+                        // oyuncu fotoğrafı (yoksa baş harfler), köşesinde takım arması
+                        Box(Modifier.size(40.dp)) {
+                            PlayerAvatar(p.id.toIntOrNull()?.let { com.mactahmin.app.core.Media.player(it) }, initialsOf(p.name), 36.dp)
+                            if (team != null) Box(
+                                Modifier.align(Alignment.BottomEnd).size(18.dp)
+                                    .background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.CircleShape)
+                                    .padding(1.5.dp),
+                            ) { TeamLogo(team, 15.dp) }
+                        }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

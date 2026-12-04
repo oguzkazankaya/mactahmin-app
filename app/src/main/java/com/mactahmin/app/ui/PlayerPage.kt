@@ -197,7 +197,9 @@ private fun PlayerContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "head") { PlayerHeader(p, teamName, onTeam) }
+        item(key = "status") { PlayerStatus(engine, p) }
         item(key = "season") { SeasonCard(engine, p) }
+        if (games.any { it.detail != null }) item(key = "detail") { DetailStatsCard(p) }
         if (games.isNotEmpty()) {
             if (games.count { it.rating != null } >= 2) item(key = "rating") { RatingChart(engine, games) { g -> open(g) } }
             item(key = "form") { FormChart(engine, games.takeLast(10)) { g -> open(g) } }
@@ -584,6 +586,90 @@ private fun GameSide(team: String?, own: Boolean, start: Boolean, modifier: Modi
             maxLines = 2,
         )
         if (!start) { Spacer(Modifier.width(6.dp)); logo() }
+    }
+}
+
+/** Sıradaki maçta sakat / cezalı / şüpheli ise uyarı kartı (veri deposundaki maç bilgisi; yoksa hiçbir şey) */
+@Composable
+private fun PlayerStatus(engine: Engine, p: PlayerInfo) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val st by androidx.compose.runtime.produceState<Pair<com.mactahmin.app.data.MatchExtra, com.mactahmin.app.data.Absence>?>(null, p.id) {
+        value = runCatching { com.mactahmin.app.data.MatchData.playerStatus(ctx, engine.currentSeason, p.id, engine.today) }.getOrNull()
+    }
+    val (x, ab) = st ?: return
+    val opp = engine.apiTeams[x.homeApi]?.let { h -> engine.apiTeams[x.awayApi]?.let { a -> h to a } }
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM EEEE", java.util.Locale.forLanguageTag("tr"))
+    SoftCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ab.suspended) "🟥" else if (ab.doubtful) "⚠️" else "🩹", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    when {
+                        ab.doubtful -> "Sıradaki maçta oynaması şüpheli"
+                        ab.suspended -> "Sıradaki maçta cezalı"
+                        else -> "Sıradaki maçta yok"
+                    },
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    ab.reasonTr + " · " + fmt.format(x.date) + (opp?.let { (h, a) -> " · ${Names.display(h)} - ${Names.display(a)}" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            AbsenceChip(ab)
+        }
+    }
+}
+
+/** Sezonun ayrıntılı istatistikleri (maç maç kayıtlardan): toplam ve 90 dakikada */
+@Composable
+private fun DetailStatsCard(p: PlayerInfo) {
+    val gs = p.games.filter { it.detail != null }
+    if (gs.isEmpty()) return
+    val mins = gs.sumOf { it.minutes ?: 0 }
+    fun sum(i: Int): Int? = gs.mapNotNull { it.d(i) }.takeIf { it.isNotEmpty() }?.sum()
+    fun per90(v: Int?): String = if (v == null || mins < 90) "–" else String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", v * 90.0 / mins)
+    fun pct(a: Int?, b: Int?): String = if (a == null || b == null || b == 0) "–" else "%${(a * 100 + b / 2) / b}"
+    SectionCard("Ayrıntılı istatistikler") {
+        Text(
+            "${gs.size} maç, $mins dakika (bu sezon, ayrıntılı kaydı olan maçlar)",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        StatHeader(listOf("Toplam", "90 dk", "Oran"))
+        val passes = sum(0); val acc = sum(2)
+        val duels = sum(6); val won = sum(7)
+        val drb = sum(8); val drbOk = sum(9)
+        val rows = listOf(
+            Triple("Pas", passes, pct(acc, passes)),
+            Triple("Kilit pas", sum(1), ""),
+            Triple("Başarılı çalım", drbOk, pct(drbOk, drb)),
+            Triple("Kazanılan ikili mücadele", won, pct(won, duels)),
+            Triple("Top kapma", sum(3), ""),
+            Triple("Pas arası", sum(5), ""),
+            Triple("Şut engelleme", sum(4), ""),
+            Triple("Çalımla geçildi", sum(10), ""),
+            Triple("Maruz kaldığı faul", sum(11), ""),
+            Triple("Yaptığı faul", sum(12), ""),
+            Triple("Ofsayt", sum(13), ""),
+        )
+        rows.forEach { (label, v, ratio) -> if (v != null) StatLine(label, listOf(v.toString(), per90(v), ratio)) }
+        val pens = listOf(
+            "Kazandırdığı penaltı" to sum(14), "Yaptırdığı penaltı" to sum(15), "Penaltı golü" to sum(16),
+            "Kaçırdığı penaltı" to sum(17), "Kurtardığı penaltı" to sum(18),
+        ).filter { (it.second ?: 0) > 0 }
+        pens.forEach { (label, v) -> StatLine(label, listOf(v.toString(), "", "")) }
+        val cap = gs.count { it.d(19) == 1 }
+        if (cap > 0) StatLine("Kaptanlık", listOf("$cap maç", "", ""))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Oran: isabetli pas, başarılı çalım ve kazanılan ikili mücadele yüzdesi.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

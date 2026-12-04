@@ -255,4 +255,52 @@ class ScreenshotTest {
             }
         }
     }
+
+    @Test
+    fun matchExtras() {
+        val e = engine
+        val dir = java.io.File(System.getenv("SANTRA_DATA") ?: return)
+        val infoText = java.io.File(dir, "matchinfo/${e.currentSeason}.json").takeIf { it.isFile }?.readText() ?: return
+        val all = com.mactahmin.app.data.MatchData.parseInfo(infoText)
+        fun teamName(id: Int) = e.apiTeams[id] ?: id.toString()
+        // muhtemel 11 + eksikler: en çok eksiği olan, muhtemel 11'i bulunan maç
+        val x = all.filter { it.expected != null && it.absences.isNotEmpty() }.maxByOrNull { it.absences.values.sumOf { l -> l.size } }
+        if (x != null) for (dark in listOf(false, true)) {
+            org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h2400dp-xxhdpi")
+            shot("muhtemel11" + if (dark) "_koyu" else "", dark) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                    com.mactahmin.app.ui.LineupsSection(
+                        teamName(x.homeApi), teamName(x.awayApi), false, x.expected, emptyList(),
+                        expected = true, expectedFrom = x.expectedFrom[x.homeApi] to x.expectedFrom[x.awayApi],
+                    )
+                    com.mactahmin.app.ui.AbsencesCard(
+                        teamName(x.homeApi), teamName(x.awayApi), x.homeApi.toString(), x.awayApi.toString(),
+                        x.absences[x.homeApi].orEmpty(), x.absences[x.awayApi].orEmpty(), played = false,
+                    )
+                    com.mactahmin.app.ui.MatchInfoCard(x.venue, x.city, x.referee, teamName(x.homeApi), teamName(x.awayApi), null, null)
+                }
+            }
+            org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+        }
+        // bitmiş maç dosyası: kadro + maç bilgileri + oyuncu maç kartı
+        val mf = java.io.File(dir, "match/${e.currentSeason}").listFiles { f -> f.name.contains("_47_") }?.maxByOrNull { it.name } ?: return
+        val file = com.mactahmin.app.data.MatchData.parseFile(mf.readText()) ?: return
+        val sm = file.summary
+        val h = sm.lineups?.home?.teamId?.toIntOrNull()?.let(::teamName) ?: "?"
+        val a = sm.lineups?.away?.teamId?.toIntOrNull()?.let(::teamName) ?: "?"
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h2600dp-xxhdpi")
+        shot("mac_dosyasi") {
+            androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats)
+                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, h, a, sm.lineups?.home?.coach, sm.lineups?.away?.coach)
+            }
+        }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+        val p = sm.lineups!!.home.starters.firstOrNull { it.id in sm.pstats && !it.position.startsWith("G") } ?: return
+        for (dark in listOf(false, true)) shot("oyuncu_mac_karti" + if (dark) "_koyu" else "", dark) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(20.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                com.mactahmin.app.ui.PlayerMatchContent(p, sm.pstats[p.id], sm.ratings[p.id], h)
+            }
+        }
+    }
 }

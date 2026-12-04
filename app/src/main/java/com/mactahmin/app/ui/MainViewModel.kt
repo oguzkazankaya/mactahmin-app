@@ -436,10 +436,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val id = live[m.key]?.fxId ?: pastInfo[m.key]?.fxId ?: run {
             val events = liveService.fetchFor(listOf(m))
             withContext(Dispatchers.Default) { LiveMatcher.match(events, listOf(m), engine.knownTeams, engine.apiTeams) }[m.key]?.fxId
-        } ?: return summaryCache[m.key]?.second
-        val sm = liveService.summaryOf(id)
+        }
+        var sm = id?.let { liveService.summaryOf(it) }
+        // bitmiş maç: veri deposundaki maç dosyası (canlı veri tablosu 14 gün tutar; oyuncu istatistikleri de oradan)
+        if (m.played || state == "post") {
+            val file = matchFile(engine, m)
+            if (file != null) {
+                val f = file.summary
+                sm = when {
+                    sm == null || sm.lineups?.announced != true -> f.copy(stats = sm?.stats?.takeIf { it.isNotEmpty() } ?: f.stats)
+                    else -> sm.copy(
+                        stats = sm.stats.ifEmpty { f.stats },
+                        pstats = sm.pstats.ifEmpty { f.pstats },
+                        ratings = sm.ratings.ifEmpty { f.ratings },
+                        assists = sm.assists.ifEmpty { f.assists },
+                        venue = f.venue, city = f.city, referee = f.referee,
+                    )
+                }
+            }
+        }
+        if (id == null && sm == null) return summaryCache[m.key]?.second
         summaryCache[m.key] = nowMs to (sm ?: summaryCache[m.key]?.second)
         return sm ?: summaryCache[m.key]?.second
+    }
+
+    /** Maçın veri deposundaki ayrıntı dosyası (yalnızca süren sezon; yoksa null) */
+    suspend fun matchFile(engine: Engine, m: com.mactahmin.app.core.Match): com.mactahmin.app.data.MatchFile? {
+        if (m.season != engine.currentSeason) return null
+        val h = engine.data.teamInfo[m.home]?.let { it.apiId ?: it.id?.toIntOrNull() } ?: return null
+        val a = engine.data.teamInfo[m.away]?.let { it.apiId ?: it.id?.toIntOrNull() } ?: return null
+        return runCatching { com.mactahmin.app.data.MatchData.file(getApplication<Application>(), m.season, m.date, h, a) }.getOrNull()
     }
 
     private val prefs = app.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)

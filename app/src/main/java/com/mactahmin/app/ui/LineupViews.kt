@@ -107,7 +107,14 @@ fun LineupsSection(
     /** oyuncu kimliği -> puan (0-10); [matchRatings] doğruysa bu maçtaki puan, değilse sezon ortalaması */
     ratings: Map<String, Double> = emptyMap(),
     matchRatings: Boolean = false,
+    /** oyuncuların bu maçtaki istatistikleri: oyuncuya dokununca maç kartı açılır (yoksa oyuncu sayfası) */
+    pstats: Map<String, com.mactahmin.app.core.PlayerMatchStats> = emptyMap(),
+    /** kadrolar açıklanmadı: [lineups] muhtemel 11; [expectedFrom] örnek alınan maçların tarihleri (ev, deplasman) */
+    expected: Boolean = false,
+    expectedFrom: Pair<java.time.LocalDate?, java.time.LocalDate?>? = null,
 ) {
+    var sheet by remember { mutableStateOf<Pair<LineupPlayer, Boolean>?>(null) }
+    val outer = LocalOpenPlayer.current
     when {
         loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         lineups == null -> InfoCard("Kadro bilgisi alınamadı (internet bağlantısını kontrol et).")
@@ -121,7 +128,13 @@ fun LineupsSection(
             val hr = remember(lineups) { lineups.home.pitchRows() }
             val ar = remember(lineups) { lineups.away.pitchRows() }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-              androidx.compose.runtime.CompositionLocalProvider(LocalRatings provides ratings) {
+                if (expected) ExpectedNote(homeName, awayName, expectedFrom)
+                // maç istatistiği olan oyuncuya dokununca maç kartı; olmayan oyuncu (ya da kart içinden) oyuncu sayfası
+                val open: ((String, String?, String) -> Unit)? = if (pstats.isEmpty()) outer else { id, team, name ->
+                    val p = (lineups.home.players + lineups.away.players).firstOrNull { it.id == id }
+                    if (p != null && id in pstats) sheet = p to (team == lineups.home.teamId) else outer?.invoke(id, team, name)
+                }
+              androidx.compose.runtime.CompositionLocalProvider(LocalRatings provides ratings, LocalOpenPlayer provides open) {
                 if (hr != null && ar != null) {
                     PitchCard(homeName, awayName, lineups, hr, ar, k, he, ae)
                     BenchCard(homeName, lineups.home, hk, k.homeKeeper, he)
@@ -131,6 +144,14 @@ fun LineupsSection(
                     ListCard(awayName, lineups.away, ak, k.awayKeeper, ae)
                 }
               }
+                if (pstats.isNotEmpty()) {
+                    Text(
+                        "Oyuncunun bu maçtaki istatistikleri için üzerine dokun.",
+                        Modifier.padding(horizontal = 6.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (ratings.isNotEmpty()) {
                     Text(
                         if (matchRatings) "Puanlar: oyuncuların bu maçtaki puanı (0-10)"
@@ -143,7 +164,60 @@ fun LineupsSection(
             }
         }
     }
+    sheet?.let { (p, home) ->
+        PlayerMatchSheet(
+            p, pstats[p.id], ratings[p.id], if (home) homeName else awayName,
+            onDismiss = { sheet = null },
+            onProfile = if (outer != null) { { sheet = null; outer(p.id, if (home) lineups?.home?.teamId else lineups?.away?.teamId, p.name) } } else null,
+        )
+    }
 }
+
+/** Muhtemel 11 açıklaması */
+@Composable
+private fun ExpectedNote(homeName: String, awayName: String, from: Pair<java.time.LocalDate?, java.time.LocalDate?>?) {
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag("tr"))
+    SoftCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
+                ) { Text("Muhtemel 11", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                Spacer(Modifier.width(8.dp))
+                Text("Resmi kadrolar henüz açıklanmadı", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val src = listOfNotNull(
+                from?.first?.let { "$homeName: ${fmt.format(it)}" },
+                from?.second?.let { "$awayName: ${fmt.format(it)}" },
+            )
+            Text(
+                "Takımların son maçtaki dizilişi esas alındı; sakat, cezalı ya da kadroda olmayan oyuncuların yerine aynı " +
+                    "mevkide son maçlarda en çok oynayan oyuncu konuldu. Resmi kadrolar genelde maçtan yaklaşık 1 saat önce " +
+                    "açıklanır ve burada görünür." + if (src.isNotEmpty()) " Örnek alınan maç: " + src.joinToString(", ") + "." else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                LegendDot(NOTE_NEW, "+", "Eksik oyuncunun yerine")
+                LegendDot(NOTE_DOUBT, "?", "Oynaması şüpheli")
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, mark: String, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(16.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
+            Text(mark, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 10.sp)
+        }
+        Spacer(Modifier.width(5.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private val NOTE_NEW = Color(0xFF1F6FD1)
+private val NOTE_DOUBT = Color(0xFFE08A00)
 
 // ---------------------------------------------------------------------------------------------
 // Saha
@@ -344,6 +418,11 @@ private fun PitchPlayer(
                     }
                 }
             }
+            if (p.note == 1 || p.note == 2) {
+                Badge(Modifier.align(Alignment.BottomEnd), if (p.note == 1) NOTE_NEW else NOTE_DOUBT) {
+                    Text(if (p.note == 1) "+" else "?", color = Color.White, fontSize = 9.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             if (p.subbedOut) {
                 Badge(Modifier.align(Alignment.BottomEnd), SUB_OUT) {
                     Text("▼" + (p.subMinute?.substringBefore("'")?.let { "$it'" } ?: ""), color = Color.White, fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
@@ -536,10 +615,10 @@ private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<Mat
 /** Kadro ekranındaki oyuncu puanları (LineupsSection sağlar) */
 private val LocalRatings = androidx.compose.runtime.compositionLocalOf { emptyMap<String, Double>() }
 
-private fun fmtRating(r: Double): String = String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", r)
+internal fun fmtRating(r: Double): String = String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", r)
 
 /** Puan rengi: 8+ mavi, 7-8 yeşil, 6-7 turuncu, 6 altı kırmızı */
-private fun ratingColor(r: Double): Color = when {
+internal fun ratingColor(r: Double): Color = when {
     r >= 8.0 -> Color(0xFF1F6FD1)
     r >= 7.0 -> Color(0xFF2E9D5B)
     r >= 6.0 -> Color(0xFFE08A00)

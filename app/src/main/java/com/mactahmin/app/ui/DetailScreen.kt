@@ -107,6 +107,14 @@ fun DetailScreen(
     val info: LiveScore? = if (live != null && live.state != "pre") live else past
     val currentSeason = m0 != null && m0.season == engine.currentSeason
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // maç ek bilgileri (veri deposundan): sakat / cezalı oyuncular, muhtemel 11, stadyum, hakem
+    val extra by produceState<com.mactahmin.app.data.MatchExtra?>(null, a.key) {
+        val m = m0 ?: return@produceState
+        if (!currentSeason) return@produceState
+        val h = engine.data.teamInfo[a.home]?.let { it.apiId ?: it.id?.toIntOrNull() } ?: return@produceState
+        val aw = engine.data.teamInfo[a.away]?.let { it.apiId ?: it.id?.toIntOrNull() } ?: return@produceState
+        value = runCatching { com.mactahmin.app.data.MatchData.extra(appCtx, engine.currentSeason, m.date, h, aw) }.getOrNull()
+    }
     // canlı maçta sahadaki kadronun gücü: (ilk 11, şu an sahada olanlar) — oyuncu değişikliklerinin etkisi canlı tahmine
     // eklenir. Kadrolar maç özetinden 5 dakikada bir okunur.
     val squadXi by produceState<Pair<Pair<Double, Double>, Pair<Double, Double>>?>(null, a.key, live?.state == "in") {
@@ -246,14 +254,18 @@ fun DetailScreen(
                             androidx.compose.runtime.CompositionLocalProvider(
                                 LocalOpenPlayer provides if (currentSeason) LocalOpenPlayer.current else null,
                             ) {
+                                val ended = m0?.played == true || info?.state == "post"
+                                val announced = summary?.lineups?.announced == true
+                                // kadrolar açıklanmadıysa muhtemel 11 (sakat / cezalı oyuncular çıkarılmış son diziliş)
+                                val expected = extra?.expected?.takeIf { summaryLoaded && !announced && !ended && info?.state != "in" }
+                                val shown = if (expected != null) expected else summary?.lineups
                                 // puanlar: canlı / bitmiş maçta bu maçın puanı (sunucudan; yoksa veri güncellemesine girmiş
                                 // bitmiş maçın kaydından), maç öncesinde oyuncunun bu sezonki ortalaması. Ek API isteği yok.
-                                val announced = summary?.lineups?.announced == true
                                 val liveRatings = summary?.ratings.orEmpty()
-                                val ended = m0?.played == true || info?.state == "post"
-                                val squadRatings by produceState<Pair<Map<String, Double>, Boolean>?>(null, a.key, announced, ended) {
+                                val hasPlayers = shown?.announced == true
+                                val squadRatings by produceState<Pair<Map<String, Double>, Boolean>?>(null, a.key, hasPlayers, ended) {
                                     val m = m0 ?: return@produceState
-                                    if (!announced || !currentSeason) return@produceState
+                                    if (!hasPlayers || !currentSeason) return@produceState
                                     val ids = listOfNotNull(engine.data.teamInfo[a.home]?.id, engine.data.teamInfo[a.away]?.id)
                                     val squads = ids.mapNotNull { id -> runCatching { com.mactahmin.app.data.Players.squad(appCtx, engine.currentSeason, id) }.getOrNull() }
                                     if (squads.isEmpty()) return@produceState
@@ -263,13 +275,28 @@ fun DetailScreen(
                                         else squads.fold(HashMap<String, Double>()) { acc, sq -> acc.apply { putAll(sq.seasonRatings(m.date)) } } to false
                                     }
                                 }
-                                val ratings = if (liveRatings.isNotEmpty()) liveRatings to true
+                                val ratings = if (liveRatings.isNotEmpty() && expected == null) liveRatings to true
                                     // canlı maçta puan henüz gelmediyse sezon ortalaması gösterilir; bitmiş maçta ortalama gösterilmez
                                     else squadRatings?.takeIf { it.second || !ended }
-                                LineupsSection(
-                                    a.home, a.away, !summaryLoaded, summary?.lineups, info?.events.orEmpty(),
-                                    ratings = ratings?.first.orEmpty(), matchRatings = ratings?.second == true,
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    LineupsSection(
+                                        a.home, a.away, !summaryLoaded, shown, if (expected != null) emptyList() else info?.events.orEmpty(),
+                                        ratings = ratings?.first.orEmpty(), matchRatings = ratings?.second == true,
+                                        pstats = if (expected != null) emptyMap() else summary?.pstats.orEmpty(),
+                                        expected = expected != null,
+                                        expectedFrom = extra?.let { x -> x.expectedFrom[x.homeApi] to x.expectedFrom[x.awayApi] },
+                                    )
+                                    extra?.let { x ->
+                                        AbsencesCard(
+                                            a.home, a.away, x.homeApi.toString(), x.awayApi.toString(),
+                                            x.absences[x.homeApi].orEmpty(), x.absences[x.awayApi].orEmpty(), played = ended,
+                                        )
+                                    }
+                                    MatchInfoCard(
+                                        summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
+                                        a.home, a.away, shown?.home?.coach ?: extra?.expected?.home?.coach, shown?.away?.coach ?: extra?.expected?.away?.coach,
+                                    )
+                                }
                             }
                         }
                     }

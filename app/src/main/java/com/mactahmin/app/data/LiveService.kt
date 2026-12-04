@@ -97,20 +97,22 @@ class LiveService {
 
     private class HttpStatus(val code: Int) : java.io.IOException("canlı skor $code")
 
-    @Volatile private var ratingsColumn = true
+    @Volatile private var playerCols = 2
 
     /** Maç özeti: kadrolar (açıklanmadıysa boş), ayrıntılı istatistikler ve asistler; hata olursa null. */
     suspend fun summaryOf(fxId: Long): MatchSummary? = withContext(Dispatchers.IO) {
         runCatching {
             val base = "/rest/v1/live_fx_v?select=home_id,away_id,events,home_stats,away_stats,lineups"
-            // puan sütunu (v33) sunucuda yoksa eski sorgu
-            val text = if (ratingsColumn) {
-                try { get("$base,ratings&id=eq.$fxId") } catch (e: HttpStatus) {
-                    if (e.code != 400) throw e
-                    ratingsColumn = false
-                    get("$base&id=eq.$fxId")
+            // oyuncu sütunları (v34: puan + istatistik) sunucuda yoksa bir alt sorgu (eski veritabanı bozulmasın)
+            var text: String? = null
+            while (text == null) {
+                val extra = when (playerCols) { 2 -> ",ratings,pstats"; 1 -> ",ratings"; else -> "" }
+                text = try { get("$base$extra&id=eq.$fxId") } catch (e: HttpStatus) {
+                    if (e.code != 400 || playerCols == 0) throw e
+                    playerCols -= 1
+                    null
                 }
-            } else get("$base&id=eq.$fxId")
+            }
             val arr = JSONArray(text)
             val o = arr.optJSONObject(0) ?: return@runCatching null
             parseSummary(o)
@@ -208,7 +210,7 @@ class LiveService {
         val aws = o.optJSONObject("away_stats")
         val stats = ArrayList<Triple<String, String, String>>()
         if (hs != null && aws != null) for ((name, label) in SHORT_STATS) {
-            val pair = statPair(hs, aws, name) ?: continue
+            val pair = statPairOf(hs, aws, name) ?: continue
             stats += Triple(label, pair.first, pair.second)
         }
         return LiveScore(
@@ -311,6 +313,7 @@ class LiveService {
                 val tl = TeamLineup(
                     lu.optString("formation").takeIf { it.isNotBlank() && !lu.isNull("formation") }, list,
                     tid?.toString(), color = hex("primary"), altColor = hex("border"),
+                    coach = lu.optJSONObject("coach")?.let { c -> c.optString("name").takeIf { it.isNotBlank() && !c.isNull("name") } },
                 )
                 if (tid != null && tid == homeId) home = tl else away = tl
             }
@@ -318,10 +321,7 @@ class LiveService {
         val stats = ArrayList<Triple<String, String, String>>()
         val hs = o.optJSONObject("home_stats")
         val aws = o.optJSONObject("away_stats")
-        if (hs != null && aws != null) for ((name, label) in SUMMARY_STATS) {
-            val pair = statPair(hs, aws, name) ?: continue
-            stats += Triple(label, pair.first, pair.second)
-        }
+        if (hs != null && aws != null) stats += statRows(hs, aws)
         val ratings = HashMap<String, Double>()
         o.optJSONObject("ratings")?.let { r ->
             for (k in r.keys()) {
@@ -329,18 +329,16 @@ class LiveService {
                 if (!v.isNaN() && v > 0 && v <= 10) ratings[k] = v
             }
         }
-        return MatchSummary(Lineups(home, away), stats, assists, ratings)
-    }
-
-    /** İki takımın istatistiği: "55%" -> "55"; bir taraf boşsa sayılarda 0 (kaynak sıfırı boş bırakır), oranlarda yok. */
-    private fun statPair(hs: JSONObject, aws: JSONObject, name: String): Pair<String, String>? {
-        fun v(o: JSONObject): String? = if (!o.has(name) || o.isNull(name)) null else o.optString(name).trim().removeSuffix("%").trim().takeIf { it.isNotEmpty() }
-        val h = v(hs)
-        val a = v(aws)
-        if (h == null && a == null) return null
-        val pct = name == "Ball Possession" || name == "Passes %"
-        if (pct && (h == null || a == null)) return null
-        return (h ?: "0") to (a ?: "0")
+        val pstats = HashMap<String, com.mactahmin.app.core.PlayerMatchStats>()
+        o.optJSONObject("pstats")?.let { ps ->
+            for (k in ps.keys()) {
+                val a = ps.optJSONArray(k) ?: continue
+                val l = (0 until a.length()).map { i -> if (a.isNull(i)) null else a.opt(i) }
+                pstats[k] = com.mactahmin.app.core.PlayerMatchStats.of(l.take(12), l.drop(12))
+            }
+        }
+        for ((k, v) in pstats) if (k !in ratings) v.rating?.let { ratings[k] = it }
+        return MatchSummary(Lineups(home, away), stats, assists, ratings, pstats)
     }
 
     private fun JSONObject.optIntOrNull(k: String): Int? = if (!has(k) || isNull(k)) null else optString(k).toIntOrNull()
@@ -374,7 +372,9 @@ class LiveService {
             "Total Shots" to "Toplam şut",
             "Shots on Goal" to "İsabetli şut",
             "Blocked Shots" to "Engellenen şut",
+            "Shots off Goal" to "İsabetsiz şut",
             "Shots insidebox" to "Ceza sahası içinden şut",
+            "Shots outsidebox" to "Ceza sahası dışından şut",
             "Corner Kicks" to "Korner",
             "Offsides" to "Ofsayt",
             "Fouls" to "Faul",
@@ -382,7 +382,38 @@ class LiveService {
             "Red Cards" to "Kırmızı kart",
             "Goalkeeper Saves" to "Kurtarış",
             "Total passes" to "Pas",
+            "Passes accurate" to "İsabetli pas",
             "Passes %" to "Pas isabeti %",
+            "goals_prevented" to "Önlenen gol",
         )
+
+        /** Veri deposundaki maç dosyasının kısa istatistik adları -> canlı verideki adlar */
+        val FILE_STATS = mapOf(
+            "pos" to "Ball Possession", "xg" to "expected_goals", "sh" to "Total Shots", "sot" to "Shots on Goal",
+            "sof" to "Shots off Goal", "bsh" to "Blocked Shots", "sib" to "Shots insidebox", "sob" to "Shots outsidebox",
+            "co" to "Corner Kicks", "off" to "Offsides", "fo" to "Fouls", "yc" to "Yellow Cards", "rc" to "Red Cards",
+            "sav" to "Goalkeeper Saves", "pas" to "Total passes", "pac" to "Passes accurate", "pp" to "Passes %",
+            "gp" to "goals_prevented",
+        )
+
+        /** İki takımın istatistik nesnelerinden (canlı verideki adlarla) ekranda gösterilecek satırlar */
+        fun statRows(hs: JSONObject, aws: JSONObject): List<Triple<String, String, String>> {
+            val out = ArrayList<Triple<String, String, String>>()
+            for ((name, label) in SUMMARY_STATS) {
+                val pair = statPairOf(hs, aws, name) ?: continue
+                out += Triple(label, pair.first, pair.second)
+            }
+            return out
+        }
+
+        private fun statPairOf(hs: JSONObject, aws: JSONObject, name: String): Pair<String, String>? {
+            fun v(o: JSONObject): String? = if (!o.has(name) || o.isNull(name)) null else o.optString(name).trim().removeSuffix("%").trim().takeIf { it.isNotEmpty() }
+            val h = v(hs)
+            val a = v(aws)
+            if (h == null && a == null) return null
+            val pct = name == "Ball Possession" || name == "Passes %"
+            if (pct && (h == null || a == null)) return null
+            return (h ?: "0") to (a ?: "0")
+        }
     }
 }

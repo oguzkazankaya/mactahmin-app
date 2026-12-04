@@ -214,6 +214,10 @@ data class LineupPlayer(
     /** sahadaki yeri: hat (1 kaleci, 2 savunma ...) ve hattaki sıra (oyuncunun kendi solundan sağına) */
     val line: Int? = null,
     val slot: Int? = null,
+    /** muhtemel 11'de: 1 eksik oyuncunun yerine konan, 2 oynaması şüpheli; açıklanmış kadroda 0 */
+    val note: Int = 0,
+    /** kaptan */
+    val captain: Boolean = false,
 )
 
 data class TeamLineup(
@@ -223,6 +227,8 @@ data class TeamLineup(
     /** takımın forma renkleri ("rrggbb"); bilinmiyorsa null */
     val color: String? = null,
     val altColor: String? = null,
+    /** teknik direktör */
+    val coach: String? = null,
 ) {
     val starters get() = players.filter { it.starter }.sortedBy { it.formationPlace }
     val subs get() = players.filter { !it.starter }
@@ -329,7 +335,58 @@ data class MatchSummary(
     val assists: Map<String, String> = emptyMap(),
     /** Bu maçtaki oyuncu puanları (oyuncu kimliği -> 0-10; canlıda güncellenir, yoksa boş) */
     val ratings: Map<String, Double> = emptyMap(),
+    /** Bu maçtaki oyuncu istatistikleri (oyuncu kimliği -> istatistikler) */
+    val pstats: Map<String, PlayerMatchStats> = emptyMap(),
+    /** stadyum, şehir, hakem (veri deposundaki maç dosyasından; canlı veride yok) */
+    val venue: String? = null,
+    val city: String? = null,
+    val referee: String? = null,
 )
+
+/**
+ * Oyuncunun bir maçtaki istatistikleri (API-Football). Bilinmeyen değer null; sayılar maç içi toplam.
+ * Kaynak: canlıda live_fx.pstats, bitmiş maçta veri deposundaki maç dosyası.
+ */
+data class PlayerMatchStats(
+    val minutes: Int?,
+    val position: String?,
+    val substitute: Boolean,
+    val goals: Int?, val assists: Int?,
+    val shots: Int?, val shotsOn: Int?,
+    val saves: Int?, val conceded: Int?,
+    val yellow: Int?, val red: Int?,
+    val rating: Double?,
+    val passes: Int?, val keyPasses: Int?, val passesAccurate: Int?,
+    val tackles: Int?, val blocks: Int?, val interceptions: Int?,
+    val duels: Int?, val duelsWon: Int?,
+    val dribbles: Int?, val dribblesWon: Int?, val dribbledPast: Int?,
+    val foulsDrawn: Int?, val foulsCommitted: Int?, val offsides: Int?,
+    val penaltyWon: Int?, val penaltyCommitted: Int?, val penaltyScored: Int?, val penaltyMissed: Int?, val penaltySaved: Int?,
+    val captain: Boolean,
+) {
+    companion object {
+        /**
+         * [base]: [dakika, mevki, yedek, gol, asist, şut, isabetli, kurtarış, yenilen, sarı, kırmızı, puan];
+         * [more]: ayrıntılı 20 alan (pas, kilit pas, isabetli pas, top kapma, şut engelleme, pas arası, ikili, kazanılan ikili,
+         * çalım, başarılı çalım, geçilme, maruz kalınan faul, yapılan faul, ofsayt, penaltı: kazandırdığı, yaptırdığı, gol,
+         * kaçan, kurtarılan; kaptan). Değer yoksa null.
+         */
+        fun of(base: List<Any?>, more: List<Any?>?): PlayerMatchStats {
+            fun n(l: List<Any?>?, i: Int): Double? = (l?.getOrNull(i) as? Number)?.toDouble()?.takeIf { !it.isNaN() }
+            fun b(i: Int) = n(base, i)?.toInt()
+            fun m(i: Int) = n(more, i)?.toInt()
+            return PlayerMatchStats(
+                minutes = b(0), position = base.getOrNull(1) as? String, substitute = b(2) == 1,
+                goals = b(3), assists = b(4), shots = b(5), shotsOn = b(6), saves = b(7), conceded = b(8),
+                yellow = b(9), red = b(10), rating = n(base, 11)?.takeIf { it > 0 && it <= 10 },
+                passes = m(0), keyPasses = m(1), passesAccurate = m(2), tackles = m(3), blocks = m(4), interceptions = m(5),
+                duels = m(6), duelsWon = m(7), dribbles = m(8), dribblesWon = m(9), dribbledPast = m(10),
+                foulsDrawn = m(11), foulsCommitted = m(12), offsides = m(13), penaltyWon = m(14), penaltyCommitted = m(15),
+                penaltyScored = m(16), penaltyMissed = m(17), penaltySaved = m(18), captain = m(19) == 1,
+            )
+        }
+    }
+}
 
 /** "45'+2'" -> maç saati saniye (uzatmada 45' değerinde kalır; sıralama için) */
 fun eventSeconds(m: String): Int {
