@@ -10,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import android.graphics.Color
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.mactahmin.app.ui.MacTahminApp
 import com.mactahmin.app.ui.MacTahminTheme
@@ -18,6 +20,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        com.mactahmin.app.data.CrashLog.install(applicationContext)
         com.mactahmin.app.data.Forum.init(applicationContext)
         com.mactahmin.app.data.Push.init(applicationContext)
         com.mactahmin.app.data.Push.dropIfSignedOut()
@@ -41,8 +44,41 @@ class MainActivity : ComponentActivity() {
             }
             MacTahminTheme {
                 MacTahminApp()
+                CrashReportDialog()
             }
         }
+    }
+
+    /** Önceki kullanımda çökme olduysa bir kez sorulur: rapor paylaşma ekranıyla gönderilebilir */
+    @androidx.compose.runtime.Composable
+    private fun CrashReportDialog() {
+        val ctx = applicationContext
+        var report by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.mactahmin.app.data.CrashLog.pending(ctx) }
+        }
+        val text = report ?: return
+        val close = { com.mactahmin.app.data.CrashLog.clear(ctx); report = null }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = close,
+            title = { androidx.compose.material3.Text("Uygulama beklenmedik şekilde kapandı") },
+            text = {
+                androidx.compose.material3.Text(
+                    "Son kullanımda bir hata oluştu. Hata raporunu paylaşırsanız sorunu bulup düzeltebiliriz. " +
+                        "Raporda kişisel bilgi yok: yalnızca sürüm, cihaz modeli ve hatanın teknik ayrıntısı."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Santra Live hata raporu")
+                        .putExtra(Intent.EXTRA_TEXT, text)
+                    runCatching { startActivity(Intent.createChooser(send, "Hata raporunu paylaş")) }
+                    close()
+                }) { androidx.compose.material3.Text("Raporu paylaş") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("Kapat") } },
+        )
     }
 
     override fun onNewIntent(intent: Intent) {
