@@ -8,7 +8,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -209,6 +212,12 @@ fun BoxScope.SideMenu(
                         onClick = onNotifications,
                     )
                     MenuItem(if (isDarkTheme()) ThemeIcons.Moon else ThemeIcons.Sun, "Tema", themeLabel, onClick = onTheme)
+                    // Alternatif renk temaları: yer tutucu, temalar eklenince etkinleştirilir (enabled + onClick)
+                    MenuItem(
+                        ThemeIcons.Palette, "Renk temaları", "Farklı renk seçenekleri",
+                        enabled = false, badge = "Yakında", swatches = THEME_SWATCHES,
+                        onClick = {},
+                    )
                     if (isAdmin) MenuItem(Icons.Filled.Settings, "Yönetim paneli", null, onClick = onAdmin)
                 }
                 MenuSection("KVKK ve hakkında") {
@@ -248,11 +257,21 @@ private fun MenuSection(title: String, content: @Composable ColumnScope.() -> Un
 }
 
 @Composable
-private fun MenuItem(icon: ImageVector, title: String, sub: String?, subColor: Color = Color.Unspecified, onClick: () -> Unit) {
+private fun MenuItem(
+    icon: ImageVector,
+    title: String,
+    sub: String?,
+    subColor: Color = Color.Unspecified,
+    enabled: Boolean = true,
+    badge: String? = null,
+    swatches: List<Color> = emptyList(),
+    onClick: () -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+      Row(Modifier.weight(1f).alpha(if (enabled) 1f else 0.5f), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(36.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
@@ -265,8 +284,26 @@ private fun MenuItem(icon: ImageVector, title: String, sub: String?, subColor: C
                 style = MaterialTheme.typography.labelSmall,
                 color = if (subColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else subColor,
             )
+            if (swatches.isNotEmpty()) Row(Modifier.padding(top = 5.dp)) {
+                swatches.forEachIndexed { i, c ->
+                    Box(
+                        Modifier.offset(x = (-4 * i).dp).size(14.dp)
+                            .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                            .padding(1.dp).background(c, CircleShape),
+                    )
+                }
+            }
         }
-        Icon(
+      }
+        if (badge != null) Text(
+            badge.uppercase(java.util.Locale.forLanguageTag("tr")),
+            Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(50))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+            color = MaterialTheme.colorScheme.primary,
+        ) else Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -274,3 +311,6 @@ private fun MenuItem(icon: ImageVector, title: String, sub: String?, subColor: C
         )
     }
 }
+
+/** Renk temaları önizlemesi: marka yeşili + eklenecek seçenekler (mavi, mor, turuncu, kırmızı) */
+private val THEME_SWATCHES = listOf(Color(0xFF13804A), Color(0xFF3D7DD8), Color(0xFF7E57C2), Color(0xFFE0782A), Color(0xFFD64545))
