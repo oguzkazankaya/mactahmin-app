@@ -9,6 +9,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -92,10 +97,25 @@ class ScreenshotTest {
             if (!l.isNullOrEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.LeadersCard(e, l, null, {}, initial = "SHOTS") }
         }
         if ("Man City" in e.knownTeams) shot("takim_ing") { TeamPage(e, "Man City", "2324", emptyMap(), followed = false, onMatch = {}) }
-        shot("sezon_hap") {
-            androidx.compose.foundation.layout.Row(
-                androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF1B7A3E)).padding(16.dp),
-            ) { com.mactahmin.app.ui.SeasonPill("2026/27", false) {} }
+        val secTeam = if ("Fenerbahce" in e.knownTeams) "Fenerbahce" else m.home
+        for (dark in listOf(false, true)) for (opt in listOf("a", "b")) shot("sezon_$opt" + if (dark) "_koyu" else "", dark = dark) {
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().height(64.dp).background(androidx.compose.ui.graphics.Color(0xFF1B7A3E)).padding(horizontal = 12.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, null, tint = androidx.compose.ui.graphics.Color.White)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
+                    androidx.compose.material3.Text("Fenerbahçe", color = androidx.compose.ui.graphics.Color.White, style = androidx.compose.material3.MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (opt == "a") com.mactahmin.app.ui.SeasonPill("2026/27", false) {}
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, null, tint = androidx.compose.ui.graphics.Color.White)
+                }
+                TeamPage(
+                    e, secTeam, e.currentSeason, emptyMap(), followed = false, onMatch = {},
+                    seasonPicker = if (opt == "b") ({ com.mactahmin.app.ui.SeasonChip("2026/27 sezonu", false) {} }) else null,
+                )
+            }
         }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
         shot("favoriler") {
@@ -115,6 +135,19 @@ class ScreenshotTest {
         if (spurs != null && pf.isFile) {
             com.mactahmin.app.data.Players.prime(e.currentSeason, "47", pf.readText())
             shot("kadro") { TeamPage(e, spurs, e.currentSeason, emptyMap(), followed = false, initialTab = 1, onMatch = {}) }
+            com.mactahmin.app.data.Players.peek(e.currentSeason, "47")?.let { sq ->
+                val ps = sq.players.filter { !it.left }.sortedByDescending { it.minutes }
+                val abs = listOfNotNull(
+                    ps.firstOrNull { it.group == 1 }?.let { com.mactahmin.app.data.Absence(it.id, it.name, false, "Achilles Tendon Injury") },
+                    ps.firstOrNull { it.group == 2 }?.let { com.mactahmin.app.data.Absence(it.id, it.name, true, "Knee Injury") },
+                    ps.firstOrNull { it.group == 3 }?.let { com.mactahmin.app.data.Absence(it.id, it.name, false, "Red Card") },
+                )
+                for (dark in listOf(false, true)) shot("kadro_eksik" + if (dark) "_koyu" else "", dark = dark) {
+                    androidx.compose.foundation.lazy.LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)) {
+                        with(com.mactahmin.app.ui.SquadPreview) { items(sq, abs) }
+                    }
+                }
+            }
             shot("oyuncu") { com.mactahmin.app.ui.PlayerPage(e, "18784", "47", "James Maddison", {}, {}) }
             shot("oyuncu_koyu", dark = true) { com.mactahmin.app.ui.PlayerPage(e, "18784", "47", "James Maddison", {}, {}) }
             val gk = java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/team/47.json").readText()

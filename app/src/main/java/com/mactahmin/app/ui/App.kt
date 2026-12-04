@@ -8,6 +8,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.AccountCircle
 import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -343,7 +346,18 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     ) { page ->
                         if (page == null) {
                             // ana sayfa: logo + ad
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            // logoya / ada dokununca bugünün bülteni ve listenin en üstü
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable(onClickLabel = "Bugünün bültenine dön") {
+                                        onlyLive = false
+                                        matchDay = null
+                                        appScope.launch { matchesList.animateScrollToItem(0) }
+                                    }
+                                    .padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 AppBarLogo()
                                 Spacer(Modifier.width(10.dp))
                                 Text(APP_NAME, fontWeight = FontWeight.Bold)

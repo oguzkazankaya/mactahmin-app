@@ -24,6 +24,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -70,6 +73,8 @@ fun TeamPage(
     initialTab: Int = 0,
     /** arşiv sezonunun maçları (uygulamanın açılışta okumadığı eski sezonlar; indirilemezse null) */
     loadArchive: suspend (String) -> List<Match>? = { null },
+    /** sayfa içindeki sezon seçici (maç listesinin başında, turnuva seçicinin yanında); null ise gösterilmez */
+    seasonPicker: (@Composable () -> Unit)? = null,
     onMatch: (Match) -> Unit,
 ) {
     val archived = remember(engine, season) { season !in com.mactahmin.app.core.DataAssembler.plan(engine.today).seasons }
@@ -205,44 +210,67 @@ fun TeamPage(
             }
         }
         if (squad != null) {
-            // sıradaki maçta sakat / cezalı / şüpheli oyuncular (veri deposundaki maç bilgisi)
-            if (nextAbsences != null && nextAbsences!!.second.isNotEmpty()) item(key = "absences") {
-                val (x, list) = nextAbsences!!
+            // sıradaki maçta sakat / cezalı / şüpheli oyuncular: kadroda kendi yerlerinde işaretlenir
+            val next = nextAbsences?.takeIf { it.second.isNotEmpty() }
+            val nextTitle = next?.let { (x, _) ->
                 val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag("tr"))
                 val opp = engine.apiTeams[if (x.homeApi == teamApi) x.awayApi else x.homeApi]
-                androidx.compose.runtime.CompositionLocalProvider(
-                    LocalOpenPlayer provides { id, _, _ -> (squad as? SquadLoad.Ready)?.squad?.player(id)?.let { onPlayer(it, teamId!!) } },
-                ) {
-                    Column(Modifier.padding(bottom = 10.dp)) {
-                        SectionCard("Sıradaki maçta eksikler" + (opp?.let { " · ${Names.display(it)}, ${fmt.format(x.date)}" } ?: "")) {
-                            list.forEach { ab ->
-                                Row(
-                                    Modifier.fillMaxWidth().clickable { (squad as? SquadLoad.Ready)?.squad?.player(ab.id)?.let { onPlayer(it, teamId!!) } }.padding(vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    PlayerAvatar(ab.id.toIntOrNull()?.let { com.mactahmin.app.core.Media.player(it) }, initialsOf(ab.name), 32.dp)
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(ab.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                                        Text(ab.reasonTr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                    }
-                                    AbsenceChip(ab)
-                                }
-                            }
-                        }
+                listOfNotNull(opp?.let { Names.display(it) }, fmt.format(x.date)).joinToString(", ")
+            }
+            squadItems(squad, next?.second.orEmpty(), nextTitle) { p -> onPlayer(p, teamId!!) }
+            return@LazyColumn
+        }
+        // turnuva seçici: tek düğme, dokununca açılan listeden Tümü ya da bir turnuva
+        val compChip: (@Composable () -> Unit)? = if (groups.size <= 1) null else { {
+            var open by remember { mutableStateOf(false) }
+            Box(Modifier.padding(bottom = 4.dp, top = 4.dp)) {
+                SoftChip(
+                    onlyComp?.let { "${it.title.removePrefix("UEFA ")} (${groups[it]?.size ?: 0})" } ?: "Tümü (${matches.size})",
+                    { open = true },
+                    leading = onlyComp?.takeIf { !it.domestic }?.let { c -> { CupLogo(c, 16.dp) } },
+                    trailing = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    description = "Turnuva seç",
+                )
+                androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Tümü (${matches.size})", fontWeight = if (onlyComp == null) FontWeight.Bold else null) },
+                        onClick = { only = null; open = false },
+                    )
+                    groups.forEach { (c, l) ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            leadingIcon = if (!c.domestic) ({ CupLogo(c, 20.dp) }) else null,
+                            text = { Text("${c.title.removePrefix("UEFA ")} (${l.size})", fontWeight = if (onlyComp == c) FontWeight.Bold else null) },
+                            onClick = { only = c.code; open = false },
+                        )
                     }
                 }
             }
-            squadItems(squad) { p -> onPlayer(p, teamId!!) }
-            return@LazyColumn
-        }
-        item(key = "title") {
-            Text(
-                "${seasonLabel(season)} · ${matches.size} maç (${done.size} oynandı, ${matches.size - done.size} kaldı)",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-            )
+        } }
+        if (seasonPicker != null) {
+            // sezon ve turnuva seçicileri yan yana, altında sezonun özeti
+            item(key = "title") {
+                Column(Modifier.padding(bottom = 6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        seasonPicker()
+                        compChip?.invoke()
+                    }
+                    Text(
+                        "${matches.size} maç · ${done.size} oynandı · ${matches.size - done.size} kaldı",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                    )
+                }
+            }
+        } else {
+            item(key = "title") {
+                Text(
+                    "${seasonLabel(season)} · ${matches.size} maç (${done.size} oynandı, ${matches.size - done.size} kaldı)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                )
+            }
         }
         if (archived && archiveMatches == null) {
             item(key = "loading") { InfoCard("Arşivden yükleniyor…") }
@@ -251,33 +279,8 @@ fun TeamPage(
                 InfoCard(if (archiveFailed) "Arşiv indirilemedi (internet bağlantısını kontrol et)." else "Bu sezon için kayıtlı maç yok.")
             }
         }
-        if (groups.size > 1) {
-            // turnuva seçici: tek düğme, dokununca açılan listeden Tümü ya da bir turnuva
-            item(key = "filter") {
-                var open by remember { mutableStateOf(false) }
-                Box(Modifier.padding(bottom = 4.dp, top = 4.dp)) {
-                    SoftChip(
-                        onlyComp?.let { "${it.title.removePrefix("UEFA ")} (${groups[it]?.size ?: 0})" } ?: "Tümü (${matches.size})",
-                        { open = true },
-                        leading = onlyComp?.takeIf { !it.domestic }?.let { c -> { CupLogo(c, 16.dp) } },
-                        trailing = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                        description = "Turnuva seç",
-                    )
-                    androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text("Tümü (${matches.size})", fontWeight = if (onlyComp == null) FontWeight.Bold else null) },
-                            onClick = { only = null; open = false },
-                        )
-                        groups.forEach { (c, l) ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                leadingIcon = if (!c.domestic) ({ CupLogo(c, 20.dp) }) else null,
-                                text = { Text("${c.title.removePrefix("UEFA ")} (${l.size})", fontWeight = if (onlyComp == c) FontWeight.Bold else null) },
-                                onClick = { only = c.code; open = false },
-                            )
-                        }
-                    }
-                }
-            }
+        if (compChip != null && seasonPicker == null) {
+            item(key = "filter") { compChip() }
         }
         // Tümü: her turnuva / lig kendi başlığıyla alt alta; seçiliyse yalnızca o turnuva
         groups.filterKeys { onlyComp == null || it == onlyComp }.forEach { (comp, list) ->
@@ -446,6 +449,28 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boolea
         )
         Box(Modifier.width(22.dp), contentAlignment = Alignment.CenterEnd) {
             if (sc != null && !isLive) FormBadge(resultOf(m, team, sc), 17.dp)
+        }
+    }
+}
+
+/** Sayfa içindeki sezon seçici: maç listesinin başında, dolu renkli hap (takvim simgesi + sezon + ok) */
+@Composable
+internal fun SeasonChip(label: String, open: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        modifier = Modifier.padding(vertical = 4.dp).semantics { contentDescription = "Sezon seç: $label" },
+    ) {
+        Row(
+            Modifier.padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            ExpandChevron(!open, Modifier.size(20.dp))
         }
     }
 }

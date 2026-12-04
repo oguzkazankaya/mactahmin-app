@@ -249,13 +249,16 @@ fun AbsencesCard(
     }
 }
 
+/** eksik türünün kısa adı ve rengi (Şüpheli turuncu, Cezalı mor, Yok kırmızı) */
+fun absenceStyle(ab: Absence): Pair<String, Color> = when {
+    ab.doubtful -> "Şüpheli" to DOUBT_ORANGE
+    ab.suspended -> "Cezalı" to BAN_PURPLE
+    else -> "Yok" to OUT_RED
+}
+
 @Composable
 fun AbsenceChip(ab: Absence) {
-    val (text, color) = when {
-        ab.doubtful -> "Şüpheli" to DOUBT_ORANGE
-        ab.suspended -> "Cezalı" to BAN_PURPLE
-        else -> "Yok" to OUT_RED
-    }
+    val (text, color) = absenceStyle(ab)
     Box(Modifier.background(color.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 3.dp)) {
         Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = color)
     }

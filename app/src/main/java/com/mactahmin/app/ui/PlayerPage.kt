@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -717,7 +719,16 @@ private val GROUP_TITLES = listOf("Kaleciler", "Defans", "Orta saha", "Forvet")
 private val GROUP_SINGULAR = listOf("Kaleci", "Defans", "Orta saha", "Forvet")
 
 /** Takım sayfasındaki kadro: mevkilere göre gruplar, her oyuncuda maç / gol / asist; dokununca oyuncu sayfası */
-fun LazyListScope.squadItems(load: SquadLoad, onPlayer: (PlayerInfo) -> Unit) {
+/**
+ * Takım kadrosu. absences: sıradaki maçın eksikleri; her biri kadroda normalde olacağı yerde
+ * (mevkisinin grubunda, aynı sırada) eksik bilgisiyle birlikte gösterilir. nextTitle: o maç ("Rakip, 5 Aralık").
+ */
+fun LazyListScope.squadItems(
+    load: SquadLoad,
+    absences: List<com.mactahmin.app.data.Absence> = emptyList(),
+    nextTitle: String? = null,
+    onPlayer: (PlayerInfo) -> Unit,
+) {
     when (load) {
         SquadLoad.Loading -> item(key = "squad-loading") {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -731,14 +742,19 @@ fun LazyListScope.squadItems(load: SquadLoad, onPlayer: (PlayerInfo) -> Unit) {
             }
             val current = all.filter { !it.left }
             val order = compareByDescending<PlayerInfo> { it.minutes }.thenBy { it.name }
+            val absent = absences.associateBy { it.id }
+            // kadroda bulunamayan eksikler (ör. kayıtsız genç oyuncu) ayrı küçük listede kalır
+            val known = all.mapTo(HashSet()) { it.id }
+            val stray = absences.filter { it.id !in known }
             if (current.any { it.apps > 0 }) item(key = "squad-top") { SquadHighlights(current, onPlayer) }
+            if (absences.isNotEmpty()) item(key = "squad-absent-note") { AbsenceNote(absences, nextTitle, stray) }
             for (gi in 0..3) {
                 val list = current.filter { it.group == gi }.sortedWith(order)
                 if (list.isEmpty()) continue
-                item(key = "squad-g$gi") { SquadGroup(GROUP_TITLES[gi], list, onPlayer) }
+                item(key = "squad-g$gi") { SquadGroup(GROUP_TITLES[gi], list, absent, onPlayer) }
             }
             val gone = all.filter { it.left }.sortedWith(order)
-            if (gone.isNotEmpty()) item(key = "squad-left") { SquadGroup("Bu sezon oynayıp ayrılanlar", gone, onPlayer) }
+            if (gone.isNotEmpty()) item(key = "squad-left") { SquadGroup("Bu sezon oynayıp ayrılanlar", gone, absent, onPlayer) }
         }
     }
 }
@@ -788,7 +804,12 @@ private fun SquadHighlights(players: List<PlayerInfo>, onPlayer: (PlayerInfo) ->
 }
 
 @Composable
-private fun SquadGroup(title: String, list: List<PlayerInfo>, onPlayer: (PlayerInfo) -> Unit) {
+private fun SquadGroup(
+    title: String,
+    list: List<PlayerInfo>,
+    absent: Map<String, com.mactahmin.app.data.Absence>,
+    onPlayer: (PlayerInfo) -> Unit,
+) {
     SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
         Column(Modifier.padding(vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -797,27 +818,62 @@ private fun SquadGroup(title: String, list: List<PlayerInfo>, onPlayer: (PlayerI
                     Text(it, Modifier.width(40.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
                 }
             }
-            list.forEach { p -> SquadRow(p) { onPlayer(p) } }
+            list.forEach { p -> SquadRow(p, absent[p.id]) { onPlayer(p) } }
         }
     }
 }
 
 @Composable
-private fun SquadRow(p: PlayerInfo, onClick: () -> Unit) {
+private fun SquadRow(p: PlayerInfo, ab: com.mactahmin.app.data.Absence?, onClick: () -> Unit) {
+    val abColor = ab?.let { absenceStyle(it).second }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 7.dp),
+        Modifier.fillMaxWidth()
+            .then(if (abColor != null) Modifier.background(abColor.copy(alpha = 0.07f)) else Modifier)
+            .clickable(onClick = onClick)
+            .then(if (abColor != null) Modifier.drawBehind { drawRect(abColor, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlayerAvatar(
-            p.photo,
-            p.no?.takeIf { it.isNotBlank() } ?: initialsOf(p.name),
-            36.dp,
-            background = MaterialTheme.colorScheme.secondaryContainer,
-            content = MaterialTheme.colorScheme.onSecondaryContainer,
-        )
+        Box {
+            PlayerAvatar(
+                p.photo,
+                p.no?.takeIf { it.isNotBlank() } ?: initialsOf(p.name),
+                36.dp,
+                background = MaterialTheme.colorScheme.secondaryContainer,
+                content = MaterialTheme.colorScheme.onSecondaryContainer,
+                ring = abColor,
+            )
+            // eksik oyuncunun fotoğrafının köşesinde küçük renkli işaret
+            if (abColor != null) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(13.dp)
+                        .background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.CircleShape)
+                        .padding(2.dp)
+                        .background(abColor, androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (ab.doubtful) "?" else "!",
+                        color = Color.White,
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 7.sp,
+                    )
+                }
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(p.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(p.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (ab != null) {
+                    Spacer(Modifier.width(6.dp))
+                    AbsenceChip(ab)
+                }
+            }
+            if (ab != null && abColor != null) {
+                Text(ab.reasonTr, style = MaterialTheme.typography.labelSmall, color = abColor, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             val sub = listOfNotNull(
                 p.no?.takeIf { it.isNotBlank() && p.photo != null }?.let { "#$it" },
                 positionLabel(p.pos)?.takeIf { it != GROUP_SINGULAR[p.group] },
@@ -840,4 +896,41 @@ private fun SquadRow(p: PlayerInfo, onClick: () -> Unit) {
             )
         }
     }
+}
+
+/** Kadronun başında kısa not: sıradaki maçta kaç oyuncu eksik; kadroda bulunamayanlar burada listelenir */
+@Composable
+private fun AbsenceNote(all: List<com.mactahmin.app.data.Absence>, nextTitle: String?, stray: List<com.mactahmin.app.data.Absence>) {
+    SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                "Sıradaki maç" + (nextTitle?.let { " · $it" } ?: ""),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            val counts = all.groupingBy { absenceStyle(it).first }.eachCount()
+            Text(
+                "${all.size} oyuncu eksik ya da şüpheli (" + listOf("Yok", "Cezalı", "Şüpheli").mapNotNull { k -> counts[k]?.let { "$it $k".lowercase(java.util.Locale.forLanguageTag("tr")) } }.joinToString(", ") +
+                    "). Kadroda kendi yerlerinde işaretli.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            stray.forEach { ab ->
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(ab.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        Text(ab.reasonTr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    AbsenceChip(ab)
+                }
+            }
+        }
+    }
+}
+
+/** Ekran görüntüsü testleri için: kadro listesini doğrudan çizer */
+internal object SquadPreview {
+    fun LazyListScope.items(squad: com.mactahmin.app.data.Squad, absences: List<com.mactahmin.app.data.Absence>) =
+        squadItems(SquadLoad.Ready(squad), absences, "Başakşehir, 5 Aralık") {}
 }

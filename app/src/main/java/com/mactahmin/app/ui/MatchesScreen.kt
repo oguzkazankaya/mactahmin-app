@@ -223,22 +223,18 @@ fun MatchesScreen(
                 items(3, key = { "iskelet$it" }) { SkeletonCard(rows = 3 - it % 2) }
             } else if (groups.isEmpty() && favList.isEmpty()) {
                 item(key = "empty") {
-                    val today = engine.defaultDay()
                     EmptyState(
                         androidx.compose.material.icons.Icons.Filled.DateRange,
                         "Bu tarihte maç yok",
-                        "Başka bir güne geçmek için üstteki günlere dokun ya da listeyi yana kaydır.",
-                        action = if (day != today) "Bugüne dön" to { onDay(today) } else null,
+                        "Başka bir güne geçmek için üstteki günlere dokun ya da listeyi yana kaydır. Bugüne dönmek için en üstteki logoya dokun.",
                     )
                 }
             } else {
-                // küçük araç satırı: bugüne dön, yalnızca canlı maçlar, bütün ligleri daralt / aç
-                val notToday = day != engine.defaultDay()
-                if (notToday || liveTotal > 0 || allGroups.size > 1 || onAllFavorites != null) {
+                // küçük araç satırı: yalnızca canlı maçlar, bütün ligleri daralt / aç, favoriler
+                // (bugüne dönüş: üst çubuktaki logoya dokunmak)
+                if (liveTotal > 0 || allGroups.size > 1 || onAllFavorites != null) {
                     item(key = "araclar") {
                         ListTools(
-                            notToday = notToday,
-                            onToday = { changeDay(engine.defaultDay()) },
                             liveTotal = liveTotal,
                             onlyLive = showLiveOnly,
                             onOnlyLive = onOnlyLive,
@@ -294,12 +290,10 @@ fun MatchesScreen(
     }
 }
 
-/** Liste üstündeki küçük araçlar: "Bugüne dön", "Canlı (n)" süzgeci, bütün ligleri daralt / aç (simge); en sağda Favoriler. */
+/** Liste üstündeki küçük araçlar: "Canlı (n)" süzgeci, bütün ligleri daralt / aç (simge); en sağda Favoriler. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ListTools(
-    notToday: Boolean,
-    onToday: () -> Unit,
     liveTotal: Int,
     onlyLive: Boolean,
     onOnlyLive: (Boolean) -> Unit,
@@ -314,9 +308,6 @@ private fun ListTools(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (notToday) {
-                SoftChip("Bugüne dön", onToday)
-            }
             if (liveTotal > 0) {
                 SoftChip(
                     "Canlı ($liveTotal)",
