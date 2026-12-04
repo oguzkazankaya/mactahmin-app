@@ -733,10 +733,15 @@ fun LazyListScope.squadItems(
         SquadLoad.Loading -> item(key = "squad-loading") {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
-        SquadLoad.Failed -> item(key = "squad-failed") { InfoCard("Kadro bilgisi bulunamadı: bu takımın oyuncu verisi henüz yok ya da internet bağlantısı kesik.") }
+        SquadLoad.Failed -> {
+            // kadro gelmese de sıradaki maçın eksikleri gösterilir (hepsi ayrı listede)
+            if (absences.isNotEmpty()) item(key = "squad-absent-note") { AbsenceNote(absences, nextTitle, absences) }
+            item(key = "squad-failed") { InfoCard("Kadro bilgisi bulunamadı: bu takımın oyuncu verisi henüz yok ya da internet bağlantısı kesik.") }
+        }
         is SquadLoad.Ready -> {
             val all = load.squad.players
             if (all.isEmpty()) {
+                if (absences.isNotEmpty()) item(key = "squad-absent-note") { AbsenceNote(absences, nextTitle, absences) }
                 item(key = "squad-empty") { InfoCard("Bu takımın kadro bilgisi yok.") }
                 return
             }

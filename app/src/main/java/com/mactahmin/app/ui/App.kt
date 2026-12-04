@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -267,7 +268,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     androidx.activity.compose.PredictiveBackHandler(enabled = stack.isNotEmpty()) { events ->
         settle[0]?.cancel()
         settle[0] = null
+        // yarıda kalan kenar kaydırmasının ilerlemesi yeni harekete taşınmasın
         backSlide = false
+        backGesture = 0f
         try {
             events.collect { e ->
                 backEdgeLeft = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
@@ -391,7 +394,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 navigationIcon = {
                     // ana bölümlerin ilk sayfasında geri oku yok (alt çubuk var; geri tuşu maç listesine döner)
                     if (sub && mainTab(stack) == null) {
-                        IconButton(onClick = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }) {
+                        IconButton(onClick = {
+                            // kenar kaydırmasının çıkış animasyonu sürüyorsa durdurulur (yeni sayfa kaymış açılmasın)
+                            settle[0]?.cancel()
+                            settle[0] = null
+                            backSlide = false
+                            backGesture = 0f
+                            if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+                        }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
                         }
                     }
@@ -517,6 +527,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 // sayfa sistemin geri hareketindeki gibi parmağı izler
                 .edgeSwipeBack(
                     enabled = stack.isNotEmpty(),
+                    // hareketli gezinmede sistemin geri hareketi kenarı kullanır; uygulamanınki onun hemen içinden başlar
+                    // (iki hareket aynı dokunuşu yakalayıp iki sayfa geri gitmesin)
+                    systemEdge = androidx.compose.foundation.layout.WindowInsets.systemGestures
+                        .getLeft(androidx.compose.ui.platform.LocalDensity.current, androidx.compose.ui.unit.LayoutDirection.Ltr),
                     onProgress = { p ->
                         settle[0]?.cancel()
                         settle[0] = null
@@ -1025,17 +1039,27 @@ internal fun SeasonPill(label: String, open: Boolean, onClick: () -> Unit) {
  * Hareket ilk geçişte yakalanır; böylece sekmeler arası kaydırma (pager) ya da yatay listeler araya girmez.
  * Dikey başlayan hareket bırakılır (liste kaydırma etkilenmez).
  */
-private fun Modifier.edgeSwipeBack(enabled: Boolean, onProgress: (Float) -> Unit, onRelease: (Boolean) -> Unit): Modifier =
-    if (!enabled) this else pointerInput(Unit) {
-        val edge = 28.dp.toPx()
+private fun Modifier.edgeSwipeBack(
+    enabled: Boolean,
+    systemEdge: Int,
+    onProgress: (Float) -> Unit,
+    onRelease: (Boolean) -> Unit,
+): Modifier =
+    // anahtar enabled: sayfa yığını boşalınca hareket iptal edilir ve finally bloğu sayfayı yerine döndürür
+    pointerInput(enabled, systemEdge) {
+        if (!enabled) return@pointerInput
+        val start = systemEdge.toFloat()
+        val edge = start + 28.dp.toPx()
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-            if (down.position.x > edge) return@awaitEachGesture
+            if (down.position.x < start || down.position.x > edge) return@awaitEachGesture
             val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
             tracker.addPosition(down.uptimeMillis, down.position)
             var dragging = false
+            var released = false
             var dx = 0f
+            try {
             while (true) {
                 val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                 val c = ev.changes.firstOrNull { it.id == down.id } ?: break
@@ -1054,7 +1078,12 @@ private fun Modifier.edgeSwipeBack(enabled: Boolean, onProgress: (Float) -> Unit
             }
             if (dragging) {
                 val v = tracker.calculateVelocity().x
+                released = true
                 onRelease(dx / size.width > 0.3f || (v > 900f && dx > 0f))
+            }
+            } finally {
+                // hareket yarıda kesildi (ör. sayfa yığını boşaldı): sayfa kaymış kalmasın, yerine döner
+                if (dragging && !released) onRelease(false)
             }
         }
     }

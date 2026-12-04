@@ -170,8 +170,8 @@ fun DetailScreen(
     LaunchedEffect(a.key, live?.state) {
         val m = m0 ?: return@LaunchedEffect
         if (summary == null && (started || lineupSoon(m))) {
-            loadSummary(m)?.let { summary = it }
-            summaryLoaded = true
+            // yalnızca başarılı yüklemede "yüklendi" sayılır; yoksa sekme yükleniyor durumunda kalır ve yeniden dener
+            loadSummary(m)?.let { summary = it; summaryLoaded = true }
         }
     }
     val fileCoaches by produceState<Pair<String?, String?>?>(null, a.key) {
