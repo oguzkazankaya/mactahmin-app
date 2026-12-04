@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -466,108 +467,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             )
                         }
                     }
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Menü")
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.medium) {
-                            val account = com.mactahmin.app.data.Forum.session
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.AccountCircle, contentDescription = null) },
-                                text = {
-                                    if (account == null) Text("Giriş yap / Kayıt ol")
-                                    else Column {
-                                        Text(account.username)
-                                        Text(
-                                            "Hesabım",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    menu = false
-                                    if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
-                                },
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Notifications, contentDescription = null) },
-                                text = {
-                                    Column {
-                                        Text("Bildirim ayarları")
-                                        if (!com.mactahmin.app.data.Push.permitted(ctx)) Text(
-                                            "Bildirimler kapalı",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    menu = false
-                                    runCatching {
-                                        ctx.startActivity(
-                                            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                                        )
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Email, contentDescription = null) },
-                                text = { Text("İstek, öneri ve hata bildir") },
-                                onClick = { menu = false; bugDialog = true },
-                            )
-                            if (com.mactahmin.app.data.Forum.isAdmin) {
-                                DropdownMenuItem(
-                                    leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Settings, contentDescription = null) },
-                                    text = { Text("Yönetim paneli") },
-                                    onClick = {
-                                        menu = false
-                                        runCatching {
-                                            ctx.startActivity(
-                                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://santralive.com/admin.html"))
-                                            )
-                                        }
-                                    },
-                                )
-                            }
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(if (isDarkTheme()) ThemeIcons.Moon else ThemeIcons.Sun, contentDescription = null) },
-                                text = {
-                                    Column {
-                                        Text("Tema")
-                                        Text(
-                                            ThemePrefs.mode.label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                },
-                                onClick = { menu = false; themeDialog = true },
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = null) },
-                                text = { Text("Gizlilik ve koşullar") },
-                                onClick = { menu = false; legalDialog = true },
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = null) },
-                                text = {
-                                    Column {
-                                        Text("Sürüm ${vm.currentVersion}")
-                                        Text(
-                                            "Yenilikleri gör",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    menu = false
-                                    if (stack.lastOrNull() != Page.Changelog) stack.add(Page.Changelog)
-                                },
-                            )
-                        }
+                    // menü: sağdan açılan panel (SideMenu, sayfanın önünde)
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Menü")
                     }
                 },
             )
@@ -870,6 +772,40 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             }
         }
     }
+    SideMenu(
+        open = menu,
+        onClose = { menu = false },
+        username = com.mactahmin.app.data.Forum.session?.username,
+        isAdmin = com.mactahmin.app.data.Forum.isAdmin,
+        notificationsOn = com.mactahmin.app.data.Push.permitted(ctx),
+        themeLabel = ThemePrefs.mode.label,
+        version = vm.currentVersion,
+        onLogin = { menu = false; if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth) },
+        onAccount = { menu = false; if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth) },
+        onLogout = {
+            com.mactahmin.app.data.Forum.signOut()
+            appScope.launch { snackbar.showSnackbar("Çıkış yapıldı.") }
+        },
+        onNotifications = {
+            menu = false
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                )
+            }
+        },
+        onTheme = { menu = false; themeDialog = true },
+        onAdmin = {
+            menu = false
+            runCatching {
+                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://santralive.com/admin.html")))
+            }
+        },
+        onPrivacy = { menu = false; legalDialog = true },
+        onAbout = { menu = false; if (stack.lastOrNull() != Page.Changelog) stack.add(Page.Changelog) },
+        onBug = { menu = false; bugDialog = true },
+    )
     if (intro) IntroOverlay(
         ready = vm.state !is UiState.Loading,
         settled = vm.state is UiState.Error || (vm.liveSettled && vm.logosSettled),

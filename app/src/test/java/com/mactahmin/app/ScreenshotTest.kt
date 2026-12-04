@@ -1,5 +1,6 @@
 package com.mactahmin.app
 
+import com.mactahmin.app.ui.SideMenu
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,6 +80,15 @@ class ScreenshotTest {
         val m = e.calendar[day].orEmpty().first { e.predictable(it) }
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
+        for (dark in listOf(false, true)) for (user in listOf<String?>(null, "oguz")) shot("menu" + (if (user != null) "_uye" else "") + if (dark) "_koyu" else "", dark) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(800.dp)) {
+                SideMenu(
+                    open = true, onClose = {}, username = user, isAdmin = false, notificationsOn = true, themeLabel = "Cihaza göre",
+                    version = "1.2.58", onLogin = {}, onAccount = {}, onLogout = {}, onNotifications = {}, onTheme = {}, onAdmin = {},
+                    onPrivacy = {}, onAbout = {}, onBug = {},
+                )
+            }
+        }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
         java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/leaders.csv").takeIf { it.isFile }
             ?.let { com.mactahmin.app.data.Players.primeLeaders(e.currentSeason, it.readText()) }
