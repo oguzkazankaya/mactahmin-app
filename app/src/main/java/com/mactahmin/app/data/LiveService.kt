@@ -97,10 +97,21 @@ class LiveService {
 
     private class HttpStatus(val code: Int) : java.io.IOException("canlı skor $code")
 
+    @Volatile private var ratingsColumn = true
+
     /** Maç özeti: kadrolar (açıklanmadıysa boş), ayrıntılı istatistikler ve asistler; hata olursa null. */
     suspend fun summaryOf(fxId: Long): MatchSummary? = withContext(Dispatchers.IO) {
         runCatching {
-            val arr = JSONArray(get("/rest/v1/live_fx_v?select=home_id,away_id,events,home_stats,away_stats,lineups&id=eq.$fxId"))
+            val base = "/rest/v1/live_fx_v?select=home_id,away_id,events,home_stats,away_stats,lineups"
+            // puan sütunu (v33) sunucuda yoksa eski sorgu
+            val text = if (ratingsColumn) {
+                try { get("$base,ratings&id=eq.$fxId") } catch (e: HttpStatus) {
+                    if (e.code != 400) throw e
+                    ratingsColumn = false
+                    get("$base&id=eq.$fxId")
+                }
+            } else get("$base&id=eq.$fxId")
+            val arr = JSONArray(text)
             val o = arr.optJSONObject(0) ?: return@runCatching null
             parseSummary(o)
         }.getOrNull()
@@ -311,7 +322,14 @@ class LiveService {
             val pair = statPair(hs, aws, name) ?: continue
             stats += Triple(label, pair.first, pair.second)
         }
-        return MatchSummary(Lineups(home, away), stats, assists)
+        val ratings = HashMap<String, Double>()
+        o.optJSONObject("ratings")?.let { r ->
+            for (k in r.keys()) {
+                val v = r.optDouble(k)
+                if (!v.isNaN() && v > 0 && v <= 10) ratings[k] = v
+            }
+        }
+        return MatchSummary(Lineups(home, away), stats, assists, ratings)
     }
 
     /** İki takımın istatistiği: "55%" -> "55"; bir taraf boşsa sayılarda 0 (kaynak sıfırı boş bırakır), oranlarda yok. */

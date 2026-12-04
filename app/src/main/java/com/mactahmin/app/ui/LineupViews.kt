@@ -104,6 +104,9 @@ fun LineupsSection(
     loading: Boolean,
     lineups: Lineups?,
     events: List<MatchEvent>,
+    /** oyuncu kimliği -> puan (0-10); [matchRatings] doğruysa bu maçtaki puan, değilse sezon ortalaması */
+    ratings: Map<String, Double> = emptyMap(),
+    matchRatings: Boolean = false,
 ) {
     when {
         loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -118,6 +121,7 @@ fun LineupsSection(
             val hr = remember(lineups) { lineups.home.pitchRows() }
             val ar = remember(lineups) { lineups.away.pitchRows() }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              androidx.compose.runtime.CompositionLocalProvider(LocalRatings provides ratings) {
                 if (hr != null && ar != null) {
                     PitchCard(homeName, awayName, lineups, hr, ar, k, he, ae)
                     BenchCard(homeName, lineups.home, hk, k.homeKeeper, he)
@@ -125,6 +129,16 @@ fun LineupsSection(
                 } else {
                     ListCard(homeName, lineups.home, hk, k.homeKeeper, he)
                     ListCard(awayName, lineups.away, ak, k.awayKeeper, ae)
+                }
+              }
+                if (ratings.isNotEmpty()) {
+                    Text(
+                        if (matchRatings) "Puanlar: oyuncuların bu maçtaki puanı (0-10)"
+                        else "Puanlar: oyuncuların bu sezonki ortalama maç puanı (0-10)",
+                        Modifier.padding(horizontal = 6.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -311,11 +325,24 @@ private fun PitchPlayer(
                     Text(if (goals > 1) "⚽$goals" else "⚽", color = Color(0xFF151515), fontSize = 8.5.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            if (red || yellow) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 3.dp).width(8.dp).height(11.dp)
-                        .background(if (red) CARD_RED_L else CARD_YELLOW_L, RoundedCornerShape(1.5.dp)),
-                )
+            val rating = LocalRatings.current[p.id]
+            if (red || yellow || rating != null) {
+                Row(
+                    Modifier.align(Alignment.TopEnd).offset(x = if (rating != null) 6.dp else 0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (red || yellow) {
+                        Box(
+                            Modifier.padding(top = 2.dp, end = 3.dp).width(8.dp).height(11.dp)
+                                .background(if (red) CARD_RED_L else CARD_YELLOW_L, RoundedCornerShape(1.5.dp)),
+                        )
+                    }
+                    if (rating != null) {
+                        Badge(Modifier, ratingColor(rating)) {
+                            Text(fmtRating(rating), color = Color.White, fontSize = 8.5.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
             if (p.subbedOut) {
                 Badge(Modifier.align(Alignment.BottomEnd), SUB_OUT) {
@@ -494,7 +521,29 @@ private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<Mat
                 )
             }
         }
+        LocalRatings.current[p.id]?.let { r ->
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.width(34.dp).background(ratingColor(r), RoundedCornerShape(6.dp)).padding(vertical = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(fmtRating(r), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+            }
+        }
     }
+}
+
+/** Kadro ekranındaki oyuncu puanları (LineupsSection sağlar) */
+private val LocalRatings = androidx.compose.runtime.compositionLocalOf { emptyMap<String, Double>() }
+
+private fun fmtRating(r: Double): String = String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", r)
+
+/** Puan rengi: 8+ mavi, 7-8 yeşil, 6-7 turuncu, 6 altı kırmızı */
+private fun ratingColor(r: Double): Color = when {
+    r >= 8.0 -> Color(0xFF1F6FD1)
+    r >= 7.0 -> Color(0xFF2E9D5B)
+    r >= 6.0 -> Color(0xFFE08A00)
+    else -> Color(0xFFD65151)
 }
 
 /**

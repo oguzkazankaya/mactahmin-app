@@ -327,6 +327,8 @@ data class MatchSummary(
     val stats: List<Triple<String, String, String>>,
     /** Golü hazırlayan oyuncu: [assistKey] (dakika + golcü) -> asist yapan (asist yoksa kayıt yok) */
     val assists: Map<String, String> = emptyMap(),
+    /** Bu maçtaki oyuncu puanları (oyuncu kimliği -> 0-10; canlıda güncellenir, yoksa boş) */
+    val ratings: Map<String, Double> = emptyMap(),
 )
 
 /** "45'+2'" -> maç saati saniye (uzatmada 45' değerinde kalır; sıralama için) */

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mactahmin.app.data.matchRatings
+import com.mactahmin.app.data.seasonRatings
 import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.CountPrediction
 import com.mactahmin.app.core.Engine
@@ -244,7 +246,30 @@ fun DetailScreen(
                             androidx.compose.runtime.CompositionLocalProvider(
                                 LocalOpenPlayer provides if (currentSeason) LocalOpenPlayer.current else null,
                             ) {
-                                LineupsSection(a.home, a.away, !summaryLoaded, summary?.lineups, info?.events.orEmpty())
+                                // puanlar: canlı / bitmiş maçta bu maçın puanı (sunucudan; yoksa veri güncellemesine girmiş
+                                // bitmiş maçın kaydından), maç öncesinde oyuncunun bu sezonki ortalaması. Ek API isteği yok.
+                                val announced = summary?.lineups?.announced == true
+                                val liveRatings = summary?.ratings.orEmpty()
+                                val ended = m0?.played == true || info?.state == "post"
+                                val squadRatings by produceState<Pair<Map<String, Double>, Boolean>?>(null, a.key, announced, ended) {
+                                    val m = m0 ?: return@produceState
+                                    if (!announced || !currentSeason) return@produceState
+                                    val ids = listOfNotNull(engine.data.teamInfo[a.home]?.id, engine.data.teamInfo[a.away]?.id)
+                                    val squads = ids.mapNotNull { id -> runCatching { com.mactahmin.app.data.Players.squad(appCtx, engine.currentSeason, id) }.getOrNull() }
+                                    if (squads.isEmpty()) return@produceState
+                                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                        val played = if (ended) squads.fold(HashMap<String, Double>()) { acc, sq -> acc.apply { putAll(sq.matchRatings(m.date)) } } else emptyMap()
+                                        if (played.isNotEmpty()) played to true
+                                        else squads.fold(HashMap<String, Double>()) { acc, sq -> acc.apply { putAll(sq.seasonRatings(m.date)) } } to false
+                                    }
+                                }
+                                val ratings = if (liveRatings.isNotEmpty()) liveRatings to true
+                                    // canlı maçta puan henüz gelmediyse sezon ortalaması gösterilir; bitmiş maçta ortalama gösterilmez
+                                    else squadRatings?.takeIf { it.second || !ended }
+                                LineupsSection(
+                                    a.home, a.away, !summaryLoaded, summary?.lineups, info?.events.orEmpty(),
+                                    ratings = ratings?.first.orEmpty(), matchRatings = ratings?.second == true,
+                                )
                             }
                         }
                     }

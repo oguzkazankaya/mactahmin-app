@@ -242,7 +242,12 @@ class ScreenshotTest {
                 org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1900dp-xxhdpi")
                 shot("dizilis_" + f.nameWithoutExtension + if (dark) "_koyu" else "", dark) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
-                        com.mactahmin.app.ui.LineupsSection(homeName, awayName, false, sum.lineups, events)
+                        // puan rozetleri: kayıtta puan yoksa sınama için oyuncu kimliğinden türetilen sabit puanlar
+                        val ratings = sum.ratings.ifEmpty {
+                            sum.lineups?.let { it.home.players + it.away.players }.orEmpty().filter { it.id.isNotBlank() && (it.starter || it.subbedIn) }
+                                .associate { it.id to 5.6 + (it.id.hashCode().and(0x7fffffff) % 31) / 10.0 }
+                        }
+                        com.mactahmin.app.ui.LineupsSection(homeName, awayName, false, sum.lineups, events, ratings = ratings, matchRatings = true)
                     }
                 }
                 org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")

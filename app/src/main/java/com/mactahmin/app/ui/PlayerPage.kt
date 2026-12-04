@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.drawText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -193,6 +199,7 @@ private fun PlayerContent(
         item(key = "head") { PlayerHeader(p, teamName, onTeam) }
         item(key = "season") { SeasonCard(engine, p) }
         if (games.isNotEmpty()) {
+            if (games.count { it.rating != null } >= 2) item(key = "rating") { RatingChart(engine, games) { g -> open(g) } }
             item(key = "form") { FormChart(engine, games.takeLast(10)) { g -> open(g) } }
             val byComp = games.groupBy { it.compCode }
             if (byComp.size > 1) item(key = "comps") {
@@ -335,6 +342,126 @@ private fun Tile(label: String, value: String, modifier: Modifier) {
 }
 
 /** Son maçlar: çubuk oynadığı dakikayı gösterir (ilk 11 koyu, sonradan girdiği maç açık); üstünde gol ve asist */
+/**
+ * Form grafiği: son 15 maçın maç puanı (0-10) çizgi olarak; kesik çizgi sezon ortalaması. Noktaya dokununca o maçın
+ * bilgisi altta görünür, bilgiye dokununca maç açılır. Üstte form puanı (son 5 maç, dakikayla ağırlıklı).
+ */
+@Composable
+private fun RatingChart(engine: Engine, all: List<PlayerGame>, onGame: (PlayerGame) -> Unit) {
+    val rated = all.filter { it.rating != null }
+    val games = rated.takeLast(15)
+    val season = rated.sumOf { it.rating!! } / rated.size
+    val form = com.mactahmin.app.data.formOf(all)
+    var sel by androidx.compose.runtime.remember(games) { androidx.compose.runtime.mutableIntStateOf(games.lastIndex) }
+    val line = MaterialTheme.colorScheme.primary
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val surface = MaterialTheme.colorScheme.surface
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    val lo = kotlin.math.floor(minOf(5.5, games.minOf { it.rating!! } - 0.2)).toFloat()
+    val hi = kotlin.math.ceil(maxOf(8.5, games.maxOf { it.rating!! } + 0.2)).toFloat()
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    SectionCard("Form grafiği") {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                form?.let { fmt1(it) } ?: "–",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.padding(bottom = 4.dp)) {
+                Text("form puanı (son 5 maç)", style = MaterialTheme.typography.labelMedium, color = ink)
+                val diff = form?.let { it - season }
+                Text(
+                    "sezon ortalaması ${fmt1(season)}" + when {
+                        diff == null -> ""
+                        diff >= 0.15 -> " · yükselişte"
+                        diff <= -0.15 -> " · düşüşte"
+                        else -> " · istikrarlı"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ink,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .pointerInput(games) {
+                    detectTapGestures { pos ->
+                        val left = 28.dp.toPx(); val w = size.width - left - 8.dp.toPx()
+                        if (games.size > 1) {
+                            val i = ((pos.x - left) / (w / (games.size - 1))).let { kotlin.math.round(it).toInt() }
+                            sel = i.coerceIn(0, games.lastIndex)
+                        }
+                    }
+                },
+        ) {
+            val left = 28.dp.toPx(); val right = 8.dp.toPx(); val top = 8.dp.toPx(); val bottom = 8.dp.toPx()
+            val w = size.width - left - right; val h = size.height - top - bottom
+            fun y(v: Float) = top + h * (1f - (v - lo) / (hi - lo))
+            fun x(i: Int) = left + if (games.size == 1) w / 2 else w * i / (games.size - 1)
+            // yatay ızgara: tam puanlarda, solda etiket
+            var v = kotlin.math.ceil(lo).toInt()
+            while (v <= hi) {
+                val yy = y(v.toFloat())
+                drawLine(grid.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(left, yy), androidx.compose.ui.geometry.Offset(size.width - right, yy), 1.dp.toPx())
+                val t = measurer.measure("$v", labelStyle.copy(color = ink))
+                drawText(t, topLeft = androidx.compose.ui.geometry.Offset(left - t.size.width - 6.dp.toPx(), yy - t.size.height / 2))
+                v++
+            }
+            // sezon ortalaması: kesik çizgi
+            val ya = y(season.toFloat())
+            drawLine(
+                ink.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(left, ya), androidx.compose.ui.geometry.Offset(size.width - right, ya),
+                1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+            )
+            // seçili maç: dikey çizgi
+            if (sel in games.indices) drawLine(grid, androidx.compose.ui.geometry.Offset(x(sel), top), androidx.compose.ui.geometry.Offset(x(sel), top + h), 1.dp.toPx())
+            val path = androidx.compose.ui.graphics.Path()
+            games.forEachIndexed { i, g -> val p = androidx.compose.ui.geometry.Offset(x(i), y(g.rating!!.toFloat())); if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
+            drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            games.forEachIndexed { i, g ->
+                val c = androidx.compose.ui.geometry.Offset(x(i), y(g.rating!!.toFloat()))
+                val r = (if (i == sel) 6.dp else 4.dp).toPx()
+                drawCircle(surface, r + 2.dp.toPx(), c)   // nokta çevresinde yüzey halkası
+                drawCircle(line, r, c)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        games.getOrNull(sel)?.let { g ->
+            val opp = engine.teamById[g.opp]
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onGame(g) }.padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (opp != null) TeamLogo(opp, 20.dp) else Spacer(Modifier.width(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        (if (g.home) "" else "@ ") + (opp ?: "Rakip") + "  ${g.gf}-${g.ga}",
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                    )
+                    Text(
+                        g.date.format(GAME_DAY) + " · " + (g.comp?.short ?: g.compCode) + " · " + (g.minutes?.let { "$it dk" } ?: "–"),
+                        style = MaterialTheme.typography.labelSmall, color = ink,
+                    )
+                }
+                Text(fmt1(g.rating!!), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(
+            "Maç puanı 0-10 (oyuncunun maçtaki performansı). Kesik çizgi: sezon ortalaması. Noktaya dokunun, maç bilgisi altta görünür.",
+            style = MaterialTheme.typography.labelSmall,
+            color = ink,
+        )
+    }
+}
+
+private fun fmt1(x: Double): String = String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", x)
+
 @Composable
 private fun FormChart(engine: Engine, games: List<PlayerGame>, onGame: (PlayerGame) -> Unit) {
     SectionCard("Son ${games.size} maç") {

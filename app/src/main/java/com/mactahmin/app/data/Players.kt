@@ -37,6 +37,8 @@ class PlayerGame(
     val red: Int,
     val saves: Int,
     val conceded: Int,
+    /** maç puanı (API-Football, 0-10); kısa süre oynayana ya da eski kayıtta yok */
+    val rating: Double? = null,
 ) {
     val comp: Competition? get() = Competition.entries.firstOrNull { it.code == compCode }
     /** 'W' / 'D' / 'L' */
@@ -300,6 +302,7 @@ object Players {
                     minutes = if (g.isNull(9)) null else g.optInt(9).takeIf { it in 1..130 },
                     goals = g.optInt(10), assists = g.optInt(11), shots = g.optInt(12), onTarget = g.optInt(13),
                     yellow = g.optInt(14), red = g.optInt(15), saves = g.optInt(16), conceded = g.optInt(17),
+                    rating = if (g.length() > 18 && !g.isNull(18)) g.optDouble(18).takeIf { it > 0 && it <= 10 } else null,
                 )
             }
             games.sortWith(compareBy({ it.date }, { it.event }))
@@ -366,4 +369,38 @@ object Players {
             c.disconnect()
         }
     }
+}
+
+/**
+ * Form puanı: son [n] puanlı maçın maç puanı ortalaması (oynadığı dakikayla ağırlıklı; 30 dakikadan az oynanan
+ * maç yarım ağırlıkla). En az 2 puanlı maç yoksa null.
+ */
+fun formOf(games: List<PlayerGame>, n: Int = 5): Double? {
+    val rated = games.filter { it.rating != null }.takeLast(n)
+    if (rated.size < 2) return null
+    var s = 0.0; var w = 0.0
+    for (g in rated) {
+        val wt = ((g.minutes ?: 45).coerceIn(1, 90) / 90.0).coerceAtLeast(0.5)
+        s += g.rating!! * wt; w += wt
+    }
+    return if (w > 0) s / w else null
+}
+
+/** Kadro ekranı: oyuncuların [before] gününe kadarki sezon puanı ortalaması (bütün takımlarıyla; puanlı maçı olanlar) */
+fun Squad.seasonRatings(before: LocalDate): Map<String, Double> {
+    val out = HashMap<String, Double>()
+    for (p in players) {
+        val r = p.games.filter { it.date.isBefore(before) }.mapNotNull { it.rating }
+        if (r.isNotEmpty()) out[p.id] = r.average()
+    }
+    return out
+}
+
+/** Kadro ekranı: takımın [day] günü oynadığı maçtaki oyuncu puanları (veri güncellemesine girmiş bitmiş maç) */
+fun Squad.matchRatings(day: LocalDate): Map<String, Double> {
+    val out = HashMap<String, Double>()
+    // tarih kaynaklar arasında saat dilimi yüzünden bir gün kayabilir: en yakın (±1 gün) maç
+    for (p in players) p.games.filter { it.team == teamId && kotlin.math.abs(it.date.toEpochDay() - day.toEpochDay()) <= 1 }
+        .minByOrNull { kotlin.math.abs(it.date.toEpochDay() - day.toEpochDay()) }?.rating?.let { out[p.id] = it }
+    return out
 }
