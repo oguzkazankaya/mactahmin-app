@@ -324,5 +324,5 @@ private fun MenuItem(
     }
 }
 
-/** Renk temaları önizlemesi (her biri açık + koyu mod): marka yeşili + eklenecek seçenekler (mavi, mor, turuncu, kırmızı) */
-private val THEME_SWATCHES = listOf(Color(0xFF13804A), Color(0xFF3D7DD8), Color(0xFF7E57C2), Color(0xFFE0782A), Color(0xFFD64545))
+/** Renk temaları önizlemesi (açık + koyu mod): şimdilik tek tema, marka yeşili; yeni temalar eklendikçe listeye girer */
+private val THEME_SWATCHES = listOf(Color(0xFF13804A))

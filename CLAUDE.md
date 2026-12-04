@@ -20,7 +20,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 ## Arayüz kuralı
 - Her yeni ekran / öğe uygulamanın temasına uygun yapılır (tekdüze liste bırakılmaz): kartlar `SoftCard` (geniş köşe, yumuşak gölge), vurgu `MaterialTheme.colorScheme.primary` (marka yeşili) ve açık tonları, başlık bantları `BrandGradient`, sekmeler `PillTabRow`, düğmeler `SoftChip`, bölüm başlıkları renkli çizgi / büyük harf; açık ve koyu temada ekran görüntüsüyle (`-Pshots`) denetlenir.
 - Menü (`ui/SideMenu.kt`, üst çubuktaki üç çizgi): sağdan açılan panel; hesap, KISAYOLLAR, AYARLAR, KVKK VE HAKKINDA, DESTEK. Yeni ayar / bağlantı uygun kategoriye eklenir.
-- Renk temaları (ileride): menüde AYARLAR altında "Renk temaları" yer tutucusu (`SideMenu.kt`, `enabled = false`, "Yakında"). Her renk teması açık ve koyu mod için ayrı ayrı tasarlanacak; temalar eklenince satır etkinleştirilip seçim ekranına bağlanır.
+- Renk temaları (ileride): menüde AYARLAR altında "Renk temaları" yer tutucusu (`SideMenu.kt`, `enabled = false`, "Yakında"). Şimdilik tek tema (marka yeşili, önizlemede tek daire `THEME_SWATCHES`). Her renk teması açık ve koyu mod için ayrı ayrı tasarlanacak; temalar eklenince satır etkinleştirilip seçim ekranına bağlanır.
 
 ## Site
 - Paylaşılan maç bağlantısı `https://santralive.com/bulten#<tarih>/<maç anahtarı>`: uygulama yüklüyse App Links ile uygulamada açılır (`MainActivity.handleLink`, doğrulama `docs/.well-known/assetlinks.json`, site APK'sinin imza parmak izi). Play sürümü için Play Console'daki uygulama imzalama anahtarının parmak izi de bu dosyaya eklenmeli.
