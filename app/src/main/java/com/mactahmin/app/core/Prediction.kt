@@ -85,6 +85,13 @@ class Prediction private constructor(
             return p
         }
 
+        /** İki skor dağılımının karışımı: (1 - w)·a + w·b (canlı tahmin: kendi simülasyonu + maç öncesi son tahmin) */
+        fun mixed(a: Prediction, b: Prediction, w: Double): Prediction {
+            val v = if (w.isNaN()) 0.0 else w.coerceIn(0.0, 1.0)
+            val m = Array(MAX + 1) { i -> DoubleArray(MAX + 1) { j -> (1 - v) * a.m[i][j] + v * b.m[i][j] } }
+            return Prediction((1 - v) * a.lambdaHome + v * b.lambdaHome, (1 - v) * a.lambdaAway + v * b.lambdaAway, m)
+        }
+
         fun of(lambdaHome: Double, lambdaAway: Double, rho: Double = RHO): Prediction {
             // NaN (bozuk girdi) karşılaştırmalarda yakalanmaz: ortalama bir maç beklentisi kullanılır
             val lh = (if (lambdaHome.isNaN()) 1.35 else lambdaHome).coerceIn(0.05, 8.0)

@@ -103,19 +103,47 @@ fun DetailScreen(
         }
     }
     val info: LiveScore? = if (live != null && live.state != "pre") live else past
-    // canlı tahmin hazır değilse (ör. ilk yoklama) burada, ana iş parçacığını bekletmeden simüle edilir
-    val liveSimLocal by produceState<SimResult?>(null, a.key, live, liveSim) {
+    val currentSeason = m0 != null && m0.season == engine.currentSeason
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // canlı maçta sahadaki kadronun gücü: (ilk 11, şu an sahada olanlar) — oyuncu değişikliklerinin etkisi canlı tahmine
+    // eklenir. Kadrolar maç özetinden 5 dakikada bir okunur.
+    val squadXi by produceState<Pair<Pair<Double, Double>, Pair<Double, Double>>?>(null, a.key, live?.state == "in") {
+        val m = m0 ?: return@produceState
+        if (live?.state != "in" || !currentSeason || a.limited) return@produceState
+        val home = engine.data.teamInfo[a.home]?.id ?: return@produceState
+        val away = engine.data.teamInfo[a.away]?.id ?: return@produceState
+        val sh = runCatching { com.mactahmin.app.data.Players.squad(appCtx, engine.currentSeason, home) }.getOrNull() ?: return@produceState
+        val sa = runCatching { com.mactahmin.app.data.Players.squad(appCtx, engine.currentSeason, away) }.getOrNull() ?: return@produceState
+        val (rh, ra) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { sh.recentMinutes(m.date) to sa.recentMinutes(m.date) }
+        fun ids(t: com.mactahmin.app.core.TeamLineup, now: Boolean) = t.players
+            .filter { if (now) (it.starter && !it.subbedOut) || it.subbedIn else it.starter }
+            .map { it.id }.filter { it.isNotBlank() }
+        while (true) {
+            val lu = runCatching { loadSummary(m) }.getOrNull()?.lineups
+            if (lu != null) {
+                val start = com.mactahmin.app.core.LineupEffect.xi(ids(lu.home, false), rh) to com.mactahmin.app.core.LineupEffect.xi(ids(lu.away, false), ra)
+                val now = com.mactahmin.app.core.LineupEffect.xi(ids(lu.home, true), rh) to com.mactahmin.app.core.LineupEffect.xi(ids(lu.away, true), ra)
+                val s1 = start.first; val s2 = start.second; val n1 = now.first; val n2 = now.second
+                if (s1 != null && s2 != null && n1 != null && n2 != null) value = (s1 to s2) to (n1 to n2)
+            }
+            kotlinx.coroutines.delay(5 * 60_000L)
+        }
+    }
+    // canlı tahmin: liste yoklamasının hesabı yoksa (ör. ilk yoklama) ya da sahadaki kadro biliniyorsa burada,
+    // ana iş parçacığını bekletmeden simüle edilir
+    val liveSimLocal by produceState<SimResult?>(null, a.key, live, liveSim, squadXi) {
         val l = live
-        value = if (liveSim == null && l != null && l.state == "in")
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LiveSim.run(a, l) }
+        val xi = squadXi
+        value = if (l != null && l.state == "in" && (liveSim == null || xi != null))
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                LiveSim.run(a, l, onField = xi?.second, starting = xi?.first)
+            }
         else null
     }
     // maç özeti (kadrolar + ayrıntılı istatistikler): ilgili sekme açılınca yüklenir, canlı maçta yenilenir
     var summaryLoaded by remember(a.key) { mutableStateOf(false) }
     var summary by remember(a.key) { mutableStateOf<com.mactahmin.app.core.MatchSummary?>(null) }
-    val currentSeason = m0 != null && m0.season == engine.currentSeason
     // İlk 11'ler açıklanınca (genelde maçtan ~1 saat önce) tahmin kadrolara göre güncellenir
-    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val lineupAnalysis by produceState<Analysis?>(null, a, started) { // veri yenilenip analiz yeniden kurulunca kadro ayarı da yenilenir
         val m = m0 ?: return@produceState
         // merkezi tahmin kaydı varsa ilk 11 ayarını veri güncellemesi yapar (maç öncesi motoru, 15 dakikada bir)
@@ -227,7 +255,7 @@ fun DetailScreen(
                             else -> RecMode.UPCOMING
                         }
                         val recs: List<Rec> = when (mode) {
-                            RecMode.LIVE -> (liveSim ?: liveSimLocal)?.recs.orEmpty()
+                            RecMode.LIVE -> (liveSimLocal ?: liveSim)?.recs.orEmpty()
                             // veride henüz olmayan korner / kart sonuçları canlı verinin maç sonu istatistiklerinden değerlendirilir
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> (lineupAnalysis ?: a).sim.recs
