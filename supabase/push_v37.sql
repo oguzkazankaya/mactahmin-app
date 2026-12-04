@@ -1,8 +1,8 @@
 -- v37: favori maçlarda kırmızı kartın VAR ile iptali bildirilir.
 -- Önceden kart sayısı düşünce kayıt sessizce siliniyordu. Artık kırmızı kart (bildirimi gönderilmişse) bir sonraki
 -- turda da (en az 8 sn) eksikse "❌ Kırmızı kart iptal edildi (VAR): oyuncu (takım)" gider; kart geri gelirse unutulur.
--- Gol iptaliyle aynı yöntem. Fonksiyonun geri kalanı live_v28.sql ile aynı (maç başladı, gol, gol iptal, sarı/kırmızı kart,
--- ilk yarı, maç sonucu). favori-bildirim fonksiyonunda değişiklik yok.
+-- Gol iptaliyle aynı yöntem. Sarı kart bildirimi kaldırıldı (yalnızca kırmızı kart). Fonksiyonun geri kalanı live_v28.sql
+-- ile aynı (maç başladı, gol, gol iptal, kırmızı kart, ilk yarı, maç sonucu). favori-bildirim fonksiyonunda değişiklik yok.
 
 create or replace function public.live_fx_push() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -114,7 +114,7 @@ begin
     end loop;
   end if;
 
-  -- kartlar: takım ve kart türüne göre sayı arttıysa
+  -- kırmızı kartlar: takıma göre sayı arttıysa (sarı kart bildirilmez, v37)
   for ev in
     select k.k, h.h,
            (select count(*) from jsonb_array_elements(coalesce(new.events, '[]'::jsonb)) y
@@ -123,7 +123,7 @@ begin
              where y->>'k' = k.k and (y->>'h')::boolean = h.h) as cnt_old,
            (select y from jsonb_array_elements(coalesce(new.events, '[]'::jsonb)) with ordinality as t(y, n)
              where y->>'k' = k.k and (y->>'h')::boolean = h.h order by n desc limit 1) as last
-      from (values ('sari'), ('kirmizi')) as k(k), (values (true), (false)) as h(h)
+      from (values ('kirmizi')) as k(k), (values (true), (false)) as h(h)
   loop
     -- VAR ile geri alınan kart: sayaç düştüyse üstündeki kayıtlar silinir (takımın sonraki kartı da bildirilsin).
     -- Kırmızı kart: hemen silinmez; bir sonraki turda (en az 8 sn) hâlâ düşükse "kırmızı kart iptal" bildirilir (v37)
@@ -150,7 +150,7 @@ begin
       who := case when coalesce(ev.last->>'p', '') <> '' then (ev.last->>'p') || ' (' || case when ev.h then new.home_name else new.away_name end || ')'
                   else case when ev.h then new.home_name else new.away_name end end;
       sent := public.push_enqueue(mid, ev.k || ':' || ev.h || ':' || ev.cnt_new,
-        case ev.k when 'kirmizi' then '🟥 Kırmızı kart: ' else '🟨 Sarı kart: ' end || who,
+        '🟥 Kırmızı kart: ' || who,
         coalesce((ev.last->>'m') || ' • ', '') || score) or sent;
     end if;
   end loop;
