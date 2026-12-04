@@ -95,12 +95,7 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
                 RecMode.UPCOMING -> Text("Tahminler", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             }
         }
-        // canlı maçta açıklama sayfanın en altında (DetailScreen), kartlar yukarı çıksın
-        if (mode != RecMode.LIVE) Text(
-            recsNote(mode),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // açıklama sayfanın en altında (DetailScreen), kartlar yukarı çıksın
     }
 }
 

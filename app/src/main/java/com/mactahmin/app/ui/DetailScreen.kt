@@ -399,7 +399,7 @@ fun DetailScreen(
                         }
                         item(key = "rf") {
                             Text(
-                                (if (mode == RecMode.LIVE && !a.limited) recsNote(mode) + "\n" else "") +
+                                (if (!a.limited) recsNote(mode) + "\n" else "") +
                                     "Tahminler istatistikseldir, kesinlik içermez ve bahis tavsiyesi değildir.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
