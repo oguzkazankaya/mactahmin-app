@@ -46,7 +46,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
@@ -93,7 +92,6 @@ fun BoxScope.SideMenu(
     onPrivacy: () -> Unit,
     onAbout: () -> Unit,
     onBug: () -> Unit,
-    onFavorites: () -> Unit = {},
     onMyComments: () -> Unit = {},
     onSearch: () -> Unit = {},
     onRecord: () -> Unit = {},
@@ -119,6 +117,10 @@ fun BoxScope.SideMenu(
         modifier = Modifier.align(Alignment.CenterEnd),
     ) {
         val dark = isDarkTheme()
+        // menü sayfa iskeletinin (Scaffold) dışında çizilir: yazı rengi devralınmaz, temanın yüzey yazı rengi verilir
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        ) {
         Column(
             Modifier
                 .fillMaxHeight()
@@ -183,16 +185,17 @@ fun BoxScope.SideMenu(
                     if (username == null) {
                         Button(onClick = onLogin, colors = white, modifier = Modifier.weight(1f)) { Text("Giriş yap", fontWeight = FontWeight.SemiBold) }
                     } else {
-                        Button(onClick = onAccount, colors = white, modifier = Modifier.weight(1f)) { Text("Hesabım", fontWeight = FontWeight.SemiBold) }
+                        Button(onClick = onAccount, colors = white, modifier = Modifier.weight(1f)) { Text("Hesabım", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         OutlinedButton(
                             onClick = onLogout,
                             modifier = Modifier.weight(1f),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Çıkış yap", fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Çıkış yap", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -201,7 +204,6 @@ fun BoxScope.SideMenu(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             ) {
                 MenuSection("Kısayollar") {
-                    MenuItem(Icons.Filled.Star, "Favori maçlarım", "Bütün günlerin favorileri", onClick = onFavorites)
                     MenuItem(Icons.Filled.Search, "Takım ve oyuncu ara", null, onClick = onSearch)
                     MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", "Geçmiş tahminlerin isabeti", onClick = onRecord)
                     if (username != null) MenuItem(Icons.Filled.Edit, "Yorumlarım", null, onClick = onMyComments)
@@ -238,6 +240,7 @@ fun BoxScope.SideMenu(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
         }
     }
 }

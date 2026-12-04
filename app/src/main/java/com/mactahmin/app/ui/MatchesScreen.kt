@@ -241,7 +241,6 @@ fun MatchesScreen(
                             allClosed = allGroups.isNotEmpty() && allGroups.keys.all { it.code in collapsed },
                             showCollapse = allGroups.size > 1 && !showLiveOnly,
                             onCollapse = { close -> onSetAll(close, allGroups.keys.map { it.code }) },
-                            onFavorites = onAllFavorites,
                         )
                     }
                 }
@@ -290,7 +289,7 @@ fun MatchesScreen(
     }
 }
 
-/** Liste üstündeki küçük araçlar: "Canlı (n)" süzgeci, bütün ligleri daralt / aç (simge); en sağda Favoriler. */
+/** Liste üstündeki küçük araçlar: "Canlı (n)" süzgeci, bütün ligleri daralt / aç (simge). Favoriler listenin başında. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ListTools(
@@ -300,7 +299,6 @@ private fun ListTools(
     allClosed: Boolean,
     showCollapse: Boolean,
     onCollapse: (Boolean) -> Unit,
-    onFavorites: (() -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -329,14 +327,6 @@ private fun ListTools(
                     description = if (allClosed) "Tüm ligleri aç" else "Tüm ligleri daralt",
                 )
             }
-        }
-        if (onFavorites != null) {
-            Spacer(Modifier.width(8.dp))
-            SoftChip(
-                "Favoriler",
-                onFavorites,
-                leading = { Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFC107), modifier = Modifier.size(18.dp)) },
-            )
         }
     }
 }

@@ -80,13 +80,24 @@ class ScreenshotTest {
         val m = e.calendar[day].orEmpty().first { e.predictable(it) }
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
-        for (dark in listOf(false, true)) for (user in listOf<String?>(null, "oguz")) shot("menu" + (if (user != null) "_uye" else "") + if (dark) "_koyu" else "", dark) {
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(800.dp)) {
-                SideMenu(
-                    open = true, onClose = {}, username = user, isAdmin = false, notificationsOn = true, themeLabel = "Cihaza göre",
-                    version = "1.2.58", onLogin = {}, onAccount = {}, onLogout = {}, onNotifications = {}, onTheme = {}, onAdmin = {},
-                    onPrivacy = {}, onAbout = {}, onBug = {},
-                )
+        // menü uygulamada Scaffold dışında (kök kutuda) çizilir: yazı rengi devralınmaz (varsayılan siyah) —
+        // test de aynı koşulda; "_buyuk": telefonun büyük yazı boyutu (1,3)
+        for (dark in listOf(false, true)) for (user in listOf<String?>(null, "oguz")) for (big in listOf(false, true)) {
+            if (big && !(dark && user != null)) continue
+            shot("menu" + (if (user != null) "_uye" else "") + (if (dark) "_koyu" else "") + if (big) "_buyuk" else "", dark) {
+                val d = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.Black,
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, if (big) 1.3f else d.fontScale),
+                ) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(800.dp)) {
+                        SideMenu(
+                            open = true, onClose = {}, username = user?.let { if (big) "oguzkazankaya" else it }, isAdmin = false, notificationsOn = true,
+                            themeLabel = "Cihaza göre", version = "1.2.58", onLogin = {}, onAccount = {}, onLogout = {}, onNotifications = {},
+                            onTheme = {}, onAdmin = {}, onPrivacy = {}, onAbout = {}, onBug = {},
+                        )
+                    }
+                }
             }
         }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }

@@ -819,7 +819,6 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         onPrivacy = { menu = false; legalDialog = true },
         onAbout = { menu = false; if (stack.lastOrNull() != Page.Changelog) stack.add(Page.Changelog) },
         onBug = { menu = false; bugDialog = true },
-        onFavorites = { menu = false; if (stack.lastOrNull() != Page.Favorites) stack.add(Page.Favorites) },
         onMyComments = { menu = false; if (stack.lastOrNull() != Page.MyComments) stack.add(Page.MyComments) },
         onSearch = { menu = false; if (stack.lastOrNull() != Page.Search) stack.add(Page.Search) },
         onRecord = {
