@@ -45,7 +45,7 @@ fun FavoritesPage(
     live: Map<String, LiveScore>,
     goals: Map<String, GoalEvent>,
     penalties: Map<String, Boolean>,
-    /** takip edilen takımlar (üstte; dokununca takım sayfası, oradan takip bırakılır) */
+    /** favori takımlar (üstte; dokununca takım sayfası, oradan favoriden çıkarılır) */
     followed: Set<String> = emptySet(),
     onTeam: (String) -> Unit = {},
     onOpen: (Analysis) -> Unit,
@@ -67,7 +67,7 @@ fun FavoritesPage(
     Column(Modifier.fillMaxSize()) {
     if (followed.isNotEmpty()) {
         Text(
-            "Takip ettiğin takımlar",
+            "Favori takımların",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp),
@@ -89,7 +89,7 @@ fun FavoritesPage(
         list.isEmpty() -> EmptyState(
             androidx.compose.material.icons.Icons.Filled.Star,
             "Henüz favori maçın yok",
-            "Maç sayfasındaki yıldıza dokun ya da takım sayfasından takımı takip et. " +
+            "Maç sayfasındaki yıldıza dokun ya da takım sayfasından takımı favorilerine ekle. " +
                 "Favori maçlarının gol, kart ve sonuç bildirimleri telefonuna gelir.",
         )
         else -> LazyColumn(

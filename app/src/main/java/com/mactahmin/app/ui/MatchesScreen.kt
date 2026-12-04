@@ -122,7 +122,6 @@ fun MatchesScreen(
     cards: Map<String, CardFlash> = emptyMap(),
     penalties: Map<String, Boolean> = emptyMap(),
     /** bütün lig bölümlerini daralt (true) / aç (false) */
-    onSetAll: (Boolean, Collection<String>) -> Unit = { _, _ -> },
     /** bütün günlerin favori maçları sayfası */
     onAllFavorites: (() -> Unit)? = null,
 ) {
@@ -230,17 +229,13 @@ fun MatchesScreen(
                     )
                 }
             } else {
-                // küçük araç satırı: yalnızca canlı maçlar, bütün ligleri daralt / aç, favoriler
-                // (bugüne dönüş: üst çubuktaki logoya dokunmak)
-                if (liveTotal > 0 || allGroups.size > 1 || onAllFavorites != null) {
+                // küçük araç satırı: yalnızca canlı maçlar (bugüne dönüş: üst çubuktaki logoya dokunmak)
+                if (liveTotal > 0) {
                     item(key = "araclar") {
                         ListTools(
                             liveTotal = liveTotal,
                             onlyLive = showLiveOnly,
                             onOnlyLive = onOnlyLive,
-                            allClosed = allGroups.isNotEmpty() && allGroups.keys.all { it.code in collapsed },
-                            showCollapse = allGroups.size > 1 && !showLiveOnly,
-                            onCollapse = { close -> onSetAll(close, allGroups.keys.map { it.code }) },
                         )
                     }
                 }
@@ -289,16 +284,13 @@ fun MatchesScreen(
     }
 }
 
-/** Liste üstündeki küçük araçlar: "Canlı (n)" süzgeci, bütün ligleri daralt / aç (simge). Favoriler listenin başında. */
+/** Liste üstündeki küçük araçlar: "Canlı (n)" süzgeci (yalnızca canlı maç varken). Favoriler listenin başında. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ListTools(
     liveTotal: Int,
     onlyLive: Boolean,
     onOnlyLive: (Boolean) -> Unit,
-    allClosed: Boolean,
-    showCollapse: Boolean,
-    onCollapse: (Boolean) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -312,19 +304,6 @@ private fun ListTools(
                     { onOnlyLive(!onlyLive) },
                     selected = onlyLive,
                     leading = { Box(Modifier.size(8.dp).background(LIVE_RED, androidx.compose.foundation.shape.CircleShape)) },
-                )
-            }
-            if (showCollapse) {
-                SoftChip(
-                    "",
-                    { onCollapse(!allClosed) },
-                    leading = {
-                        Icon(
-                            if (allClosed) ThemeIcons.UnfoldMore else ThemeIcons.UnfoldLess, contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    },
-                    description = if (allClosed) "Tüm ligleri aç" else "Tüm ligleri daralt",
                 )
             }
         }

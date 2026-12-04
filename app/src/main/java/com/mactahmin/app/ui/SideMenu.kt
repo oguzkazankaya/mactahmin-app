@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -94,6 +95,7 @@ fun BoxScope.SideMenu(
     onBug: () -> Unit,
     onMyComments: () -> Unit = {},
     onSearch: () -> Unit = {},
+    onFavoriteTeams: () -> Unit = {},
     onRecord: () -> Unit = {},
     onShareApp: () -> Unit = {},
     onWebsite: () -> Unit = {},
@@ -222,34 +224,35 @@ fun BoxScope.SideMenu(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             ) {
                 MenuSection("Kısayollar") {
-                    MenuItem(Icons.Filled.Search, "Takım ve oyuncu ara", null, onClick = onSearch)
-                    MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", "Geçmiş tahminlerin isabeti", onClick = onRecord)
-                    if (username != null) MenuItem(Icons.Filled.Edit, "Yorumlarım", null, onClick = onMyComments)
+                    MenuItem(Icons.Filled.Star, "Favori takımlarım", onClick = onFavoriteTeams)
+                    MenuItem(Icons.Filled.Search, "Takım ve oyuncu ara", onClick = onSearch)
+                    MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", onClick = onRecord)
+                    if (username != null) MenuItem(Icons.Filled.Edit, "Yorumlarım", onClick = onMyComments)
                 }
                 MenuSection("Ayarlar") {
                     MenuItem(
                         Icons.Filled.Notifications, "Bildirim ayarları",
                         if (notificationsOn) "Açık" else "Kapalı",
-                        subColor = if (notificationsOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        valueColor = if (notificationsOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         onClick = onNotifications,
                     )
                     MenuItem(if (isDarkTheme()) ThemeIcons.Moon else ThemeIcons.Sun, "Tema", themeLabel, onClick = onTheme)
                     // Alternatif renk temaları: yer tutucu, temalar eklenince etkinleştirilir (enabled + onClick)
                     MenuItem(
-                        ThemeIcons.Palette, "Renk temaları", "Açık ve koyu ayrı tasarım",
+                        ThemeIcons.Palette, "Renk temaları",
                         enabled = false, badge = "Yakında", swatches = THEME_SWATCHES,
                         onClick = {},
                     )
-                    if (isAdmin) MenuItem(Icons.Filled.Settings, "Yönetim paneli", null, onClick = onAdmin)
+                    if (isAdmin) MenuItem(Icons.Filled.Settings, "Yönetim paneli", onClick = onAdmin)
                 }
                 MenuSection("KVKK ve hakkında") {
-                    MenuItem(Icons.Filled.Lock, "KVKK, gizlilik ve koşullar", null, onClick = onPrivacy)
-                    MenuItem(Icons.Filled.Info, "Hakkında", "Sürüm $version · yenilikler", onClick = onAbout)
+                    MenuItem(Icons.Filled.Lock, "KVKK, gizlilik ve koşullar", onClick = onPrivacy)
+                    MenuItem(Icons.Filled.Info, "Hakkında", onClick = onAbout)
                 }
                 MenuSection("Destek") {
-                    MenuItem(Icons.Filled.Email, "Hata bildir", "İstek ve önerilerini de yazabilirsin", onClick = onBug)
-                    MenuItem(Icons.Filled.Share, "Uygulamayı paylaş", "Arkadaşlarına indirme bağlantısını gönder", onClick = onShareApp)
-                    MenuItem(Icons.Filled.Home, "santralive.com", "Bülten ve tahminler sitede de", onClick = onWebsite)
+                    MenuItem(Icons.Filled.Email, "Hata bildir", onClick = onBug)
+                    MenuItem(Icons.Filled.Share, "Uygulamayı paylaş", onClick = onShareApp)
+                    MenuItem(Icons.Filled.Home, "santralive.com", onClick = onWebsite)
                 }
             }
             Text(
@@ -283,8 +286,9 @@ private fun MenuSection(title: String, content: @Composable ColumnScope.() -> Un
 private fun MenuItem(
     icon: ImageVector,
     title: String,
-    sub: String?,
-    subColor: Color = Color.Unspecified,
+    /** kısa durum değeri (ör. "Açık", "Koyu"): sağda, okun yanında; açıklama yazısı yok */
+    value: String? = null,
+    valueColor: Color = Color.Unspecified,
     enabled: Boolean = true,
     badge: String? = null,
     swatches: List<Color> = emptyList(),
@@ -301,11 +305,13 @@ private fun MenuItem(
         ) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            if (sub != null) Text(
-                sub,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (subColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else subColor,
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (swatches.isNotEmpty()) Row(
                 Modifier.padding(top = 6.dp),
@@ -328,6 +334,14 @@ private fun MenuItem(
             }
         }
       }
+        if (value != null) Text(
+            value,
+            Modifier.padding(start = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (valueColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else valueColor,
+            maxLines = 1,
+        )
         if (badge != null) Text(
             badge.uppercase(java.util.Locale.forLanguageTag("tr")),
             Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(50))

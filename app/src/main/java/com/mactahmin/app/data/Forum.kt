@@ -294,6 +294,30 @@ object Forum {
         }
     }
 
+    /** Favori takımlar: takım adı -> API takım kimliği (push_v36). Tablo henüz yoksa hata fırlatır. */
+    suspend fun favoriteTeams(): Map<String, Int> {
+        val arr = arr(call("GET", "/rest/v1/favorite_teams?select=team,team_id&limit=200", null, token()))
+        return (0 until arr.length()).mapNotNull {
+            val o = arr.optJSONObject(it) ?: return@mapNotNull null
+            val t = o.optString("team").takeIf { n -> n.isNotEmpty() } ?: return@mapNotNull null
+            val id = o.optInt("team_id", 0).takeIf { n -> n > 0 } ?: return@mapNotNull null
+            t to id
+        }.toMap()
+    }
+
+    /** Takımı favori takımlara ekler / çıkarır */
+    suspend fun setFavoriteTeam(team: String, teamId: Int, on: Boolean) {
+        if (on) {
+            try {
+                call("POST", "/rest/v1/favorite_teams", JSONObject().put("team", team).put("team_id", teamId).toString(), token(), prefer = "return=minimal")
+            } catch (e: ForumException) {
+                if (e.code != 409) throw e
+            }
+        } else {
+            call("DELETE", "/rest/v1/favorite_teams?team=eq.${enc(team)}", null, token(), prefer = "return=minimal")
+        }
+    }
+
     /** Hata bildirimi (üye olmadan da gönderilebilir) */
     suspend fun reportBug(body: String, contact: String?, appVersion: String, device: String, photos: List<ByteArray> = emptyList()) {
         val t = body.trim()

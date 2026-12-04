@@ -113,6 +113,8 @@ sealed interface Page {
     data class Player(val id: String, val teamId: String?, val name: String) : Page
     /** Favori maçlarım (bütün günler) */
     data object Favorites : Page
+    /** Favori takımlarım (maçları kendiliğinden favori, bildirimleri hep açık) */
+    data object FavoriteTeams : Page
     /** Tahmin karnesi (son günlerde tahminlerin isabeti) */
     data object Record : Page
 }
@@ -385,6 +387,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.Search -> "Ara"
                                 is Page.Player -> page.name
                                 is Page.Favorites -> "Favori maçlarım"
+                                is Page.FavoriteTeams -> "Favori takımlarım"
                                 is Page.Record -> "Tahmin karnesi"
                                 null -> APP_NAME
                             }
@@ -696,6 +699,15 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             followed = vm.followedTeams,
                             onTeam = { stack.add(Page.Team(it)) },
                         ) { stack.add(Page.Detail(it)) }
+                        is Page.FavoriteTeams -> FavoriteTeamsPage(
+                            engine = engine,
+                            teams = vm.followedTeams,
+                            loggedIn = com.mactahmin.app.data.Forum.session != null,
+                            onTeam = { stack.add(Page.Team(it)) },
+                            onRemove = { vm.toggleFollow(engine, it) },
+                            onAdd = { stack.add(Page.Search) },
+                            onLogin = { stack.add(Page.Auth) },
+                        )
                         is Page.Record -> RecordPage(engine) { d ->
                             // o günün maç listesi: ana sayfaya dönülür
                             onlyLive = false
@@ -717,7 +729,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             live = vm.live,
                             followed = page.name in vm.followedTeams,
                             onFollow = {
-                                // takip açılırken bildirim izni de istenir (maçlar favoriye eklenir, bildirimleri gelsin)
+                                // favori takım eklenirken bildirim izni de istenir (maçlar favoriye eklenir, bildirimleri gelsin)
                                 if (page.name !in vm.followedTeams && com.mactahmin.app.data.Forum.session != null) {
                                     if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
                                         notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -766,7 +778,6 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             cards = vm.cards,
                             penalties = vm.penalties,
                             onTable = { stack.add(Page.Table(it)) },
-                            onSetAll = { close, codes -> vm.setAllLeagues(close, codes) },
                             onAllFavorites = { stack.add(Page.Favorites) },
                         )
                         }
@@ -821,6 +832,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         onBug = { menu = false; bugDialog = true },
         onMyComments = { menu = false; if (stack.lastOrNull() != Page.MyComments) stack.add(Page.MyComments) },
         onSearch = { menu = false; if (stack.lastOrNull() != Page.Search) stack.add(Page.Search) },
+        onFavoriteTeams = { menu = false; if (stack.lastOrNull() != Page.FavoriteTeams) stack.add(Page.FavoriteTeams) },
         onRecord = {
             menu = false
             // karne alt çubuktaki ana bölüm: yığın onunla başlar

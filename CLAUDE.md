@@ -7,6 +7,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Sürüm serisi `app/version.txt` (ör. `1.2`), yama numarası sırayla verilir (v1.2.0, v1.2.1 …).
 - Ara çalışmayı yayınlamadan yedeklemek için commit mesajına `[yayınsız]` yaz: yalnızca derlenir, notları bir sonraki sürüme girer.
 - Commit mesajları Türkçe ve sürüm notu olarak okunur (kullanıcı "Sürüm geçmişi"nde görür).
+- **Sürüm yalnızca kullanıcı "çıkart" deyince yayınlanır (kullanıcı kuralı):** talimatlar uygulanırken her commit `[yayınsız]` olur; her talimat için ayrı sürüm çıkarılmaz. Kullanıcı "yeni versiyonu çıkart" deyince denetim yapılır, ardından yayınlayan push (`[yayınsız]` olmayan commit) gönderilir.
 - **Her sürümden önce hata ve çökme denetimi (kullanıcı kuralı, her zaman geçerli):** son sürümden bu yana bütün değişiklikler (`git diff <son sürüm etiketi>..HEAD`) çökme ve hata açısından incelenir (boş liste / sıfıra bölme / NaN boyut / `weight(0f)` / yinelenen LazyColumn anahtarı / `!!`, jest ve geri tuşu durumu, eşzamanlılık), derleme + `check.sh` + ekran görüntüsü testleri çalıştırılır; sorun varsa sürümden önce düzeltilir. Bu yüzden ara işler `[yayınsız]` ile gönderilir, sürümü yayınlayan push denetimden sonra yapılır. Denetimsiz bir derleme yayına gidecekse iptal edilir (`gh api -X POST repos/oguzkazankaya/mactahmin-app/actions/runs/<id>/cancel`).
 
 ## Yayından önce denetim
@@ -20,7 +21,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 
 ## Arayüz kuralı
 - Her yeni ekran / öğe uygulamanın temasına uygun yapılır (tekdüze liste bırakılmaz): kartlar `SoftCard` (geniş köşe, yumuşak gölge), vurgu `MaterialTheme.colorScheme.primary` (marka yeşili) ve açık tonları, başlık bantları `BrandGradient`, sekmeler `PillTabRow`, düğmeler `SoftChip`, bölüm başlıkları renkli çizgi / büyük harf; açık ve koyu temada ekran görüntüsüyle (`-Pshots`) denetlenir.
-- Menü (`ui/SideMenu.kt`, üst çubuktaki üç çizgi): sağdan açılan panel; hesap, KISAYOLLAR, AYARLAR, KVKK VE HAKKINDA, DESTEK. Yeni ayar / bağlantı uygun kategoriye eklenir.
+- Menü (`ui/SideMenu.kt`, üst çubuktaki üç çizgi): sağdan açılan panel; hesap, KISAYOLLAR, AYARLAR, KVKK VE HAKKINDA, DESTEK. Yeni ayar / bağlantı uygun kategoriye eklenir. Satırlarda açıklama yazısı yok (yalnızca başlık; durum değeri varsa sağda kısa). Menü Scaffold dışında çizilir: yazı rengi açıkça verilir, test de aynı koşulda (`LocalContentColor` siyah) ve büyük yazı boyutunda çekilir.
 - Renk temaları (ileride): menüde AYARLAR altında "Renk temaları" yer tutucusu (`SideMenu.kt`, `enabled = false`, "Yakında"). Şimdilik tek tema (marka yeşili, önizlemede tek daire `THEME_SWATCHES`). Her renk teması açık ve koyu mod için ayrı ayrı tasarlanacak; temalar eklenince satır etkinleştirilip seçim ekranına bağlanır.
 
 ## Site
@@ -33,6 +34,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Veritabanı değişiklikleri `supabase/push_vNN.sql` dosyalarında; uygulandıktan sonra dosya olarak saklanır.
 - Edge function (`supabase/functions/favori-bildirim`) bu oturumlardan dağıtılamaz: kullanıcı Supabase panelinden dağıtır.
 - Ölçek (v31): canlı skor `live_fx.changed_at` ile yalnızca değişen satırlar istenir; bildirimler yeni sürümlerde FCM konusu (`m_<maç>`, `push_tokens.topics`) ile maç başına tek mesaj; forum küfür/bağlantı süzgeci `comments_filter`.
+- Favori takımlar (v36, `push_v36.sql`): `favorite_teams` tablosu (uygulama yazar, telefonda da `takip_takimlar`). Favori takımın 7 gün içindeki maçları favorilere kendiliğinden eklenir ve yıldızı kaldırılamaz (bildirimler hep açık, `MainViewModel.toggleFavorite`). Kadro ilk gelince `live_fx_lineup_push` tetikleyicisi "İlk 11'ler açıklandı" bildirimini yalnızca favori takım sahiplerine kuyruğa koyar (`ilk11:` etiketi; `push_take`: konu `t_<API takım kimliği>` ya da cihaz başına). Menüde KISAYOLLAR → Favori takımlarım (`FavoriteTeamsPage.kt`).
 - Gizli anahtarlar (imza anahtarı, service_role, FCM hizmet hesabı) asla sohbete ya da depoya yazılmaz.
 
 ## API-Football hakkı (Pro: günde 7500, dakikada 300)

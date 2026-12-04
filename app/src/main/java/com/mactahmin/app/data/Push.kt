@@ -136,7 +136,7 @@ object Push {
                 prefs?.edit()?.putString("token", t)?.apply()
             }
             // anahtar kaydından önce gelen favori listesiyle konular şimdi eşitlenir
-            lastIds?.let { syncTopics(it) }
+            lastIds?.let { syncTopics(it, lastTeams.orEmpty()) }
         }
     }
 
@@ -145,11 +145,15 @@ object Push {
      * Hepsi başarılıysa sunucu bu cihaza maç başına tek konu mesajı gönderir (binlerce cihaza tek istek);
      * bir abonelik başarısız olursa cihaz eskisi gibi tek tek gönderime döner, hiçbir bildirim kaçmaz.
      * [matchIds]: favori maçların canlı veri kimlikleri ("a<kimlik>"), yalnızca oynanmamış ya da süren maçlar.
+     * [teamIds]: favori takımların API kimlikleri (takım konusu t_<kimlik>).
      */
-    fun syncTopics(matchIds: Collection<String>) {
+    fun syncTopics(matchIds: Collection<String>, teamIds: Collection<Int> = lastTeams.orEmpty()) {
         lastIds = matchIds.toList()
+        lastTeams = teamIds.toList()
         if (Forum.session == null || !ready) return
-        val want = matchIds.filter { TOPIC_ID.matches(it) }.take(MAX_TOPICS).map { "m_$it" }.toSet()
+        // t_<takım kimliği>: favori takımların "İlk 11'ler açıklandı" bildirimleri (push_v36)
+        val want = (teamIds.filter { it > 0 }.take(100).map { "t_$it" } +
+            matchIds.filter { TOPIC_ID.matches(it) }.take(MAX_TOPICS).map { "m_$it" }).toSet()
         scope.launch {
             topicLock.withLock {
                 val t = prefs?.getString("token", null) ?: return@withLock
@@ -179,6 +183,7 @@ object Push {
     private fun leaveTopics() {
         val have = prefs?.getStringSet("topics", null).orEmpty()
         lastIds = null
+        lastTeams = null
         prefs?.edit()?.remove("topics")?.remove("topics_token")?.apply()
         if (have.isEmpty() || !ready) return
         scope.launch {
@@ -192,8 +197,19 @@ object Push {
             .onFailure { if (cont.isActive) cont.resume(false) }
     }
 
+    /** Bu etiket ilk kez mi görülüyor (son 50 etiket saklanır); aynı bildirim iki konudan gelirse biri atlanır */
+    @Synchronized
+    fun firstTime(context: Context, tag: String): Boolean {
+        val p = context.applicationContext.getSharedPreferences("bildirim", Context.MODE_PRIVATE)
+        val seen = p.getString("gorulen", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+        if (tag in seen) return false
+        p.edit().putString("gorulen", (seen + tag).takeLast(50).joinToString("\n")).apply()
+        return true
+    }
+
     private val topicLock = kotlinx.coroutines.sync.Mutex()
     @Volatile private var lastIds: List<String>? = null
+    @Volatile private var lastTeams: List<Int>? = null
     private val TOPIC_ID = Regex("^[A-Za-z0-9_-]{1,60}$")
     /** FCM sınırı cihaz başına 2000 konu; fazlası tek tek gönderimle gelir */
     private const val MAX_TOPICS = 500
@@ -268,9 +284,12 @@ class SantraMessagingService : FirebaseMessagingService() {
         Push.init(applicationContext)
         val title = message.data["title"] ?: message.notification?.title ?: return
         val body = message.data["body"] ?: message.notification?.body.orEmpty()
+        val tag = message.data["tag"]?.takeIf { it.isNotBlank() }
+        // iki takımı da favori olan üyeye ilk 11 bildirimi iki takım konusundan gelir: yalnızca biri gösterilir
+        if (tag != null && tag.startsWith("ilk11:") && !Push.firstTime(applicationContext, tag)) return
         Push.show(
             applicationContext, title, body, message.data["match_key"],
-            tag = message.data["tag"]?.takeIf { it.isNotBlank() },
+            tag = tag,
             silent = message.data["silent"] == "1",
         )
     }

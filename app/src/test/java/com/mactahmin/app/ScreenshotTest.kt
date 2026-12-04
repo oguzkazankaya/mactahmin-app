@@ -101,6 +101,11 @@ class ScreenshotTest {
                 }
             }
         }
+        val favTeams = listOf("Fenerbahce", "Galatasaray", "Liverpool").filter { it in e.knownTeams }.toSet()
+        for (dark in listOf(false, true)) shot("favori_takimlar" + if (dark) "_koyu" else "", dark) {
+            com.mactahmin.app.ui.FavoriteTeamsPage(e, favTeams, loggedIn = true, onTeam = {}, onRemove = {}, onAdd = {}, onLogin = {})
+        }
+        shot("favori_takimlar_bos") { com.mactahmin.app.ui.FavoriteTeamsPage(e, emptySet(), loggedIn = true, onTeam = {}, onRemove = {}, onAdd = {}, onLogin = {}) }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
         java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/leaders.csv").takeIf { it.isFile }
             ?.let { com.mactahmin.app.data.Players.primeLeaders(e.currentSeason, it.readText()) }

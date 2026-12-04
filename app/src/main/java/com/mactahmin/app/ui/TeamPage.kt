@@ -61,7 +61,7 @@ fun TeamPage(
     team: String,
     season: String,
     live: Map<String, LiveScore>,
-    /** takım takip ediliyor mu (maçları favorilere kendiliğinden eklenir); null ise düğme gösterilmez */
+    /** favori takım mı (maçları favorilere kendiliğinden eklenir, bildirimleri hep açık); null ise düğme gösterilmez */
     followed: Boolean? = null,
     onFollow: () -> Unit = {},
     /** kadrodan oyuncu seçildi: (oyuncu, takım kimliği) */
@@ -124,9 +124,9 @@ fun TeamPage(
                         Spacer(Modifier.width(10.dp))
                         TeamNameText(team, Modifier.weight(1f), style = TeamType.hero, maxLines = 2, preferFull = true)
                         if (followed != null) {
-                            // favori yıldızıyla aynı dil: takipteyken dolu yıldız, yeşile çalan çip
+                            // favori yıldızıyla aynı dil: favori takımken dolu yıldız, yeşile çalan çip
                             SoftChip(
-                                if (followed) "Takipte" else "Takip et",
+                                if (followed) "Favori takım" else "Favorilere ekle",
                                 onFollow,
                                 leading = {
                                     androidx.compose.material3.Icon(
@@ -142,7 +142,7 @@ fun TeamPage(
                     }
                     if (followed == true) {
                         Text(
-                            "Önümüzdeki maçları favorilerine kendiliğinden eklenir; gol ve sonuç bildirimleri gelir.",
+                            "Maçları favorilerine kendiliğinden eklenir; ilk 11, gol ve sonuç bildirimleri hep açık.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp),
