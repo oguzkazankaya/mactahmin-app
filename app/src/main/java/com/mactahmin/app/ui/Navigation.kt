@@ -75,8 +75,8 @@ fun mainTab(stack: List<Page>): MainTab? = when {
     stack.size > 1 -> null
     else -> when (stack[0]) {
         is Page.Favorites -> MainTab.Favorites
-        // kupa (yerel / Avrupa) sayfası sekme değil: maç listesindeki başlıktan açılan alt sayfa (geri okuyla döner)
-        is Page.Table -> if ((stack[0] as Page.Table).comp.domestic) MainTab.Table else null
+        // yerel kupa sayfası sekme değil: maç listesindeki başlıktan açılan alt sayfa (geri okuyla döner)
+        is Page.Table -> if ((stack[0] as Page.Table).comp.kind != com.mactahmin.app.core.Kind.CUP) MainTab.Table else null
         is Page.Record -> MainTab.Record
         else -> null
     }

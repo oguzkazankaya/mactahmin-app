@@ -306,8 +306,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     ) }
     val page = stack.lastOrNull()
     val sub = page != null
-    // puan durumu sekmesi son bakılan lige döner (kupa sayfası maç başlığından açılır, sekmede yer almaz)
-    LaunchedEffect(page) { if (page is Page.Table && page.comp.domestic) vm.lastTableComp = page.comp }
+    // puan durumu sekmesi son bakılan lige / Avrupa kupasına döner (yerel kupa sayfası maç başlığından açılır, sekmede yer almaz)
+    LaunchedEffect(page) { if (page is Page.Table && page.comp.kind != com.mactahmin.app.core.Kind.CUP) vm.lastTableComp = page.comp }
     var intro by rememberSaveable { mutableStateOf(true) }
     ProvideLogos(vm.logos) {
     val openPlayer: (String, String?, String) -> Unit = remember(stack) { { id, teamId, name -> stack.add(Page.Player(id, teamId, name)) } }
@@ -585,7 +585,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         if (t == MainTab.Matches) appScope.launch { matchesList.animateScrollToItem(0) }
                         return@MainNavBar
                     }
-                    val lastTable = (stack.lastOrNull() as? Page.Table)?.comp?.takeIf { it.domestic } ?: vm.lastTableComp
+                    val lastTable = (stack.lastOrNull() as? Page.Table)?.comp?.takeIf { it.kind != com.mactahmin.app.core.Kind.CUP } ?: vm.lastTableComp
                     stack.clear()
                     when (t) {
                         MainTab.Matches -> Unit

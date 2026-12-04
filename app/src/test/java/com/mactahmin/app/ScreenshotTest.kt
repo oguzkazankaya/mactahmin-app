@@ -77,6 +77,7 @@ class ScreenshotTest {
         java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/leaders.csv").takeIf { it.isFile }
             ?.let { com.mactahmin.app.data.Players.primeLeaders(e.currentSeason, it.readText()) }
         shot("puan") { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) }
+        shot("puan_avrupa") { StandingsPage(e, Competition.UCL, emptyMap(), onTeam = {}, onComp = {}) }
         shot("krallik") {
             val l = com.mactahmin.app.ui.rememberLeaders(e, Competition.T1)
             if (!l.isNullOrEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.LeadersCard(e, l, null, {}) }

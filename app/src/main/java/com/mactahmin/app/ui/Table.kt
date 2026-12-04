@@ -85,9 +85,15 @@ fun StandingsPage(
     val comps by produceState(compsCache[engine].orEmpty(), engine) {
         if (compsCache[engine] == null) {
             value = withContext(Dispatchers.Default) {
-                // seçicide yalnızca ligler: kupaların (yerel ve Avrupa) tablosu / turnuva ağacı maç listesindeki
+                // seçicide ligler ve Avrupa kupaları (iki grup); yerel kupaların turnuva ağacı maç listesindeki
                 // kupa başlığından açılır
-                Competition.entries.filter { c -> c.domestic && engine.standings(c).isNotEmpty() }
+                Competition.entries.filter { c ->
+                    when {
+                        c.domestic -> engine.standings(c).isNotEmpty()
+                        c.euro -> engine.cups[c]?.let { it.ties.isNotEmpty() || it.table.isNotEmpty() } == true
+                        else -> false
+                    }
+                }
             }.also { compsCache[engine] = it }
         }
     }
@@ -107,22 +113,40 @@ fun StandingsPage(
         else -> "Lig aşaması$week"
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        if (onComp != null && comp.domestic && comps.size > 1) {
-            // yatay kaydırmalı yarışma seçici (sitedeki gibi)
-            item {
-                // seçili çip görünür olsun (ör. sondaki bir kupa seçildiğinde satır başa dönmesin)
+        if (onComp != null && (comp.domestic || comp.euro) && comps.size > 1) {
+            // iki grup: Ligler / Avrupa; grubun içinde yatay kaydırmalı yarışma seçici (sitedeki gibi)
+            val leagues = comps.filter { it.domestic }
+            val euros = comps.filter { it.euro }
+            if (leagues.isNotEmpty() && euros.isNotEmpty()) {
+                item(key = "grup") {
+                    PillTabRow(
+                        if (comp.euro) 1 else 0,
+                        listOf("Ligler", "Avrupa"),
+                        { g ->
+                            val target = if (g == 1) lastEuro?.takeIf { it in euros } ?: euros.first()
+                            else lastLeague?.takeIf { it in leagues } ?: leagues.first()
+                            if (target != comp) onComp(target)
+                        },
+                        scrollable = false,
+                    )
+                }
+            }
+            val group = if (comp.euro) euros else leagues
+            if (comp.euro) lastEuro = comp else lastLeague = comp
+            if (group.size > 1) item(key = "secici") {
+                // seçili çip görünür olsun (ör. sondaki bir lig seçildiğinde satır başa dönmesin)
                 val rowState = androidx.compose.foundation.lazy.rememberLazyListState(
-                    initialFirstVisibleItemIndex = (comps.indexOf(comp) - 1).coerceAtLeast(0),
+                    initialFirstVisibleItemIndex = (group.indexOf(comp) - 1).coerceAtLeast(0),
                 )
                 androidx.compose.foundation.lazy.LazyRow(
                     state = rowState,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     // çiplerin gölgesi kesilmesin
                     contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
                 ) {
-                    items(comps.size) { i ->
-                        val c = comps[i]
+                    items(group.size) { i ->
+                        val c = group[i]
                         SoftChip(
                             c.label.substringBefore(" ("),
                             { if (c != comp) onComp(c) },
@@ -550,3 +574,7 @@ fun LeagueTable(
         )
     }
 }
+
+/** Puan durumu sayfasında gruplar arası geçişte her grubun son seçilen yarışması (uygulama açık kaldıkça) */
+private var lastLeague: Competition? = null
+private var lastEuro: Competition? = null
