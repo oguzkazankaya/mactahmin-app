@@ -56,6 +56,9 @@ fun tierColor(p: Double): Color = Color(0xFF3F88C5)
 
 enum class RecMode { UPCOMING, LIVE, PAST }
 
+/** Canlı tahmin kartlarının rengi (beyaz yazıyla okunur koyu kırmızı) */
+val LIVE_REC = Color(0xFFD32F2F)
+
 /** Yanıp sönen kırmızı "canlı" noktası */
 @Composable
 fun PulsingDot(color: Color = Color(0xFFE53935)) {
@@ -110,7 +113,8 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
  */
 @Composable
 fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
-    val tier = tierColor(r.prob)
+    // canlı tahminler kırmızı (maç öncesi / geçmiş mavi): canlı olduğu bir bakışta anlaşılsın
+    val tier = if (mode == RecMode.LIVE) LIVE_REC else tierColor(r.prob)
     val anim by animateFloatAsState(r.prob.toFloat(), tween(700), label = "p")
     var prev by remember { mutableStateOf<Double?>(null) }
     var delta by remember { mutableStateOf<Double?>(null) }
