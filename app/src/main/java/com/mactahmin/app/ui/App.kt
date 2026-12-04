@@ -40,6 +40,11 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -397,10 +402,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         val current = page.season ?: readyEngine.currentSeason
                         var seasonMenu by remember { mutableStateOf(false) }
                         Box {
-                            TextButton(onClick = { seasonMenu = true }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
-                                Text(seasonLabel(current), fontWeight = FontWeight.Bold)
-                                ExpandChevron(!seasonMenu, Modifier.size(20.dp))
-                            }
+                            SeasonPill(seasonLabel(current), seasonMenu) { seasonMenu = true }
                             DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }, shape = MaterialTheme.shapes.medium) {
                                 seasons.forEach { code ->
                                     DropdownMenuItem(
@@ -978,4 +980,27 @@ private fun LegalDialog(onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } },
     )
+}
+
+/** Takım sayfasının üst çubuğundaki sezon seçici: yeşil çubukta belirgin dursun diye açık renkli çerçeveli hap */
+@Composable
+internal fun SeasonPill(label: String, open: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.18f),
+        contentColor = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)),
+        modifier = Modifier.padding(horizontal = 4.dp).semantics { contentDescription = "Sezon seç: $label" },
+    ) {
+        Row(
+            Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            ExpandChevron(!open, Modifier.size(20.dp))
+        }
+    }
 }

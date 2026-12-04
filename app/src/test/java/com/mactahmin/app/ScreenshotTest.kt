@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.mactahmin.app.core.Competition
@@ -91,6 +92,11 @@ class ScreenshotTest {
             if (!l.isNullOrEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.LeadersCard(e, l, null, {}, initial = "SHOTS") }
         }
         if ("Man City" in e.knownTeams) shot("takim_ing") { TeamPage(e, "Man City", "2324", emptyMap(), followed = false, onMatch = {}) }
+        shot("sezon_hap") {
+            androidx.compose.foundation.layout.Row(
+                androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF1B7A3E)).padding(16.dp),
+            ) { com.mactahmin.app.ui.SeasonPill("2026/27", false) {} }
+        }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
         shot("favoriler") {
             androidx.compose.runtime.CompositionLocalProvider(
