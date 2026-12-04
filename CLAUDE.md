@@ -36,7 +36,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 
 ## Tahmin motoru: maç öncesi ve canlı (iki ayrı motor)
 - **Maç öncesi** (merkezde, veri CI'ı): modelimiz (reyting + istatistik + Elo, ilk 11) maçın kendi piyasa oranlarıyla harmanlanır (`core/MarketFit.kt`: kâr payı çıkarılır, 1X2 + 2,5 Alt/Üst + KG'ye skor dağılımı oturtulur; goller %90 piyasa, korner/kart toplamı %70 piyasa). Tahminler `Engine.PREDICTIONS_SINCE` (2026-01-01) ve sonrası başlayan maçlar için (`Engine.predictable`); öncesi hiç hesaplanmaz, yalnızca skor ve maç bilgisi gösterilir.
-- Öneri kuralı: yalnızca piyasa oranı **1,30'u geçen** seçenekler (`MarketBook.MIN_ODDS`), oranı olmayan seçenek hiç hesaplanmaz; olasılık **≥ %68** (`Simulator.PRE_MATCH_MIN_PROB`). Son hafta 238 maçlık ölçümde (bütün pazarların gerçek oranlarıyla) öneri isabeti %74,9.
+- Öneri kuralı: yalnızca piyasa oranı **1,30'u geçen** seçenekler (`MarketBook.MIN_ODDS`), oranı olmayan seçenek hiç hesaplanmaz; olasılık sınırı canlıyla aynı (`Simulator.MIN_PROB`..`MAX_PROB`).
 - Oranlar veri hattında `Mk` sütunu (`fetch_apif.market_book`, pazar kodları `MarketBook` belgesinde). Verisi yetersiz yerel kupa maçı (`limited`) hesaplanmaz.
 - **Kilitli tahminler**: `data/frozen/<sezon>/<KOD>.csv` (maç başlayınca kilitlenir, bir daha değişmez) ve `open.csv` (başlamamış maçlar, başlangıca kadar güncellenir). Bülten üreticisi (`tools/bulletin/Export.kt`, `Prematch`) yazar; uygulama ve site kaydı gösterir, yeniden hesaplamaz.
 - Son bilgiler: veri deposunda `prematch.py` + `.github/workflows/prematch.yml` (15 dakikada bir; 75 dk içinde başlayacak maçların ilk 11'i ve son oranları → `data/prematch/<sezon>.csv`; yaklaşan maç yoksa istek atmaz).

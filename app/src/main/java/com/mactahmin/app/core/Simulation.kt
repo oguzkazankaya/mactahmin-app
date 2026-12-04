@@ -113,11 +113,6 @@ object Simulator {
     const val N = 10_000
     /** Bu olasılığın altındaki durumlar öneri sayılmaz */
     const val MIN_PROB = 0.40
-    /**
-     * Maç öncesi önerilerde (piyasa oranı 1,30'u geçen seçenekler) alt olasılık sınırı. Son haftanın 238 maçında
-     * (bütün pazarların gerçek oranlarıyla) bu sınırın üstündeki önerilerin %74'ü tuttu; maçların %88'inde en az bir öneri var.
-     */
-    const val PRE_MATCH_MIN_PROB = 0.68
     /** Bunun üstündeki (neredeyse kesin) durumlar öneri sayılmaz */
     const val MAX_PROB = 0.80
     /** Gösterilen en fazla öneri sayısı */
@@ -319,7 +314,7 @@ object Simulator {
                 if (c != 0 && e.test(i, j)) cnt += c
             }
             val p = cnt.toDouble() / N
-            if (p < (if (market != null) PRE_MATCH_MIN_PROB else MIN_PROB) || p > MAX_PROB || p.isNaN()) continue
+            if (p < MIN_PROB || p > MAX_PROB || p.isNaN()) continue
             val actual = when (e.kind) {
                 Kind.GOALS -> actualGoals
                 Kind.CORNERS -> actualCorners
