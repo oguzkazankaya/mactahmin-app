@@ -1107,7 +1107,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
 
   var STATS = [['Ball Possession', 'Topa sahip olma', '%'], ['expected_goals', 'Gol beklentisi (xG)'], ['Total Shots', 'Şut'], ['Shots on Goal', 'İsabetli şut'],
     ['Corner Kicks', 'Korner'], ['Fouls', 'Faul'], ['Offsides', 'Ofsayt'], ['Yellow Cards', 'Sarı kart'], ['Red Cards', 'Kırmızı kart'], ['Goalkeeper Saves', 'Kurtarış']];
-  var EV_ICON = { gol: '⚽', pen: '⚽ (P)', kk: '⚽ (K.K.)', sari: '🟨', kirmizi: '🟥' };
+  var EV_ICON = { gol: '⚽', pen: '⚽ (P)', kk: '⚽ (K.K)', sari: '🟨', kirmizi: '🟥' };
   // maç akışı: goller ve kartlar 90 dakikalık şeritte (ev sahibi üstte, konuk altta; uygulamadaki gibi)
   function evMin(t) { var p = String(t || '').split('+'); return (parseInt(p[0], 10) || 0) + (parseInt(p[1], 10) || 0) / 2; }
   function flowSvg(evs, L) {

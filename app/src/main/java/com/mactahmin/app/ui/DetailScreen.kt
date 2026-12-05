@@ -948,11 +948,10 @@ private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>
             }
         }
         else -> {
-            // gol: hafif renkli balon; altında asist / penaltı / kendi kalesine, köşede o anki skor
+            // gol: hafif renkli balon; altında asist / penaltı (kendi kalesine gol: adın yanında "(K.K)"), köşede o anki skor
             val assist = if (e.kind == EventKind.GOAL && e.player != null) assists[com.mactahmin.app.core.assistKey(e.minute, e.player)] ?: e.assist else null
             val note = when (e.kind) {
                 EventKind.PENALTY -> "Penaltı"
-                EventKind.OWN_GOAL -> "Kendi kalesine"
                 else -> assist?.let { "Asist: $it" }
             }
             // skor ortadaki dakikanın altında: balonda ad ve asist için yer kalsın
@@ -963,7 +962,8 @@ private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>
                     Column(Modifier.weight(1f, fill = false), horizontalAlignment = align) {
                         // kendi kalesine golde olay lehine yazılan tarafa aittir, oyuncu rakip takımdandır: takım kimliği verilmez
                         Text(
-                            e.player ?: "–", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                            (e.player ?: "–") + if (e.kind == EventKind.OWN_GOAL) " (K.K)" else "",
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign,
                             modifier = Modifier.openPlayer(e.playerId, if (e.kind == EventKind.OWN_GOAL) null else teamId, e.player),
                         )

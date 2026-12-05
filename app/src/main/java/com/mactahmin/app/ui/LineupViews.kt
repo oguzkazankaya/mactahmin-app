@@ -614,7 +614,7 @@ private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<Mat
             when (e.kind) {
                 EventKind.YELLOW -> Box(Modifier.padding(start = 4.dp).width(8.dp).height(11.dp).background(CARD_YELLOW_L, RoundedCornerShape(1.5.dp)))
                 EventKind.RED -> Box(Modifier.padding(start = 4.dp).width(8.dp).height(11.dp).background(CARD_RED_L, RoundedCornerShape(1.5.dp)))
-                EventKind.OWN_GOAL -> Text(" ⚽ k.k.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                EventKind.OWN_GOAL -> Text(" ⚽ (K.K)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> Text(" ⚽", style = MaterialTheme.typography.labelSmall)
             }
         }
