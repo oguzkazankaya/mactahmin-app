@@ -554,7 +554,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     function specCard(cls, icon, title, r, kind, fb) {
       r = Object.assign({}, r, { hit: judgeRec(r, m) });
       var t = TREC && TREC[kind], rate = t && t.n > 0 ? Math.round(100 * t.hit / t.n) : fb;
-      var txt = sinceText(TREC && TREC.since) + ' şimdiye kadar %' + rate + ' oranında başarılı';
+      var txt = sinceText(TREC && TREC.since) + ' şimdiye kadar %' + rate + ' başarılı olmuştur.';
       return '<div class="surecard' + cls + '"><div class="sc-head"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + title + '</span>' + hitMark(r.hit) + '</div>' +
         '<div class="sc-top"><div class="rx"><b>' + esc(r.label) + '</b>' + (r.family ? '<span class="chip">' + esc(r.family) + '</span>' : '') + '</div>' +
         '<div class="ring" title="Bu tür tahminlerin bugüne kadarki isabeti"><i style="--v:' + rate + '"></i><span>%' + rate + '</span></div></div>' +
