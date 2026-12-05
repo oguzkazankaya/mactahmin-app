@@ -1,6 +1,8 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -146,6 +148,26 @@ fun TeamPage(
                                 )
                             }
                             TeamNameText(team, style = TeamType.hero, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, preferFull = true)
+                            // güncel teknik direktör: takım adının altında küçük yazı; dokununca profili açılır
+                            if (isCurrent) {
+                                val coach by androidx.compose.runtime.produceState<String?>(null, team) { value = loadCoach() }
+                                val openCoach = LocalOpenCoach.current
+                                coach?.let { c ->
+                                    Text(
+                                        androidx.compose.ui.text.buildAnnotatedString {
+                                            withStyle(androidx.compose.ui.text.SpanStyle(color = Color.White.copy(alpha = 0.72f))) { append("Teknik direktör  ") }
+                                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(c) }
+                                        },
+                                        Modifier
+                                            .padding(top = 2.dp)
+                                            .then(if (openCoach != null) Modifier.clickable { openCoach(c, team) } else Modifier),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                     val ratings = if (!isCurrent) emptyList() else listOfNotNull(
@@ -155,16 +177,32 @@ fun TeamPage(
                     )
                     if (ratings.isNotEmpty() || followed != null) {
                         Spacer(Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ratings.forEach { (label, v) ->
-                                Column(
-                                    Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                                ) {
-                                    Text(label.uppercase(java.util.Locale.forLanguageTag("tr")), style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, letterSpacing = 0.8.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
-                                    Text("$v", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            if (ratings.isNotEmpty()) {
+                                // reytingler: üstte "REYTİNG" başlığı, altında yarışma türüne göre kutucuklar
+                                Column {
+                                    Text(
+                                        "REYTİNG",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.2.sp,
+                                        color = Color.White.copy(alpha = 0.72f),
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        ratings.forEach { (label, v) ->
+                                            Column(
+                                                Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                            ) {
+                                                Text("$v", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                                Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.weight(1f).widthIn(min = 8.dp))
                             if (followed != null) {
                                 // favori: dolu sarı yıldız; değilse beyaz çerçeveli düğme
                                 Row(
@@ -202,10 +240,6 @@ fun TeamPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp),
                         )
-                    }
-                    if (isCurrent) {
-                        val coach by androidx.compose.runtime.produceState<String?>(null, team) { value = loadCoach() }
-                        coach?.let { c -> CoachRow(c, team) }
                     }
                     var w = 0; var d = 0; var l = 0; var gf = 0; var ga = 0
                     for ((m, sc) in done) {
@@ -477,39 +511,3 @@ internal fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boole
 }
 
 
-/** Takım özetinde güncel teknik direktör: dokununca profili açılır */
-@Composable
-private fun CoachRow(coach: String, team: String) {
-    val open = LocalOpenCoach.current
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme()) 0.16f else 0.08f),
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-    ) {
-        Row(
-            Modifier
-                .then(if (open != null) Modifier.clickable { open(coach, team) } else Modifier)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(30.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                val parts = coach.split(Regex("[\\s.]+")).filter { it.isNotBlank() }
-                Text(
-                    ((parts.firstOrNull()?.take(1) ?: "") + (if (parts.size > 1) parts.last().take(1) else "")).uppercase(),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Teknik direktör", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(coach, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (open != null) Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        }
-    }
-}
