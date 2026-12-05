@@ -302,7 +302,8 @@ private fun TeamBar(team: String, formation: String?, kit: Kit) {
         if (formation != null) {
             Spacer(Modifier.width(8.dp))
             Row(
-                Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(50))
+                // diziliş hapı marka yeşilinin açık tonunda (temanın vurgu rengi)
+                Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme()) 0.2f else 0.1f), RoundedCornerShape(50))
                     .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -312,7 +313,7 @@ private fun TeamBar(team: String, formation: String?, kit: Kit) {
                         .then(if (luminance(kit.fill) > 0.85f) Modifier.background(Color.Black.copy(alpha = 0.08f), CircleShape) else Modifier),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(formation, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(formation, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
