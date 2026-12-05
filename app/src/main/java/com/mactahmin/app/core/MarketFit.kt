@@ -156,8 +156,8 @@ object MarketFit {
  * Veri hattı 1,30 ve altındaki oranları saklamaz (piyasa uydurmasındaki ana pazarlar hariç).
  */
 object MarketBook {
-    /** Öneri olabilmesi için piyasa oranının geçmesi gereken eşik */
-    const val MIN_ODDS = 1.30
+    /** Öneri olabilmesi için piyasa oranının en az bu olması gerekir (1,35 ve üstü önerilir, altı önerilmez) */
+    const val MIN_ODDS = 1.35
 
     fun parse(text: String?): Map<String, Double> {
         if (text.isNullOrBlank()) return emptyMap()

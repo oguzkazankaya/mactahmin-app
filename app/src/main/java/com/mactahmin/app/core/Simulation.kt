@@ -199,7 +199,7 @@ object Simulator {
         cornerBase: Pair<Int, Int> = 0 to 0,
         cardBase: Pair<Int, Int> = 0 to 0,
         /**
-         * Maç öncesi: yalnızca piyasa oranı [MarketBook.MIN_ODDS]'u geçen seçenekler hesaplanır ve önerilir
+         * Maç öncesi: yalnızca piyasa oranı en az [MarketBook.MIN_ODDS] olan seçenekler hesaplanır ve önerilir
          * (oranı olmayan seçenek hiç hesaplanmaz; maçın oranı yoksa öneri de yok). Canlıda null: eski düzen.
          */
         market: MarketFilter? = null,
@@ -301,8 +301,8 @@ object Simulator {
 
         val best = LinkedHashMap<String, Rec>()
         for (e in ev) {
-            // maç öncesi: piyasa oranı eşiği geçmeyen (ya da oranı olmayan) seçenek hiç hesaplanmaz
-            val price = if (market != null) market.price(e.key)?.takeIf { it > MarketBook.MIN_ODDS } ?: continue else null
+            // maç öncesi: piyasa oranı eşiğin altında kalan (ya da oranı olmayan) seçenek hiç hesaplanmaz
+            val price = if (market != null) market.price(e.key)?.takeIf { it >= MarketBook.MIN_ODDS } ?: continue else null
             val (hist, size) = when (e.kind) {
                 Kind.GOALS -> goalHist to G
                 Kind.CORNERS -> cornerHist!! to C
