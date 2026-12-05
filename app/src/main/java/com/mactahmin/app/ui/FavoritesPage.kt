@@ -36,7 +36,7 @@ import java.util.Locale
 private val DAY_TITLE = DateTimeFormatter.ofPattern("d MMMM EEEE", Locale.forLanguageTag("tr"))
 
 /**
- * Favori maçlarım: dünden itibaren takvimdeki bütün favori maçlar, günlere göre.
+ * Favori takımların maçları: dünden itibaren takvimdeki bütün maçları, günlere göre.
  * (Ana listede favoriler yalnızca seçili günün başında görünür; burada önümüzdeki günler de tek bakışta.)
  */
 @Composable
@@ -50,16 +50,17 @@ fun FavoritesPage(
     onTeam: (String) -> Unit = {},
     onOpen: (Analysis) -> Unit,
 ) {
-    val keys = LocalFavorites.current.keys
-    val days by produceState<List<Pair<LocalDate, List<Analysis>>>?>(null, engine, keys) {
+    val fav = LocalFavorites.current
+    val teams = fav.teams
+    val days by produceState<List<Pair<LocalDate, List<Analysis>>>?>(null, engine, teams) {
         value = withContext(Dispatchers.Default) {
             // sayfadan çıkılınca hesap yarıda bırakılır (ana listenin yüklenmesini bekletmesin)
             val job = coroutineContext[kotlinx.coroutines.Job]
             val cancelled = { job?.isActive == false }
             val from = engine.today.minusDays(1)
             engine.calendar.tailMap(from, true).entries
-                .filter { (_, ms) -> ms.any { it.key in keys } }
-                .map { (d, _) -> d to engine.dayAnalyses(d, cancelled).filter { it.key in keys }.sortedBy { it.match?.kickoff } }
+                .filter { (_, ms) -> ms.any { it.home in teams || it.away in teams } }
+                .map { (d, _) -> d to engine.dayAnalyses(d, cancelled).filter { fav.isTeamMatch(it) }.sortedBy { it.match?.kickoff } }
                 .filter { it.second.isNotEmpty() }
         }
     }
@@ -88,9 +89,9 @@ fun FavoritesPage(
         }
         list.isEmpty() -> EmptyState(
             androidx.compose.material.icons.Icons.Filled.Star,
-            "Henüz favori maçın yok",
-            "Maç sayfasındaki yıldıza dokun ya da takım sayfasından takımı favorilerine ekle. " +
-                "Favori maçlarının gol, kart ve sonuç bildirimleri telefonuna gelir.",
+            "Favori takımlarının yaklaşan maçı yok",
+            "Takım sayfasındaki \"Favorilere ekle\" düğmesiyle takımları favorilerine ekle. " +
+                "Maçları burada ve maç listesinin başında görünür; ilk 11, gol, kart ve sonuç bildirimleri telefonuna gelir.",
         )
         else -> LazyColumn(
             Modifier.fillMaxSize(),

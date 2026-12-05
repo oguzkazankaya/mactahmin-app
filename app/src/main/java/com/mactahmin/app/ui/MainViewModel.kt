@@ -51,6 +51,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // takip eşitlemesi favoriler sunucudan gelene kadar bekler (eski liste yeni eklenen maçı ezmesin);
         // girişten sonra beklemeden yeniden bakılır
         favLoaded = false
+        followLoaded = false
         lastFollowSync = 0L
         if (com.mactahmin.app.data.Forum.session == null) { favorites = emptySet(); return }
         viewModelScope.launch {
@@ -159,19 +160,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (found.isNotEmpty()) syncTopicsSoon()
         }
-    }
-
-    fun toggleFavorite(engine: Engine, a: com.mactahmin.app.core.Analysis) {
-        val m = a.match ?: return
-        val key = a.key
-        val on = key !in favorites
-        // favori takımın maçı: bildirimleri hep açık, yıldız kaldırılamaz
-        if (!on && isFollowedMatch(m)) {
-            val t = if (m.home in followedTeams) m.home else m.away
-            message = "${com.mactahmin.app.core.Names.display(t)} favori takımın: maçlarının bildirimleri hep açık kalır."
-            return
-        }
-        writeFavorite(engine, m, key, on)
     }
 
     /** [auto]: takip edilen takımın maçı kendiliğinden ekleniyor (hata olursa mesaj gösterilmez, sonra yeniden denenir) */
@@ -501,6 +489,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Favori ligler ve turnuvalar (yarışma kodları): maç listesinde en üstte sıralanır. Yalnızca telefonda
+     * saklanır (bildirim yok; bildirimler favori takımların maçları için).
+     */
+    var favoriteComps by mutableStateOf(prefs.getStringSet("fav_ligler", emptySet())!!.toSet())
+        private set
+
+    fun toggleFavoriteComp(c: com.mactahmin.app.core.Competition) {
+        val on = c.code !in favoriteComps
+        favoriteComps = if (on) favoriteComps + c.code else favoriteComps - c.code
+        prefs.edit().putStringSet("fav_ligler", favoriteComps).apply()
+        val name = c.title.substringBefore(" (")
+        message = if (on) "$name favorilere eklendi: maç listesinde en üstte görünür." else "$name favorilerden çıkarıldı."
+    }
+
+    /**
      * Favori takımlar: önümüzdeki 7 gündeki maçları üyenin favorilerine kendiliğinden eklenir ve bu maçların
      * bildirimleri hep açık kalır (yıldızı kaldırılamaz). Liste sunucuda da saklanır (push_v36, telefon değişse de kalır);
      * sunucu bu takımların "İlk 11'ler açıklandı" bildirimini de gönderir. Eklemek için giriş gerekir.
@@ -525,6 +528,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ?: prefs.getStringSet("takip_takimlar", emptySet())!!.toSet()
     private var followRemoves: Set<String> = prefs.getStringSet("takip_sil", emptySet())!!.toSet()
     private val followLock = kotlinx.coroutines.sync.Mutex()
+    /** Favori takımlar bu oturumda sunucudan alındı mı (eski elle favorilenmiş maçlar ancak o zaman temizlenir) */
+    private var followLoaded = false
     private var lastFollowSync = 0L
     private var followSyncEngine: Engine? = null
 
@@ -569,7 +574,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Bildirim konusu olarak favori takımların kimlikleri */
     private fun followedTopicIds(): List<Int> = followedTeams.mapNotNull { followedIds[it] }
 
-    fun toggleFollow(engine: Engine, team: String) {
+    /** Yeni açılan hesap (e-posta): ilk girişte favori takımları sorulur (onay e-postası beklenirken de saklanır) */
+    fun markNewAccount(email: String) {
+        prefs.edit().putString("yeni_uye", email.trim().lowercase()).apply()
+    }
+
+    /** Bu e-postayla açılan yeni hesabın ilk girişi mi (bir kez true döner) */
+    fun takeNewAccount(email: String): Boolean {
+        val e = email.trim().lowercase()
+        if (e.isEmpty() || prefs.getString("yeni_uye", null) != e) return false
+        prefs.edit().remove("yeni_uye").apply()
+        return true
+    }
+
+    /** [quiet]: takım seçme ekranından (her dokunuşta mesaj gösterilmez) */
+    fun toggleFollow(engine: Engine, team: String, quiet: Boolean = false) {
         val on = team !in followedTeams
         if (on && com.mactahmin.app.data.Forum.session == null) {
             message = "Favori takım eklemek için giriş yapmalısın (maçları favorilerine eklenir, bildirimleri gelir)."
@@ -583,13 +602,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else { followRemoves = followRemoves + team; followAdds = followAdds - team }
         saveFollowed()
         val name = com.mactahmin.app.core.Names.display(team)
-        message = if (on) "$name favori takımlarına eklendi: maçlarının bildirimleri hep açık, ilk 11 açıklanınca da haber verilir."
+        if (!quiet) message = if (on) "$name favori takımlarına eklendi: maçlarının bildirimleri hep açık, ilk 11 açıklanınca da haber verilir."
         else "$name favori takımlarından çıkarıldı."
         flushFollow()
-        if (on) {
-            lastFollowSync = 0L
-            syncFollowed(engine)
-        }
+        // eklenen takımın maçları favorilere eklenir, çıkarılanınkiler çıkarılır
+        lastFollowSync = 0L
+        syncFollowed(engine)
         syncTopicsSoon()
     }
 
@@ -630,17 +648,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         followedTeams = (server.keys + followAdds) - followRemoves
         followedIds = followedIds + server
         saveFollowed()
+        followLoaded = true
         flushFollow()
     }
 
     /** Favori takımların yaklaşan maçlarını favorilere ekler (yeni veride ya da saatte bir bakılır) */
     fun syncFollowed(engine: Engine) {
         val session = com.mactahmin.app.data.Forum.session
-        if (followedTeams.isEmpty() || session == null || !favLoaded || engine === cachedEngine) return
+        if (session == null || !favLoaded || engine === cachedEngine) return
         // favori anahtarları yeni takvime taşınırken beklenir (taşınacak maç yeni anahtarla ikinci kez eklenmesin)
         if (favKeysJob?.isActive == true) return
         claimFollowFor(session.userId)
-        if (followedTeams.isEmpty()) return
+        if (followedTeams.isEmpty() && favorites.isEmpty()) return
         val nowMs = System.currentTimeMillis()
         if (engine === followSyncEngine && nowMs - lastFollowSync < 3_600_000) return
         followSyncEngine = engine
@@ -659,6 +678,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             !m.played && isFollowedMatch(m) && m.kickoff.isAfter(now.minusHours(2)) && m.key !in favorites && m.key !in favBusy
         }
         for (m in todo) writeFavorite(engine, m, m.key, true, auto = true)
+        // maçlar artık tek tek favorilenmiyor: favori takımın olmayan, başlamamış favori maçlar (eski sürümlerde elle
+        // eklenen ya da favorilerden çıkarılan takımın maçı) bırakılır, bildirimleri gelmez.
+        // Favori takımlar sunucudan alınmadan yapılmaz (eksik listeyle takımın maçları silinmesin)
+        if (followLoaded) {
+            val stale = engine.calendar.tailMap(engine.today.minusDays(1), true).values.flatten().filter { m ->
+                !m.played && m.key in favorites && m.key !in favBusy && !isFollowedMatch(m) && m.kickoff.isAfter(now)
+            }
+            for (m in stale) writeFavorite(engine, m, m.key, false, auto = true)
+        }
     }
 
     fun consumeMessage() {

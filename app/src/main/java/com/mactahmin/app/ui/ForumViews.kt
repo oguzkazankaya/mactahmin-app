@@ -457,7 +457,13 @@ private fun CommentBubble(
  * ardından e-postaya onay bağlantısı gider. Giriş: e-posta ve şifre.
  */
 @Composable
-fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
+fun AuthPage(
+    onMyComments: () -> Unit = {},
+    /** yeni hesap açıldı (e-posta): ilk girişte favori takımları sorulur */
+    onSignUp: (String) -> Unit = {},
+    /** giriş / kayıt tamam (giriş yapılan e-posta) */
+    onDone: (String) -> Unit,
+) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var username by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf(Forum.lastEmail) }
@@ -495,7 +501,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
         // uygulamanın diğer sekmeleri gibi hap sekmeler; form yumuşak bir kartta
         Text(
-            "Hesabınla maç forumunda yorum yapabilir, uygulama kapalıyken de favori maçlarının gol bildirimlerini alabilirsin.",
+            "Hesabınla maç forumunda yorum yapabilir, favori takımlarının maçlarının bildirimlerini uygulama kapalıyken de alabilirsin.",
             Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 2.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -591,7 +597,7 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                     if (tab == 0) {
                         act {
                             Forum.signIn(email, password, rememberLogin)
-                            onDone()
+                            onDone(email)
                         }
                     } else {
                         val bad = Forum.usernameError(username)
@@ -646,13 +652,14 @@ fun AuthPage(onMyComments: () -> Unit = {}, onDone: () -> Unit) {
                     askAge = false
                     act {
                         val needsConfirm = Forum.signUp(username, email, password)
+                        onSignUp(email)
                         if (needsConfirm) {
                             info = "Onay bağlantısı $email adresine gönderildi. E-postadaki bağlantıya dokunduktan sonra buradan giriş yap. " +
                                 "E-posta gelmezse gereksiz/spam klasörüne bak."
                             password2 = ""
                             tab = 0
                         } else {
-                            onDone()
+                            onDone(email)
                         }
                     }
                 }) { Text("Evet") }

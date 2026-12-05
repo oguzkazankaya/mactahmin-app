@@ -79,6 +79,30 @@ class ScreenshotTest {
                 )
             }
         }
+        // favoriler: takımların maçları en üstte, favori lig (Premier Lig) ligler arasında ilk sırada, lig başlıklarında yıldız
+        run {
+            val dayMatches = e.calendar[day].orEmpty()
+            val ft = dayMatches.firstOrNull { it.comp.code == "T1" }?.let { setOf(it.home) }.orEmpty()
+            for (dark in listOf(false, true)) shot("maclar_favori" + if (dark) "_koyu" else "", dark) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(ft, setOf("E0")) {},
+                ) {
+                    MatchesScreen(
+                        engine = e, day = day, onDay = {}, collapsed = emptySet(), onToggle = {},
+                        listState = rememberLazyListState(), onOpen = {}, live = emptyMap(), goals = emptyMap(), onTable = {},
+                    )
+                }
+            }
+            for (dark in listOf(false, true)) shot("takim_sec" + if (dark) "_koyu" else "", dark) {
+                com.mactahmin.app.ui.TeamPickerPage(e, setOf("Galatasaray", "Fenerbahce"), onboarding = true, onToggle = {}, onDone = {})
+            }
+            for (dark in listOf(false, true)) shot("favori_ligler" + if (dark) "_koyu" else "", dark) {
+                com.mactahmin.app.ui.FavoriteTeamsPage(
+                    e, setOf("Galatasaray"), loggedIn = true, onTeam = {}, onRemove = {}, onAdd = {}, onLogin = {},
+                    comps = setOf("T1", "UCL"), initialTab = 1,
+                )
+            }
+        }
         val m = e.calendar[day].orEmpty().first { e.predictable(it) }
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
@@ -135,7 +159,7 @@ class ScreenshotTest {
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
         shot("favoriler") {
             androidx.compose.runtime.CompositionLocalProvider(
-                com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(e.calendar[day].orEmpty().take(3).map { it.key }.toSet(), null),
+                com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(setOf(m.home, m.away)),
             ) { com.mactahmin.app.ui.FavoritesPage(e, emptyMap(), emptyMap(), emptyMap(), followed = setOf(m.home, m.away)) {} }
         }
         // oynanmış maç (dün ve öncesi)

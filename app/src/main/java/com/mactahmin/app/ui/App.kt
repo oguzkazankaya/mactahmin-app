@@ -115,10 +115,12 @@ sealed interface Page {
     data object Search : Page
     /** Oyuncu profili ([teamId]: verisinin okunacağı takım dosyası) */
     data class Player(val id: String, val teamId: String?, val name: String) : Page
-    /** Favori maçlarım (bütün günler) */
+    /** Favori takımların maçları (bütün günler) */
     data object Favorites : Page
-    /** Favori takımlarım (maçları kendiliğinden favori, bildirimleri hep açık) */
+    /** Favorilerim: takımlar (maçlarının bildirimleri hep açık) ve ligler / turnuvalar */
     data object FavoriteTeams : Page
+    /** Favori takım seçme ([onboarding]: üye olunca açıldı) */
+    data class PickTeams(val onboarding: Boolean = false) : Page
     /** Tahmin karnesi (son günlerde tahminlerin isabeti) */
     data object Record : Page
 }
@@ -344,27 +346,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
 
     UpdateDialog(vm)
 
-    // favoriler bütün sayfalarda (ana liste ve maç analizinin üst çubuğu); her canlı skor turunda yeni nesne olmasın
-    val favEngine = (vm.state as? UiState.Ready)?.engine
-    val favState = remember(vm.favorites, favEngine) { FavState(
-        vm.favorites,
-        { a ->
-            val engine = favEngine
-            if (com.mactahmin.app.data.Forum.session == null) {
-                // üye değilse yıldız giriş sayfasını açar
-                if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth)
-                appScope.launch { snackbar.showSnackbar("Maçları favorilemek için giriş yap.") }
-            } else if (engine != null) {
-                if (a.key !in vm.favorites) {
-                    if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
-                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                    com.mactahmin.app.data.Push.register()
-                }
-                vm.toggleFavorite(engine, a)
-            }
-        },
-    ) }
+    // favoriler (takımlar, ligler ve turnuvalar) bütün sayfalarda; her canlı skor turunda yeni nesne olmasın
+    val favState = remember(vm.followedTeams, vm.favoriteComps) {
+        FavState(vm.followedTeams, vm.favoriteComps) { c -> vm.toggleFavoriteComp(c) }
+    }
     val page = stack.lastOrNull()
     val sub = page != null
     // puan durumu sekmesi son bakılan lige / Avrupa kupasına döner (yerel kupa sayfası maç başlığından açılır, sekmede yer almaz)
@@ -434,8 +419,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.Info -> "Maç bilgisi"
                                 is Page.Search -> "Ara"
                                 is Page.Player -> page.name
-                                is Page.Favorites -> "Favori maçlarım"
-                                is Page.FavoriteTeams -> "Favori takımlarım"
+                                is Page.Favorites -> "Favori takımların maçları"
+                                is Page.FavoriteTeams -> "Favorilerim"
+                                is Page.PickTeams -> "Favori takımlarını seç"
                                 is Page.Record -> "Tahmin karnesi"
                                 null -> APP_NAME
                             }
@@ -464,11 +450,16 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             Icon(Icons.Filled.Search, contentDescription = "Takım ara")
                         }
                     }
+                    // lig / turnuva sayfasında favori yıldızı (favoriler maç listesinde en üstte sıralanır)
+                    if (page is Page.Table) {
+                        key(page.comp) {
+                            FavStar(page.comp.code in favState.comps, Modifier, 24.dp, Color.White, onColor = Color(0xFFFFD54F)) {
+                                vm.toggleFavoriteComp(page.comp)
+                            }
+                        }
+                    }
                     if (page is Page.Detail) {
                         val a = page.analysis
-                        val fav = a.key in favState.keys
-                        // maçtan maça geçişte yıldız kendiliğinden zıplamasın
-                        key(a.key) { FavStar(fav, Modifier, 24.dp, Color.White, onColor = Color(0xFFFFD54F)) { favState.toggle?.invoke(a) } }
                         IconButton(onClick = { shareMatch(ctx, a) }) {
                             Icon(Icons.Filled.Share, contentDescription = "Paylaş")
                         }
@@ -674,9 +665,32 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             loggedIn = com.mactahmin.app.data.Forum.session != null,
                             onTeam = { stack.add(Page.Team(it)) },
                             onRemove = { vm.toggleFollow(engine, it) },
-                            onAdd = { stack.add(Page.Search) },
+                            onAdd = { stack.add(Page.PickTeams()) },
                             onLogin = { stack.add(Page.Auth) },
+                            comps = vm.favoriteComps,
+                            onToggleComp = { vm.toggleFavoriteComp(it) },
+                            onComp = { stack.add(Page.Table(it)) },
                         )
+                        is Page.PickTeams -> TeamPickerPage(
+                            engine = engine,
+                            selected = vm.followedTeams,
+                            onboarding = page.onboarding,
+                            onToggle = { team ->
+                                // ilk seçimde bildirim izni istenir (takımın maç bildirimleri gelsin)
+                                if (team !in vm.followedTeams && vm.followedTeams.isEmpty()) {
+                                    if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
+                                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    com.mactahmin.app.data.Push.register()
+                                }
+                                vm.toggleFollow(engine, team, quiet = true)
+                            },
+                        ) {
+                            if (stack.lastOrNull() == page) stack.removeAt(stack.lastIndex)
+                            if (page.onboarding && vm.followedTeams.isNotEmpty()) {
+                                appScope.launch { snackbar.showSnackbar("Favori takımların kaydedildi: maçları listenin başında, bildirimleri hep açık.") }
+                            }
+                        }
                         is Page.Record -> RecordPage(engine) { d ->
                             // o günün maç listesi: ana sayfaya dönülür
                             onlyLive = false
@@ -723,8 +737,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             loadCoaches = { m -> vm.loadCoaches(engine, m) },
                         )
                         is Page.Changelog -> ChangelogPage(vm.currentVersion, listOfNotNull(vm.startupInfo, vm.introStats).joinToString("\n").ifEmpty { null }) { vm.loadChangelog() }
-                        is Page.Auth -> AuthPage(onMyComments = { if (stack.lastOrNull() == Page.Auth) stack.add(Page.MyComments) }) {
+                        is Page.Auth -> AuthPage(
+                            onMyComments = { if (stack.lastOrNull() == Page.Auth) stack.add(Page.MyComments) },
+                            onSignUp = { vm.markNewAccount(it) },
+                        ) { email ->
                             if (stack.lastOrNull() == Page.Auth) stack.removeAt(stack.lastIndex)
+                            // yeni hesabın ilk girişi: favori takımları sorulur
+                            if (vm.takeNewAccount(email)) stack.add(Page.PickTeams(onboarding = true))
                         }
                         is Page.MyComments -> MyCommentsPage(engine) { m, id ->
                             if (!engine.predictable(m)) appScope.launch { snackbar.showSnackbar("Bu maçın forumu artık açık değil.") }

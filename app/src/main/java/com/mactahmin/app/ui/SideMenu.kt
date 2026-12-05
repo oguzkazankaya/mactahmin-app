@@ -226,7 +226,7 @@ fun BoxScope.SideMenu(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             ) {
                 MenuSection("Kısayollar") {
-                    MenuItem(Icons.Filled.Star, "Favori takımlarım", onClick = onFavoriteTeams)
+                    MenuItem(Icons.Filled.Star, "Favorilerim", onClick = onFavoriteTeams)
                     MenuItem(Icons.Filled.Search, "Takım ve oyuncu ara", onClick = onSearch)
                     MenuItem(Icons.AutoMirrored.Filled.List, "Puan durumu", onClick = onStandings)
                     MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", onClick = onRecord)

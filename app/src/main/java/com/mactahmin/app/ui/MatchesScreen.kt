@@ -152,13 +152,15 @@ fun MatchesScreen(
     val analyses = shown?.second
     val carried = shown?.third.orEmpty().filter { live[it.key]?.state == "in" }
     val fav = LocalFavorites.current
-    // favorilenen maçlar listenin başında ayrı bölümde, lig bölümlerinde tekrar görünmez
+    // favori takımların maçları listenin başında ayrı bölümde, lig bölümlerinde tekrar görünmez;
+    // favori ligler ve turnuvalar en üstte sıralanır
     val isLiveNow: (Analysis) -> Boolean = { live[it.key]?.state == "in" && it.match?.played != true }
     val liveTotal = (carried + analyses.orEmpty()).count(isLiveNow)
     val showLiveOnly = onlyLive && liveTotal > 0
-    val favList = (carried + analyses.orEmpty()).filter { it.key in fav.keys && (!showLiveOnly || isLiveNow(it)) }.sortedBy { it.match?.kickoff }
-    val allGroups = remember(analyses, carried, fav.keys) {
-        (carried + analyses.orEmpty()).filter { it.key !in fav.keys }.groupBy { it.comp }.toSortedMap(compareBy { it.ordinal })
+    val favList = (carried + analyses.orEmpty()).filter { fav.isTeamMatch(it) && (!showLiveOnly || isLiveNow(it)) }.sortedBy { it.match?.kickoff }
+    val allGroups = remember(analyses, carried, fav.teams, fav.comps) {
+        (carried + analyses.orEmpty()).filter { !fav.isTeamMatch(it) }.groupBy { it.comp }
+            .toSortedMap(compareBy<Competition> { it.code !in fav.comps }.thenBy { it.ordinal })
     }
     val groups = if (!showLiveOnly) allGroups else allGroups.mapValues { (_, l) -> l.filter(isLiveNow) }.filterValues { it.isNotEmpty() }
 
@@ -263,6 +265,8 @@ fun MatchesScreen(
                             onToggle = if (showLiveOnly) null else { { onToggle(comp.code) } },
                             onTable = { onTable(comp) },
                             onOpen = onOpen,
+                            favorite = comp.code in fav.comps,
+                            onFavorite = fav.toggleComp?.let { t -> { t(comp) } },
                         )
                         }
                     }
@@ -387,6 +391,8 @@ private fun LeagueSection(
     onToggle: (() -> Unit)?,
     onTable: () -> Unit,
     onOpen: (Analysis) -> Unit,
+    favorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
 ) {
     // başlıkta parantez içinde: Avrupa'da ortak tur, ligde günün haftası (ertelenen maç varsa en sık görülen hafta)
     val sharedStage = if (comp.domestic) {
@@ -438,6 +444,10 @@ private fun LeagueSection(
                             modifier = Modifier.alpha(0.8f),
                         )
                     }
+                }
+                // lig / turnuva favori yıldızı: favoriler maç listesinde en üstte sıralanır
+                if (onFavorite != null) {
+                    FavStar(favorite, Modifier.size(40.dp), 20.dp, headerText.copy(alpha = 0.55f), onClick = onFavorite)
                 }
                 if (onToggle != null) {
                     // ok döndürülerek çevrilir (simge birden değişmez)
@@ -573,7 +583,6 @@ fun MatchRow(
         val finished = (played || liveDone) && hs != null && aws != null
         val homeWon = finished && hs!! > aws!!
         val awayWon = finished && aws!! > hs!!
-        val favs = LocalFavorites.current
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(timeW), contentAlignment = Alignment.CenterStart) {
                 when {
@@ -617,11 +626,6 @@ fun MatchRow(
                         }
                     }
                 }
-            }
-            // favori yıldızı (üyeler)
-            favs.toggle?.let { toggle ->
-                val on = a.key in favs.keys
-                FavStar(on, Modifier.padding(start = 4.dp).size(34.dp), 19.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) { toggle(a) }
             }
         }
         listOfNotNull(
@@ -779,10 +783,20 @@ object GoalSeen {
     fun first(key: String): Boolean = seen.add(key)
 }
 
-/** Üyenin favori maçları ve favorileme işlemi (üye değilse toggle null: yıldız gösterilmez) */
-class FavState(val keys: Set<String>, val toggle: ((Analysis) -> Unit)?)
+/**
+ * Favoriler: takımlar (maçları listenin başındaki Favoriler bölümünde, bildirimleri hep açık) ve ligler / turnuvalar
+ * (yarışma kodu; maç listesinde en üstte sıralanır). Maçlar tek tek favorilenmez.
+ * [toggleComp] null ise lig başlıklarında yıldız gösterilmez.
+ */
+class FavState(
+    val teams: Set<String>,
+    val comps: Set<String> = emptySet(),
+    val toggleComp: ((Competition) -> Unit)? = null,
+) {
+    fun isTeamMatch(a: Analysis) = a.home in teams || a.away in teams
+}
 
-val LocalFavorites = androidx.compose.runtime.compositionLocalOf { FavState(emptySet(), null) }
+val LocalFavorites = androidx.compose.runtime.compositionLocalOf { FavState(emptySet()) }
 
 /** Listenin başındaki Favoriler bölümü */
 @Composable
@@ -801,7 +815,7 @@ private fun FavoritesSection(
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFC107), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Favoriler", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Favori takımlar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 val liveCount = list.count { live[it.key]?.state == "in" }
                 Text(if (liveCount > 0) "$liveCount canlı • ${list.size} maç" else "${list.size} maç", style = MaterialTheme.typography.labelMedium)
                 if (onAll != null) {
