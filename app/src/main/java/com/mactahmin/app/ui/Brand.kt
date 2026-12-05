@@ -59,16 +59,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** Uygulamanın görünen adı */
 const val APP_NAME = "Santra Live"
 
 private val BRAND_GREEN = Color(0xFF13804A)
 private val BRAND_DARK = Color(0xFF0B4D2C)
-private val CHALK = Color(0xFFF3FBF4)
-private val SPARK = Color(0xFFFFD54F)
 private val SEAM = Color(0xFF1B2A21)
 
 /** Takım adı -> logo adresi (bütün ekranlarda kullanılır) */
@@ -225,8 +221,8 @@ fun CompTitle(
  */
 @Composable
 fun LogoMark(size: Dp, ring: Float = 1f, spin: Float = 0f, ballScale: Float = 1f) {
-    val grass = androidx.compose.ui.graphics.ImageBitmap.imageResource(com.mactahmin.app.R.drawable.logo_grass)
-    Canvas(Modifier.size(size)) { drawLogo(grass, ring, spin, ballScale) }
+    val art = rememberLogoArt()
+    Canvas(Modifier.size(size)) { drawLogo(art, ring, spin, ballScale) }
 }
 
 /**
@@ -235,71 +231,58 @@ fun LogoMark(size: Dp, ring: Float = 1f, spin: Float = 0f, ballScale: Float = 1f
  */
 @Composable
 fun AnimatedLogoMark(size: Dp, ring: () -> Float, spin: () -> Float, ballScale: () -> Float) {
-    val grass = androidx.compose.ui.graphics.ImageBitmap.imageResource(com.mactahmin.app.R.drawable.logo_grass)
-    Canvas(Modifier.size(size)) { drawLogo(grass, ring(), spin(), ballScale()) }
+    val art = rememberLogoArt()
+    Canvas(Modifier.size(size)) { drawLogo(art, ring(), spin(), ballScale()) }
 }
 
-/** Yumuşak yer gölgesi (elips): ışık sol üstten, gölge sağ alta düşer */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.groundShadow(center: Offset, rx: Float, ry: Float) {
+/** Logonun saha katmanları (tools/logo/pitch.py): çizgisiz çim ve saydam tebeşir çizgiler */
+private class LogoArt(val pitch: androidx.compose.ui.graphics.ImageBitmap, val lines: androidx.compose.ui.graphics.ImageBitmap)
+
+@Composable
+private fun rememberLogoArt() = LogoArt(
+    androidx.compose.ui.graphics.ImageBitmap.imageResource(com.mactahmin.app.R.drawable.logo_pitch),
+    androidx.compose.ui.graphics.ImageBitmap.imageResource(com.mactahmin.app.R.drawable.logo_lines),
+)
+
+/** Yerdeki yumuşak gölge (perspektifte yassı elips): ışık sol üstten, gölge sağ öne düşer */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.groundShadow(center: Offset, rx: Float, ry: Float, strength: Float) {
     scale(1f, ry / rx, center) {
         drawCircle(
-            Brush.radialGradient(0f to Color(0x9E03140A), 0.55f to Color(0x4703140A), 1f to Color.Transparent, center = center, radius = rx),
+            Brush.radialGradient(
+                0f to Color(0xFF021008).copy(alpha = 0.8f * strength), 0.5f to Color(0xFF021008).copy(alpha = 0.4f * strength), 1f to Color.Transparent,
+                center = center, radius = rx,
+            ),
             radius = rx, center = center,
         )
     }
 }
 
 /**
- * Santra logosu (site logo.svg ve uygulama simgesiyle aynı, 108 birimlik çizim): çim zemin, tebeşir orta saha çizgisi,
- * orta yuvarlak (simülasyon yörüngesi, ucunda sarı nokta), başlama noktasındaki futbol topu. Bütün ışık-gölge sol üstten.
- * [ring] 0..1 yörüngenin ne kadarının çizildiği, [spin] derece cinsinden dönüş, [ballScale] topun büyüklüğü.
+ * Santra logosu (site logo.svg ve uygulama simgesiyle aynı, 108 birimlik çizim; ölçüler tools/logo/ball_geom.json):
+ * yayın kamerası açısından gerçek saha (biçme şeritleri, tebeşir orta saha çizgisi, orta yuvarlak, santra noktası) ve
+ * santra noktasında duran futbol topu. Bütün ışık-gölge sol üstten (stadyum ışığı).
+ * [ring] 0..1 tebeşir çizgilerin görünürlüğü, [spin] topun kendi çevresinde dönüşü (derece), [ballScale] topun büyüklüğü.
  */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(
-    grass: androidx.compose.ui.graphics.ImageBitmap, ring: Float, spin: Float, ballScale: Float,
-) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(art: LogoArt, ring: Float, spin: Float, ballScale: Float) {
     val w = this.size.width
     val u = w / 108f
     val c = Offset(w / 2, w / 2)
+    val full = androidx.compose.ui.unit.IntSize(w.toInt(), w.toInt())
     val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, w / 2)) }
     clipPath(disc) {
-        drawImage(
-            grass, dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), w.toInt()),
-            filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-        )
-        // tebeşir orta saha çizgisi
-        drawLine(CHALK.copy(alpha = 0.78f * ring), Offset(12 * u, c.y), Offset(96 * u, c.y), strokeWidth = 2.2f * u, cap = StrokeCap.Round)
-        // yörünge ve ucundaki sarı nokta (gölgesi sağ alta)
-        val rRing = 29 * u
-        rotate(spin, c) {
-            drawArc(
-                color = CHALK.copy(alpha = 0.92f),
-                startAngle = -90f,
-                sweepAngle = 300f * ring,
-                useCenter = false,
-                topLeft = Offset(c.x - rRing, c.y - rRing),
-                size = Size(rRing * 2, rRing * 2),
-                style = Stroke(width = 3.2f * u, cap = StrokeCap.Round),
-            )
-        }
-        if (ring > 0.05f) {
-            val a = Math.toRadians(-90.0 + 300.0 * ring + spin)
-            val p = Offset(c.x + rRing * cos(a).toFloat(), c.y + rRing * sin(a).toFloat())
-            groundShadow(p + Offset(1.1f * u, 1.3f * u), 4.4f * u, 3.6f * u)
-            drawCircle(
-                Brush.radialGradient(
-                    0f to Color(0xFFFFF6C4), 0.45f to SPARK, 1f to Color(0xFFC98F00),
-                    center = p + Offset(-1.14f * u, -1.52f * u), radius = 5.7f * u,
-                ),
-                radius = 3.8f * u, center = p,
-            )
-        }
-        // futbol topu: gölgesi, yüzleri (siyah beşgen / beyaz altıgen, dikişler) ve parlaması
-        val rBall = 15 * u * ballScale
-        groundShadow(c + Offset(rBall * 0.34f, rBall * 0.42f), rBall * 1.08f, rBall * 0.86f)
-        val ball = Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, rBall)) }
+        drawImage(art.pitch, dstSize = full, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+        if (ring > 0f) drawImage(art.lines, dstSize = full, alpha = ring.coerceIn(0f, 1f), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+        // topun yerdeki gölgeleri: uzayan yumuşak gölge ve temas gölgesi (top küçülünce gölge de küçülür)
+        val k = ballScale.coerceIn(0f, 1.2f)
+        groundShadow(Offset(63.63f * u, 59.34f * u), 16.88f * u * k, 5.25f * u * k, 0.55f)
+        groundShadow(Offset(55f * u, 56.75f * u), 9.75f * u * k, 2.5f * u * k, 0.85f)
+        // futbol topu santra noktasında: alt ucu yerde kalır, büyüklüğü [ballScale]
+        val rBall = 12.5f * u * ballScale
+        val bc = Offset(c.x, 57f * u - rBall * 0.93f)
+        val ball = Path().apply { addOval(androidx.compose.ui.geometry.Rect(bc, rBall)) }
         clipPath(ball) {
-            drawCircle(Color.White, radius = rBall, center = c)
-            withTransform({ translate(c.x, c.y); scale(rBall / 100f, rBall / 100f, Offset.Zero) }) {
+            drawCircle(Color.White, radius = rBall, center = bc)
+            withTransform({ translate(bc.x, bc.y); rotate(spin, Offset.Zero); scale(rBall / 100f, rBall / 100f, Offset.Zero) }) {
                 val seam = Stroke(width = 2.8f, join = androidx.compose.ui.graphics.StrokeJoin.Round)
                 BallArt.faces.forEach { (p, col) ->
                     drawPath(p, col)
@@ -308,16 +291,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(
             }
             drawCircle(
                 Brush.radialGradient(
-                    0f to Color.White.copy(alpha = 0.5f), 0.35f to Color.Transparent, 0.72f to Color.Transparent, 1f to Color(0x8C06180D),
-                    center = Offset(c.x - rBall * 0.38f, c.y - rBall * 0.42f), radius = rBall * 1.5f,
+                    0f to Color.White.copy(alpha = 0.55f), 0.35f to Color.Transparent, 0.7f to Color.Transparent, 1f to Color(0x9906180D),
+                    center = Offset(bc.x - rBall * 0.38f, bc.y - rBall * 0.42f), radius = rBall * 1.5f,
                 ),
-                radius = rBall, center = c,
+                radius = rBall, center = bc,
             )
         }
         // ortak ışık: sol üst aydınlık, sağ alt koyu
         drawCircle(
             Brush.radialGradient(
-                0f to Color(0x29FFFFFF), 0.45f to Color.Transparent, 0.8f to Color.Transparent, 1f to Color(0x47000000),
+                0f to Color(0x24FFFFFF), 0.45f to Color.Transparent, 0.8f to Color.Transparent, 1f to Color(0x4D000000),
                 center = Offset(30 * u, 27 * u), radius = 96 * u,
             ),
             radius = w / 2, center = c,
