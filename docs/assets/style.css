@@ -748,8 +748,8 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .gfx { position: relative; }
 .goal-ov { position: absolute; z-index: 3; background: linear-gradient(180deg, #13804A, #0B4D2C); color: #fff; border-radius: 18px;
   box-shadow: 0 10px 30px rgba(11, 77, 44, .45); line-height: 1.25; font-size: 14px; text-align: left; pointer-events: none;
-  animation: go-life 2.6s var(--d, 0ms) both; }
-@keyframes go-life { 0% { opacity: 0; } 4%, 90% { opacity: 1; } 100% { opacity: 0; } }
+  animation: go-life 4.4s var(--d, 0ms) both; }
+@keyframes go-life { 0% { opacity: 0; } 3%, 93% { opacity: 1; } 100% { opacity: 0; } }
 .goal-ov.mini { inset: 0; border-radius: 0; box-shadow: none; padding: 6px 14px; display: flex; align-items: center; }
 .go-w { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
 .go-w .go-row { flex: 1; min-width: 0; }

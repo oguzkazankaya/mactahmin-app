@@ -73,9 +73,42 @@ object MarketFit {
         return countScale(model, line, over, under)
     }
 
-    fun countScale(model: CountPrediction, line: Double?, over: Double?, under: Double?): Double? {
+    /**
+     * Bütün Alt/Üst çizgilerine (ör. kart 2,5 .. 6,5) en iyi uyan toplam ölçeği (en küçük kareler); dağılım
+     * genişliği modelden kalır (kâr payı uç çizgilerde olasılığı şişirdiği için piyasanın genişliği ölçümde kötüydü).
+     * Tek çizgi varsa [countScale] ile aynı.
+     */
+    fun countFit(model: CountPrediction, o: Odds, prefix: String): Double? {
+        if (!(model.home + model.away > 0)) return null
+        val lines = ArrayList<Pair<Double, Double>>()
+        for ((k, ov) in o.book) {
+            if (!k.startsWith(prefix + "O")) continue
+            val line = k.substring(prefix.length + 1).toDoubleOrNull() ?: continue
+            if (line < 0.5 || line > 40) continue
+            val p = twoWay(ov, o.book[prefix + "U" + k.substring(prefix.length + 1)]) ?: continue
+            lines += line to p
+        }
+        if (lines.isEmpty()) return null
+        if (lines.size == 1) return countScale(model, lines[0].first, null, null, lines[0].second)
+        fun err(x: Double): Double {
+            val c = CountPrediction(model.home * exp(x), model.away * exp(x), model.dispersion)
+            return lines.sumOf { (l, p) -> (c.over(l) - p).let { it * it } }
+        }
+        // altın oran araması: ln(ölçek) üzerinde, 0,3..3
+        var a = ln(0.3); var b = ln(3.0)
+        val g = (kotlin.math.sqrt(5.0) - 1) / 2
+        var x1 = b - g * (b - a); var x2 = a + g * (b - a)
+        var f1 = err(x1); var f2 = err(x2)
+        repeat(30) {
+            if (f1 < f2) { b = x2; x2 = x1; f2 = f1; x1 = b - g * (b - a); f1 = err(x1) }
+            else { a = x1; x1 = x2; f1 = f2; x2 = a + g * (b - a); f2 = err(x2) }
+        }
+        return exp((a + b) / 2).takeIf { it.isFinite() }
+    }
+
+    fun countScale(model: CountPrediction, line: Double?, over: Double?, under: Double?, prob: Double? = null): Double? {
         if (line == null || line < 0.5 || line > 40) return null
-        val pOver = twoWay(over, under) ?: return null
+        val pOver = prob ?: twoWay(over, under) ?: return null
         var lo = 0.3; var hi = 3.0
         fun pOf(s: Double) = CountPrediction(model.home * s, model.away * s, model.dispersion).over(line)
         if (!(model.home + model.away > 0)) return null

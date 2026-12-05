@@ -34,20 +34,30 @@ object Blend {
      * oturtulan skor dağılımı ile bizim beklentimizin geometrik ortalaması. Geçmiş ~9.700 maçta ölçüldü (backtest.sh).
      */
     const val MARKET_GOALS = 0.9
-    /** Korner ve kart toplamında piyasanın payı (ana çizgiden); ev / deplasman payı ve dağılım bizim modelden */
+    /** Korner toplamında piyasanın payı (ana çizgiden); ev / deplasman payı ve dağılım bizim modelden */
     const val MARKET_COUNTS = 0.7
 
-    fun scaleCounts(model: CountPrediction?, marketScale: Double?): CountPrediction? {
+    /**
+     * Kart toplamında piyasanın payı: toplam bütün Kart Alt/Üst çizgilerine oturtulur ([MarketFit.countFit]); bizim
+     * modelden yalnızca ev / deplasman payı ve dağılım genişliği kalır. 0,7 iken model kartı az bekliyordu (Alt
+     * önerileri şişkin: beklenen %65, tutan %54); tam piyasa ile kart Üst log-loss 0,453 → 0,449 (2026-27, 303 çizgi).
+     */
+    const val MARKET_CARDS = 1.0
+
+    fun scaleCounts(model: CountPrediction?, marketScale: Double?, weight: Double = MARKET_COUNTS): CountPrediction? {
         if (model == null || marketScale == null) return model
         if (!marketScale.isFinite() || marketScale <= 0) return model
-        val f = marketScale.pow(MARKET_COUNTS)
+        val f = marketScale.pow(weight)
         return CountPrediction(model.home * f, model.away * f, model.dispersion)
     }
 
     fun marketNote(corners: Boolean, cards: Boolean): String {
-        val extra = listOfNotNull("korner".takeIf { corners }, "kart".takeIf { cards })
+        val extra = listOfNotNull(
+            "korner toplamı %${(MARKET_COUNTS * 100).toInt()}".takeIf { corners },
+            "kart toplamı %${(MARKET_CARDS * 100).toInt()}".takeIf { cards },
+        )
         return "; maç öncesi piyasa beklentisiyle harmanlandı (goller %${(MARKET_GOALS * 100).toInt()} piyasa" +
-            (if (extra.isEmpty()) "" else ", ${extra.joinToString(" ve ")} toplamı %${(MARKET_COUNTS * 100).toInt()} piyasa") + ")"
+            extra.joinToString("") { ", $it piyasa" } + ")"
     }
 }
 

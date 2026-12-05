@@ -564,14 +564,14 @@ class Engine(
         val odds = match?.odds?.takeIf { !limited }
         val mkGoals = odds?.let { MarketFit.lambdas(it, modelPrediction.lambdaHome to modelPrediction.lambdaAway) }
         val cornerScale = if (odds != null && modelCorners != null) MarketFit.countScale(modelCorners, odds, "C") else null
-        val cardScale = if (odds != null && modelCards != null) MarketFit.countScale(modelCards, odds, "K") else null
+        val cardFit = if (odds != null && modelCards != null) MarketFit.countFit(modelCards, odds, "K") else null
         val blended = if (mkGoals == null) modelPrediction else Prediction.of(
             Blend.mix(modelPrediction.lambdaHome, mkGoals.first, 1 - Blend.MARKET_GOALS),
             Blend.mix(modelPrediction.lambdaAway, mkGoals.second, 1 - Blend.MARKET_GOALS),
         )
         val corners = Blend.scaleCounts(modelCorners, cornerScale)
-        val cards = Blend.scaleCounts(modelCards, cardScale)
-        if (mkGoals != null) method += Blend.marketNote(cornerScale != null, cardScale != null)
+        val cards = Blend.scaleCounts(modelCards, cardFit, Blend.MARKET_CARDS)
+        if (mkGoals != null) method += Blend.marketNote(cornerScale != null, cardFit != null)
         val elo = if (comp.domestic) leagueElo(comp) else knockoutElo(comp)
         val eloBefore = if (pre) elo.ratingBefore(match!!) else null
         val before = if (pre) match!!.kickoff else null
@@ -606,7 +606,7 @@ class Engine(
             ),
             limited = limited,
             model = ModelView(modelPrediction.lambdaHome, modelPrediction.lambdaAway, modelCorners, modelCards),
-            market = mkGoals?.let { MarketView(it.first, it.second, corners?.expected?.takeIf { cornerScale != null }, cards?.expected?.takeIf { cardScale != null }) },
+            market = mkGoals?.let { MarketView(it.first, it.second, corners?.expected?.takeIf { cornerScale != null }, cards?.expected?.takeIf { cardFit != null }) },
         )
     }
 

@@ -90,7 +90,7 @@ fun Modifier.markOnScreen(key: String): Modifier {
 }
 
 /** Tabela ekranda kalma süresi (büyük "GOL!" yazısı çekildikten sonra) */
-private const val SHOW_MS = 1500L
+private const val SHOW_MS = 3500L
 
 /** Gol olunca önce büyük "GOL!" yazısı kartın tamamını kaplar, sonra çekilip skoru gösterir */
 private const val SPLASH_MS = 900L

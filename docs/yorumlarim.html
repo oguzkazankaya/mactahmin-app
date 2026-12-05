@@ -14,7 +14,7 @@
 <meta property="og:description" content="Santra Live maç forumlarına yazdığın yorumlar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=2efa9675">
+<link rel="stylesheet" href="/assets/style.css?v=7eefbb67">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -296,7 +296,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     setTimeout(function () {
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); next(); }, 300);
-    }, 280 + SPLASH + 1500);
+    }, 280 + SPLASH + 3500);
   }
   // son gol olayı (golü atan tarafın): yoksa yalnızca "GOL!"
   function scorerOf(evs, home) {
@@ -341,7 +341,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     return '<div class="goal-ov' + (compact ? ' mini' : ' full') + '" role="status" aria-live="polite" style="--d:-' + Math.max(0, el | 0) + 'ms">' + body +
       '<span class="gt-splash" aria-hidden="true"><b>GOL!</b></span>' + '</div>';
   }
-  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: 2600 };
+  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: 4400 };
   if (window.SANTRA_OWN_LIVE) return;
 
   var SB = 'https://pvthsrzrurautohnwhnn.supabase.co/rest/v1/live_fx_v?select=id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,kickoff,events';
