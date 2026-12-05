@@ -6,8 +6,9 @@ def _v(name):
     except FileNotFoundError: return "0"
 OUT = os.path.join(REPO, "docs")
 APK = "https://github.com/oguzkazankaya/mactahmin-app/releases/latest/download/SantraLive.apk"
-NAV = [("index.html", "Ana sayfa"), ("bulten.html", "Bülten"), ("puan.html", "Puan durumu"), ("nasil-calisir.html", "Nasıl çalışır"), ("iletisim.html", "İletişim")]
-SB = '<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets/sb.js?v=' + _v("sb.js") + '"></script>'
+NAV = [("index.html", "Bülten"), ("puan.html", "Puan durumu"), ("nasil-calisir.html", "Nasıl çalışır"), ("iletisim.html", "İletişim")]
+SB = ('<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets/sb.js?v=' + _v("sb.js") + '"></script>'
+      '<script src="assets/sync.js?v=' + _v("sync.js") + '"></script>')
 DL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>'
 
 import re
@@ -15,7 +16,7 @@ import sys as _sys0
 _sys0.dont_write_bytecode = True
 _sys0.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comps as _comps
-PAGES = ["index", "bulten", "puan", "nasil-calisir", "indir", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
+PAGES = ["index", "bulten", "puan", "nasil-calisir", "indir", "kurulum", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
 # adres çubuğunda .html görünmesin (eski bağlantılar/e-postalar .html ile gelirse adres sessizce düzeltilir)
 STRIP = """<script>(function(){var p=location.pathname,n=p.replace(/\\/index\\.html$/,'/').replace(/\\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 """
@@ -63,11 +64,11 @@ def drawer(fname):
     <div class="dr-btns"><a data-auth="out" href="hesap.html#giris">Giriş yap</a><a data-auth="out" class="ghost" href="hesap.html#kayit">Kayıt ol</a><a data-auth="in" class="hidden" href="hesap.html">Hesabım</a></div>
   </div>
   <div class="dr-body">
-    {sec("Kısayollar", [r("index.html", "home", "Ana sayfa"), r("bulten.html", "ball", "Bülten"), r("puan.html", "list", "Puan durumları"),
+    {sec("Kısayollar", [r("index.html", "ball", "Bülten"), r("puan.html", "list", "Puan durumları"),
         r("nasil-calisir.html", "check", "Nasıl çalışır"), r("yorumlarim.html", "edit", "Yorumlarım", ' data-auth="in"')])}
     {sec("Ayarlar", [r("", "theme", "Tema", ' id="dr-theme"'), r("admin.html", "gear", "Yönetim paneli", ' data-auth="admin"')])}
     {sec("KVKK ve hakkında", [r("gizlilik.html", "lock", "KVKK, gizlilik ve koşullar"), r("forum-kurallari.html", "rules", "Forum kuralları")])}
-    {sec("Destek", [r("iletisim.html", "mail", "İletişim"), r("indir.html", "dl", "Uygulamayı indir")])}
+    {sec("Destek", [r("indir.html", "dl", "Uygulamayı indir"), r("kurulum.html", "home", "Android ve iPhone'a kur"), r("iletisim.html", "mail", "İletişim")])}
   </div>
   <p class="dr-foot">Santra Live</p>
 </aside>'''
@@ -201,7 +202,7 @@ GOAL_JS = r"""<script>
         comp: x.comp, compTitle: m && m.compTitle, home: m ? m.home : x.home_name, away: m ? m.away : x.away_name,
         homeLogo: m && m.homeLogo, awayLogo: m && m.awayLogo, homeRaw: m ? m.homeRaw : x.home_name, awayRaw: m ? m.awayRaw : x.away_name,
         hs: x.home_score, as: x.away_score, clock: clock, homeScored: home, scorer: scorerOf(x.events, home),
-        href: m ? '/bulten#' + d + '/' + encodeURIComponent(m.key) : '/bulten'
+        href: m ? '/#' + d + '/' + encodeURIComponent(m.key) : '/'
       });
     });
   }
@@ -245,7 +246,7 @@ INTRO_HEAD = ("<script>try{if(!sessionStorage.getItem('santra-intro')){sessionSt
               "document.documentElement.classList.add('intro');}}catch(e){}</script>"
               '<script src="assets/intro.js?v=' + _v("intro.js") + '" defer></script>')
 def intro(fname):
-    wait = fname == "bulten.html"
+    wait = fname == "index.html"
     status = "Maçlar hazırlanıyor…" if wait else "Yükleniyor…"
     return (f'<div id="intro" aria-hidden="true"{" data-wait" if wait else ""}><canvas></canvas><div class="in-col">'
             f'<div class="in-logo"><img src="assets/logo-base.svg?v={_v("logo-base.svg")}" alt="">{_render.orbit_svg()}</div>'
@@ -337,7 +338,8 @@ SANTRA_NAV();
   var dt = document.getElementById('dr-theme');
   dt.onclick = function () {{
     var t = {{ auto: 'light', light: 'dark', dark: 'auto' }}[cur()];
-    try {{ if (t === 'auto') localStorage.removeItem('santra-tema'); else localStorage.setItem('santra-tema', t); }} catch (e) {{}}
+    try {{ if (t === 'auto') localStorage.removeItem('santra-tema'); else localStorage.setItem('santra-tema', t); localStorage.setItem('santra-tema-at', String(Date.now())); }} catch (e) {{}}
+    if (window.SantraSync) SantraSync.themeChanged(t);
     apply(t);
   }};
   document.addEventListener('keydown', function (e) {{ if (e.key === 'Escape') document.getElementById('menu').checked = false; }});
@@ -346,7 +348,8 @@ SANTRA_NAV();
   menu.querySelectorAll('button').forEach(function (b) {{
     b.onclick = function () {{
       var t = b.getAttribute('data-t');
-      try {{ if (t === 'auto') localStorage.removeItem('santra-tema'); else localStorage.setItem('santra-tema', t); }} catch (e) {{}}
+      try {{ if (t === 'auto') localStorage.removeItem('santra-tema'); else localStorage.setItem('santra-tema', t); localStorage.setItem('santra-tema-at', String(Date.now())); }} catch (e) {{}}
+      if (window.SantraSync) SantraSync.themeChanged(t);
       apply(t); close();
     }};
   }});
@@ -354,6 +357,8 @@ SANTRA_NAV();
   document.addEventListener('keydown', function (e) {{ if (e.key === 'Escape') close(); }});
   // başka sekmede değiştirilirse bu sekme de uyar
   window.addEventListener('storage', function (e) {{ if (e.key === 'santra-tema') apply(cur()); }});
+  // hesaptan gelen tema (uygulamada değiştirildi: assets/sync.js)
+  window.SANTRA_THEME = function () {{ apply(cur()); }};
   apply(cur());
 }})();
 // seyrek değişen dosyalar (logolar, site dosyaları, yazı tipleri) tarayıcıda saklansın: sw.js
@@ -365,12 +370,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {{
 <footer>
   <div class="wrap">
     <div>
-      <div><span class="age">18+</span>Santra Live — Canlı Sonuçlar ve Öngörü</div>
+      <div><span class="age">18+</span>Santra Live — Canlı Skor, Bülten ve Tahminler</div>
       <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
     </div>
     <nav>
-      <a href="indir.html">İndir</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
-      <a href="bulten.html">Bülten</a><a href="puan.html">Puan durumu</a><a href="hesap.html">Hesap</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
+      <a href="index.html">Bülten</a><a href="puan.html">Puan durumu</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="indir.html">İndir</a><a href="kurulum.html">Kurulum</a><a href="hesap.html">Hesap</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
     </nav>
   </div>
 </footer>
@@ -457,12 +462,13 @@ ART = {
 FEATURES = [
   ("live", "Canlı skor, gecikmesiz", "Skorlar 10 saniyede bir yenilenir. Gol olduğu an satır yanıp söner; kart ve penaltı anında işaretlenir. Sayfayı yenilemene gerek yok."),
   ("bell", "Golü asla kaçırma", "Favori takımlarını seç, gerisini bize bırak. Gol tribün sevinciyle, maç sonu bitiş düdüğüyle telefonuna gelir; ilk 11, kırmızı kart, kaçan penaltı, VAR iptali ve devre arası da."),
-  ("sim", "Maç oynanmadan önce", "Her maç, takımların gücü, son istatistikleri ve ilk 11'leriyle önceden 10.000 kez oynatılır. Sonuç, gol, korner ve kart olasılıkları içgüdüyle değil, hesapla çıkar."),
-  ("recs", "En güçlü 5 tahmin", "Herkesin bildiği, neredeyse kesin sonuçlar elenir; kalanların en güçlü beşi önüne gelir. Maç başlayınca tahminler skora, dakikaya ve sahadaki kadroya göre canlı olarak yeniden hesaplanır."),
+  ("sim", "Maç oynanmadan önce", "Her maç, takımların gücü, son istatistikleri, ilk 11'leri ve piyasa beklentisiyle önceden 10.000 kez oynatılır. Santra Live Tahmin Motoru sonuç, gol, korner ve kart tahminlerini içgüdüyle değil, hesapla çıkarır."),
+  ("recs", "Altın, İdeal, Sürpriz, Joker", "Neredeyse kesin, herkesin bildiği sonuçlar elenir. Kalanların en güçlüleri dört kartta önüne gelir; kartlar birbiriyle hiç çelişmez. Tahminler başlama düdüğüyle kilitlenir, tahmin karnesi her türün isabetini ve son günlerin önerilerini gösterir."),
   ("table", "Canlı puan durumu", "“Bu skorla biterse kaçıncı oluruz?” Tablo maç oynanırken değişir; sahadaki takımlar kırmızı, yer değiştirenler ▲▼ ile görünür."),
   ("rating", "Kim formda, kim düşüşte?", "Lig, Avrupa ve kupa için ayrı tutulan takım reytingleri her maçtan sonra güncellenir. Takım, oyuncu ve teknik direktör sayfalarında formu tek bakışta gör."),
   ("pitch", "Maç merkezi", "Olaylar, istatistikler, oyuncu puanlarıyla sahadaki diziliş, muhtemel 11'ler ve eksikler, maç sonu manşeti. Bir maç hakkında bilmek istediğin her şey tek sayfada."),
   ("forum", "Maç forumu", "Golden sonra içini dökecek bir yer: her maçın kendi forumu var. Yorum yaz, beğen, tartış; kurallara uymayan yorumlar şikâyetle gizlenir."),
+  ("update", "Her yerde aynı hesap", "Favori takımların ve liglerin, engellediğin üyeler ve tema seçimin telefonda ve sitede aynı; birinde değiştirdiğin öbüründe de hemen geçerli olur. Favori takımların maçları listenin en başında."),
 ]
 feat = "".join(
     f'<div class="card feat"><svg class="feat-bg" viewBox="0 0 300 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{ART[k]}</svg>'
@@ -473,19 +479,23 @@ LEAGUES = [("Süper Lig", "TR"), ("Premier Lig", "ENG"), ("La Liga", "ESP"), ("B
            ("Şampiyonlar Ligi", "UEFA"), ("Avrupa Ligi", "UEFA"), ("Konferans Ligi", "UEFA")]
 lg = "".join(f'<span class="league">{n}<small>{c}</small></span>' for n, c in LEAGUES)
 
-page("index.html", "Santra Live — Canlı Sonuçlar ve Öngörü",
-     "Canlı skor, gol anında bildirim ve maç simülasyonuyla tahminler. Süper Lig, Avrupa'nın 5 büyük ligi ve ikinci ligleri, UEFA kupaları ve yerel kupalar tek uygulamada. Ücretsiz ve reklamsız.",
+APPLE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.7c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.2 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-1-2.4-4zM14 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>'
+ANDROID = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.5 19.4 6.4a.4.4 0 0 0-.7-.4l-1.8 3.2a11 11 0 0 0-9.8 0L5.3 6a.4.4 0 1 0-.7.4l1.8 3.1A10 10 0 0 0 1.5 17.5h21a10 10 0 0 0-4.9-8zM7 14.8a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>'
+
+# İndir: tanıtım sayfası (uygulamanın özellikleri); kurulum adımları kurulum.html'de
+page("indir.html", "İndir — Santra Live: Canlı Skor ve Tahminler",
+     "Canlı skor, gol anında bildirim ve 10.000 maç simülasyonundan çıkan Altın, İdeal, Sürpriz ve Joker tahminler. Süper Lig, Avrupa'nın 5 büyük ligi ve ikinci ligleri, UEFA kupaları ve yerel kupalar. Android ve iPhone, ücretsiz ve reklamsız.",
 f'''
 <section class="hero" style="padding:0">
   <div class="wrap">
     <div>
       <h1>Maçı başlamadan <span>oyna.</span></h1>
-      <p class="lead">Gollü mü geçer, kim daha çok korner kullanır, kart yağar mı? Santra Live her maçı oynanmadan önce simüle edip olasılıklarıyla önüne koyar, skoru 10 saniyede bir günceller ve favori takımın gol attığı an telefonuna tribün sesiyle haber verir.</p>
+      <p class="lead">Santra Live her maçı oynanmadan önce 10.000 kez simüle eder ve en güçlü tahminleri <b>Altın</b>, <b>İdeal</b>, <b>Sürpriz</b> ve <b>Joker</b> kartlarıyla önüne koyar; her türün bugüne kadarki isabeti de açıkça yazar. Skor 10 saniyede bir yenilenir, favori takımın gol attığı an telefonuna tribün sesiyle haber gelir.</p>
       <div class="actions">
-        <a class="btn primary" href="indir.html">{DL} Android için indir</a>
-        <a class="btn ghost" href="nasil-calisir.html">Nasıl çalışır?</a>
+        <a class="btn primary" href="kurulum.html#android">{ANDROID} Android için indir</a>
+        <a class="btn ghost" href="kurulum.html#iphone">{APPLE} iPhone'a ekle</a>
       </div>
-      <div class="note">Ücretsiz · Reklamsız · Android 8.0 ve üzeri · iPhone sürümü yakında</div>
+      <div class="note">Ücretsiz · Reklamsız · Android 8.0 ve üzeri · iPhone ve iPad'de Safari'den ana ekrana eklenir</div>
     </div>
     {phone}
   </div>
@@ -504,11 +514,11 @@ f'''
   <div class="wrap">
     <div class="kicker">Nasıl çalışır</div>
     <h2>Veriden tahmine üç adım</h2>
-    <p class="sub">Tahminler sezgiyle değil, binlerce maçın verisiyle üretilir. Hiçbir şey saklanmaz: geçmiş tahminlerin tutup tutmadığı ✓ / ✗ ile açıkça görünür.</p>
+    <p class="sub">Tahminler sezgiyle değil, binlerce maçın verisiyle üretilir. Hiçbir şey saklanmaz: her tahmin başlama düdüğüyle kilitlenir, tutup tutmadığı ✓ / ✗ ile işaretlenir ve tahmin karnesinde görünür.</p>
     <div class="steps">
       <div class="step"><h3>Veri</h3><p>Son sezonların bütün sonuçları; şut, korner, kart ve beklenen gol (xG) verileri günde birkaç kez güncellenir. Maç saati yaklaşınca ilk 11'ler, sakat ve cezalı oyuncular da eklenir.</p></div>
-      <div class="step"><h3>Model</h3><p>Her takımın hücum ve savunma gücü reytingiyle birleştirilir; ev sahipliği, son form ve sahaya çıkan kadro da hesaba katılır. Olasılıklar piyasadan; model ikinci görüş: ikisi birleşince tahmin "altın" olur.</p></div>
-      <div class="step"><h3>Simülasyon</h3><p>Maç 10.000 kez oynatılır. Hangi sonucun, kaç golün, kaç kornerin ne sıklıkla geldiği sayılır; neredeyse kesin olanlar elenir, en güçlü tahminler buradan çıkar.</p></div>
+      <div class="step"><h3>Model</h3><p>Her takımın hücum ve savunma gücü reytingiyle birleştirilir; ev sahipliği, son form ve sahaya çıkan kadro da hesaba katılır. Piyasa beklentisiyle harmanlanır; ikisi aynı sonuçta birleşince tahmin "altın" olur.</p></div>
+      <div class="step"><h3>Simülasyon</h3><p>Maç 10.000 kez oynatılır. Neredeyse kesin olanlar elenir; en güçlü tahminler kendi kartlarında, kartlar birbiriyle hiç çelişmeden önüne gelir.</p></div>
     </div>
     <p style="margin-top:22px"><a href="nasil-calisir.html">Ayrıntılı anlatım →</a></p>
   </div>
@@ -517,21 +527,28 @@ f'''
 <section style="padding-top:0">
   <div class="wrap">
     <div class="cta-band">
-      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forum ve favori takım bildirimleri için gerekir.</p></div>
-      <a class="btn primary" href="indir.html">{DL} İndir</a>
+      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forum ve favori takım bildirimleri için gerekir; favorilerin uygulamada ve sitede aynı.</p></div>
+      <a class="btn primary" href="kurulum.html">{DL} Kur</a>
     </div>
   </div>
 </section>
 ''')
 
-page("indir.html", "İndir — Santra Live", "Santra Live Android uygulamasını indir ve kur.",
+# Kurulum: Android (APK) ve iPhone / iPad (Safari'den ana ekrana ekle, PWA)
+page("kurulum.html", "Android ve iPhone'a kur — Santra Live", "Santra Live'ı Android telefonuna kur ya da iPhone ve iPad'de ana ekrana ekle.",
 f'''
-<div class="page-head"><div class="wrap"><h1>Santra Live'ı indir</h1><p>Ücretsiz ve reklamsız. Android 8.0 ve üzeri telefonlarda çalışır, kurulum bir dakikadan kısa sürer.</p></div></div>
+<div class="page-head"><div class="wrap"><h1>Santra Live'ı kur</h1><p>Ücretsiz ve reklamsız, kurulum bir dakikadan kısa sürer. Telefonuna uygun bölümü seç.</p></div></div>
 <div class="prose">
+  <div class="os-pick" role="tablist" aria-label="Telefon">
+    <a class="btn" id="os-android" href="#android" role="tab">{ANDROID} Android</a>
+    <a class="btn" id="os-iphone" href="#iphone" role="tab">{APPLE} iPhone / iPad</a>
+  </div>
+
+  <div id="android" class="os-sec">
+  <h2>{ANDROID} Android</h2>
+  <p>Android 8.0 ve üzeri telefonlarda çalışır.</p>
   <p><a class="btn green" href="{APK}">{DL} APK'yı indir (son sürüm)</a></p>
   <p class="muted">Dosya GitHub üzerinden indirilir. Uygulama henüz Google Play'de değil.</p>
-
-  <h2>Kurulum</h2>
   <ol class="install">
     <li>Yukarıdaki düğmeye dokun ve <b>SantraLive.apk</b> dosyasını indir.</li>
     <li>İndirme bitince bildirime ya da <b>Dosyalar → İndirilenler</b> içindeki dosyaya dokun.</li>
@@ -539,13 +556,42 @@ f'''
     <li><b>Yükle</b>'ye dokun. Kurulum bitince <b>Aç</b>.</li>
   </ol>
   <div class="box warn"><b>Güvenlik uyarısı mı çıktı?</b> Google Play dışından yüklenen uygulamalarda Android bu uyarıyı her zaman gösterir. Santra Live'ı yalnızca bu sayfadan indir.</div>
-
-  <h2>Güncellemeler</h2>
+  <h3>Güncellemeler</h3>
   <p>Yeni bir sürüm çıktığında uygulama açılışta haber verir; <b>Güncelle</b>'ye dokunman yeterli. Sürümlerdeki yenilikleri sağ üstteki <b>☰</b> menüsünden <b>Hakkında</b>'ya dokunarak görebilirsin.</p>
+  </div>
 
-  <h2>iPhone</h2>
-  <p>iPhone sürümü üzerinde çalışıyoruz. Şimdilik iPhone'dan yalnızca üyelik onayı ve şifre sıfırlama bağlantılarını kullanabilirsin.</p>
+  <div id="iphone" class="os-sec">
+  <h2>{APPLE} iPhone ve iPad</h2>
+  <p>Santra Live iPhone ve iPad'de <b>Safari</b>'den ana ekrana eklenir; kendi simgesiyle, tam ekran bir uygulama gibi açılır. App Store'dan indirmen gerekmez.</p>
+  <ol class="install">
+    <li>iPhone'unda <b>Safari</b> ile <b>santralive.com</b> adresini aç (Chrome ya da başka bir tarayıcıda bu seçenek çıkmayabilir).</li>
+    <li>Alttaki <b>Paylaş</b> düğmesine dokun (yukarı ok çıkan kare; iPad'de sağ üstte).</li>
+    <li>Listeyi aşağı kaydırıp <b>Ana Ekrana Ekle</b>'ye dokun.</li>
+    <li>Sağ üstteki <b>Ekle</b>'ye dokun. Santra Live simgesi ana ekranına gelir.</li>
+  </ol>
+  <div class="box"><b>Bilmen gerekenler:</b> Ana ekrandaki Santra Live bültenin, canlı skorların, tahminlerin ve puan durumlarının hepsini gösterir; güncellemeler kendiliğinden gelir. Hesabına girersen favori takımların, favori liglerin, engellediğin üyeler ve tema seçimin Android uygulamasıyla aynıdır. Gol bildirimleri şimdilik yalnızca Android uygulamasında.</div>
+  </div>
+
+  <h2>Bilgisayarda</h2>
+  <p>Bilgisayarda kurulum gerekmez: <a href="index.html">santralive.com</a> bülteni, canlı skorları ve tahminleri tarayıcıda gösterir.</p>
 </div>
+<script>
+// telefona uygun bölüm öne çıkar (iPhone / iPad'de iPhone, diğerlerinde Android); adresteki #android / #iphone seçilir
+(function () {{
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function pick() {{
+    var h = location.hash === '#iphone' || location.hash === '#android' ? location.hash.slice(1) : (ios ? 'iphone' : 'android');
+    ['android', 'iphone'].forEach(function (k) {{
+      var on = k === h;
+      document.getElementById('os-' + k).classList.toggle('green', on);
+      document.getElementById('os-' + k).setAttribute('aria-selected', on);
+      document.getElementById(k).classList.toggle('dim', !on);
+    }});
+  }}
+  window.addEventListener('hashchange', pick);
+  pick();
+}})();
+</script>
 ''')
 
 page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live Tahmin Motoru'nun yöntemi: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.",
@@ -562,27 +608,28 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live Ta
   <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. İlk 11'ler açıklanınca (açıklanmadıysa muhtemel 11'lerle) sahaya çıkan kadronun gücü de hesaba katılır: eksik bir yıldız oyuncu takımın beklentisini düşürür. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
 
   <h2>4. Piyasa beklentisi</h2>
-  <p>Gösterilen olasılıklar maçın kendi piyasa oranlarından gelir (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol; korner toplamında piyasanın payı %70, kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan). Üç sezonluk ölçümde modelimize verilen her pay olasılıkları bozdu: piyasa, son dakika takım haberleri gibi verimize girmemiş bilgileri de taşıyor. Modelimiz ise <b>ikinci görüş</b> olarak çalışır (aşağıda: altın tahmin).</p>
+  <p>Motorun hesapladığı olasılıklar maçın kendi piyasa oranlarına oturtulur (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol; korner toplamında piyasanın payı %70, kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan). Üç sezonluk ölçümde modelimize verilen her pay olasılıkları bozdu: piyasa, son dakika takım haberleri gibi verimize girmemiş bilgileri de taşıyor. Modelimiz ise <b>ikinci görüş</b> olarak çalışır (aşağıda: altın tahmin). Olasılıklar yalnızca motorda kalır, kullanıcıya gösterilmez.</p>
 
   <h2>5. 10.000 simülasyon</h2>
   <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, takım golleri, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar.</p>
 
   <h2>6. Tahminler</h2>
   <ul>
-    <li>Her bahis türünden en olası seçenek alınır, en güçlü <b>5 tahmin</b> gösterilir.</li>
+    <li>Her tahmin türünden en olası seçenek alınır; en güçlüleri kendi kartlarında, kalanlar <b>Diğer tahminler</b> listesinde gösterilir.</li>
     <li>Herkesin bildiği, neredeyse kesin sonuçlar önerilmez: yalnızca piyasa oranı <b>en az 1,50</b> olan seçenekler (piyasanın %67'den az olası gördükleri) değerlendirilir. Piyasa oranı olmayan maçta öneri yapılmaz.</li>
     <li><b>Altın tahmin</b>: piyasa bir sonuca (MS 1, MS 2 ya da 2,5 Üst) en az %60 olasılık veriyor ve piyasaya hiç bakmayan kendi modelimiz (reyting, istatistik, Elo, ilk 11) de aynı sonuca en az o kadar olasılık veriyorsa bu tahmin maçın <b>altın tahmini</b> olur. Çoğu maçta altın tahmin çıkmaz. Geçmiş sezonlarda yaklaşık 3'te 2'si tuttu; piyasanın beklediğinden birkaç puan daha sık.</li>
+    <li><b>İdeal tahmin</b>: piyasa oranı <b>en az 1,40</b> olan seçenekler arasında tutması en olası olan. Altın, sürpriz ve joker kartlarından sonra seçilir; onlarla aynı ya da çelişen bir tahmin olamaz. Geçmiş maçlarda yarısından biraz fazlası tuttu.</li>
     <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan (en az %30). Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
     <li><b>Joker</b>: aynı seçeneklerden olasılığı %25-30 arasında olanların en olasısı; her 10 jokerden yaklaşık 3'ü tutar. Olasılıklar ölçümde gerçekleşenle örtüştü.</li>
-    <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç, bir, iki ya da üç kart olabilir: seçim tamamen <b>Santra Live Tahmin Motoru</b>'nun. Sıra hep altın, sürpriz, joker.</li>
+    <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç kart çıkmayabilir, birkaç kart da çıkabilir: seçim tamamen <b>Santra Live Tahmin Motoru</b>'nun. Bir maçta en fazla bir altın, bir ideal, bir sürpriz ve bir joker olur; sıra hep altın, ideal, sürpriz, joker.</li>
     <li>Maçın kendi olasılığı motorda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
-    <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde.</li>
+    <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde. Karnede bir türe dokununca son 7 günün ve bugünün önerileri tek tek görünür.</li>
   </ul>
 
   <h2>7. Canlı maçta</h2>
   <p>Canlı tahminler şimdilik kapalı: maç başlayınca, başlama düdüğünde kilitlenen maç öncesi tahminler gösterilmeye devam eder ve maç bitince tutup tutmadıkları işaretlenir.</p>
 
-  <div class="box warn"><b>Önemli:</b> Futbolda sürpriz her zaman mümkündür. Santra Live'daki olasılıklar ve tahminler bilgi amaçlıdır; kesin sonuç garantisi vermez ve bahis tavsiyesi değildir. Bahis oynuyorsan yalnızca yasal kuruluşlarla ve kaybetmeyi göze alabileceğin miktarlarla oyna.</div>
+  <div class="box warn"><b>Önemli:</b> Futbolda sürpriz her zaman mümkündür. Santra Live'daki tahminler bilgi amaçlıdır; kesin sonuç garantisi vermez ve bahis tavsiyesi değildir. Bahis oynuyorsan yalnızca yasal kuruluşlarla ve kaybetmeyi göze alabileceğin miktarlarla oyna.</div>
 </div>
 ''')
 
@@ -636,7 +683,8 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
     <li><b>Engellediğin kullanıcılar:</b> engel listen yalnızca sana gösterilir; engellenen kişiye bildirilmez.</li>
-    <li><b>Favori takımlar:</b> hangi cihazdan girersen gir aynı listeyi görmen ve bu takımların maçlarının bildirimlerini alabilmen için saklanır; favori takımlarının yaklaşan maçları da bu amaçla kaydedilir. Favori ligler ve turnuvalar yalnızca telefonunda tutulur.</li>
+    <li><b>Favori takımlar:</b> hangi cihazdan girersen gir aynı listeyi görmen ve bu takımların maçlarının bildirimlerini alabilmen için saklanır; favori takımlarının yaklaşan maçları da bu amaçla kaydedilir. </li>
+    <li><b>Favori ligler, tema seçimi:</b> uygulamayla sitenin aynı kalması için hesabının ayarlarında (son değişiklik zamanıyla) saklanır; üye değilsen yalnızca cihazında / tarayıcında tutulur.</li>
     <li><b>Bildirim jetonu:</b> favori takımlarının maçlarında ilk 11, maç başladı, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimi gönderebilmek için cihazına ait bildirim kimliği (Firebase Cloud Messaging) saklanır. Çıkış yaptığında sunucudan silinir.</li>
     <li><b>Kullanım koşulları ve 18 yaş onayı:</b> kayıt sırasında verdiğin onay saklanır.</li>
   </ul>
@@ -651,7 +699,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>Google Workspace:</b> hesap e-postalarını gönderir.</li>
   </ul>
   <p>Maç verisi, takım logoları ve oyuncu fotoğrafları şu sunuculardan yüklenir; bu sırada cihazının IP adresi teknik olarak bu sunuculara ulaşır (kişisel veri gönderilmez): GitHub (<i>raw.githubusercontent.com</i>, maç ve bülten verisi, logolar), API-Sports (<i>media.api-sports.io</i>, oyuncu fotoğrafları ve bazı logolar). Sitede yazı tipi için Google Fonts (<i>fonts.googleapis.com</i>) kullanılır.</p>
-  <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda saklar; çıkış yaptığında silinir.</p>
+  <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda, site tarayıcının yerel depolamasında saklar; çıkış yaptığında silinir. Site ayrıca tema seçimini ve favori liglerini tarayıcında tutar; açılış karşılamasının oturumda bir kez gösterilmesi için oturum depolamasına tek bir işaret yazar. Çerez kullanılmaz.</p>
 
   <h2>Hesabını ve verilerini silme</h2>
   <p>Hesabını uygulamada <b>Hesabım → Hesabımı sil</b> düğmesinden ya da <a href="hesap-sil.html">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin ve bildirim jetonun kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
@@ -1119,7 +1167,7 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
 </script>""")
 
 # ---------------- Bülten (uygulamayla aynı veri: veri deposundaki bulletin/*.json + sunucudaki canlı skor) ----------------
-page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.", """
+page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.", """
 <div class="page-head slim"><div class="wrap"><h1>Bülten</h1><p>Maçlar, canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
 <div class="wrap bwrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
   <div id="dates" class="datebar"></div>
@@ -1602,7 +1650,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   }
   function share(k) {
     var m = carry.concat(day.matches).filter(function (x) { return x.key === k; })[0];
-    var url = location.origin + location.pathname + '#' + sel + '/' + encodeURIComponent(k);
+    // /bulten: uygulama yüklüyse App Links ile maç uygulamada açılır; sitede ana sayfaya (bülten) yönlenir
+    var url = location.origin + '/bulten#' + sel + '/' + encodeURIComponent(k);
     var title = m ? m.home + ' - ' + m.away + ' · Santra Live' : 'Santra Live';
     function copied() { copiedK = k; render(); setTimeout(function () { if (copiedK === k) { copiedK = null; render(); } }, 2500); }
     function copy() {
@@ -1847,7 +1896,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     });
   })();
 })();
-</script>""", head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + _comps.FLAG_FONT_URL + '" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap{zoom:1.25}}@media (min-width:1400px){.bwrap{zoom:1.35}}</style>\n')
+</script>""" + SB, head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + _comps.FLAG_FONT_URL + '" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap{zoom:1.25}}@media (min-width:1400px){.bwrap{zoom:1.35}}</style>\n')
 
 # Puan durumu / turnuva ağacı (bülten lig başlığından açılır)
 import sys as _sys
@@ -2067,3 +2116,13 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
   start();
 })();
 </script>''', head='<meta name="robots" content="noindex, nofollow">\n')
+
+# Eski bülten adresi (/bulten): uygulamanın paylaştığı maç bağlantıları (App Links bu yolu doğrular) ve eski
+# yer imleri ana sayfaya (bülten) aynı tarih / maç ile yönlenir
+open(os.path.join(OUT, "bulten.html"), "w", encoding="utf-8").write("""<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bülten — Santra Live</title><meta name="robots" content="noindex"><link rel="canonical" href="https://santralive.com/">
+<script>location.replace('/' + location.search + location.hash);</script>
+<meta http-equiv="refresh" content="0;url=/"></head>
+<body><p><a href="/">Santra Live bülteni</a></p></body></html>
+""")

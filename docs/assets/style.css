@@ -141,6 +141,15 @@ section.alt .card { background: var(--bg); }
 .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin: 18px 0; }
 .box.warn { border-color: color-mix(in srgb, var(--spark) 60%, var(--line)); }
 .prose ol.install li { margin-bottom: 10px; }
+/* kurulum: Android / iPhone seçici; telefona uygun bölüm önde, öbürü soluk */
+.os-pick { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.os-pick .btn { background: var(--surface2); color: var(--text); padding: 11px 20px; font-size: 15px; }
+.os-pick .btn.green { background: var(--g1); color: #fff; }
+.os-pick .btn svg, .os-sec h2 svg, .hero .btn svg { width: 20px; height: 20px; flex: none; }
+.os-sec { scroll-margin-top: 80px; transition: opacity .2s; }
+.os-sec h2 { display: flex; align-items: center; gap: 10px; }
+.os-sec h2 svg { width: 26px; height: 26px; color: var(--g1); }
+.os-sec.dim { opacity: .55; }
 code { background: var(--surface2); padding: 2px 6px; border-radius: 6px; font-size: .92em; }
 
 /* alt bilgi */

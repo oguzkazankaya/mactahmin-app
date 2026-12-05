@@ -4,7 +4,7 @@
   "description": "Canlı skorlar, maç analizleri ve Santra Live Tahmin Motoru'nun tahminleri.",
   "lang": "tr",
   "id": "/bulten",
-  "start_url": "/bulten?kaynak=ana-ekran",
+  "start_url": "/?kaynak=ana-ekran",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
