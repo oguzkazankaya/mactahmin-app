@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,12 +34,22 @@ import com.mactahmin.app.core.MatchSummary
  * Maç bitmediyse ya da skor bilinmiyorsa hiçbir şey çizmez.
  */
 @Composable
-fun HeadlineCard(home: String, away: String, m: Match?, info: LiveScore?, summary: MatchSummary?) {
+fun HeadlineCard(
+    home: String, away: String, m: Match?, info: LiveScore?, summary: MatchSummary?,
+    /** oyuncu adlarının doğru yazımı için bu sezonun oyuncu dizini kullanılsın (eski sezon maçında yok) */
+    playerNames: Boolean = false,
+) {
     val finished = m?.played == true || info?.state == "post"
     val hg = m?.homeGoals ?: info?.home
     val ag = m?.awayGoals ?: info?.away
     if (!finished || hg == null || ag == null) return
-    val headline = remember(home, away, hg, ag, m?.cup, m?.neutral, m?.regHomeGoals, info, summary) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val season = m?.season
+    // oyuncu dizini (oyuncu arama ile aynı dosya, bellekte tutulur); gelene kadar maçtaki adlarla yazılır
+    val names by androidx.compose.runtime.produceState(emptyMap<String, String>(), playerNames, season) {
+        if (playerNames && season != null) value = playerNameMap(ctx, season)
+    }
+    val headline = remember(home, away, hg, ag, m?.cup, m?.neutral, m?.regHomeGoals, info, summary, names) {
         runCatching {
             Headlines.build(
                 home, away, hg, ag,
@@ -49,11 +60,26 @@ fun HeadlineCard(home: String, away: String, m: Match?, info: LiveScore?, summar
                 cup = m?.cup,
                 extraTime = info?.extraTime == true || m?.regHomeGoals != null,
                 neutral = m?.neutral == true,
+                points = m?.comp?.kind == com.mactahmin.app.core.Kind.LEAGUE || m?.cup?.stage == com.mactahmin.app.core.Stages.LEAGUE_PHASE,
+                names = names,
+                seed = (m?.key ?: "$home|$away|$hg|$ag").hashCode(),
             )
         }.getOrNull()
     } ?: return
     HeadlineView(headline)
 }
+
+/** Oyuncu kimliği -> ad (oyuncu dizininden; sezon başına bir kez kurulur) */
+private suspend fun playerNameMap(ctx: android.content.Context, season: String): Map<String, String> {
+    nameMapCache?.let { (s, map) -> if (s == season) return map }
+    val list = runCatching { com.mactahmin.app.data.Players.index(ctx, season) }.getOrNull().orEmpty()
+    if (list.isEmpty()) return emptyMap()
+    val map = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { list.associate { it.id to it.name } }
+    nameMapCache = season to map
+    return map
+}
+
+@Volatile private var nameMapCache: Pair<String, Map<String, String>>? = null
 
 @Composable
 fun HeadlineView(headline: Headline) {

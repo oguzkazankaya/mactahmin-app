@@ -204,6 +204,7 @@ class LiveService {
                 seconds = minuteSeconds(m),
                 player = e.optString("p").takeIf { it.isNotBlank() && !e.isNull("p") },
                 assist = if (kind == EventKind.GOAL) e.optString("a").takeIf { it.isNotBlank() && !e.isNull("a") } else null,
+                playerId = if (e.isNull("pi")) null else e.optLong("pi").takeIf { it > 0 }?.toString(),
             )
         }
         val hs = o.optJSONObject("home_stats")
