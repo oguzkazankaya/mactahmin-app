@@ -316,19 +316,20 @@ fun AbsencesCard(
 
 /** Kadrolar sekmesinde seçilen takımın eksikleri (sakat / cezalı / şüpheli), nedenleriyle */
 @Composable
-fun TeamAbsencesCard(team: String, teamId: String?, list: List<Absence>, played: Boolean) {
+fun TeamAbsencesCard(teamId: String?, list: List<Absence>, played: Boolean) {
     val open = LocalOpenPlayer.current
     SoftCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 12.dp)) {
+            // takım seçiciden belli: başlıkta takım adı yok
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                TeamLogo(team, 22.dp)
-                Spacer(Modifier.width(10.dp))
-                TeamNameText(team, Modifier.weight(1f), style = TeamType.title)
-                Text(
-                    if (played) "Maçta olmayanlar" else "Eksikler",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(if (played) "Maçta olmayanlar" else "Eksikler", Modifier.weight(1f), style = TeamType.title)
+                if (list.isNotEmpty()) {
+                    Text(
+                        "${list.count { !it.doubtful }} eksik" + list.count { it.doubtful }.takeIf { it > 0 }?.let { " · $it şüpheli" }.orEmpty(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Spacer(Modifier.height(6.dp))
             if (list.isEmpty()) {

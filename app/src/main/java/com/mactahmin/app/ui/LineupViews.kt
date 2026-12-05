@@ -166,7 +166,7 @@ fun LineupsSection(
                     ListCard(name, tl, kit, keeper, ev)
                 }
                 absences?.let { (h, a) ->
-                    TeamAbsencesCard(name, if (home) absenceTeams.first else absenceTeams.second, if (home) h else a, played)
+                    TeamAbsencesCard(if (home) absenceTeams.first else absenceTeams.second, if (home) h else a, played)
                 }
               }
                 if (pstats.isNotEmpty()) {
