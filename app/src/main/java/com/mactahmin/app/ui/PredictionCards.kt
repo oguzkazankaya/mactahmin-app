@@ -203,7 +203,7 @@ fun SureCard(r: Rec, modifier: Modifier = Modifier) {
 /**
  * Sürpriz tahmin kartı ([com.mactahmin.app.core.Surprise]): oranı yüksek seçenekler içinde gerçekleşme olasılığı en
  * yüksek olan. Olasılığı %30 ve üstüyse "Sürpriz tahmin", altındaysa "Joker" kartı. Oran ve olasılık gösterilmez
- * (motorda kalır); türün bugüne kadarki isabeti ("1 Ocak 2026'dan şimdiye kadar %39 başarılı olmuştur.") yazar.
+ * (motorda kalır); türün bugüne kadarki isabeti ("1 Ocak 2026'dan itibaren %39 başarılı olmuştur.") yazar.
  */
 @Composable
 fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
@@ -245,7 +245,7 @@ private fun sinceText(d: java.time.LocalDate?): String {
 }
 
 /**
- * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Ocak 2026'dan şimdiye kadar %67 başarılı olmuştur." satırı. Sayaç henüz
+ * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Ocak 2026'dan itibaren %67 başarılı olmuştur." satırı. Sayaç henüz
  * yüklenmediyse ilk sayımdaki oran ([TrackRecord]).
  */
 @Composable
@@ -255,9 +255,12 @@ private fun Record(s: PredictionStyle, r: Rec, t: TrackTally?, fallback: Double)
     Spacer(Modifier.height(14.dp))
     Divider(s)
     Spacer(Modifier.height(12.dp))
-    Text(
-        "${sinceText(TrackRecordState.stats?.since)} şimdiye kadar %${(rate * 100).roundToInt()} başarılı olmuştur.",
+    // tek satır: sığmazsa yazı küçülür (büyük yazı boyutunda da)
+    AutoSizeText(
+        "${sinceText(TrackRecordState.stats?.since)} itibaren %${(rate * 100).roundToInt()} başarılı olmuştur.",
+        Modifier.fillMaxWidth(),
         style = MaterialTheme.typography.labelMedium,
+        minSize = 8.sp,
         fontWeight = FontWeight.Bold,
         color = s.ink,
     )

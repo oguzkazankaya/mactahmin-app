@@ -509,7 +509,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
     linear-gradient(135deg, #A0700F, #E3B03C 30%, #FAE39A 50%, #D9A12A 72%, #A8741A) padding-box,
     linear-gradient(135deg, #FFF3C4, #B8860B, #FFF3C4) border-box; }
 /* joker: gece neonu */
-.surecard.joker { --a: #C6FF3D; --ink: #0E0B1F; --r1: #C6FF3D; --r2: #00E5FF; --r3: #FF2E93; box-shadow: 0 14px 30px -16px #0A4157;
+.surecard.joker { --a: #C6FF3D; --ink: #0E0B1F; --t: #FFFFFF; --r1: #C6FF3D; --r2: #00E5FF; --r3: #FF2E93; box-shadow: 0 14px 30px -16px #0A4157;
   background: radial-gradient(circle at 105% 105%, rgba(255, 46, 147, .38), transparent 55%) padding-box,
     radial-gradient(circle at 5% -5%, rgba(0, 229, 255, .32), transparent 50%) padding-box,
     linear-gradient(135deg, #0E0B1F, #22124A 55%, #0A4157) padding-box,
@@ -529,6 +529,8 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .surecard .ring i { background: conic-gradient(var(--r1), var(--r2) calc(var(--v) * .5%), var(--r3) calc(var(--v) * 1%), color-mix(in srgb, var(--t) 16%, transparent) 0); }
 .surecard .ring span { color: var(--t); text-align: center; line-height: 1.05; }
 .surecard .risk { margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--t) 14%, transparent); font-weight: 700; font-size: 13px; }
+/* tek satır: yazı kartın genişliğine göre küçülür */
+@supports (font-size: 1cqi) { .surecard { container-type: inline-size; } .surecard .risk { font-size: min(13px, 3.6cqi); white-space: nowrap; } }
 .surecard .hit { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; box-shadow: 0 0 0 2px #fff; letter-spacing: 0; }
 .surecard .hit.ok { background: #2E9E5B; } .surecard .hit.no { background: var(--red); }
 .rec .hit { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; }
