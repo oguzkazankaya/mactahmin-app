@@ -60,6 +60,11 @@ data class LiveScore(
     val postponed: Boolean = false,
     /** Oyuncu değişiklikleri ([EventKind.SUB]); [events] gol ve kartlardan ayrı tutulur (hesaplar onları sayar) */
     val subs: List<MatchEvent> = emptyList(),
+    /**
+     * Canlı piyasa oranları (pazar kodu -> oran, [MarketBook] kodları; sunucudaki live_fx.odds). Askıdaki seçenek ve
+     * eskiyen oran yok; boşsa bu maç için canlı oran yok.
+     */
+    val odds: Map<String, Double> = emptyMap(),
 )
 
 /** Canlı veri kaynağındaki bir maç ([homeId] / [awayId]: kaynağın takım kimlikleri). */

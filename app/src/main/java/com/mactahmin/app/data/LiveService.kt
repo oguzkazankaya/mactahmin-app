@@ -8,6 +8,7 @@ import com.mactahmin.app.core.Lineups
 import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.core.Match
 import com.mactahmin.app.core.MatchEvent
+import com.mactahmin.app.core.MarketBook
 import com.mactahmin.app.core.MatchSummary
 import com.mactahmin.app.core.TeamLineup
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,7 @@ class LiveService {
         if (deltaSupported && snap != null && mark != null && now - snap.fullAt < FULL_EVERY_MS) {
             // aynı anda yazılan kayıtlar kaçmasın diye biraz geriden başlanır
             val since = java.net.URLEncoder.encode(mark.minusSeconds(DELTA_OVERLAP_S).toString(), "UTF-8")
-            val changed = JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS,changed_at&$q&changed_at=gt.$since"))
+            val changed = getRows(",changed_at&$q&changed_at=gt.$since")
             synchronized(snapshots) {
                 for (i in 0 until changed.length()) {
                     val o = changed.optJSONObject(i) ?: continue
@@ -69,14 +70,14 @@ class LiveService {
         }
         val arr = if (deltaSupported) {
             try {
-                JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS,changed_at&$q"))
+                getRows(",changed_at&$q")
             } catch (e: HttpStatus) {
                 if (e.code != 400) throw e
                 deltaSupported = false
-                JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS&$q"))
+                getRows("&$q")
             }
         } else {
-            JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS&$q"))
+            getRows("&$q")
         }
         if (deltaSupported) {
             val rows = LinkedHashMap<Long, JSONObject>()
@@ -98,6 +99,18 @@ class LiveService {
     private class HttpStatus(val code: Int) : java.io.IOException("canlı skor $code")
 
     @Volatile private var playerCols = 2
+
+    /** canlı oran sütunu (v40) sunucuda yoksa sorgudan çıkarılır (eski veritabanı bozulmasın) */
+    @Volatile private var oddsCol = true
+
+    /** live_fx_v sorgusu ([rest]: seçilen sütunlardan sonrası); oran sütunu sunucuda yoksa (400) onsuz yeniden denenir */
+    private fun getRows(rest: String): JSONArray = try {
+        JSONArray(get("/rest/v1/live_fx_v?select=" + (if (oddsCol) "$LIST_COLS,odds" else LIST_COLS) + rest))
+    } catch (e: HttpStatus) {
+        if (e.code != 400 || !oddsCol) throw e
+        oddsCol = false
+        JSONArray(get("/rest/v1/live_fx_v?select=$LIST_COLS$rest"))
+    }
 
     /** Maç özeti: kadrolar (açıklanmadıysa boş), ayrıntılı istatistikler ve asistler; hata olursa null. */
     suspend fun summaryOf(fxId: Long): MatchSummary? = withContext(Dispatchers.IO) {
@@ -229,6 +242,7 @@ class LiveService {
             postponed = notPlayed,
             penalty = if (state == "in") pendingPenalty(events, homeId) else null,
             subs = subs,
+            odds = if (state == "in" && !o.isNull("odds")) MarketBook.parse(o.optString("odds")) else emptyMap(),
         )
     }
 

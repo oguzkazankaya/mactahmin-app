@@ -116,7 +116,7 @@ object Simulator {
     /** Bunun üstündeki (neredeyse kesin) durumlar öneri sayılmaz */
     const val MAX_PROB = 0.80
     /**
-     * Canlıda piyasa oranı yok: 1,35 oran eşiği ([MarketBook.MIN_ODDS]) olasılığa çevrilir. Adil oranı 1,35'in altında
+     * Canlı oranı gelmeyen maç (oran yok): 1,35 oran eşiği ([MarketBook.MIN_ODDS]) olasılığa çevrilir. Adil oranı 1,35'in altında
      * kalan (olasılığı 1 / 1,35 ≈ %74,1'den yüksek) seçenekler canlıda da önerilmez.
      */
     val LIVE_MAX_PROB = minOf(MAX_PROB, 1.0 / MarketBook.MIN_ODDS)
@@ -204,8 +204,9 @@ object Simulator {
         cornerBase: Pair<Int, Int> = 0 to 0,
         cardBase: Pair<Int, Int> = 0 to 0,
         /**
-         * Maç öncesi: yalnızca piyasa oranı en az [MarketBook.MIN_ODDS] olan seçenekler hesaplanır ve önerilir
-         * (oranı olmayan seçenek hiç hesaplanmaz; maçın oranı yoksa öneri de yok). Canlıda null: eski düzen.
+         * Yalnızca piyasa oranı en az [MarketBook.MIN_ODDS] olan seçenekler hesaplanır ve önerilir (oranı olmayan
+         * seçenek hiç hesaplanmaz). Maç öncesinde maçın oran defteri, canlıda canlı oranlar; null: oran yok (canlı
+         * oranı gelmeyen maç), eşik olasılığa çevrilir ([LIVE_MAX_PROB]).
          */
         market: MarketFilter? = null,
     ): SimResult {
@@ -319,7 +320,7 @@ object Simulator {
                 if (c != 0 && e.test(i, j)) cnt += c
             }
             val p = cnt.toDouble() / N
-            // üst sınır: maç öncesinde piyasa oranı eşiği zaten uygulandı; canlıda (oran yok) olasılıktan çevrilen eşik
+            // üst sınır: oran varsa eşik zaten uygulandı; oran yoksa (canlı oranı gelmeyen maç) olasılıktan çevrilen eşik
             if (p < MIN_PROB || p > (if (market == null) LIVE_MAX_PROB else MAX_PROB) || p.isNaN()) continue
             val actual = when (e.kind) {
                 Kind.GOALS -> actualGoals

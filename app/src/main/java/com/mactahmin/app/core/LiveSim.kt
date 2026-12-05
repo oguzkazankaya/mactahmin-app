@@ -71,7 +71,7 @@ object LiveSim {
         val remain = ((MATCH_MINUTES - minute).coerceAtLeast(2.0)) / MATCH_MINUTES
 
         val w = if (prematchWeight.isNaN()) 0.0 else prematchWeight.coerceIn(0.0, 1.0)
-        // 1) canlı motorun kendi beklentisi: modelimiz (canlıda piyasa oranı yok)
+        // 1) canlı motorun kendi beklentisi: modelimiz (canlı oranlar yalnızca öneri süzgecinde kullanılır)
         var lh = a.model.lambdaHome * remain
         var la = a.model.lambdaAway * remain
         // sahadaki kadro: oyuncu değişiklikleri ilk 11'e göre gücü değiştirdiyse
@@ -111,6 +111,10 @@ object LiveSim {
         val cardsNow = cardCount(live.events, true) to cardCount(live.events, false)
         val cards = baseCards?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) }
 
+        // canlı piyasa oranı varsa öneriler maç öncesindeki gibi yalnızca oranı en az 1,35 olan seçeneklerden yapılır
+        // (oranı olmayan seçenek hesaplanmaz); bu maç için canlı oran yoksa 1,35 olasılığa çevrilir (LIVE_MAX_PROB)
+        val book = live.odds
+        val market = if (book.isEmpty()) null else MarketFilter { k -> k?.let { book[it] } }
         return Simulator.run(
             prediction = goals,
             corners = corners,
@@ -122,6 +126,7 @@ object LiveSim {
             goalBase = hs to aws,
             cornerBase = cornersNow ?: (0 to 0),
             cardBase = cardsNow,
+            market = market,
         )
     }
 
