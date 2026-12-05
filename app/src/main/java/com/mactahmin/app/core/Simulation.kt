@@ -115,6 +115,11 @@ object Simulator {
     const val MIN_PROB = 0.40
     /** Bunun üstündeki (neredeyse kesin) durumlar öneri sayılmaz */
     const val MAX_PROB = 0.80
+    /**
+     * Canlıda piyasa oranı yok: 1,35 oran eşiği ([MarketBook.MIN_ODDS]) olasılığa çevrilir. Adil oranı 1,35'in altında
+     * kalan (olasılığı 1 / 1,35 ≈ %74,1'den yüksek) seçenekler canlıda da önerilmez.
+     */
+    val LIVE_MAX_PROB = minOf(MAX_PROB, 1.0 / MarketBook.MIN_ODDS)
     /** Gösterilen en fazla öneri sayısı */
     const val MAX_RECS = 5
 
@@ -314,7 +319,8 @@ object Simulator {
                 if (c != 0 && e.test(i, j)) cnt += c
             }
             val p = cnt.toDouble() / N
-            if (p < MIN_PROB || p > MAX_PROB || p.isNaN()) continue
+            // üst sınır: maç öncesinde piyasa oranı eşiği zaten uygulandı; canlıda (oran yok) olasılıktan çevrilen eşik
+            if (p < MIN_PROB || p > (if (market == null) LIVE_MAX_PROB else MAX_PROB) || p.isNaN()) continue
             val actual = when (e.kind) {
                 Kind.GOALS -> actualGoals
                 Kind.CORNERS -> actualCorners
