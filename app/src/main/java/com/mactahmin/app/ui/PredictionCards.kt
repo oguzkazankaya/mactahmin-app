@@ -255,21 +255,12 @@ private fun Record(s: PredictionStyle, r: Rec, t: TrackTally?, fallback: Double)
     Spacer(Modifier.height(14.dp))
     Divider(s)
     Spacer(Modifier.height(12.dp))
-    val k = (rate * 5).roundToInt().coerceIn(0, 5)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        repeat(5) { i ->
-            Box(Modifier.size(12.dp).background(if (i < k) s.ring[i % (s.ring.size - 1)] else s.ink.copy(alpha = 0.2f), CircleShape))
-            Spacer(Modifier.width(5.dp))
-        }
-        Spacer(Modifier.width(5.dp))
-        Text(
-            "${sinceText(TrackRecordState.stats?.since)} bugüne kadar %${(rate * 100).roundToInt()} oranında başarılı",
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = s.ink,
-        )
-    }
+    Text(
+        "${sinceText(TrackRecordState.stats?.since)} bugüne kadar %${(rate * 100).roundToInt()} oranında başarılı",
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = s.ink,
+    )
 }
 
 /** Dört köşeli parıltı (joker) */
