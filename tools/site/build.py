@@ -6,7 +6,7 @@ def _v(name):
     except FileNotFoundError: return "0"
 OUT = os.path.join(REPO, "docs")
 APK = "https://github.com/oguzkazankaya/mactahmin-app/releases/latest/download/SantraLive.apk"
-NAV = [("index.html", "Bülten"), ("puan.html", "Puan durumu"), ("nasil-calisir.html", "Nasıl çalışır"), ("iletisim.html", "İletişim")]
+NAV = [("index.html", "Maçlar"), ("puan.html", "Puan durumu"), ("nasil-calisir.html", "Nasıl çalışır"), ("iletisim.html", "İletişim")]
 SB = ('<script src="assets/supabase.min.js?v=2.45.4"></script><script src="assets/sb.js?v=' + _v("sb.js") + '"></script>'
       '<script src="assets/sync.js?v=' + _v("sync.js") + '"></script>')
 DL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>'
@@ -64,7 +64,7 @@ def drawer(fname):
     <div class="dr-btns"><a data-auth="out" href="hesap.html#giris">Giriş yap</a><a data-auth="out" class="ghost" href="hesap.html#kayit">Kayıt ol</a><a data-auth="in" class="hidden" href="hesap.html">Hesabım</a></div>
   </div>
   <div class="dr-body">
-    {sec("Kısayollar", [r("index.html", "ball", "Bülten"), r("puan.html", "list", "Puan durumları"),
+    {sec("Kısayollar", [r("index.html", "ball", "Maçlar"), r("puan.html", "list", "Puan durumları"),
         r("nasil-calisir.html", "check", "Nasıl çalışır"), r("yorumlarim.html", "edit", "Yorumlarım", ' data-auth="in"')])}
     {sec("Ayarlar", [r("", "theme", "Tema", ' id="dr-theme"'), r("admin.html", "gear", "Yönetim paneli", ' data-auth="admin"')])}
     {sec("KVKK ve hakkında", [r("gizlilik.html", "lock", "KVKK, gizlilik ve koşullar"), r("forum-kurallari.html", "rules", "Forum kuralları")])}
@@ -370,11 +370,11 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {{
 <footer>
   <div class="wrap">
     <div>
-      <div><span class="age">18+</span>Santra Live — Canlı Skor, Bülten ve Tahminler</div>
+      <div><span class="age">18+</span>Santra Live — Canlı Skor ve Tahminler</div>
       <div style="margin-top:8px">Tahminler istatistiksel modellerden üretilir, kesin sonuç garantisi vermez ve bahis tavsiyesi değildir.</div>
     </div>
     <nav>
-      <a href="index.html">Bülten</a><a href="puan.html">Puan durumu</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
+      <a href="index.html">Maçlar</a><a href="puan.html">Puan durumu</a><a href="nasil-calisir.html">Nasıl çalışır</a><a href="forum-kurallari.html">Forum kuralları</a>
       <a href="indir.html">İndir</a><a href="kurulum.html">Kurulum</a><a href="hesap.html">Hesap</a><a href="gizlilik.html">Gizlilik</a><a href="iletisim.html">İletişim</a>
     </nav>
   </div>
@@ -562,18 +562,24 @@ f'''
 
   <div id="iphone" class="os-sec">
   <h2>{APPLE} iPhone ve iPad</h2>
-  <p>Santra Live iPhone ve iPad'de <b>Safari</b>'den ana ekrana eklenir; kendi simgesiyle, tam ekran bir uygulama gibi açılır. App Store'dan indirmen gerekmez.</p>
-  <ol class="install">
-    <li>iPhone'unda <b>Safari</b> ile <b>santralive.com</b> adresini aç (Chrome ya da başka bir tarayıcıda bu seçenek çıkmayabilir).</li>
-    <li>Alttaki <b>Paylaş</b> düğmesine dokun (yukarı ok çıkan kare; iPad'de sağ üstte).</li>
-    <li>Listeyi aşağı kaydırıp <b>Ana Ekrana Ekle</b>'ye dokun.</li>
-    <li>Sağ üstteki <b>Ekle</b>'ye dokun. Santra Live simgesi ana ekranına gelir.</li>
-  </ol>
-  <div class="box"><b>Bilmen gerekenler:</b> Ana ekrandaki Santra Live bültenin, canlı skorların, tahminlerin ve puan durumlarının hepsini gösterir; güncellemeler kendiliğinden gelir. Hesabına girersen favori takımların, favori liglerin, engellediğin üyeler ve tema seçimin Android uygulamasıyla aynıdır. Gol bildirimleri şimdilik yalnızca Android uygulamasında.</div>
+  <p>App Store gerekmez: üç dokunuşla Santra Live'ı ana ekranına ekle, kendi simgesiyle tam ekran bir uygulama gibi açılsın.</p>
+  <div class="box ios-done" hidden><b>Santra Live zaten ana ekranında.</b> Şu an onu kullanıyorsun; güncellemeler kendiliğinden gelir.</div>
+  <p class="ios-away muted" hidden>Bu adımları iPhone'unda ya da iPad'inde <b>santralive.com/kurulum</b> sayfasını açarak yap.</p>
+  <div class="im-steps ios-steps"><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-page"><div class="im-hd"><img src="assets/logo.svg" alt=""><b>Santra Live</b></div>
+<div class="im-row"></div><div class="im-row"></div><div class="im-row"></div><div class="im-row s"></div><div class="im-row"></div></div><div class="im-bar"><div class="im-url">santralive.com</div>
+<div class="im-tools"><span>‹</span><span class="dim">›</span><span class="hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 7.8 6.7l1.4 1.4L11 6.3V15h2V6.3l1.8 1.8 1.4-1.4zM6 10h2v2H6v8h12v-8h-2v-2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="currentColor"/></svg></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm-1 11.2C9.3 16.9 7.2 16.6 5 16.8V7c2.4-.1 4.4.3 6 1.3zm8-.9c-2.2-.2-4.3.1-6 .9V8.3c1.6-1 3.6-1.4 6-1.3z" fill="currentColor"/></svg></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h11V9z" fill="currentColor"/></svg></span></div></div></div></div><figcaption><span class="im-n">1</span>Ekranın altındaki <b>Paylaş</b> düğmesine dokun. <span class="muted">Yeni iOS'ta önce sağ alttaki <b>•••</b>, sonra <b>Paylaş</b>.</span></figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-page"><div class="im-hd"><img src="assets/logo.svg" alt=""><b>Santra Live</b></div>
+<div class="im-row"></div><div class="im-row"></div><div class="im-row"></div><div class="im-row s"></div><div class="im-row"></div></div><div class="im-sheet"><div class="im-sh-hd"><img src="assets/apple-touch-icon.png?v=2" alt=""><div><b>Santra Live</b><small>santralive.com</small></div></div>
+<div class="im-apps"><i style="background:#34C759"></i><i style="background:#0A84FF"></i><i style="background:#FF9F0A"></i><i style="background:#8E8E93"></i></div>
+<div class="im-list"><div>Kopyala<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9z" fill="currentColor"/></svg></div><div>Yer İşareti Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm-1 11.2C9.3 16.9 7.2 16.6 5 16.8V7c2.4-.1 4.4.3 6 1.3zm8-.9c-2.2-.2-4.3.1-6 .9V8.3c1.6-1 3.6-1.4 6-1.3z" fill="currentColor"/></svg></div><div>Favorilere Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div><div class="hot">Ana Ekrana Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zm5 3h2v3h3v2h-3v3h-2v-3H8v-2h3z" fill="currentColor"/></svg></div></div></div></div></div><figcaption><span class="im-n">2</span>Menüyü yukarı kaydır, <b>Ana Ekrana Ekle</b>'ye dokun.</figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-add"><div class="im-add-bar"><span>Vazgeç</span><b>Ana Ekrana Ekle</b><span class="hot">Ekle</span></div>
+<div class="im-add-card"><img src="assets/apple-touch-icon.png?v=2" alt=""><div><b>Santra Live</b><small>santralive.com</small></div></div>
+<p>Ana ekranına bir simge eklenir; Santra Live'ı ona dokunarak hızla açabilirsin.</p></div></div></div><figcaption><span class="im-n">3</span>Sağ üstteki <b>Ekle</b>'ye dokun.</figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-home"><div class="im-grid"><i style="background:#FF9F0A"></i><i style="background:#34C759"></i><i style="background:#0A84FF"></i><i style="background:#FF375F"></i><i style="background:#5E5CE6"></i><i style="background:#8E8E93"></i><i style="background:#30B0C7"></i><span class="hot"><img src="assets/apple-touch-icon.png?v=2" alt=""><small>Santra Live</small></span></div>
+<div class="im-dock"><i style="background:#34C759"></i><i style="background:#0A84FF"></i><i style="background:#FF9F0A"></i><i style="background:#8E8E93"></i></div></div></div></div><figcaption><span class="im-n">✓</span>Hepsi bu: Santra Live ana ekranında, dokun ve aç.</figcaption></figure></div>
+  <p class="muted">Paylaş menüsünde <b>Ana Ekrana Ekle</b> yoksa sayfayı Safari'de aç. Chrome'da da aynı: adres çubuğundaki Paylaş simgesi → Ana Ekrana Ekle.</p>
+  <div class="box"><b>Ana ekrandaki Santra Live'da</b> maçlar, canlı skorlar, tahminler ve puan durumları var. Hesabına girersen favori takımların, favori liglerin, engellediğin üyeler ve tema seçimin Android uygulamasıyla aynıdır. Gol bildirimleri şimdilik yalnızca Android uygulamasında.</div>
   </div>
 
   <h2>Bilgisayarda</h2>
-  <p>Bilgisayarda kurulum gerekmez: <a href="index.html">santralive.com</a> bülteni, canlı skorları ve tahminleri tarayıcıda gösterir.</p>
+  <p>Bilgisayarda kurulum gerekmez: <a href="index.html">santralive.com</a> maçları, canlı skorları ve tahminleri tarayıcıda gösterir.</p>
 </div>
 <script>
 // telefona uygun bölüm öne çıkar (iPhone / iPad'de iPhone, diğerlerinde Android); adresteki #android / #iphone seçilir
@@ -588,8 +594,13 @@ f'''
       document.getElementById(k).classList.toggle('dim', !on);
     }});
   }}
+  if (ios) {{ var A = document.getElementById('android'), I = document.getElementById('iphone'); A.parentNode.insertBefore(I, A);
+    var bA = document.getElementById('os-android'), bI = document.getElementById('os-iphone'); bA.parentNode.insertBefore(bI, bA); }}
   window.addEventListener('hashchange', pick);
   pick();
+  var standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (ios && standalone) {{ document.querySelector('.ios-done').hidden = false; document.querySelector('.ios-steps').hidden = true; }}
+  else if (!ios) document.querySelector('.ios-away').hidden = false;
 }})();
 </script>
 ''')
@@ -698,7 +709,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>Google Firebase Cloud Messaging:</b> bildirimleri cihazına iletir.</li>
     <li><b>Google Workspace:</b> hesap e-postalarını gönderir.</li>
   </ul>
-  <p>Maç verisi, takım logoları ve oyuncu fotoğrafları şu sunuculardan yüklenir; bu sırada cihazının IP adresi teknik olarak bu sunuculara ulaşır (kişisel veri gönderilmez): GitHub (<i>raw.githubusercontent.com</i>, maç ve bülten verisi, logolar), API-Sports (<i>media.api-sports.io</i>, oyuncu fotoğrafları ve bazı logolar). Sitede yazı tipi için Google Fonts (<i>fonts.googleapis.com</i>) kullanılır.</p>
+  <p>Maç verisi, takım logoları ve oyuncu fotoğrafları şu sunuculardan yüklenir; bu sırada cihazının IP adresi teknik olarak bu sunuculara ulaşır (kişisel veri gönderilmez): GitHub (<i>raw.githubusercontent.com</i>, maç verisi, logolar), API-Sports (<i>media.api-sports.io</i>, oyuncu fotoğrafları ve bazı logolar). Sitede yazı tipi için Google Fonts (<i>fonts.googleapis.com</i>) kullanılır.</p>
   <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda, site tarayıcının yerel depolamasında saklar; çıkış yaptığında silinir. Site ayrıca tema seçimini ve favori liglerini tarayıcında tutar; açılış karşılamasının oturumda bir kez gösterilmesi için oturum depolamasına tek bir işaret yazar. Çerez kullanılmaz.</p>
 
   <h2>Hesabını ve verilerini silme</h2>
@@ -1167,8 +1178,8 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
 </script>""")
 
 # ---------------- Bülten (uygulamayla aynı veri: veri deposundaki bulletin/*.json + sunucudaki canlı skor) ----------------
-page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.", """
-<div class="page-head slim"><div class="wrap"><h1>Bülten</h1><p>Maçlar, canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
+page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.", """
+<div class="page-head slim"><div class="wrap"><h1>Maçlar</h1><p>Canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
 <div class="wrap bwrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
   <div id="dates" class="datebar"></div>
   <div id="list"><p class="note">Yükleniyor…</p></div>
@@ -1565,10 +1576,23 @@ page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün
       side(m.away, al, m.awayRaw, f.a, m.awayRank, m.awayElo, hs != null && as > hs, false) + (g ? goalCard(m, g, false) : '') + '</div>';
   }
 
+  // favori takım düğmeleri (uygulamayla aynı liste; maçları bültenin başına gelir, bildirimleri uygulamada açık)
+  var FAV = '__fav', favMsg = null;
+  function isFavM(m) { var S = window.SantraSync; return !!S && (S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw)); }
+  function groupOf(m) { return isFavM(m) ? FAV : m.comp; }
+  function teamId(u) { var i = (u || '').lastIndexOf('/logos/t/'); return i < 0 ? 0 : parseInt(u.slice(i + 9), 10) || 0; }
+  function favBtns(m) {
+    var S = window.SantraSync; if (!S || !m.homeRaw || !m.awayRaw) return '';
+    return [[m.home, m.homeRaw, m.homeLogo || TLOGO[m.homeRaw]], [m.away, m.awayRaw, m.awayLogo || TLOGO[m.awayRaw]]].map(function (t) {
+      var on = S.isTeam(t[1]);
+      return '<button type="button" class="share-btn favt' + (on ? ' on' : '') + '" data-fav="' + esc(t[1]) + '" data-tid="' + teamId(t[2]) + '" data-mk="' + esc(m.key) + '" aria-pressed="' + on + '" title="' + (on ? 'Favori takımlardan çıkar' : 'Favori takımlara ekle') + '">' + (on ? '★ ' : '☆ ') + esc(t[0]) + '</button>';
+    }).join('');
+  }
   function detail(m, hs, as) {
     var p = m.pred, out = '<div class="det' + (animK === m.key ? ' anim' : '') + '">';
     out += '<div class="dshare">' + (copiedK === m.key ? '<span class="note" role="status">Bağlantı kopyalandı</span>' : '') +
-      '<button type="button" class="share-btn" data-share="' + esc(m.key) + '">Paylaş</button></div>';
+      (favMsg && favMsg.k === m.key ? '<span class="note" role="status">' + (favMsg.login ? 'Favori takım için <a href="/hesap#giris">giriş yap</a>' : esc(favMsg.text || '')) + '</span>' : '') +
+      favBtns(m) + '<button type="button" class="share-btn" data-share="' + esc(m.key) + '">Paylaş</button></div>';
     out += liveBlock(m);
     if (m.cupNote) out += '<p class="note" style="margin:6px 0">' + esc(m.cupNote) + '</p>';
     if (!m.predictable || !p) return out + cmpBlock(m) + '</div>';
@@ -1646,7 +1670,7 @@ page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün
       '<p>Bu maçın skoru, gol ve kart olayları, istatistikleri, kadroları ve teknik direktörleri <strong>Santra Live</strong> uygulamasında. ' +
       'Uygulamayı ücretsiz indir, bağlantıya yeniden dokun: maç doğrudan uygulamada açılır.</p>' +
       '<a class="btn green small-btn" href="/indir">Uygulamayı indir</a>' +
-      '<span class="share-miss-note">Aşağıda bültenin güncel maçları var.</span></div>';
+      '<span class="share-miss-note">Aşağıda günün maçları var.</span></div>';
   }
   function share(k) {
     var m = carry.concat(day.matches).filter(function (x) { return x.key === k; })[0];
@@ -1672,14 +1696,17 @@ page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün
   function render() {
     var groups = [], by = {};
     var carried = carry.filter(function (m) { var L = live[m.key]; return L && L.state === 'in'; });
-    carried.concat(day.matches).forEach(function (m) { if (!by[m.comp]) { by[m.comp] = []; groups.push(m.comp); } by[m.comp].push(m); });
-    var ORDER = __COMP_ORDER__;
-    groups.sort(function (x, y) { return ORDER.indexOf(x) - ORDER.indexOf(y); });
+    // uygulamadaki gibi: favori takımların maçları en üstte kendi bölümünde (liglerinden çıkarılır), favori ligler
+    // listenin başında (hesapla eşitlenir: SantraSync)
+    carried.concat(day.matches).forEach(function (m) { var g = groupOf(m); if (!by[g]) { by[g] = []; groups.push(g); } by[g].push(m); });
+    var ORDER = __COMP_ORDER__, SS = window.SantraSync;
+    function rank(c) { return c === FAV ? -2000 : (SS && SS.isComp(c) ? -1000 : 0) + ORDER.indexOf(c); }
+    groups.sort(function (x, y) { return rank(x) - rank(y); });
     // adresteki maç: açılır, ligi kapalıysa açılır, görünür yere kaydırılır ve kısa süre vurgulanır
     if (pendingK && !fallback) {
       var pm = carried.concat(day.matches).filter(function (m) { return m.key === pendingK; })[0];
       if (pm) {
-        open[pm.key] = true; closed[pm.comp] = false; scrollK = flashK = pm.key; flashUntil = Date.now() + 2200; pendingK = null; missK = false;
+        open[pm.key] = true; closed[groupOf(pm)] = false; scrollK = flashK = pm.key; flashUntil = Date.now() + 2200; pendingK = null; missK = false;
         setTimeout(function () { document.querySelectorAll('#list .fx.flash').forEach(function (r) { r.classList.remove('flash'); }); }, 2250);
       }
     }
@@ -1699,11 +1726,16 @@ page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün
       // ad tek başına üstte; hafta / tur, canlı ve maç sayısı altta küçük (uygulamadaki gibi, ad kesilmez)
       var sub = (best && (ms[0].domestic || single) ? esc(best) + ' · ' : '') + (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
       // ülkesi olanlarda (ligler, yerel kupalar) "bayrak Ülke - logo Ad"; Avrupa kupalarında "logo Ad"
-      var land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - '
+      var land = c === FAV ? '' : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - '
         : CUPLOGO[c] ? cupLogo(c) + ' ' : '';
+      if (c === FAV) sub = (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
+      var favC = SS && SS.isComp(c);
+      var title = c === FAV ? '<span class="lglink"><span class="favst" aria-hidden="true">★</span> Favori takımlar</span>'
+        : '<a class="lglink" href="/puan#' + encodeURIComponent(c) + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a>';
+      var star = c === FAV || !SS ? '' : '<button type="button" class="lgstar' + (favC ? ' on' : '') + '" data-star="' + esc(c) + '" aria-pressed="' + favC + '" title="' + (favC ? 'Favori liglerden çıkar' : 'Favori liglere ekle') + '">' + (favC ? '★' : '☆') + '</button>';
       var rowsHtml = closed[c] ? '' : ms.map(row).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
-      html += '<div class="league-card' + (ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + esc(c) + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span><a class="lglink" href="/puan#' + encodeURIComponent(c) + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a><small class="lgsub">' + sub + '</small></span>' +
+      html += '<div class="league-card' + (c === FAV ? ' fav' : ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + esc(c) + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span>' + title + '<small class="lgsub">' + sub + '</small></span>' + star +
         '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" fill="currentColor"/></svg></h3>' +
         rowsHtml + '</div>';
     });
@@ -1719,10 +1751,10 @@ page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün
     // Enter / Boşluk tıklama gibi çalışır (iç bağlantıda değil)
     function keys(el) { el.onkeydown = function (ev) { if (ev.target !== el || (ev.key !== 'Enter' && ev.key !== ' ')) return; ev.preventDefault(); el.click(); }; }
     list.querySelectorAll('h3[data-c]').forEach(function (h) {
-      h.onclick = function (ev) { if (ev.target.closest("a")) return; var c = h.getAttribute('data-c'); closed[c] = !closed[c]; animC = closed[c] ? null : c; flipC = c;
+      h.onclick = function (ev) { if (ev.target.closest("a, .lgstar")) return; var c = h.getAttribute('data-c'); closed[c] = !closed[c]; animC = closed[c] ? null : c; flipC = c;
         // grup kapanınca içindeki açık maçlar da kapanır: grup yeniden açılınca maçlar satır (küçük) hâliyle gelir
         if (closed[c]) carry.concat(day ? day.matches : []).forEach(function (m) {
-          if (m.comp === c && open[m.key]) { delete open[m.key]; if (hashKey() === m.key) history.replaceState(null, '', '#' + sel); }
+          if (groupOf(m) === c && open[m.key]) { delete open[m.key]; if (hashKey() === m.key) history.replaceState(null, '', '#' + sel); }
         });
         render(); };
       keys(h);
@@ -1742,13 +1774,25 @@ page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün
       if (fk && k === fk) r.focus({ preventScroll: true });
       if (scrollK && k === scrollK) { scrollK = null; r.scrollIntoView({ block: 'center', behavior: REDUCE ? 'instant' : 'smooth' }); }
     });
+    list.querySelectorAll('[data-star]').forEach(function (b) {
+      b.onclick = function (ev) { ev.stopPropagation(); if (window.SantraSync) SantraSync.toggleComp(b.getAttribute('data-star')); };
+    });
+    list.querySelectorAll('[data-fav]').forEach(function (b) {
+      b.onclick = async function (ev) {
+        ev.stopPropagation();
+        if (!window.SantraSync) return;
+        var k = b.getAttribute('data-mk'), r = await SantraSync.toggleTeam(b.getAttribute('data-fav'), +b.getAttribute('data-tid'));
+        favMsg = r && (r.login || r.error) ? { k: k, login: !!r.login, text: r.error } : null;
+        render();
+      };
+    });
     list.querySelectorAll('[data-share]').forEach(function (b) {
       b.onclick = function () { share(b.getAttribute('data-share')); };
       if (fs && b.getAttribute('data-share') === fs) b.focus({ preventScroll: true });
     });
     var upd = updated ? new Date(updated.replace(' ', 'T')).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: TZ }) : null;
     var age = index && index.generated ? (Date.now() - new Date(index.generated)) / 36e5 : 0;
-    document.getElementById('foot').textContent = (age > 12 ? 'Bülten ' + Math.floor(age) + ' saattir güncellenemedi; tahminler eski veriyle olabilir · ' : '') + 'Bu günün bülteninde ' + day.matches.length + ' maç var' + (upd ? ' · Veriler: ' + upd : '') + (lastLive ? ' · Canlı skorlar: ' + new Date(lastLive).toLocaleTimeString('tr-TR', { timeZone: TZ }) + ' (10 saniyede bir)' : '');
+    document.getElementById('foot').textContent = (age > 12 ? 'Maç verisi ' + Math.floor(age) + ' saattir güncellenemedi; tahminler eski veriyle olabilir · ' : '') + 'Bu gün ' + day.matches.length + ' maç var' + (upd ? ' · Veriler: ' + upd : '') + (lastLive ? ' · Canlı skorlar: ' + new Date(lastLive).toLocaleTimeString('tr-TR', { timeZone: TZ }) + ' (10 saniyede bir)' : '');
     return liveN;
   }
 
@@ -1763,7 +1807,7 @@ page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün
     try { d = fallback ? await serverDay() : await getJson(BASE + sel + '.json'); }
     catch (e) {
       if (gen === G) {
-        document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. 30 saniye sonra yeniden denenecek.</p>';
+        document.getElementById('list').innerHTML = '<p class="msg err">Maçlar şu an alınamadı. 30 saniye sonra yeniden denenecek.</p>';
         if (window.SantraIntro) SantraIntro.done();
         timer = setTimeout(function () { if (gen === G) loadDay(); }, 30000);
       }
@@ -1862,6 +1906,8 @@ page("index.html", "Santra Live — Canlı Skor, Bülten ve Tahminler", "Günün
 
   // takım logoları: uygulamayla aynı tek kaynak (logos.json); yoksa puan durumu verisindeki logolar. Gelince liste yenilenir
   var TLOGO = {};
+  // hesap eşitlemesi (sync.js bu betikten sonra yüklenir): favori takım / lig değişince liste yeniden çizilir
+  window.addEventListener('DOMContentLoaded', function () { if (window.SantraSync) SantraSync.on(function () { if (day) render(); }); });
   // tahmin türlerinin bugüne kadarki isabeti (uygulamayla aynı dosya); gelmezse geçmiş maçlardaki ölçüm
   getJson(BASE + 'record.json').then(function (r) { if (r && r.gold) { TREC = r; if (day) render(); } }).catch(function () {});
   getJson(BASE + 'logos.json').then(function (l) { TLOGO = l || {}; if (day) render(); }).catch(function () {
@@ -2121,8 +2167,8 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
 # yer imleri ana sayfaya (bülten) aynı tarih / maç ile yönlenir
 open(os.path.join(OUT, "bulten.html"), "w", encoding="utf-8").write("""<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bülten — Santra Live</title><meta name="robots" content="noindex"><link rel="canonical" href="https://santralive.com/">
+<title>Santra Live</title><meta name="robots" content="noindex"><link rel="canonical" href="https://santralive.com/">
 <script>location.replace('/' + location.search + location.hash);</script>
 <meta http-equiv="refresh" content="0;url=/"></head>
-<body><p><a href="/">Santra Live bülteni</a></p></body></html>
+<body><p><a href="/">Santra Live</a></p></body></html>
 """)

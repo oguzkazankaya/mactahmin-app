@@ -39,7 +39,8 @@ window.SantraSync = (function () {
         var ses = (await sb.auth.getSession()).data.session;
         var u = ses && ses.user;
         if (!u) {
-          if (st.user) { st.user = null; st.teams = {}; st.blocked = {}; saveTeams(); }
+          // çıkış yapılmış (ya da oturum süresi dolmuş): hesaba bağlı listeler bırakılır
+          if (st.user || Object.keys(st.teams).length) { st.user = null; st.teams = {}; st.blocked = {}; saveTeams(); }
           st.ready = true; emit(); return;
         }
         // güncel hesap bilgisi (uygulamanın yazdığı favori ligler / tema)

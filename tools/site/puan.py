@@ -9,7 +9,7 @@ BODY = """
   <div id="tabs" class="tabs" style="display:none"></div>
   <h2 id="sub" class="sec-h"></h2>
   <div id="body"><p class="note">Yükleniyor…</p></div>
-  <p class="note"><a href="index.html">← Bültene dön</a></p>
+  <p class="note"><a href="index.html">← Maçlara dön</a></p>
 </div>
 <style>
 /* başlık bandı her ligde aynı yükseklikte */
