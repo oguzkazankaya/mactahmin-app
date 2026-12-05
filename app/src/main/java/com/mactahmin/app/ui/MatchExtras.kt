@@ -314,6 +314,58 @@ fun AbsencesCard(
     }
 }
 
+/** Kadrolar sekmesinde seçilen takımın eksikleri (sakat / cezalı / şüpheli), nedenleriyle */
+@Composable
+fun TeamAbsencesCard(team: String, teamId: String?, list: List<Absence>, played: Boolean) {
+    val open = LocalOpenPlayer.current
+    SoftCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TeamLogo(team, 22.dp)
+                Spacer(Modifier.width(10.dp))
+                TeamNameText(team, Modifier.weight(1f), style = TeamType.title)
+                Text(
+                    if (played) "Maçta olmayanlar" else "Eksikler",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            if (list.isEmpty()) {
+                Text(
+                    "Bilinen sakat ya da cezalı oyuncu yok.",
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            // önce kesin eksikler, sonra şüpheliler
+            list.sortedBy { it.doubtful }.forEach { ab ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .then(if (open != null) Modifier.clickable { open(ab.id, teamId, ab.name) } else Modifier)
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlayerAvatar(ab.id.toIntOrNull()?.let { Media.player(it) }, initialsOf(ab.name), 32.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(ab.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        AbsenceReason(ab)
+                    }
+                    AbsenceChip(ab)
+                }
+            }
+            Text(
+                "Kaynak: kulüplerin ve ligin açıkladığı sakatlık / ceza listeleri. Maç gününe kadar değişebilir.",
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 /** eksik türünün kısa adı ve rengi (Şüpheli turuncu, Cezalı mor, Yok kırmızı) */
 fun absenceStyle(ab: Absence): Pair<String, Color> = when {
     ab.doubtful -> "Şüpheli" to DOUBT_ORANGE

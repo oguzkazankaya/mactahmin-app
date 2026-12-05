@@ -243,7 +243,7 @@ class Engine(
     private val euroBaseGoals: Double = baseGoals(modelEuro)
     private val cupBaseGoals: Double = baseGoals(modelCup)
 
-    private fun knockoutBaseGoals(comp: Competition): Double = if (comp.localCup) cupBaseGoals else euroBaseGoals
+    internal fun knockoutBaseGoals(comp: Competition): Double = if (comp.localCup) cupBaseGoals else euroBaseGoals
 
     /**
      * Yerel kupada tahmin için yeterli veri var mı: iki takım da maçın sezonunda ya da bir önceki sezonda

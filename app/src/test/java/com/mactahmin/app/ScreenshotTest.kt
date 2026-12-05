@@ -507,7 +507,13 @@ class ScreenshotTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1900dp-xxhdpi")
         shot("mac_dosyasi_dep", dark = true) {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
-                com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats, initialTeam = 1)
+                com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats, initialTeam = 1,
+                    absences = emptyList<com.mactahmin.app.data.Absence>() to listOf(
+                        com.mactahmin.app.data.Absence("1", "Harry Wilson", false, "Hamstring Injury"),
+                        com.mactahmin.app.data.Absence("2", "Calvin Bassey", false, "Red Card"),
+                        com.mactahmin.app.data.Absence("3", "Kenny Tete", true, "Knock"),
+                    ),
+                    absenceTeams = "1" to "2")
             }
         }
         // küçük ekran + büyük yazı: saha sayfanın görünen yüksekliğine sığdırılır (başlık küçülmüş: ~560 dp)

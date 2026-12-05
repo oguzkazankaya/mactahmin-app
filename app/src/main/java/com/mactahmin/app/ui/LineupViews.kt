@@ -116,14 +116,26 @@ fun LineupsSection(
     expectedFrom: Pair<java.time.LocalDate?, java.time.LocalDate?>? = null,
     /** ilk gösterilen takım: 0 ev sahibi, 1 deplasman */
     initialTeam: Int = 0,
+    /** eksikler (ev, deplasman; sakat / cezalı / şüpheli); maç bilgisi yoksa null */
+    absences: Pair<List<com.mactahmin.app.data.Absence>, List<com.mactahmin.app.data.Absence>>? = null,
+    /** API takım kimlikleri (ev, deplasman): eksik oyuncuya dokununca oyuncu sayfası için */
+    absenceTeams: Pair<String?, String?> = null to null,
+    /** maç oynandı: eksikler "Maçta olmayanlar" başlığıyla */
+    played: Boolean = false,
 ) {
     var sheet by remember { mutableStateOf<Pair<LineupPlayer, Boolean>?>(null) }
     var side by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialTeam) }
     val outer = LocalOpenPlayer.current
     when {
         loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        lineups == null -> InfoCard("Kadro bilgisi alınamadı (internet bağlantısını kontrol et).")
-        !lineups.announced -> InfoCard("Kadrolar henüz açıklanmadı. Genelde maçtan yaklaşık 1 saat önce açıklanır; açıklanınca burada görünecek.")
+        lineups == null || !lineups.announced -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            InfoCard(
+                if (lineups == null) "Kadro bilgisi alınamadı (internet bağlantısını kontrol et)."
+                else "Kadrolar henüz açıklanmadı. Genelde maçtan yaklaşık 1 saat önce açıklanır; açıklanınca burada görünecek.",
+            )
+            // kadro yokken de eksikler görünsün (iki takım birlikte)
+            absences?.let { (h, a) -> AbsencesCard(homeName, awayName, absenceTeams.first, absenceTeams.second, h, a, played) }
+        }
         else -> {
             val k = remember(lineups) { kits(lineups.home, lineups.away) }
             val hk = k.home
@@ -152,6 +164,9 @@ fun LineupsSection(
                     BenchCard(name, tl, kit, keeper, ev)
                 } else {
                     ListCard(name, tl, kit, keeper, ev)
+                }
+                absences?.let { (h, a) ->
+                    TeamAbsencesCard(name, if (home) absenceTeams.first else absenceTeams.second, if (home) h else a, played)
                 }
               }
                 if (pstats.isNotEmpty()) {

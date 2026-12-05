@@ -363,13 +363,11 @@ fun DetailScreen(
                                         pstats = if (expected != null) emptyMap() else summary?.pstats.orEmpty(),
                                         expected = expected != null,
                                         expectedFrom = extra?.let { x -> x.expectedFrom[x.homeApi] to x.expectedFrom[x.awayApi] },
+                                        // eksikler seçilen takımın kadrosunun altında
+                                        absences = extra?.let { x -> x.absences[x.homeApi].orEmpty() to x.absences[x.awayApi].orEmpty() },
+                                        absenceTeams = extra?.let { x -> x.homeApi.toString() to x.awayApi.toString() } ?: (null to null),
+                                        played = ended,
                                     )
-                                    extra?.let { x ->
-                                        AbsencesCard(
-                                            a.home, a.away, x.homeApi.toString(), x.awayApi.toString(),
-                                            x.absences[x.homeApi].orEmpty(), x.absences[x.awayApi].orEmpty(), played = ended,
-                                        )
-                                    }
                                     MatchInfoCard(
                                         summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
                                         a.home, a.away, shown?.home?.coach ?: extra?.expected?.home?.coach, shown?.away?.coach ?: extra?.expected?.away?.coach,
