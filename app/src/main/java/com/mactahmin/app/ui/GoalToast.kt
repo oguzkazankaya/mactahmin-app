@@ -289,6 +289,7 @@ fun GoalSplash(t: Float, modifier: Modifier = Modifier, kind: FxKind = FxKind.GO
         FxKind.RED -> Triple("KIRMIZI KART!", RED_CARD, Color.White)
         FxKind.PENALTY -> Triple("PENALTI!", PEN_WHITE, PEN_INK)
         FxKind.MISSED -> Triple("PENALTI KAÇTI!", PEN_WHITE, PEN_INK)
+        FxKind.CANCELLED -> Triple("PENALTI İPTAL!", PEN_WHITE, PEN_INK)
     }
     val inP = (t / 0.22f).coerceIn(0f, 1f)
     val outP = ((t - 0.72f) / 0.28f).coerceIn(0f, 1f)
@@ -380,8 +381,8 @@ fun rememberGoalFx(goal: GoalEvent?, tag: String, ready: Boolean = true, alert: 
                         launch { delay(SPLASH_MS - 150); fx.pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 380f)) }
                         launch { delay(SPLASH_MS - 150); fx.burst.animateTo(1f, tween(1100, easing = LinearEasing)) }
                     }
-                    // kırmızı kart: yalnızca büyük yazı (ardından kırmızı tabela yok; simge takım adının yanında kalır)
-                    if (ev.kind == FxKind.RED) delay(SPLASH_MS) else {
+                    // kırmızı kart / penaltı kararları: yalnızca büyük yazı, ardından skor kartı hemen eski hâline döner
+                    if (ev.kind != FxKind.GOAL) delay(SPLASH_MS) else {
                         launch { delay(SPLASH_MS); fx.blink.blinkFor(SHOW_MS) }
                         delay(SPLASH_MS + SHOW_MS)
                     }
@@ -453,9 +454,9 @@ fun GoalOverlay(
     val kind = fx.kind
     val goal = kind == FxKind.GOAL
     val pop = fx.pop.value
-    val word = when (kind) { FxKind.GOAL -> "Gol!"; FxKind.RED -> "Kırmızı kart!"; FxKind.PENALTY -> "Penaltı!"; FxKind.MISSED -> "Penaltı kaçtı!" }
-    if (kind == FxKind.RED) {
-        // kırmızı kart: tabela yok, yalnızca "KIRMIZI KART!" yazısı kartı kaplayıp kaybolur
+    val word = when (kind) { FxKind.GOAL -> "Gol!"; FxKind.RED -> "Kırmızı kart!"; FxKind.PENALTY -> "Penaltı!"; FxKind.MISSED -> "Penaltı kaçtı!"; FxKind.CANCELLED -> "Penaltı iptal!" }
+    if (!goal) {
+        // kırmızı kart / penaltı: tabela yok, yalnızca büyük yazı kartı kaplayıp kaybolur
         Box(modifier.graphicsLayer { alpha = shown }.clip(shape).semantics {
             liveRegion = LiveRegionMode.Polite
             contentDescription = "$word ${Names.display(if (home1) home else away)}"
@@ -490,9 +491,9 @@ fun GoalOverlay(
                             .padding(horizontal = if (sz > 24) 12.dp else 9.dp, vertical = 1.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ScoreDigit(live?.home, goal && home1, pop, sz.sp)
+                        ScoreDigit(live?.home, home1, pop, sz.sp)
                         Text(" - ", fontSize = (sz * 0.8f).sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
-                        ScoreDigit(live?.away, goal && !home1, pop, sz.sp)
+                        ScoreDigit(live?.away, !home1, pop, sz.sp)
                     }
                     if (clock) live?.clock?.takeIf { it.isNotBlank() }?.let {
                         Text(
@@ -514,7 +515,7 @@ fun GoalOverlay(
                                 TeamLogo(away, 22.dp)
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    kindMark(kind) + Names.display(if (home1) home else away),
+                                    Names.display(if (home1) home else away),
                                     Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold,
                                     color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
@@ -553,17 +554,10 @@ fun GoalOverlay(
                             Score(32, clock = true)
                             Side(away, !home1, Modifier.weight(1f))
                         }
-                        if (goal) scorer?.player?.let { p ->
+                        scorer?.player?.let { p ->
                             Text(
                                 "⚽ $p" + scorerTag(scorer.kind), style = MaterialTheme.typography.labelLarge,
                                 color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        } else {
-                            // kırmızı kartta kartı gören oyuncu, penaltıda penaltı kazanan takım
-                            Text(
-                                (if (kind == FxKind.MISSED) "Penaltı kaçtı · " else "Penaltı · ") + Names.display(if (home1) home else away),
-                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                                color = Color.White.copy(alpha = 0.95f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -574,13 +568,6 @@ fun GoalOverlay(
         BlinkLayer(fx.blink.value, Modifier.matchParentSize())
         GoalSplash(fx.splash.value, Modifier.matchParentSize(), kind)
     }
-}
-
-private fun kindMark(k: FxKind) = when (k) {
-    FxKind.GOAL -> ""
-    FxKind.RED -> ""
-    FxKind.PENALTY -> "Penaltı · "
-    FxKind.MISSED -> "Penaltı kaçtı · "
 }
 
 private fun scorerTag(k: EventKind) = when (k) {

@@ -3,7 +3,7 @@
 <head>
 <script>(function(){var p=location.pathname,n=p.replace(/\/index\.html$/,'/').replace(/\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://media.api-sports.io https://raw.githubusercontent.com https://pvthsrzrurautohnwhnn.supabase.co; connect-src 'self' https://pvthsrzrurautohnwhnn.supabase.co wss://pvthsrzrurautohnwhnn.supabase.co https://raw.githubusercontent.com https://media.api-sports.io https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Şifremi değiştir — Santra Live</title>
@@ -14,7 +14,13 @@
 <meta property="og:description" content="Santra Live hesabının şifresini değiştir.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=94d6c8c3">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Santra Live">
+<link rel="stylesheet" href="/assets/style.css?v=c3da84e7">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -266,16 +272,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // ekranda görünen maçın satırı / tabelası üstüne gol kartı (uygulamadaki GoalOverlay gibi): önce büyük "GOL!" yazısı
   // kartın tamamını kaplar, çekilince skor kartı 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre
   // (yeniden çizimde canlandırma kaldığı yerden sürer). Golcü yalnızca büyük tabelada
-  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı (yoksa gol): büyük yazı ve alt satır ona göre, konfeti yalnızca golde
+  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı, 'pi' iptal edilen penaltı (yoksa gol)
+  var FXWORD = { red: ['KIRMIZI KART!', 'Kırmızı kart'], pen: ['PENALTI!', 'Penaltı'], kp: ['PENALTI KAÇTI!', 'Penaltı kaçtı'], pi: ['PENALTI İPTAL!', 'Penaltı iptal'] };
   function overlay(o, compact, el) {
     var kind = o.kind || '', isGoal = !kind;
-    // kırmızı kart: tabela yok, yalnızca büyük yazı (simge takım adının yanında kalır)
-    if (kind === 'red') return '<div class="goal-ov' + (compact ? ' mini' : ' full') + ' red" role="status" aria-live="polite" aria-label="Kırmızı kart" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
-      '<span class="gt-splash red" aria-hidden="true"><b>KIRMIZI KART!</b></span></div>';
+    // kırmızı kart / penaltı: tabela yok, yalnızca büyük yazı; ardından skor kartı hemen eski hâline döner
+    if (!isGoal) return '<div class="goal-ov' + (compact ? ' mini' : ' full') + ' fxonly" role="status" aria-live="polite" aria-label="' + FXWORD[kind][1] + ' · ' + esc(o.homeScored ? o.home : o.away) + '" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
+      '<span class="gt-splash ' + kind + '" aria-hidden="true"><b>' + FXWORD[kind][0] + '</b></span></div>';
     var home = o.homeScored, sc = o.scorer;
-    var who = !isGoal ? (kind === 'kp' ? 'Penaltı kaçtı · ' : 'Penaltı · ') + esc(home ? o.home : o.away) :
-      sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
-    var word = kind === 'pen' ? 'PENALTI!' : kind === 'kp' ? 'PENALTI KAÇTI!' : 'GOL!';
+    var who = sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
+    var word = 'GOL!';
     var clk = '<span class="gt-clk">' + esc(o.clock || '') + '</span>';
     var bst = function (n, pos) { return isGoal ? '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>' : ''; };
     var on = function (h) { return isGoal && h ? ' class="on"' : ''; };

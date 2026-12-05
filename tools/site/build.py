@@ -139,16 +139,16 @@ GOAL_JS = r"""<script>
   // ekranda görünen maçın satırı / tabelası üstüne gol kartı (uygulamadaki GoalOverlay gibi): önce büyük "GOL!" yazısı
   // kartın tamamını kaplar, çekilince skor kartı 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre
   // (yeniden çizimde canlandırma kaldığı yerden sürer). Golcü yalnızca büyük tabelada
-  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı (yoksa gol): büyük yazı ve alt satır ona göre, konfeti yalnızca golde
+  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı, 'pi' iptal edilen penaltı (yoksa gol)
+  var FXWORD = { red: ['KIRMIZI KART!', 'Kırmızı kart'], pen: ['PENALTI!', 'Penaltı'], kp: ['PENALTI KAÇTI!', 'Penaltı kaçtı'], pi: ['PENALTI İPTAL!', 'Penaltı iptal'] };
   function overlay(o, compact, el) {
     var kind = o.kind || '', isGoal = !kind;
-    // kırmızı kart: tabela yok, yalnızca büyük yazı (simge takım adının yanında kalır)
-    if (kind === 'red') return '<div class="goal-ov' + (compact ? ' mini' : ' full') + ' red" role="status" aria-live="polite" aria-label="Kırmızı kart" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
-      '<span class="gt-splash red" aria-hidden="true"><b>KIRMIZI KART!</b></span></div>';
+    // kırmızı kart / penaltı: tabela yok, yalnızca büyük yazı; ardından skor kartı hemen eski hâline döner
+    if (!isGoal) return '<div class="goal-ov' + (compact ? ' mini' : ' full') + ' fxonly" role="status" aria-live="polite" aria-label="' + FXWORD[kind][1] + ' · ' + esc(o.homeScored ? o.home : o.away) + '" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
+      '<span class="gt-splash ' + kind + '" aria-hidden="true"><b>' + FXWORD[kind][0] + '</b></span></div>';
     var home = o.homeScored, sc = o.scorer;
-    var who = !isGoal ? (kind === 'kp' ? 'Penaltı kaçtı · ' : 'Penaltı · ') + esc(home ? o.home : o.away) :
-      sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
-    var word = kind === 'pen' ? 'PENALTI!' : kind === 'kp' ? 'PENALTI KAÇTI!' : 'GOL!';
+    var who = sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
+    var word = 'GOL!';
     var clk = '<span class="gt-clk">' + esc(o.clock || '') + '</span>';
     var bst = function (n, pos) { return isGoal ? '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>' : ''; };
     var on = function (h) { return isGoal && h ? ' class="on"' : ''; };
@@ -1229,7 +1229,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   }
   // satırdaki / tabeladaki gol efekti (yeniden çizimde canlandırma kaldığı yerden sürer)
   // kırmızı kart yalnızca büyük yazı kadar sürer
-  function fxMs(kind) { return kind === 'red' ? 1000 : SantraGoal.MS; }
+  function fxMs(kind) { return kind ? 1000 : SantraGoal.MS; }
   function fxOf(k) { var g = gfx[k]; return g && Date.now() - g.at < fxMs(g.kind) ? g : null; }
   // canlı maçta tarafın kırmızı kartları: adın yanında sabit simge (iki ve fazlasında içinde sayı)
   function redBadge(m, home) {
@@ -1326,9 +1326,11 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
           // yeni kırmızı kart, penaltı kararı ya da kaçan penaltı: ekrandaysa satırda / tabelada "KIRMIZI KART!" / "PENALTI!" / "PENALTI KAÇTI!"
           var reds = function (l) { return l.filter(function (e) { return e.k === 'kirmizi'; }); };
           var kps = function (l) { return l.filter(function (e) { return e.k === 'kp'; }); };
-          var rb = reds(o.evs), ra = reds(n.evs), pb = pendPen(o.evs), pa = pendPen(n.evs), kb = kps(o.evs), ka = kps(n.evs);
+          var pis = function (l) { return l.filter(function (e) { return e.k === 'var' && String(e.d || '').toLowerCase().indexOf('penalty cancelled') >= 0; }); };
+          var rb = reds(o.evs), ra = reds(n.evs), pb = pendPen(o.evs), pa = pendPen(n.evs), kb = kps(o.evs), ka = kps(n.evs), ib = pis(o.evs), ia = pis(n.evs);
           if (ra.length > rb.length) { var r = ra[ra.length - 1]; alertFx(m, !!r.h, 'red', r.p); }
           else if (ka.length > kb.length) { var x = ka[ka.length - 1]; alertFx(m, !!x.h, 'kp', x.p); }
+          else if (ia.length > ib.length) alertFx(m, !!ia[ia.length - 1].h, 'pi');
           else if (pa !== null && pb === null) alertFx(m, pa, 'pen');
         }
       }

@@ -854,17 +854,18 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .goal-ov::after { animation: g-blink 1.04s calc(var(--d, 0ms) + .9s) ease-in-out infinite; }
 @keyframes g-blink { 0%, 100% { opacity: 0; } 50% { opacity: .3; } }
 /* kırmızı kart ve penaltı kararı (yalnızca satır / tabela üstünde) */
-.goal-ov.red { background: transparent; box-shadow: none; padding: 0; }
-.goal-ov.red::after { display: none; }
+.goal-ov.fxonly { background: transparent; box-shadow: none; padding: 0; }
+.goal-ov.fxonly::after { display: none; }
 /* canlı maçta kırmızı kart: takım adının yanında sabit simge, iki ve fazlasında içinde sayı */
 .rcd { display: inline-flex; align-items: center; justify-content: center; width: 10px; height: 14px; border-radius: 2px; background: #E53935;
   color: #fff; font-weight: 800; font-size: 10px; line-height: 1; font-style: normal; vertical-align: middle; margin: 0 5px; flex: 0 0 auto; }
 .rcd.n { width: 12px; }
 .gt-splash.red { background: #D32F2F; }
-.gt-splash.pen, .gt-splash.kp { background: #fff; }
+.gt-splash.pen, .gt-splash.kp, .gt-splash.pi { background: #fff; }
 .gt-splash.red b { color: #fff; }
-.gt-splash.pen b, .gt-splash.kp b { color: #16202B; }
+.gt-splash.pen b, .gt-splash.kp b, .gt-splash.pi b { color: #16202B; }
 .gt-splash.red b { font-size: min(72cqh, 9.6cqw); }
 .gt-splash.pen b { font-size: min(72cqh, 15.5cqw); }
 .gt-splash.kp b { font-size: min(72cqh, 8.9cqw); }
+.gt-splash.pi b { font-size: min(72cqh, 9.2cqw); }
 @media (prefers-reduced-motion: reduce) { .goal-toast.in::after, .goal-ov::after { animation: none; } }

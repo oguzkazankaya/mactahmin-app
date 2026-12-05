@@ -434,12 +434,36 @@ class ScreenshotTest {
     }
 
     @Test
+    fun logo() {
+        // logo: çim zemin, tebeşir çizgiler, futbol topu ve tek ışık; büyük, açılış boyu ve üst çubuk boyu
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h500dp-xxhdpi")
+        for (dark in listOf(false, true)) shot("logo" + if (dark) "_koyu" else "", dark) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+            ) {
+                com.mactahmin.app.ui.LogoMark(300.dp)
+                androidx.compose.foundation.layout.Row(
+                    Modifier.background(com.mactahmin.app.ui.BrandGradient).padding(12.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    com.mactahmin.app.ui.AppBarLogo()
+                    com.mactahmin.app.ui.LogoMark(56.dp, ring = 0.6f, spin = 30f, ballScale = 0.9f)
+                    com.mactahmin.app.ui.LogoMark(96.dp)
+                }
+            }
+        }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+    }
+
+    @Test
     fun alertOverlay() {
         // kırmızı kart ve penaltı kararı: skor kartlarında büyük yazı (üstte) ve ardından yanıp sönen kart (altta)
         val ev = listOf(com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.RED, true, "71'", 0, "Davinson Sánchez"))
         val lv = com.mactahmin.app.core.LiveScore("in", 1, 1, "71'", ev)
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h760dp-xxhdpi")
-        for (dark in listOf(false, true)) for (kind in listOf(com.mactahmin.app.ui.FxKind.RED, com.mactahmin.app.ui.FxKind.PENALTY, com.mactahmin.app.ui.FxKind.MISSED)) {
+        for (dark in listOf(false, true)) for (kind in listOf(com.mactahmin.app.ui.FxKind.RED, com.mactahmin.app.ui.FxKind.PENALTY, com.mactahmin.app.ui.FxKind.MISSED, com.mactahmin.app.ui.FxKind.CANCELLED)) {
             shot("uyari_" + kind.name.lowercase() + if (dark) "_koyu" else "", dark) {
                 val splashing = androidx.compose.runtime.remember {
                     com.mactahmin.app.ui.GoalFx().apply { active = true; homeScored = true; seed = 7L; this.kind = kind }

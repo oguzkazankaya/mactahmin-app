@@ -32,7 +32,7 @@ data class GoalEvent(val at: Long, val homeScored: Boolean)
 data class CardFlash(val at: Long, val reds: List<Boolean>)
 
 /** Skor kartlarındaki büyük yazılı efektin türü: gol, kırmızı kart, penaltı kararı */
-enum class FxKind { GOAL, RED, PENALTY, MISSED }
+enum class FxKind { GOAL, RED, PENALTY, MISSED, CANCELLED }
 
 /** Canlı maçta kırmızı kart ya da penaltı kararı (skor kartlarında efekt; alttan çıkan tabela yalnızca gol için) */
 data class MatchAlert(val at: Long, val home: Boolean, val kind: FxKind)
@@ -379,6 +379,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // kaçan penaltı: skor kartlarında "PENALTI KAÇTI!" efekti
             if (v.missedPens.size > old.missedPens.size) newAlerts[k] = MatchAlert(nowMs, v.missedPens.last(), FxKind.MISSED)
+            // VAR penaltıyı iptal etti: "PENALTI İPTAL!" efekti
+            else if (v.cancelledPens.size > old.cancelledPens.size) newAlerts[k] = MatchAlert(nowMs, v.cancelledPens.last(), FxKind.CANCELLED)
         }
         live = live + res
         // bekleyen penaltılar (VAR kararı canlı veride; ek istek yok)
