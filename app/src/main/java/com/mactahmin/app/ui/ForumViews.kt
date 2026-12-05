@@ -1114,8 +1114,18 @@ private fun BlockedUsers() {
                         if (busyId == null) {
                             busyId = id
                             scope.launch {
-                                error = try { Forum.unblock(id); null } catch (e: ForumException) { e.message }
-                                busyId = null
+                                // beklenmedik bir hata (ör. bozuk sunucu yanıtı) uygulamayı çökertmesin, düğme takılı kalmasın
+                                error = try {
+                                    Forum.unblock(id); null
+                                } catch (e: ForumException) {
+                                    e.message
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    "Engel kaldırılamadı, biraz sonra yeniden dene"
+                                } finally {
+                                    busyId = null
+                                }
                             }
                         }
                     })
