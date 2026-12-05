@@ -177,8 +177,8 @@ internal fun BoxScope.GoalBoard(
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 36.dp, vertical = 14.dp)
-            .widthIn(max = 340.dp)
+            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .widthIn(max = 520.dp)
             .graphicsLayer {
                 translationY = slide * (size.height + 60.dp.toPx())
                 alpha = 1f - slide * 0.4f

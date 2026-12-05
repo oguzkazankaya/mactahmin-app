@@ -705,7 +705,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .prose h2::before { content: ""; flex: 0 0 4px; height: 20px; border-radius: 4px; background: linear-gradient(180deg, var(--g1), var(--accent)); }
 
 /* bülten: gol olunca alttan çıkan küçük skor tabelası (uygulamadaki gibi; 1,5 sn sonra kapanır) */
-.goal-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: min(calc(100% - 72px), 340px);
+.goal-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: min(calc(100% - 24px), 480px);
   transform: translate(-50%, calc(100% + 40px)); opacity: .6; transition: transform .3s cubic-bezier(.3, 1.35, .5, 1), opacity .25s;
   background: linear-gradient(180deg, #13804A, #0B4D2C); color: #fff; border-radius: 18px; padding: 7px 12px;
   box-shadow: 0 14px 40px rgba(11, 77, 44, .45); cursor: pointer; font-size: 14px; line-height: 1.3; }
