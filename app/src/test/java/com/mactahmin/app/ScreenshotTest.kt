@@ -503,6 +503,13 @@ class ScreenshotTest {
                 com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, h, a, sm.lineups?.home?.coach, sm.lineups?.away?.coach)
             }
         }
+        // takım seçicide deplasman seçili: kadro ve yedekler yalnızca deplasmanınki
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1900dp-xxhdpi")
+        shot("mac_dosyasi_dep", dark = true) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
+                com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats, initialTeam = 1)
+            }
+        }
         // küçük ekran + büyük yazı: saha sayfanın görünen yüksekliğine sığdırılır (başlık küçülmüş: ~560 dp)
         org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h1400dp-xxhdpi")
         for (fs in listOf(1.0f, 1.3f)) shot("dizilis_sigdir" + (fs * 10).toInt(), dark = true) {

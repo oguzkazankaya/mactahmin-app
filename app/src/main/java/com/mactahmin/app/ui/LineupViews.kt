@@ -96,8 +96,8 @@ private fun minuteValue(s: String?): Int =
 
 /**
  * Maç kadroları: [loading] yükleniyor, kadrolar açıklanmadıysa bilgi kartı.
- * Diziliş biliniyorsa saha görünümü (fotoğraf / forma numarası, gol, kart, değişiklik dakikası) ve altında
- * yedekler; bilinmiyorsa iki takımın listesi. [events] gol ve kart işaretleri için.
+ * Üstte takım seçici; seçilen takımın dizilişi biliniyorsa saha görünümü (fotoğraf / forma numarası, gol, kart,
+ * değişiklik dakikası) ve altında yedekleri, bilinmiyorsa kadro listesi. [events] gol ve kart işaretleri için.
  */
 @Composable
 fun LineupsSection(
@@ -114,8 +114,11 @@ fun LineupsSection(
     /** kadrolar açıklanmadı: [lineups] muhtemel 11; [expectedFrom] örnek alınan maçların tarihleri (ev, deplasman) */
     expected: Boolean = false,
     expectedFrom: Pair<java.time.LocalDate?, java.time.LocalDate?>? = null,
+    /** ilk gösterilen takım: 0 ev sahibi, 1 deplasman */
+    initialTeam: Int = 0,
 ) {
     var sheet by remember { mutableStateOf<Pair<LineupPlayer, Boolean>?>(null) }
+    var side by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialTeam) }
     val outer = LocalOpenPlayer.current
     when {
         loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -136,13 +139,19 @@ fun LineupsSection(
                     if (p != null && id in pstats) sheet = p to (team == lineups.home.teamId) else outer?.invoke(id, team, name)
                 }
               androidx.compose.runtime.CompositionLocalProvider(LocalRatings provides ratings, LocalOpenPlayer provides open) {
+                // iki takımın kadrosu ve yedekleri seçiciyle ayrı ayrı
+                TeamSwitch(homeName, awayName, side) { side = it }
+                val home = side == 0
+                val name = if (home) homeName else awayName
+                val tl = if (home) lineups.home else lineups.away
+                val kit = if (home) hk else ak
+                val keeper = if (home) k.homeKeeper else k.awayKeeper
+                val ev = if (home) he else ae
                 if (hr != null && ar != null) {
-                    PitchCard(homeName, awayName, lineups, hr, ar, k, he, ae)
-                    BenchCard(homeName, lineups.home, hk, k.homeKeeper, he)
-                    BenchCard(awayName, lineups.away, ak, k.awayKeeper, ae)
+                    TeamPitchCard(name, tl, if (home) hr else ar, kit, keeper, ev)
+                    BenchCard(name, tl, kit, keeper, ev)
                 } else {
-                    ListCard(homeName, lineups.home, hk, k.homeKeeper, he)
-                    ListCard(awayName, lineups.away, ak, k.awayKeeper, ae)
+                    ListCard(name, tl, kit, keeper, ev)
                 }
               }
                 if (pstats.isNotEmpty()) {
@@ -225,67 +234,84 @@ private val NOTE_DOUBT = Color(0xFFE08A00)
 // ---------------------------------------------------------------------------------------------
 // Saha
 
+/** Kadrolar sekmesinde takım seçici: logo + ad, seçili takım marka yeşilinin açık tonunda */
 @Composable
-private fun PitchCard(
-    homeName: String,
-    awayName: String,
-    lineups: Lineups,
-    homeRows: List<List<LineupPlayer>>,
-    awayRows: List<List<LineupPlayer>>,
-    kits: Kits,
-    homeEvents: List<MatchEvent>,
-    awayEvents: List<MatchEvent>,
+private fun TeamSwitch(homeName: String, awayName: String, selected: Int, onSelect: (Int) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    SoftCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf(homeName, awayName).forEachIndexed { i, team ->
+                val on = i == selected
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(50))
+                        .background(if (on) cs.primary.copy(alpha = 0.13f) else Color.Transparent)
+                        .clickable(onClickLabel = team) { onSelect(i) }
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    TeamLogo(team, 20.dp)
+                    Spacer(Modifier.width(7.dp))
+                    TeamNameText(
+                        team,
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        color = if (on) cs.primary else cs.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Tek takımın sahası: kaleci altta, takım yukarı hücum eder; hatlar sahanın tamamına yayılır */
+@Composable
+private fun TeamPitchCard(
+    name: String,
+    lineup: TeamLineup,
+    rows: List<List<LineupPlayer>>,
+    kit: Kit,
+    keeperKit: Kit,
+    events: List<MatchEvent>,
 ) {
     SoftCard(Modifier.fillMaxWidth()) {
-        Column {
-            TeamBar(homeName, lineups.home.formation, kits.home)
+        Column(Modifier.padding(bottom = 10.dp)) {
+            TeamBar(name, lineup.formation, kit)
             BoxWithConstraints(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(18.dp)),
             ) {
                 val w = maxWidth
                 val density = LocalDensity.current
-                // hatlar arası boşluk oyuncu işaretinin gerçek boyundan (PitchPlayer ile aynı ölçüler): merkezden yukarı yuvarlağın
-                // yarısı + rozet payı, aşağı yuvarlağın yarısı + ad etiketi (büyük yazı ayarında en çok %15 büyür). Hiçbir ölçekte
-                // bir hattın adı sonraki hattın fotoğrafına değmez; kaleci etiketleri de saha dışına taşmaz.
-                val rows = maxOf(homeRows.size, awayRows.size).coerceAtLeast(2)
+                // hatlar arası boşluk oyuncu işaretinin gerçek boyundan (PitchPlayer ile aynı ölçüler): yukarı yuvarlağın yarısı +
+                // rozet payı, aşağı yuvarlağın yarısı + ad etiketi (büyük yazıda en çok %15); bir hattın adı sonraki hattın fotoğrafına değmez
+                val n = rows.size.coerceAtLeast(2)
                 val fsc = minOf(density.fontScale, 1.15f)
                 fun above(sc: Float) = 38.dp * sc / 2 + 5.dp
                 fun below(sc: Float) = 38.dp * sc / 2 + 5.dp + 13.dp * sc * fsc + 3.dp
-                fun rowNeed(sc: Float) = above(sc) + below(sc) + 4.dp
-                // yarı saha: kenar + hatlar + orta çizgi payı
-                fun minH(sc: Float) = (rowNeed(sc) * rows + 5.dp) * 2
-                val natural = maxOf(w * 1.55f, minH(1f))
-                // saha ekrana sığsın: sayfanın görünen yüksekliğinden (başlık küçülmüş hâliyle) iki takım şeridi ve
-                // kenar boşlukları düşülür; sığmazsa oyuncu işaretleri en çok %70'e kadar küçülür, yine sığmazsa saha uzar
+                fun rowNeed(sc: Float) = above(sc) + below(sc) + 10.dp
+                fun minH(sc: Float) = rowNeed(sc) * n + 24.dp
+                val natural = maxOf(w * 1.25f, minH(1f))
+                // saha ekrana sığsın: görünen yükseklikten takım şeridi, seçici ve kenar boşlukları düşülür
                 val viewport = LocalViewportHeight.current
                 val bar = 24.dp + maxOf(24.dp, with(density) { TeamType.title.lineHeight.toDp() })
-                val fit = if (viewport.isSpecified) viewport - bar * 2 - 28.dp else natural
+                val fit = if (viewport.isSpecified) viewport - bar - 96.dp else natural
                 var s = 1f
                 while (s > 0.7f && minH(s) > fit) s = (s - 0.05f).coerceAtLeast(0.7f)
                 val h = maxOf(minH(s), minOf(fit, natural))
                 Box(Modifier.fillMaxWidth().height(h)) {
                     PitchCanvas(Modifier.fillMaxSize())
-                    // ev sahibi üst yarıda aşağı hücum eder: kaleci en üstte, oyuncunun solu ekranın sağında
-                    val homeTop = above(s) + 6.dp
-                    val homeBottom = h / 2 - below(s) - 3.dp
-                    homeRows.forEachIndexed { r, row ->
-                        val y = homeTop + (homeBottom - homeTop) * (r / (homeRows.size - 1).coerceAtLeast(1).toFloat())
-                        row.reversed().forEachIndexed { i, p ->
-                            PitchPlayer(p, lineups.home.teamId, homeEvents, if (r == 0) kits.homeKeeper else kits.home, xOf(w, i, row.size), y, slotOf(w, row.size), row.size >= 4, s)
-                        }
-                    }
-                    // deplasman alt yarıda yukarı hücum eder: kaleci en altta
-                    val awayTop = h / 2 + above(s) + 3.dp
-                    val awayBottom = h - below(s) - 6.dp
-                    awayRows.forEachIndexed { r, row ->
-                        val y = awayBottom - (awayBottom - awayTop) * (r / (awayRows.size - 1).coerceAtLeast(1).toFloat())
+                    // kaleci kale önünde, forvetler rakip ceza sahasının önünde
+                    val bottom = h - below(s) - 8.dp
+                    val top = above(s) + h * 0.1f
+                    rows.forEachIndexed { r, row ->
+                        val y = bottom - (bottom - top) * (r / (rows.size - 1).coerceAtLeast(1).toFloat())
                         row.forEachIndexed { i, p ->
-                            PitchPlayer(p, lineups.away.teamId, awayEvents, if (r == 0) kits.awayKeeper else kits.away, xOf(w, i, row.size), y, slotOf(w, row.size), row.size >= 4, s)
+                            PitchPlayer(p, lineup.teamId, events, if (r == 0) keeperKit else kit, xOf(w, i, row.size), y, slotOf(w, row.size), row.size >= 4, s)
                         }
                     }
                 }
             }
-            TeamBar(awayName, lineups.away.formation, kits.away)
         }
     }
 }
