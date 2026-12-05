@@ -203,7 +203,7 @@ fun SureCard(r: Rec, modifier: Modifier = Modifier) {
 /**
  * Sürpriz tahmin kartı ([com.mactahmin.app.core.Surprise]): oranı yüksek seçenekler içinde gerçekleşme olasılığı en
  * yüksek olan. Olasılığı %30 ve üstüyse "Sürpriz tahmin", altındaysa "Joker" kartı. Oran ve olasılık gösterilmez
- * (motorda kalır); türün bugüne kadarki isabeti ("Bugüne kadar %39 oranında başarılı") yazar.
+ * (motorda kalır); türün bugüne kadarki isabeti ("1 Ocak 2026'dan şimdiye kadar %39 oranında başarılı") yazar.
  */
 @Composable
 fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
@@ -245,7 +245,7 @@ private fun sinceText(d: java.time.LocalDate?): String {
 }
 
 /**
- * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Ocak 2026'dan bugüne kadar %67 oranında başarılı" satırı. Sayaç henüz
+ * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Ocak 2026'dan şimdiye kadar %67 oranında başarılı" satırı. Sayaç henüz
  * yüklenmediyse ilk sayımdaki oran ([TrackRecord]).
  */
 @Composable
@@ -256,7 +256,7 @@ private fun Record(s: PredictionStyle, r: Rec, t: TrackTally?, fallback: Double)
     Divider(s)
     Spacer(Modifier.height(12.dp))
     Text(
-        "${sinceText(TrackRecordState.stats?.since)} bugüne kadar %${(rate * 100).roundToInt()} oranında başarılı",
+        "${sinceText(TrackRecordState.stats?.since)} şimdiye kadar %${(rate * 100).roundToInt()} oranında başarılı",
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
         color = s.ink,
