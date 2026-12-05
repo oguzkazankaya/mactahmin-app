@@ -45,38 +45,52 @@ import kotlin.math.roundToInt
  * Adına özel tahmin kartlarının görünümü. Temadan bağımsızdır: açık / koyu modda (ve ileride renk paletinde) aynı
  * kalır, kart türü renginden tanınır. Tek renk değil: çok duraklı degrade zemin, köşelerde başka renkte parıltılar,
  * degrade halka ve çerçeve, arkada türün soluk simgesi.
- *  - Emin tahmin: gece mavisi → kraliyet mavisi → turkuaz, altın vurgu (halka altın → kehribar)
- *  - Sürpriz tahmin: mor → fuşya → turuncu (gün batımı), limon sarısı vurgu (halka sarı → turuncu)
+ *  - Altın tahmin (kodda "emin"): metalik altın zemin (parlama şeridiyle), koyu bronz yazı ve halka
+ *  - Sürpriz tahmin (olasılık ≥ %30): lacivert → elektrik mavisi → camgöbeği, limon sarısı vurgu
+ *  - Joker (sürpriz adayı %20-30): gece moru → petrol, neon yeşil / camgöbeği / pembe
  */
 class PredictionStyle(
     /** zemin degradesi (sol üstten sağ alta) */
     val background: List<Color>,
     /** köşelerdeki parıltılar: (renk, sol üst mü) */
     val glows: List<Pair<Color, Boolean>>,
-    /** başlık, simge rozeti, çubuklar */
+    /** başlık, simge rozeti */
     val accent: Color,
-    /** halka ve çerçeve degradesi */
+    /** halka, çubuk ve çerçeve degradesi */
     val ring: List<Color>,
     /** vurgu renginin üstündeki simge rengi */
     val onAccent: Color,
+    /** yazı rengi (altın zeminde koyu, ötekilerde beyaz) */
+    val ink: Color = Color.White,
+    /** çerçeve degradesi */
+    val border: List<Color> = ring,
 ) {
     val brush: Brush get() = Brush.linearGradient(background, start = Offset.Zero, end = Offset(1000f, 800f))
     val bottom: Color get() = background.last()
 
     companion object {
-        val SURE = PredictionStyle(
-            background = listOf(Color(0xFF0B1E3A), Color(0xFF173F7A), Color(0xFF0E6E80)),
-            glows = listOf(Color(0xFF2EC4B6) to false, Color(0xFF6C7BFF) to true),
-            accent = Color(0xFFF2C14E),
-            ring = listOf(Color(0xFFFFE08A), Color(0xFFF2C14E), Color(0xFFE08E2B), Color(0xFFFFE08A)),
-            onAccent = Color(0xFF0B1E3A),
+        val GOLD = PredictionStyle(
+            background = listOf(Color(0xFFA0700F), Color(0xFFE3B03C), Color(0xFFFAE39A), Color(0xFFD9A12A), Color(0xFFA8741A)),
+            glows = listOf(Color(0xFFFFF8DC) to true, Color(0xFF8A5A00) to false),
+            accent = Color(0xFF4A3205),
+            ring = listOf(Color(0xFF6B4708), Color(0xFF3E2803), Color(0xFF8A5A0A), Color(0xFF6B4708)),
+            onAccent = Color(0xFFFAE39A),
+            ink = Color(0xFF3B2604),
+            border = listOf(Color(0xFFFFF3C4), Color(0xFFB8860B), Color(0xFFFFF3C4)),
         )
         val SURPRISE = PredictionStyle(
-            background = listOf(Color(0xFF3B1683), Color(0xFFB0186E), Color(0xFFEE6A2C)),
-            glows = listOf(Color(0xFFFFC23D) to false, Color(0xFF4FC3F7) to true),
-            accent = Color(0xFFFFE066),
-            ring = listOf(Color(0xFFFFF3A0), Color(0xFFFFC23D), Color(0xFFFF7A3D), Color(0xFFFFF3A0)),
-            onAccent = Color(0xFF3B1683),
+            background = listOf(Color(0xFF0A2A8F), Color(0xFF1565FF), Color(0xFF00C2D8)),
+            glows = listOf(Color(0xFF7CF5FF) to false, Color(0xFF8A5CFF) to true),
+            accent = Color(0xFFFFE45C),
+            ring = listOf(Color(0xFFFFF4B0), Color(0xFFFFE45C), Color(0xFF7CF5FF), Color(0xFFFFF4B0)),
+            onAccent = Color(0xFF0A2A8F),
+        )
+        val JOKER = PredictionStyle(
+            background = listOf(Color(0xFF0E0B1F), Color(0xFF22124A), Color(0xFF0A4157)),
+            glows = listOf(Color(0xFFFF2E93) to false, Color(0xFF00E5FF) to true),
+            accent = Color(0xFFC6FF3D),
+            ring = listOf(Color(0xFFC6FF3D), Color(0xFF00E5FF), Color(0xFFFF2E93), Color(0xFFC6FF3D)),
+            onAccent = Color(0xFF0E0B1F),
         )
     }
 }
@@ -105,7 +119,7 @@ fun PredictionCardFrame(
                 }
                 watermark?.invoke(this)
             }
-            .border(1.2.dp, Brush.linearGradient(style.ring.map { it.copy(alpha = 0.7f) }), CardShape),
+            .border(1.2.dp, Brush.linearGradient(style.border.map { it.copy(alpha = 0.8f) }), CardShape),
         content = content,
     )
 }
@@ -136,96 +150,141 @@ private fun CardHeader(style: PredictionStyle, title: String, hit: Boolean?, ico
 @Composable
 private fun CardBody(style: PredictionStyle, r: Rec) {
     val anim by animateFloatAsState(r.prob.toFloat(), tween(700), label = "pp")
+    val ink = style.ink
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(r.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text(r.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = ink)
             Spacer(Modifier.height(6.dp))
             Text(
                 r.family,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = ink,
                 modifier = Modifier
-                    .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                    .background(ink.copy(alpha = 0.14f), RoundedCornerShape(50))
                     .padding(horizontal = 9.dp, vertical = 2.dp),
             )
         }
         Spacer(Modifier.width(12.dp))
         Box(contentAlignment = Alignment.Center) {
-            GradientRing(anim, style.ring, Modifier.size(76.dp))
+            GradientRing(anim, style.ring, ink.copy(alpha = 0.16f), Modifier.size(76.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("%${(anim * 100).roundToInt()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                Text("olasılık", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                Text("%${(anim * 100).roundToInt()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = ink)
+                Text("olasılık", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.7f))
             }
         }
     }
 }
 
-@Composable
-private fun CardNote(text: String) {
-    Text(text, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f))
-}
-
-@Composable
-private fun Divider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
-}
-
 /**
- * Banko kartı (kodda "emin tahmin") ([com.mactahmin.app.core.Confidence]): listeden ayrı, en üstte. İsabet göstergesi ölçümden
- * (geçmiş sezonlarda ~%64-74: her 3 emin tahminden ~2'si).
+ * Altın tahmin kartı (kodda "emin tahmin", [com.mactahmin.app.core.Confidence]): listeden ayrı, en üstte.
+ * Geçmiş sezonlarda ~%64-74 tuttu.
  */
 @Composable
 fun SureCard(r: Rec, modifier: Modifier = Modifier) {
-    val s = PredictionStyle.SURE
-    PredictionCardFrame(s, modifier, watermark = { checkMark(Color.White.copy(alpha = 0.06f)) }) {
+    val s = PredictionStyle.GOLD
+    PredictionCardFrame(s, modifier, watermark = { checkMark(s.ink.copy(alpha = 0.07f)) }) {
         Column(Modifier.padding(16.dp)) {
-            CardHeader(s, "BANKO", r.hit) { SealIcon(s.onAccent, 15.dp) }
+            CardHeader(s, "ALTIN TAHMİN", r.hit) { SealIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
             CardBody(s, r)
-            Meter(s, 2, 3, "Yüksek güven: her 3 bankodan ~2'si tutar")
+            Meter(s, r.prob, "Güven", "altın tahminden")
             Spacer(Modifier.height(10.dp))
-            CardNote("Hem piyasa hem kendi modelimiz bu sonuçta birleşti. Çoğu maçta banko çıkmaz.")
+            CardNote(s, "Hem piyasa hem kendi modelimiz bu sonuçta birleşti. Çoğu maçta altın tahmin çıkmaz.")
         }
     }
 }
 
 /**
- * Sürpriz tahmin kartı ([com.mactahmin.app.core.Surprise]): yüksek oranlı seçenekler içinde gerçekleşme olasılığı
- * en yüksek olan. Oran gösterilmez; risk "5 sürprizden ~2'si" göstergesiyle anlatılır (ölçüm ~%40).
+ * Sürpriz tahmin kartı ([com.mactahmin.app.core.Surprise]): oranı yüksek seçenekler içinde gerçekleşme olasılığı en
+ * yüksek olan. Olasılığı %30 ve üstüyse "Sürpriz tahmin", altındaysa "Joker" kartı. Oran gösterilmez; risk tahminin
+ * kendi olasılığından "her 5 tahminden ~k'sı" göstergesiyle anlatılır (ölçümde olasılıklar gerçekleşenle örtüşüyor).
  */
 @Composable
 fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
+    if (r.prob < com.mactahmin.app.core.Surprise.MIN_PROB) {
+        val s = PredictionStyle.JOKER
+        PredictionCardFrame(s, modifier, watermark = { sparkle(Color.White.copy(alpha = 0.07f)) }) {
+            Column(Modifier.padding(16.dp)) {
+                CardHeader(s, "JOKER", r.hit) { SparkleIcon(s.onAccent, 15.dp) }
+                Spacer(Modifier.height(12.dp))
+                CardBody(s, r)
+                Meter(s, r.prob, "Yüksek risk", "jokerden")
+                Spacer(Modifier.height(10.dp))
+                CardNote(s, "Uzak ama mümkün: bu maçta %30'u geçen sürpriz yok; oranı yüksek seçeneklerin en olasısı bu. Tutarsa büyük kazandırır.")
+            }
+        }
+        return
+    }
     val s = PredictionStyle.SURPRISE
     PredictionCardFrame(s, modifier, watermark = { bolt(Color.White.copy(alpha = 0.07f)) }) {
         Column(Modifier.padding(16.dp)) {
-            CardHeader(s, "SÜRPRİZ", r.hit) { BoltIcon(s.onAccent, 15.dp) }
+            CardHeader(s, "SÜRPRİZ TAHMİN", r.hit) { BoltIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
             CardBody(s, r)
-            Meter(s, 2, 5, "Yüksek risk: her 5 sürprizden ~2'si tutar")
+            Meter(s, r.prob, "Risk", "sürprizden")
             Spacer(Modifier.height(10.dp))
-            CardNote("Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.")
+            CardNote(s, "Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.")
         }
     }
 }
 
-/** Ayraç + "n tahminden k'sı tutar" noktaları */
+/** 5 üzerinden kaç tahminin tutması beklenir (olasılıktan; en az 1, en çok 4) */
+fun outOfFive(p: Double): Int = (p * 5).roundToInt().coerceIn(1, 4)
+
+/** Sayıya gelen iyelik eki: 1'i, 2'si, 3'ü, 4'ü */
+fun countSuffix(n: Int): String = when (n) { 1 -> "'i"; 2 -> "'si"; else -> "'ü" }
+
 @Composable
-private fun Meter(s: PredictionStyle, filled: Int, total: Int, text: String) {
+private fun CardNote(s: PredictionStyle, text: String) {
+    Text(text, style = MaterialTheme.typography.labelSmall, color = s.ink.copy(alpha = 0.78f))
+}
+
+@Composable
+private fun Divider(s: PredictionStyle) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(s.ink.copy(alpha = 0.14f)))
+}
+
+/** Ayraç + "her 5 tahminden ~k'sı tutar" noktaları (k tahminin kendi olasılığından) */
+@Composable
+private fun Meter(s: PredictionStyle, p: Double, lead: String, noun: String) {
+    val k = outOfFive(p)
     Spacer(Modifier.height(14.dp))
-    Divider()
+    Divider(s)
     Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        repeat(total) { i ->
-            Box(Modifier.size(12.dp).background(if (i < filled) s.ring[(i + 1).coerceAtMost(s.ring.size - 1)] else Color.White.copy(alpha = 0.2f), CircleShape))
+        repeat(5) { i ->
+            Box(Modifier.size(12.dp).background(if (i < k) s.ring[i % (s.ring.size - 1)] else s.ink.copy(alpha = 0.2f), CircleShape))
             Spacer(Modifier.width(5.dp))
         }
         Spacer(Modifier.width(5.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("$lead: her 5 $noun ~$k${countSuffix(k)} tutar", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = s.ink)
     }
 }
 
-/** Onay işareti (emin tahmin) */
+/** Dört köşeli parıltı (joker) */
+@Composable
+fun SparkleIcon(color: Color, size: Dp) {
+    Canvas(Modifier.size(size)) { drawPath(sparklePath(0f, 0f, this.size.width, this.size.height), color) }
+}
+
+private fun sparklePath(x: Float, y: Float, w: Float, h: Float) = Path().apply {
+    val cx = x + w / 2; val cy = y + h / 2
+    moveTo(cx, y)
+    quadraticTo(cx + w * 0.08f, cy - h * 0.08f, x + w, cy)
+    quadraticTo(cx + w * 0.08f, cy + h * 0.08f, cx, y + h)
+    quadraticTo(cx - w * 0.08f, cy + h * 0.08f, x, cy)
+    quadraticTo(cx - w * 0.08f, cy - h * 0.08f, cx, y)
+    close()
+}
+
+/** Kartın sağında büyük, soluk parıltı */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.sparkle(c: Color) {
+    val s = size.height * 0.95f
+    drawPath(sparklePath(size.width - s * 0.8f, size.height - s * 0.85f, s, s), c)
+}
+
+/** Onay işareti (altın tahmin) */
 @Composable
 fun SealIcon(color: Color, size: Dp) {
     Canvas(Modifier.size(size)) {
@@ -261,13 +320,13 @@ fun BoltIcon(color: Color, size: Dp) {
 
 /** Degrade olasılık halkası (CircularProgressIndicator tek renk alır) */
 @Composable
-private fun GradientRing(progress: Float, colors: List<Color>, modifier: Modifier) {
+private fun GradientRing(progress: Float, colors: List<Color>, track: Color, modifier: Modifier) {
     Canvas(modifier) {
         val sw = 7.dp.toPx()
         val inset = sw / 2
         val arcSize = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
         val tl = Offset(inset, inset)
-        drawArc(Color.White.copy(alpha = 0.16f), 0f, 360f, false, tl, arcSize, style = Stroke(sw))
+        drawArc(track, 0f, 360f, false, tl, arcSize, style = Stroke(sw))
         val p = progress.coerceIn(0f, 1f)
         if (p > 0f) rotate(-90f) {
             drawArc(Brush.sweepGradient(colors), 0f, 360f * p, false, tl, arcSize, style = Stroke(sw, cap = StrokeCap.Round))

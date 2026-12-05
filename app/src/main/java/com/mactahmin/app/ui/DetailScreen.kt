@@ -403,7 +403,7 @@ fun DetailScreen(
                         // emin tahmin koşulu yalnızca maç öncesi; sağlanmadıysa açıkça söylenir (kalanlar yalnızca olasılık)
                         if (mode == RecMode.UPCOMING && !a.limited && recs.isNotEmpty() && recs.none { it.sure }) {
                             item(key = "nosure") {
-                                InfoCard("Bu maçta banko yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
+                                InfoCard("Bu maçta altın tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
                             }
                         }
                         // emin ve sürpriz tahmin kendi kartlarında, en üstte (maç başına en fazla birer tane);

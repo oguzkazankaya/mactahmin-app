@@ -96,7 +96,10 @@ if os.path.exists(rp):
               f"  ort. oran {sum(float(r['odds']) for r in xs)/n:.2f}  getiri %{100*roi:+.1f}")
     summ(RC, "hepsi")
     summ([r for r in RC if r.get('sure') == '1'], "EMİN TAHMİN")
-    summ(SR, "SÜRPRİZ TAHMİN")
+    summ([r for r in SR if float(r['prob']) >= 0.30], "SÜRPRİZ (≥%30)")
+    summ([r for r in SR if float(r['prob']) < 0.30], "JOKER (<%30)")
+    for lo, hi in ((0.10, 0.15), (0.15, 0.20), (0.20, 0.25), (0.25, 0.30)):
+        summ([r for r in SR if lo <= float(r['prob']) < hi], f"  joker %{int(lo*100)}-{int(hi*100)}")
     for fam in sorted({r['family'] for r in SR}, key=lambda f: -sum(1 for r in SR if r['family'] == f))[:6]:
         summ([r for r in SR if r['family'] == fam], "  sürpriz: " + fam)
     summ([r for r in RC if r['rank'] == '1'], "1. öneri")

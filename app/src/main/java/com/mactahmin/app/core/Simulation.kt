@@ -346,7 +346,7 @@ object Simulator {
                 Kind.CARDS -> actualCards
             }
             // sürpriz: oranı yüksek seçenekler içinde en olası (olasılık alt sınırından bağımsız)
-            if (price != null && price >= Surprise.MIN_ODDS && p >= Surprise.MIN_PROB && (surprise == null || p > surprise.prob)) {
+            if (price != null && price >= Surprise.MIN_ODDS && p >= Surprise.FLOOR && (surprise == null || p > surprise.prob)) {
                 surprise = Rec(e.family, e.label, p, actual?.let { e.test(it.first, it.second) }, kind = e.kind.name, test = e.test, odds = price, key = e.key)
             }
             // üst sınır: oran varsa eşik zaten uygulandı; oran yoksa (canlı oranı gelmeyen maç) olasılıktan çevrilen eşik

@@ -64,6 +64,8 @@ private class DayRecord(val day: LocalDate) {
     val sure = Tally()
     /** sürpriz tahminler ([com.mactahmin.app.core.Surprise]); kilitli kayıtta 5 Aralık 2026'dan beri */
     val surprise = Tally()
+    /** olasılığı %30'un altındaki sürpriz adayları (Joker kartı) */
+    val joker = Tally()
     val best = Tally()
     val result = Tally()
     val goals = Tally()
@@ -82,7 +84,7 @@ private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
         val hg = m.regHomeGoals ?: m.homeGoals!!
         val ag = m.regAwayGoals ?: m.awayGoals!!
         a.sim.recs.forEach { if (it.sure) r.sure.add(it.hit) }
-        a.sim.surprise?.let { r.surprise.add(it.hit) }
+        a.sim.surprise?.let { if (it.prob < com.mactahmin.app.core.Surprise.MIN_PROB) r.joker.add(it.hit) else r.surprise.add(it.hit) }
         val best = a.sim.best?.hit
         r.best.add(best)
         if (best != null) r.byComp.getOrPut(a.comp) { Tally() }.add(best)
@@ -123,7 +125,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
             val day = d
             if (engine.calendar[day].orEmpty().any { it.played }) {
                 val rec = withContext(Dispatchers.Default) { recordOf(day, engine.dayAnalyses(day, cancelled)) }
-                if (rec.best.total + rec.result.total + rec.sure.total + rec.surprise.total > 0) {
+                if (rec.best.total + rec.result.total + rec.sure.total + rec.surprise.total + rec.joker.total > 0) {
                     acc += rec
                     value = acc.toList()
                 }
@@ -135,10 +137,10 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
     }
     val list = days.orEmpty()
     val done = doneSpan == span && days != null
-    val best = Tally(); val result = Tally(); val goals = Tally(); val sure = Tally(); val surprise = Tally()
+    val best = Tally(); val result = Tally(); val goals = Tally(); val sure = Tally(); val surprise = Tally(); val joker = Tally()
     val comps = LinkedHashMap<Competition, Tally>()
     list.forEach { r ->
-        best += r.best; result += r.result; goals += r.goals; sure += r.sure; surprise += r.surprise
+        best += r.best; result += r.result; goals += r.goals; sure += r.sure; surprise += r.surprise; joker += r.joker
         r.byComp.forEach { (c, t) -> comps.getOrPut(c) { Tally() } += t }
     }
     LazyColumn(
@@ -155,15 +157,21 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         // ana ölçü: motorun emin olduğu tahminler (yalnızca bunlar "öneri"; kalanlar olasılık)
         item(key = "sure") {
             TallyCard(
-                PredictionStyle.SURE, "BANKOLAR", sure,
-                "Motor yalnızca piyasa ile kendi modelimiz aynı sonuçta birleşince banko der; çoğu maçta banko çıkmaz.",
-            ) { SealIcon(PredictionStyle.SURE.onAccent, 13.dp) }
+                PredictionStyle.GOLD, "ALTIN TAHMİNLER", sure,
+                "Piyasa ile kendi modelimiz aynı sonuçta birleşince çıkar; çoğu maçta altın tahmin yok.",
+            ) { SealIcon(PredictionStyle.GOLD.onAccent, 13.dp) }
         }
         item(key = "surprise") {
             TallyCard(
-                PredictionStyle.SURPRISE, "SÜRPRİZLER", surprise,
-                "Oranı yüksek seçeneklerin en olasısı: uzun vadede her 5 sürprizden ~2'si tutar.",
+                PredictionStyle.SURPRISE, "SÜRPRİZ TAHMİNLER", surprise,
+                "Oranı yüksek seçeneklerin en olasısı (%30 ve üstü).",
             ) { BoltIcon(PredictionStyle.SURPRISE.onAccent, 13.dp) }
+        }
+        item(key = "joker") {
+            TallyCard(
+                PredictionStyle.JOKER, "JOKERLER", joker,
+                "%30'u geçen sürprizi olmayan maçlarda oranı yüksek seçeneklerin en olasısı (%20-30).",
+            ) { SparkleIcon(PredictionStyle.JOKER.onAccent, 13.dp) }
         }
         item(key = "sum") {
             SoftCard(Modifier.fillMaxWidth()) {
@@ -324,7 +332,7 @@ private fun MiniTally(title: String, sub: String, t: Tally, modifier: Modifier =
 /** Emin / sürpriz tahminlerin karnesi: kendi kart renginde (temadan bağımsız) */
 @Composable
 private fun TallyCard(style: PredictionStyle, title: String, t: Tally, note: String, icon: @Composable () -> Unit) {
-    val white = androidx.compose.ui.graphics.Color.White
+    val white = style.ink
     PredictionCardFrame(style) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

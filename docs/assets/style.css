@@ -496,34 +496,43 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 @keyframes w-in { from { width: 0; } }
 .rec .rp { color: var(--tier); font-size: 18px; font-weight: 800; white-space: nowrap; }
 /* adına özel tahmin kartları: temadan bağımsız sabit renkler (açık / koyu aynı), uygulamadaki PredictionStyle ile aynı */
-.surecard { --a: #F2C14E; --ink: #0B1E3A; --r1: #FFE08A; --r2: #F2C14E; --r3: #E08E2B; position: relative; border-radius: 22px; overflow: hidden; color: #fff; padding: 16px 18px;
-  border: 1.5px solid transparent; box-shadow: 0 14px 30px -16px #0E6E80;
-  background: radial-gradient(circle at 105% 105%, rgba(46, 196, 182, .38), transparent 55%) padding-box,
-    radial-gradient(circle at 5% -5%, rgba(108, 123, 255, .38), transparent 50%) padding-box,
-    linear-gradient(135deg, #0B1E3A, #173F7A 55%, #0E6E80) padding-box,
-    linear-gradient(135deg, #FFE08A, #F2C14E, #E08E2B, #FFE08A) border-box; }
-.surecard.surprise { --a: #FFE066; --ink: #3B1683; --r1: #FFF3A0; --r2: #FFC23D; --r3: #FF7A3D; box-shadow: 0 14px 30px -16px #EE6A2C;
-  background: radial-gradient(circle at 105% 105%, rgba(255, 194, 61, .38), transparent 55%) padding-box,
-    radial-gradient(circle at 5% -5%, rgba(79, 195, 247, .32), transparent 50%) padding-box,
-    linear-gradient(135deg, #3B1683, #B0186E 55%, #EE6A2C) padding-box,
-    linear-gradient(135deg, #FFF3A0, #FFC23D, #FF7A3D, #FFF3A0) border-box; }
+.surecard { --a: #FFE45C; --ink: #0A2A8F; --r1: #FFF4B0; --r2: #FFE45C; --r3: #7CF5FF; --t: #fff; position: relative; border-radius: 22px; overflow: hidden; color: var(--t); padding: 16px 18px;
+  border: 1.5px solid transparent; box-shadow: 0 14px 30px -16px #00C2D8;
+  background: radial-gradient(circle at 105% 105%, rgba(124, 245, 255, .38), transparent 55%) padding-box,
+    radial-gradient(circle at 5% -5%, rgba(138, 92, 255, .38), transparent 50%) padding-box,
+    linear-gradient(135deg, #0A2A8F, #1565FF 55%, #00C2D8) padding-box,
+    linear-gradient(135deg, #FFF4B0, #FFE45C, #7CF5FF, #FFF4B0) border-box; }
+/* altın tahmin: metalik altın, koyu bronz yazı */
+.surecard.gold { --a: #4A3205; --ink: #FAE39A; --r1: #6B4708; --r2: #3E2803; --r3: #8A5A0A; --t: #3B2604; box-shadow: 0 14px 30px -14px #A8741A;
+  background: radial-gradient(circle at 5% -5%, rgba(255, 248, 220, .55), transparent 50%) padding-box,
+    radial-gradient(circle at 105% 105%, rgba(138, 90, 0, .38), transparent 55%) padding-box,
+    linear-gradient(135deg, #A0700F, #E3B03C 30%, #FAE39A 50%, #D9A12A 72%, #A8741A) padding-box,
+    linear-gradient(135deg, #FFF3C4, #B8860B, #FFF3C4) border-box; }
+/* joker: gece neonu */
+.surecard.joker { --a: #C6FF3D; --ink: #0E0B1F; --r1: #C6FF3D; --r2: #00E5FF; --r3: #FF2E93; box-shadow: 0 14px 30px -16px #0A4157;
+  background: radial-gradient(circle at 105% 105%, rgba(255, 46, 147, .38), transparent 55%) padding-box,
+    radial-gradient(circle at 5% -5%, rgba(0, 229, 255, .32), transparent 50%) padding-box,
+    linear-gradient(135deg, #0E0B1F, #22124A 55%, #0A4157) padding-box,
+    linear-gradient(135deg, #C6FF3D, #00E5FF, #FF2E93, #C6FF3D) border-box; }
 .surecard::after { content: "✓"; position: absolute; right: -6px; bottom: -40px; font-size: 170px; font-weight: 900; line-height: 1; color: rgba(255, 255, 255, .06); pointer-events: none; }
-.surecard.surprise::after { content: "⚡"; filter: grayscale(1) brightness(5); opacity: .08; color: #fff; }
+.surecard::after { content: "⚡"; filter: grayscale(1) brightness(5); opacity: .08; }
+.surecard.gold::after { content: "✓"; filter: none; opacity: 1; color: rgba(59, 38, 4, .08); }
+.surecard.joker::after { content: "✦"; filter: none; opacity: 1; color: rgba(255, 255, 255, .07); }
 .surecard > * { position: relative; z-index: 1; }
 .surecard .sc-head { display: flex; align-items: center; gap: 9px; color: var(--a); font-weight: 800; font-size: 13px; letter-spacing: .08em; }
 .surecard .sc-head .ic { width: 24px; height: 24px; border-radius: 50%; background: var(--a); color: var(--ink); display: grid; place-items: center; font-size: 13px; font-weight: 900; letter-spacing: 0; }
 .surecard .sc-head .t { flex: 1; min-width: 0; }
 .surecard .sc-top { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .surecard .rx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.surecard .rx b { font-size: clamp(20px, 5vw, 24px); font-weight: 800; color: #fff; line-height: 1.2; margin-bottom: 6px; }
-.surecard .chip { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: rgba(255, 255, 255, .16); color: #fff; }
-.surecard .ring i { background: conic-gradient(var(--r1), var(--r2) calc(var(--v) * .5%), var(--r3) calc(var(--v) * 1%), rgba(255, 255, 255, .16) 0); }
-.surecard .ring span { color: #fff; }
-.surecard .risk { display: flex; align-items: center; gap: 5px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .12); font-weight: 700; font-size: 13px; }
-.surecard .risk i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255, 255, 255, .2); }
+.surecard .rx b { font-size: clamp(20px, 5vw, 24px); font-weight: 800; color: var(--t); line-height: 1.2; margin-bottom: 6px; }
+.surecard .chip { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 2px 10px; color: var(--t); border-radius: 999px; background: color-mix(in srgb, var(--t) 16%, transparent); color: var(--t); }
+.surecard .ring i { background: conic-gradient(var(--r1), var(--r2) calc(var(--v) * .5%), var(--r3) calc(var(--v) * 1%), color-mix(in srgb, var(--t) 16%, transparent) 0); }
+.surecard .ring span { color: var(--t); }
+.surecard .risk { display: flex; align-items: center; gap: 5px; margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--t) 14%, transparent); font-weight: 700; font-size: 13px; }
+.surecard .risk i { width: 11px; height: 11px; border-radius: 50%; background: color-mix(in srgb, var(--t) 20%, transparent); }
 .surecard .risk i.on { background: var(--r2); } .surecard .risk i.on + i.on { background: var(--r3); }
 .surecard .risk span { margin-left: 6px; }
-.surecard .note { color: rgba(255, 255, 255, .75); margin: 10px 0 0; }
+.surecard .note { color: color-mix(in srgb, var(--t) 78%, transparent); margin: 10px 0 0; }
 .surecard .hit { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; box-shadow: 0 0 0 2px #fff; letter-spacing: 0; }
 .surecard .hit.ok { background: #2E9E5B; } .surecard .hit.no { background: var(--red); }
 .rec .hit { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; }

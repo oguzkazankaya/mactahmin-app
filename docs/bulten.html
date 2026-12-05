@@ -14,7 +14,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=409c4075">
+<link rel="stylesheet" href="/assets/style.css?v=eccc3ddf">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -544,29 +544,30 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
           return '<div class="card pcard" style="--fill:' + v.toFixed(1) + '%"><div class="note">' + x[0] + '</div><b>' + esc(pct(x[1])) + '</b></div>';
         }).join('') + '</div>';
     }
-    // emin ve sürpriz tahmin: listeden ayrı, en üstte kendi kartlarında (temadan bağımsız renkler; maç başına birer tane)
+    // altın ve sürpriz / joker tahmin: listeden ayrı, en üstte kendi kartlarında (temadan bağımsız renkler; maç başına
+    // birer tane). Gösterge tahminin kendi olasılığından: her 5 tahminden ~k'sı tutar
     var sures = m.recs.filter(function (r) { return r.sure; }).slice(0, 1);
     var sp = m.surprise || null;
     var rest = m.recs.filter(function (r) { return !r.sure && !(sp && r.label === sp.label); });
     function hitMark(h) { return h === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : h === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : ''; }
-    function specTop(cls, icon, title, r) {
+    function specCard(cls, icon, title, r, lead, noun, note) {
+      r = Object.assign({}, r, { hit: judgeRec(r, m) });
       var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
-      return '<div class="surecard' + cls + '"><div class="sc-head"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + pre + title + '</span>' + hitMark(r.hit) + '</div>' +
+      var k = Math.max(1, Math.min(4, Math.round(r.p / 20)));
+      var sfx = k === 1 ? "'i" : k === 2 ? "'si" : "'ü";
+      var dots = ''; for (var i = 0; i < 5; i++) dots += i < k ? '<i class="on"></i>' : '<i></i>';
+      var txt = lead + ': her 5 ' + noun + ' ~' + k + sfx + ' tutar';
+      return '<div class="surecard' + cls + '"><div class="sc-head"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + title + '</span>' + hitMark(r.hit) + '</div>' +
         '<div class="sc-top"><div class="rx"><b>' + esc(r.label) + '</b>' + (r.family ? '<span class="chip">' + esc(r.family) + '</span>' : '') + '</div>' +
-        '<div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div></div>';
+        '<div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div></div>' +
+        '<div class="risk" role="img" aria-label="' + esc(txt) + '">' + dots + '<span>' + esc(txt) + '</span></div><p class="note">' + note + '</p></div>';
     }
     if (sures.length || sp) {
       out += '<div class="recs" style="margin-top:14px">' + sures.map(function (r) {
-        r = Object.assign({}, r, { hit: judgeRec(r, m) });
-        return specTop('', '✓', 'BANKO', r) +
-          '<div class="risk" role="img" aria-label="Her 3 bankodan yaklaşık 2'si tutar"><i class="on"></i><i class="on"></i><i></i><span>Yüksek güven: her 3 bankodan ~2'si tutar</span></div>' +
-          '<p class="note">Hem piyasa hem kendi modelimiz bu sonuçta birleşti. Çoğu maçta banko çıkmaz.</p></div>';
-      }).join('') + (sp ? (function (r) {
-        r = Object.assign({}, r, { hit: judgeRec(r, m) });
-        return specTop(' surprise', '⚡', 'SÜRPRİZ', r) +
-          '<div class="risk" role="img" aria-label="Her 5 sürprizden yaklaşık 2'si tutar"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><span>Yüksek risk: her 5 sürprizden ~2'si tutar</span></div>' +
-          '<p class="note">Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.</p></div>';
-      })(sp) : '') + '</div>';
+        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'Güven', 'altın tahminden', 'Hem piyasa hem kendi modelimiz bu sonuçta birleşti. Çoğu maçta altın tahmin çıkmaz.');
+      }).join('') + (!sp ? '' : sp.p < 30
+        ? specCard(' joker', '✦', 'JOKER', sp, 'Yüksek risk', 'jokerden', 'Uzak ama mümkün: bu maçta %30'u geçen sürpriz yok; oranı yüksek seçeneklerin en olasısı bu. Tutarsa büyük kazandırır.')
+        : specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'Risk', 'sürprizden', 'Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.')) + '</div>';
     }
     if (rest.length) {
       out += '<div class="note" style="margin:14px 0 8px">' + (sures.length || sp ? 'Diğer olasılıklar' : 'Tahminler') + '</div><div class="recs">';

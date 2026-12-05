@@ -473,16 +473,16 @@ class ScreenshotTest {
             com.mactahmin.app.core.Rec("Korner", "Korner 9,5 Üst", 0.58, false, kind = "CORNERS", odds = 1.62, key = "CO9.5"),
         )
         val surprise = com.mactahmin.app.core.Rec("Kombine", "MS 1 & KG Var", 0.38, null, odds = 2.45, key = "1&BTTS")
-        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1400dp-xxhdpi")
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1500dp-xxhdpi")
         for (dark in listOf(false, true)) shot("emin_tahmin" + if (dark) "_koyu" else "", dark) {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 com.mactahmin.app.ui.SureCard(recs[0])
                 com.mactahmin.app.ui.SurpriseCard(surprise)
                 com.mactahmin.app.ui.SureCard(recs[1])
-                com.mactahmin.app.ui.SurpriseCard(surprise.copy(hit = false))
+                com.mactahmin.app.ui.SurpriseCard(surprise.copy(label = "Kırmızı kart: Var", family = "Kart", prob = 0.24, hit = false))
                 androidx.compose.material3.Text("DİĞER OLASILIKLAR")
                 com.mactahmin.app.ui.RecCard(recs[2], 1, com.mactahmin.app.ui.RecMode.UPCOMING, hero = false)
-                com.mactahmin.app.ui.InfoCard("Bu maçta banko yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
+                com.mactahmin.app.ui.InfoCard("Bu maçta altın tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
             }
         }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
