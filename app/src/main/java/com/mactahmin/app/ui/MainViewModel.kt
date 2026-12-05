@@ -254,6 +254,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Bekleyen penaltılar: true ev sahibi kullanacak, false deplasman (anahtar: Match.key) */
     var penalties by mutableStateOf<Map<String, Boolean>>(emptyMap())
+        private set
     /** maç başına son kırmızı kart / penaltı kararı (skor kartlarında efekt) */
     var alerts by mutableStateOf<Map<String, MatchAlert>>(emptyMap())
         private set
