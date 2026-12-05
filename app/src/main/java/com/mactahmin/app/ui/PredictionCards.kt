@@ -179,10 +179,7 @@ private fun CardBody(style: PredictionStyle, r: Rec, rate: Double) {
         val anim by animateFloatAsState(rate.toFloat(), tween(700), label = "rate")
         Box(contentAlignment = Alignment.Center) {
             GradientRing(anim, style.ring, ink.copy(alpha = 0.16f), Modifier.size(76.dp))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("%${(rate * 100).roundToInt()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = ink)
-                Text("başarı", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.7f))
-            }
+            Text("%${(rate * 100).roundToInt()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = ink)
         }
     }
 }
