@@ -111,9 +111,8 @@ fun LineupsSection(
     matchRatings: Boolean = false,
     /** oyuncuların bu maçtaki istatistikleri: oyuncuya dokununca maç kartı açılır (yoksa oyuncu sayfası) */
     pstats: Map<String, com.mactahmin.app.core.PlayerMatchStats> = emptyMap(),
-    /** kadrolar açıklanmadı: [lineups] muhtemel 11; [expectedFrom] örnek alınan maçların tarihleri (ev, deplasman) */
+    /** kadrolar açıklanmadı: [lineups] muhtemel 11 (sahanın sol altında "Muhtemel 11" etiketi) */
     expected: Boolean = false,
-    expectedFrom: Pair<java.time.LocalDate?, java.time.LocalDate?>? = null,
     /** ilk gösterilen takım: 0 ev sahibi, 1 deplasman */
     initialTeam: Int = 0,
     /** seçili takım dışarıdan verilirse seçici burada çizilmez (maç sayfasında listenin üstünde sabit duran [TeamSwitch]) */
@@ -163,7 +162,7 @@ fun LineupsSection(
                 val keeper = if (home) k.homeKeeper else k.awayKeeper
                 val ev = if (home) he else ae
                 if (hr != null && ar != null) {
-                    TeamPitchCard(name, tl, if (home) hr else ar, kit, keeper, ev)
+                    TeamPitchCard(name, tl, if (home) hr else ar, kit, keeper, ev, expected)
                     BenchCard(name, tl, kit, keeper, ev)
                 } else {
                     ListCard(name, tl, kit, keeper, ev)
@@ -189,8 +188,6 @@ fun LineupsSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // muhtemel 11 açıklaması kadronun altında (saha önce görünsün)
-                if (expected) ExpectedNote(homeName, awayName, expectedFrom)
             }
         }
     }
@@ -200,49 +197,6 @@ fun LineupsSection(
             onDismiss = { sheet = null },
             onProfile = if (outer != null) { { sheet = null; outer(p.id, if (home) lineups?.home?.teamId else lineups?.away?.teamId, p.name) } } else null,
         )
-    }
-}
-
-/** Muhtemel 11 açıklaması */
-@Composable
-private fun ExpectedNote(homeName: String, awayName: String, from: Pair<java.time.LocalDate?, java.time.LocalDate?>?) {
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag("tr"))
-    SoftCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
-                ) { Text("Muhtemel 11", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
-                Spacer(Modifier.width(8.dp))
-                Text("Resmi kadrolar henüz açıklanmadı", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            val src = listOfNotNull(
-                from?.first?.let { "$homeName: ${fmt.format(it)}" },
-                from?.second?.let { "$awayName: ${fmt.format(it)}" },
-            )
-            Text(
-                "Takımların son maçtaki dizilişi esas alındı; sakat, cezalı ya da kadroda olmayan oyuncuların yerine aynı " +
-                    "mevkide son maçlarda en çok oynayan oyuncu konuldu. Resmi kadrolar genelde maçtan yaklaşık 1 saat önce " +
-                    "açıklanır ve burada görünür." + if (src.isNotEmpty()) " Örnek alınan maç: " + src.joinToString(", ") + "." else "",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                LegendDot(NOTE_NEW, "+", "Eksik oyuncunun yerine")
-                LegendDot(NOTE_DOUBT, "?", "Oynaması şüpheli")
-            }
-        }
-    }
-}
-
-@Composable
-private fun LegendDot(color: Color, mark: String, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(16.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
-            Text(mark, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 10.sp)
-        }
-        Spacer(Modifier.width(5.dp))
-        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -292,6 +246,8 @@ private fun TeamPitchCard(
     kit: Kit,
     keeperKit: Kit,
     events: List<MatchEvent>,
+    /** kadro açıklanmadı: sahanın sol altında "Muhtemel 11" etiketi */
+    expected: Boolean = false,
 ) {
     SoftCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(bottom = 10.dp)) {
@@ -327,6 +283,18 @@ private fun TeamPitchCard(
                         row.forEachIndexed { i, p ->
                             PitchPlayer(p, lineup.teamId, events, if (r == 0) keeperKit else kit, xOf(w, i, row.size), y, slotOf(w, row.size), row.size >= 4, s)
                         }
+                    }
+                    if (expected) {
+                        Text(
+                            "Muhtemel 11",
+                            Modifier.align(Alignment.BottomStart).padding(8.dp)
+                                .background(Color.Black.copy(alpha = 0.32f), RoundedCornerShape(50))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
                     }
                 }
             }

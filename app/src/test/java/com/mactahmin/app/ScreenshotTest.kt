@@ -506,7 +506,7 @@ class ScreenshotTest {
                 androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                     com.mactahmin.app.ui.LineupsSection(
                         teamName(x.homeApi), teamName(x.awayApi), false, x.expected, emptyList(),
-                        expected = true, expectedFrom = x.expectedFrom[x.homeApi] to x.expectedFrom[x.awayApi],
+                        expected = true,
                     )
                     com.mactahmin.app.ui.AbsencesCard(
                         teamName(x.homeApi), teamName(x.awayApi), x.homeApi.toString(), x.awayApi.toString(),

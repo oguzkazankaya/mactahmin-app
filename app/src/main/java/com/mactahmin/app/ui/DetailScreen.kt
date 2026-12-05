@@ -372,7 +372,6 @@ fun DetailScreen(
                                         ratings = ratings?.first.orEmpty(), matchRatings = ratings?.second == true,
                                         pstats = if (expected != null) emptyMap() else summary?.pstats.orEmpty(),
                                         expected = expected != null,
-                                        expectedFrom = extra?.let { x -> x.expectedFrom[x.homeApi] to x.expectedFrom[x.awayApi] },
                                         // eksikler seçilen takımın kadrosunun altında
                                         absences = extra?.let { x -> x.absences[x.homeApi].orEmpty() to x.absences[x.awayApi].orEmpty() },
                                         absenceTeams = extra?.let { x -> x.homeApi.toString() to x.awayApi.toString() } ?: (null to null),
