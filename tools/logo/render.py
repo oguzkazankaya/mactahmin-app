@@ -5,7 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 F = json.load(open(os.path.join(HERE, 'faces.json')))
 G = json.load(open(os.path.join(HERE, 'ball_geom.json')))   # pitch.py: topun santra noktasındaki yeri ve gölgesi
-C = 54; BX, BY, BALL_R = G['cx'], G['cy'], G['r']; SPOT = G['spot']; SHADOW = G['shadow']
+C = 54; BX, BY, BALL_R = G['cx'], G['cy'], G['r']
 def lerp(a, b, t): return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 def hx(c): return '#%02X%02X%02X' % c
 def faces(cx, cy, r, prec=2):
@@ -17,9 +17,8 @@ def faces(cx, cy, r, prec=2):
         out.append((d, hx(col), f['pent']))
     return out
 def shadows():
-    """topun yerdeki gölgeleri (perspektifte yassı elipsler): uzayan yumuşak gölge ve temas gölgesi -> (cx, cy, rx, ry, koyuluk)"""
-    r = BALL_R; sx, sy = SPOT; gx, gy = SHADOW
-    return [((sx + gx) / 2 + r * .15, (sy + gy) / 2 - r * .05, r * 1.35, r * .42, .55), (sx + r * .08, sy - r * .02, r * .78, r * .2, .85)]
+    """topun yerdeki gölgeleri: sağ alta uzanan yumuşak gölge ve temas gölgesi -> (cx, cy, rx, ry, koyuluk)"""
+    return [tuple(x) for x in G['shadows']]
 def svg():
     field = open(os.path.join(HERE, 'field.b64')).read()
     r = BALL_R

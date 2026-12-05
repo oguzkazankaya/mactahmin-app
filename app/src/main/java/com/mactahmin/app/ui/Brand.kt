@@ -244,7 +244,7 @@ private fun rememberLogoArt() = LogoArt(
     androidx.compose.ui.graphics.ImageBitmap.imageResource(com.mactahmin.app.R.drawable.logo_lines),
 )
 
-/** Yerdeki yumuşak gölge (perspektifte yassı elips): ışık sol üstten, gölge sağ öne düşer */
+/** Yerdeki yumuşak gölge: ışık sol üstten, gölge sağ alta düşer */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.groundShadow(center: Offset, rx: Float, ry: Float, strength: Float) {
     scale(1f, ry / rx, center) {
         drawCircle(
@@ -259,7 +259,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.groundShadow(center
 
 /**
  * Santra logosu (site logo.svg ve uygulama simgesiyle aynı, 108 birimlik çizim; ölçüler tools/logo/ball_geom.json):
- * yayın kamerası açısından gerçek saha (biçme şeritleri, tebeşir orta saha çizgisi, orta yuvarlak, santra noktası) ve
+ * kuşbakışı gerçek saha (biçme şeritleri, tebeşir orta saha çizgisi, orta yuvarlak, santra noktası) ve
  * santra noktasında duran futbol topu. Bütün ışık-gölge sol üstten (stadyum ışığı).
  * [ring] 0..1 tebeşir çizgilerin görünürlüğü, [spin] topun kendi çevresinde dönüşü (derece), [ballScale] topun büyüklüğü.
  */
@@ -274,11 +274,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(art: LogoA
         if (ring > 0f) drawImage(art.lines, dstSize = full, alpha = ring.coerceIn(0f, 1f), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         // topun yerdeki gölgeleri: uzayan yumuşak gölge ve temas gölgesi (top küçülünce gölge de küçülür)
         val k = ballScale.coerceIn(0f, 1.2f)
-        groundShadow(Offset(63.63f * u, 59.34f * u), 16.88f * u * k, 5.25f * u * k, 0.55f)
-        groundShadow(Offset(55f * u, 56.75f * u), 9.75f * u * k, 2.5f * u * k, 0.85f)
-        // futbol topu santra noktasında: alt ucu yerde kalır, büyüklüğü [ballScale]
-        val rBall = 12.5f * u * ballScale
-        val bc = Offset(c.x, 57f * u - rBall * 0.93f)
+        groundShadow(Offset(c.x + 6.3f * u * k, c.y + 7.2f * u * k), 16.8f * u * k, 16.8f * u * k, 0.6f)
+        groundShadow(Offset(c.x + 1.5f * u * k, c.y + 1.8f * u * k), 15.3f * u * k, 15.3f * u * k, 0.75f)
+        // futbol topu santra noktasında (logonun ortası), büyüklüğü [ballScale]
+        val rBall = 15f * u * ballScale
+        val bc = c
         val ball = Path().apply { addOval(androidx.compose.ui.geometry.Rect(bc, rBall)) }
         clipPath(ball) {
             drawCircle(Color.White, radius = rBall, center = bc)
