@@ -1,9 +1,24 @@
-// logo.svg -> PWA / iOS simgeleri (docs/assets/apple-touch-icon.png, icon-192/512, icon-maskable-512). Depo kökünden: node tools/logo/icons.js
-const {chromium}=require('playwright');const fs=require('fs');
-(async()=>{const b=await chromium.launch();const svg=fs.readFileSync('docs/assets/logo.svg','utf8');
-const mk=async(name,size,bg,scale)=>{const p=await b.newPage({viewport:{width:size,height:size}});
-await p.setContent(`<body style="margin:0;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;background:${bg}">${svg.replace('<svg',`<svg width="${size*scale}" height="${size*scale}"`)}</body>`);
-await p.screenshot({path:'docs/assets/'+name,omitBackground:bg==='transparent'});await p.close();};
-const G='linear-gradient(#13804A,#0B4D2C)';
-await mk('apple-touch-icon.png',180,'#0E5A31',1.12);await mk('icon-192.png',192,'transparent',1);await mk('icon-512.png',512,'transparent',1);await mk('icon-maskable-512.png',512,'#0E5A31',0.8);
-await b.close()})();
+// logo -> PWA / iOS simgeleri. Depo kökünden: node tools/logo/icons.js
+//  - apple-touch-icon.png (180) ve icon-maskable-512.png: kare, kenarına kadar çim (render.svg(square=True));
+//    köşeleri iOS / Android kendisi yuvarlar, yay maskenin güvenli alanında kalır
+//  - icon-192.png / icon-512.png: yuvarlak logo (docs/assets/logo.svg), saydam zemin
+const {chromium} = require('playwright');
+const fs = require('fs');
+const {execFileSync} = require('child_process');
+const square = execFileSync('python3', ['-c', 'import render; print(render.svg(True))'], {cwd: 'tools/logo'}).toString();
+const round = fs.readFileSync('docs/assets/logo.svg', 'utf8');
+(async () => {
+  const b = await chromium.launch();
+  const mk = async (name, size, svg, transparent) => {
+    const p = await b.newPage({viewport: {width: size, height: size}});
+    await p.setContent(`<body style="margin:0;width:${size}px;height:${size}px;overflow:hidden;background:${transparent ? 'transparent' : '#0E5A31'}">` +
+      svg.replace('<svg', `<svg width="${size}" height="${size}" style="display:block"`) + '</body>');
+    await p.screenshot({path: 'docs/assets/' + name, omitBackground: transparent});
+    await p.close();
+  };
+  await mk('apple-touch-icon.png', 180, square, false);
+  await mk('icon-maskable-512.png', 512, square, false);
+  await mk('icon-192.png', 192, round, true);
+  await mk('icon-512.png', 512, round, true);
+  await b.close();
+})();
