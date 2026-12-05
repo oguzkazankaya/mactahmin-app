@@ -1,6 +1,8 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,55 +123,90 @@ fun TeamPage(
     ) {
         item(key = "summary") {
             SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                Column(Modifier.padding(12.dp)) {
+                // üst bant (teknik direktör profilindeki gibi): logo, ad, lig ve sıra, reytingler, favori düğmesi
+                Column(Modifier.fillMaxWidth().background(BrandGradient).padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TeamLogo(team, 40.dp)
-                        Spacer(Modifier.width(10.dp))
-                        TeamNameText(team, Modifier.weight(1f), style = TeamType.hero, maxLines = 2, preferFull = true)
-                        if (followed != null) {
-                            // favori yıldızıyla aynı dil: favori takımken dolu yıldız, yeşile çalan çip
-                            SoftChip(
-                                if (followed) "Favori takım" else "Favorilerime ekle",
-                                onFollow,
-                                leading = {
+                        Box(
+                            Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.94f)),
+                            contentAlignment = Alignment.Center,
+                        ) { TeamLogo(team, 42.dp) }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            val rank = if (isCurrent) league?.let { c -> engine.standings(c).indexOfFirst { it.team == team }.takeIf { it >= 0 }?.plus(1) } else null
+                            val over = listOfNotNull(league?.title?.substringBefore(" ("), rank?.let { "$it. sırada" }).joinToString(" · ")
+                            if (over.isNotEmpty()) {
+                                Text(
+                                    over.uppercase(java.util.Locale.forLanguageTag("tr")),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.2.sp,
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            TeamNameText(team, style = TeamType.hero, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, preferFull = true)
+                        }
+                    }
+                    val ratings = if (!isCurrent) emptyList() else listOfNotNull(
+                        engine.leagueRating(team)?.let { "Lig" to it.roundToInt() },
+                        if (engine.euroElo.has(team)) "Avrupa" to engine.euroElo[team].roundToInt() else null,
+                        if (engine.cupElo.has(team)) "Kupa" to engine.cupElo[team].roundToInt() else null,
+                    )
+                    if (ratings.isNotEmpty() || followed != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ratings.forEach { (label, v) ->
+                                Column(
+                                    Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(label.uppercase(java.util.Locale.forLanguageTag("tr")), style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, letterSpacing = 0.8.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+                                    Text("$v", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (followed != null) {
+                                // favori: dolu sarı yıldız; değilse beyaz çerçeveli düğme
+                                Row(
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color.White.copy(alpha = if (followed) 0.24f else 0.14f))
+                                        .clickable(onClick = onFollow)
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     androidx.compose.material3.Icon(
                                         androidx.compose.material.icons.Icons.Filled.Star,
                                         contentDescription = null,
-                                        tint = if (followed) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        tint = if (followed) Color(0xFFFFC107) else Color.White.copy(alpha = 0.85f),
                                         modifier = Modifier.size(18.dp),
                                     )
-                                },
-                                selected = followed,
-                            )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        if (followed) "Favori takım" else "Favorilerime ekle",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
+                }
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     if (followed == true) {
                         Text(
                             "Maçları Favorilerim'e kendiliğinden eklenir; ilk 11, gol ve sonuç bildirimleri hep açık.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                    if (isCurrent) {
-                        val rank = league?.let { c -> engine.standings(c).indexOfFirst { it.team == team }.takeIf { it >= 0 }?.plus(1) }
-                        Text(
-                            listOfNotNull(
-                                league?.title,
-                                rank?.let { "$it. sırada" },
-                                engine.leagueRating(team)?.let { "Lig reytingi ${it.roundToInt()}" },
-                                if (engine.euroElo.has(team)) "Avrupa reytingi ${engine.euroElo[team].roundToInt()}" else null,
-                                if (engine.cupElo.has(team)) "Kupa reytingi ${engine.cupElo[team].roundToInt()}" else null,
-                            ).joinToString("  ·  "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp),
                         )
                     }
                     if (isCurrent) {
                         val coach by androidx.compose.runtime.produceState<String?>(null, team) { value = loadCoach() }
                         coach?.let { c -> CoachRow(c, team) }
                     }
-                    Spacer(Modifier.height(8.dp))
                     var w = 0; var d = 0; var l = 0; var gf = 0; var ga = 0
                     for ((m, sc) in done) {
                         val home = m.home == team
@@ -182,12 +219,19 @@ fun TeamPage(
                             else -> l++
                         }
                     }
-                    Text(
-                        "${seasonLabel(season)} sezonu (bütün turnuvalar)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.height(6.dp))
+                    // bölüm başlığı: renkli çizgi + büyük harf
+                    Row(Modifier.padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(18.dp).height(3.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "${seasonLabel(season)} SEZONU · BÜTÜN TURNUVALAR",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 2,
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TeamStat("Maç", "${done.size}", Modifier.weight(1f))
                         TeamStat("G", "$w", Modifier.weight(1f))
@@ -198,7 +242,8 @@ fun TeamPage(
                     if (done.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Son 5: ", style = MaterialTheme.typography.labelMedium)
+                            Text("Son 5", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
                             FormRow(done.takeLast(5).reversed().map { (m, sc) -> resultOf(m, team, sc) })
                         }
                     }
@@ -214,12 +259,7 @@ fun TeamPage(
         if (squad != null) {
             // sıradaki maçta sakat / cezalı / şüpheli oyuncular: kadroda kendi yerlerinde işaretlenir
             val next = nextAbsences?.takeIf { it.second.isNotEmpty() }
-            val nextTitle = next?.let { (x, _) ->
-                val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag("tr"))
-                val opp = engine.apiTeams[if (x.homeApi == teamApi) x.awayApi else x.homeApi]
-                listOfNotNull(opp?.let { Names.display(it) }, fmt.format(x.date)).joinToString(", ")
-            }
-            squadItems(squad, next?.second.orEmpty(), nextTitle) { p -> onPlayer(p, teamId!!) }
+            squadItems(squad, next?.second.orEmpty()) { p -> onPlayer(p, teamId!!) }
             return@LazyColumn
         }
         // turnuva seçici: tek düğme, dokununca açılan listeden Tümü ya da bir turnuva

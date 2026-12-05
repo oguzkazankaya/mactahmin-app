@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -153,6 +154,37 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composab
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+    }
+}
+
+/** Tema bölümü: SoftCard, başta renkli çizgi + büyük harfli başlık (sağda isteğe bağlı kısa değer) */
+@Composable
+fun ThemedSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: String? = null,
+    padding: androidx.compose.ui.unit.Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    SoftCard(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = padding)) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(18.dp).height(3.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    title.uppercase(java.util.Locale.forLanguageTag("tr")),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                )
+                trailing?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+            }
             Spacer(Modifier.height(10.dp))
             content()
         }

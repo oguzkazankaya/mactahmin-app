@@ -171,6 +171,7 @@ class ScreenshotTest {
             ) { com.mactahmin.app.ui.SeasonPill("2026/27", false) {} }
         }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
+        shot("takim_koyu", dark = true) { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = true, onMatch = {}) }
         // teknik direktör profili: takımın bu sezon oynanmış maçları
         val coachGames = e.teamSeasonMatches(m.home, e.currentSeason).filter { it.played }.map { com.mactahmin.app.ui.CoachGame(it, m.home, "Unai Emery") }
         for (dark in listOf(false, true)) shot(if (dark) "teknik_direktor_koyu" else "teknik_direktor", dark) {
