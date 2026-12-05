@@ -236,8 +236,16 @@ private fun Divider(s: PredictionStyle) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(s.ink.copy(alpha = 0.14f)))
 }
 
+/** "1 Ocak 2026'dan": sayacın başladığı gün (sayaç gelmediyse tahminlerin başladığı gün) */
+private fun sinceText(d: java.time.LocalDate?): String {
+    val day = d ?: com.mactahmin.app.core.Engine.PREDICTIONS_SINCE.toLocalDate()
+    val y = day.year.toString()
+    return day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM ", java.util.Locale.forLanguageTag("tr"))) + y +
+        com.mactahmin.app.core.Headlines.numAblative(y)
+}
+
 /**
- * Tahmin, türün bugüne kadarki isabeti (halka) ve "Bugüne kadar %67 oranında başarılı" satırı. Sayaç henüz
+ * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Ocak 2026'dan bugüne kadar %67 oranında başarılı" satırı. Sayaç henüz
  * yüklenmediyse ilk sayımdaki oran ([TrackRecord]).
  */
 @Composable
@@ -255,7 +263,7 @@ private fun Record(s: PredictionStyle, r: Rec, t: TrackTally?, fallback: Double,
         }
         Spacer(Modifier.width(5.dp))
         Text(
-            "Bugüne kadar %${(rate * 100).roundToInt()} oranında başarılı",
+            "${sinceText(TrackRecordState.stats?.since)} bugüne kadar %${(rate * 100).roundToInt()} oranında başarılı",
             Modifier.weight(1f),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,

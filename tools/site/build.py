@@ -543,7 +543,7 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live Ta
     <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan (en az %30). Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
     <li><b>Joker</b>: aynı seçeneklerden olasılığı %25-30 arasında olanların en olasısı; her 10 jokerden yaklaşık 3'ü tutar. Olasılıklar ölçümde gerçekleşenle örtüştü.</li>
     <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç, bir, iki ya da üç kart olabilir: seçim tamamen <b>Santra Live Tahmin Motoru</b>'nun. Sıra hep altın, sürpriz, joker.</li>
-    <li>Maçın kendi olasılığı motorda kalır; kartlarda her türün <b>bugüne kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
+    <li>Maçın kendi olasılığı motorda kalır; kartlarda her türün <b>bugüne kadarki isabeti</b> açıkça yazar ("1 Ocak 2026'dan bugüne kadar %67 oranında başarılı") (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
     <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde.</li>
   </ul>
 
@@ -1124,6 +1124,15 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pct(x) { return '%' + Math.round(x); }
+  // "1 Ocak 2026'dan": isabet sayacının başladığı gün; yılın ayrılma eki okunuşuna göre (2024'ten, 2026'dan, 2027'den)
+  function sinceText(s) {
+    var d = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s || '') ? s : '2026-01-01', y = +d.slice(0, 4);
+    var w = y % 10 ? ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'][y % 10]
+      : y % 100 ? ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'][Math.floor(y / 10) % 10] : 'bin';
+    var v = w.replace(/[^aeıioöuü]/g, '').slice(-1), back = /[aıou]/.test(v), hard = /[çfhkpsşt]$/.test(w);
+    var mo = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'][+d.slice(5, 7) - 1];
+    return +d.slice(8, 10) + ' ' + mo + ' ' + y + "'" + (hard ? 't' : 'd') + (back ? 'a' : 'e') + 'n';
+  }
 
 
   // toplamı tam 100 olan yuvarlama (en büyük kalan): 1 / X / 2 yüzdeleri %101 etmesin
@@ -1480,7 +1489,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var t = TREC && TREC[kind], rate = t && t.n > 0 ? Math.round(100 * t.hit / t.n) : fb;
       var k = Math.max(0, Math.min(5, Math.round(rate / 20)));
       var dots = ''; for (var i = 0; i < 5; i++) dots += i < k ? '<i class="on"></i>' : '<i></i>';
-      var txt = 'Bugüne kadar %' + rate + ' oranında başarılı';
+      var txt = sinceText(TREC && TREC.since) + ' bugüne kadar %' + rate + ' oranında başarılı';
       return '<div class="surecard' + cls + '"><div class="sc-head"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + title + '</span>' + hitMark(r.hit) + '</div>' +
         '<div class="sc-top"><div class="rx"><b>' + esc(r.label) + '</b>' + (r.family ? '<span class="chip">' + esc(r.family) + '</span>' : '') + '</div>' +
         '<div class="ring" title="Bu tür tahminlerin bugüne kadarki isabeti"><i style="--v:' + rate + '"></i><span aria-hidden="true">' + icon + '</span></div></div>' +
