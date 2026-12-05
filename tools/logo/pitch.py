@@ -1,7 +1,7 @@
-# Logonun sahası: santra anı, kuşbakışı (eski logodaki gibi yukarıdan), gerçek oranlarla (orta yuvarlak 9,15 m):
-# çim (biçme şeritleri, ot dokusu), tebeşir çizgiler, stadyum ışığı (sol üstten; topun gölgesi sağ alta düşer).
-# Çıktı: pitch (çizgisiz çim) ve lines (yalnızca tebeşir çizgiler, saydam) katmanları + ikisinin birleşimi (simge / site).
-import numpy as np, os, io, base64, json
+# Logonun zemini: kuşbakışı gerçek saha çimi (biçme şeritleri, ot dokusu), stadyum ışığı sol üstten
+# (logonun bütün ışık-gölgesi aynı yönden). Çizgiler, yörünge, sarı nokta ve top render.py / android.py / Brand.kt'de vektör.
+# Çıktı: drawable-nodpi/logo_pitch.webp (simgenin arka planı, uygulama içi logo) ve site logosuna gömülen kopya (pitch.b64).
+import numpy as np, os, io, base64
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -59,30 +59,12 @@ def render():
     col = col + np.clip(bl, 0, None)[..., None] * np.array([5, 3, -5.]) * (1 - far[..., None])
     haze = (far * .16)[..., None]
     col = (col * (1 - haze) + np.array([120, 160, 120.]) * haze) * light[..., None]
-    # tebeşir çizgiler (gerçek ölçü): orta saha çizgisi, orta yuvarlak, santra noktası; boya otların arasından görünür
-    W = .17                                     # çizgi yarı kalınlığı (simgede okunsun diye biraz kalın)
-    r = np.hypot(X, Z)
-    mask = np.maximum.reduce([np.abs(Z) < W, np.abs(r - 9.15) < W, r < .30]).astype(np.float32)
-    paint = np.clip(.86 + .10 * bl - .10 * np.clip(-bl, 0, None), 0, 1)   # otların arası biraz yeşil kalır
-    alpha = mask * paint
-    chalk = np.array([236, 246, 236.]) * light[..., None] * (1 - haze) + np.array([120, 160, 120.]) * haze
     def down(a): return a.reshape(N, SS, N, SS, *a.shape[2:]).mean(axis=(1, 3))
-    pitch = down(col); la = down(alpha); lc = down(chalk)
-    comp = pitch * (1 - la[..., None]) + lc * la[..., None]
-    P = Image.fromarray(np.clip(pitch, 0, 255).astype(np.uint8), 'RGB')
-    L = Image.fromarray(np.dstack([np.clip(lc, 0, 255), np.clip(la * 255, 0, 255)]).astype(np.uint8), 'RGBA')
-    C = Image.fromarray(np.clip(comp, 0, 255).astype(np.uint8), 'RGB')
-    return P, L, C
-def ball_geom(r=15.0):
-    # top santra noktasında (logonun ortası); gölgeler yerde, ışık sol üstten: sağ alta uzanan yumuşak gölge + temas gölgesi
-    return dict(cx=54.0, cy=54.0, r=r, shadows=[[54 + r * .42, 54 + r * .48, r * 1.12, r * 1.12, .6], [54 + r * .1, 54 + r * .12, r * 1.02, r * 1.02, .75]])
+    return Image.fromarray(np.clip(down(col), 0, 255).astype(np.uint8), 'RGB')
 if __name__ == '__main__':
-    P, L, C = render()
+    P = render()
     out = os.path.join(ROOT, 'app/src/main/res/drawable-nodpi'); os.makedirs(out, exist_ok=True)
     P.save(os.path.join(out, 'logo_pitch.webp'), 'WEBP', quality=90, method=6)
-    L.save(os.path.join(out, 'logo_lines.webp'), 'WEBP', quality=92, method=6)
-    C.save(os.path.join(out, 'logo_field.webp'), 'WEBP', quality=90, method=6)
-    b = io.BytesIO(); C.save(b, 'WEBP', quality=80, method=6)
-    open(os.path.join(HERE, 'field.b64'), 'w').write(base64.b64encode(b.getvalue()).decode())
-    json.dump(ball_geom(), open(os.path.join(HERE, 'ball_geom.json'), 'w'))
-    print(ball_geom(), 'saha', len(b.getvalue()))
+    b = io.BytesIO(); P.save(b, 'WEBP', quality=80, method=6)
+    open(os.path.join(HERE, 'pitch.b64'), 'w').write(base64.b64encode(b.getvalue()).decode())
+    print('çim', len(b.getvalue()), 'bayt')
