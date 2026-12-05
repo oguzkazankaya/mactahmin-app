@@ -400,12 +400,6 @@ fun DetailScreen(
                                 if (mode == RecMode.LIVE) "${live!!.clock}  ${live.home}-${live.away}" else null,
                             )
                         }
-                        // emin tahmin koşulu yalnızca maç öncesi; sağlanmadıysa açıkça söylenir (kalanlar yalnızca olasılık)
-                        if (mode == RecMode.UPCOMING && !a.limited && recs.isNotEmpty() && recs.none { it.sure }) {
-                            item(key = "nosure") {
-                                InfoCard("Bu maçta altın tahmin yok. Aşağıdakiler motorun diğer tahminleri.")
-                            }
-                        }
                         // emin ve sürpriz tahmin kendi kartlarında, en üstte (maç başına en fazla birer tane);
                         // listede kalanlar yalnızca olasılık
                         val sure = if (mode == RecMode.LIVE) emptyList() else recs.filter { it.sure }.take(1)

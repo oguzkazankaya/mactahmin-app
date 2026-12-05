@@ -486,7 +486,6 @@ class ScreenshotTest {
                 com.mactahmin.app.ui.JokerCard(surprise.copy(label = "Kırmızı kart: Var", family = "Kart", prob = 0.24, hit = false))
                 androidx.compose.material3.Text("DİĞER TAHMİNLER")
                 com.mactahmin.app.ui.RecCard(recs[2], 1, com.mactahmin.app.ui.RecMode.UPCOMING, hero = false)
-                com.mactahmin.app.ui.InfoCard("Bu maçta altın tahmin yok. Aşağıdakiler motorun diğer tahminleri.")
             }
         }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
