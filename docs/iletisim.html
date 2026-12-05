@@ -259,7 +259,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     }
     return h;
   }
-  var q = [], busy = false;
+  var q = [], busy = false, SPLASH = 900;
   function show(o) { q.push(o); if (!busy) next(); }
   function next() {
     var o = q.shift();
@@ -275,18 +275,19 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     el.className = 'goal-toast';
     el.setAttribute('role', 'status');
     if (o.href) el.href = o.href;
-    el.innerHTML = '<div class="gt-top"><span class="gt-gol">⚽ GOL!</span><span class="gt-comp">' + title + '</span><span class="gt-clk">' + esc(o.clock || '') + '</span></div>' +
+    // önce büyük "GOL!" yazısı kartın tamamını kaplar, çekilince skor (sayı ve konfeti yazı çekilirken başlar)
+    el.innerHTML = '<div class="gt-top"><span class="gt-comp">' + title + '</span><span class="gt-clk">' + esc(o.clock || '') + '</span></div>' +
       '<div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) +
       '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i></span>' +
       side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
-      '<span class="gt-burst' + (home ? '' : ' away') + '" aria-hidden="true">' + burst(22) + '</span>';
+      '<span class="gt-burst' + (home ? '' : ' away') + '" aria-hidden="true">' + burst(22, -SPLASH) + '</span>' + '<span class="gt-splash" aria-hidden="true"><b>GOL!</b></span>';
     if (o.onClick) el.onclick = function (e) { e.preventDefault(); o.onClick(); };
     document.body.appendChild(el);
     requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('in'); }); });
     setTimeout(function () {
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); next(); }, 300);
-    }, 280 + 1500);
+    }, 280 + SPLASH + 1500);
   }
   // son gol olayı (golü atan tarafın): yoksa yalnızca "GOL!"
   function scorerOf(evs, home) {
@@ -294,41 +295,44 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var e = g.length ? g[g.length - 1] : null;
     return e && (e.k === 'kk' || !!e.h === home) ? e : null;
   }
-  // ekranda görünen maçın satırı / tabelası üstüne aynı gol kartı (uygulamadaki GoalOverlay gibi): yerinde açılır,
-  // 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre (yeniden çizimde canlandırma kaldığı yerden sürer)
+  // ekranda görünen maçın satırı / tabelası üstüne gol kartı (uygulamadaki GoalOverlay gibi): önce büyük "GOL!" yazısı
+  // kartın tamamını kaplar, çekilince skor kartı 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre
+  // (yeniden çizimde canlandırma kaldığı yerden sürer). Golcü yalnızca büyük tabelada
   function overlay(o, compact, el) {
     var home = o.homeScored, sc = o.scorer;
     var who = sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
-    var score = '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i>' +
-      '<span class="gburst" style="left:' + (home ? '28%' : '72%') + '" aria-hidden="true">' + burst(compact ? 18 : 26, el) + '</span></span>';
-    var head = '<div class="gt-top"><span class="gt-gol">⚽ GOL!</span><span class="gt-clk">' + esc(o.clock || '') + '</span>';
+    var clk = '<span class="gt-clk">' + esc(o.clock || '') + '</span>';
+    var bst = function (n, pos) { return '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>'; };
     var body;
     if (compact) {
       var tm = function (name, logo, raw, on, right) {
         var img = CREST.img(logo, name, raw), nm = '<b>' + esc(name) + '</b>';
         return '<span class="go-tm' + (right ? ' r' : '') + (on ? ' on' : '') + '">' + (right ? nm + img : img + nm) + '</span>';
       };
-      // satırı kenardan kenara kaplar; dar ekranda iki satır (GOL! + dakika + golcü / logolar, adlar, skor), genişte tek satır
-      // genişte tek satır; telefonda satırın kendi düzeni (takımlar alt alta, skor sağda). Golcü yalnızca büyük kartta
       var nt = function (name, logo, raw, on) {
         return '<span class="go-t' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
       };
-      body = '<div class="go-w"><span class="gt-gol">⚽ GOL!</span><span class="gt-clk">' + esc(o.clock || '') + '</span>' +
-        '<div class="go-row">' + tm(o.home, o.homeLogo, o.homeRaw, home, true) + score + tm(o.away, o.awayLogo, o.awayRaw, !home, false) + '</div></div>' +
-        '<div class="go-n"><span class="go-l"><span class="gt-gol">⚽ GOL!</span><span class="gt-clk">' + esc(o.clock || '') + '</span></span>' +
+      // genişte tek satır; telefonda satırın kendi düzeni (solda dakika, takımlar alt alta, skor sağda)
+      body = '<div class="go-w"><div class="go-row">' + tm(o.home, o.homeLogo, o.homeRaw, home, true) +
+        '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i>' +
+        bst(18, 'left:' + (home ? '28%' : '72%')) + '</span>' + tm(o.away, o.awayLogo, o.awayRaw, !home, false) + '</div>' + clk + '</div>' +
+        '<div class="go-n"><span class="go-l">' + clk + '</span>' +
         '<span class="go-ts">' + nt(o.home, o.homeLogo, o.homeRaw, home) + nt(o.away, o.awayLogo, o.awayRaw, !home) + '</span>' +
         '<span class="gt-sc go-v"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i>' +
-        '<span class="gburst" style="top:' + (home ? '25%' : '75%') + '" aria-hidden="true">' + burst(18, el) + '</span></span></div>';
+        bst(18, 'top:' + (home ? '25%' : '75%')) + '</span></div>';
     } else {
       var side = function (name, logo, raw, on) {
         return '<span class="gt-side' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
       };
-      body = head + '</div><div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) + score + side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
+      body = '<div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) +
+        '<span class="go-scw"><span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i>' +
+        bst(26, 'left:' + (home ? '28%' : '72%')) + '</span>' + clk + '</span>' + side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
         (who ? '<div class="gt-who">' + who + '</div>' : '');
     }
-    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + '" role="status" aria-live="polite" style="--d:-' + Math.max(0, el | 0) + 'ms">' + body + '</div>';
+    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + '" role="status" aria-live="polite" style="--d:-' + Math.max(0, el | 0) + 'ms">' + body +
+      '<span class="gt-splash" aria-hidden="true"><b>GOL!</b></span>' + '</div>';
   }
-  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: 2000 };
+  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: 2600 };
   if (window.SANTRA_OWN_LIVE) return;
 
   var SB = 'https://pvthsrzrurautohnwhnn.supabase.co/rest/v1/live_fx_v?select=id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,kickoff,events';

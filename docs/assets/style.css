@@ -726,7 +726,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .gt-sc i { font-style: normal; }
 .gt-sc em { font-style: normal; opacity: .7; font-size: 20px; }
 .gt-sc i.on { color: #FFD54F; display: inline-block; }
-.goal-toast.in .gt-sc i.on { animation: gt-num .55s .12s cubic-bezier(.3, 1.5, .5, 1) both; }
+.goal-toast.in .gt-sc i.on { animation: gt-num .55s .75s cubic-bezier(.3, 1.5, .5, 1) both; }
 @keyframes gt-num { from { transform: scale(1.6); } to { transform: none; } }
 .gt-who { margin-top: 4px; text-align: center; font-size: 12.5px; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gt-burst { position: absolute; left: calc(50% - 20px); top: 62px; width: 0; height: 0; pointer-events: none; }
@@ -748,31 +748,26 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .gfx { position: relative; }
 .goal-ov { position: absolute; z-index: 3; background: linear-gradient(180deg, #13804A, #0B4D2C); color: #fff; border-radius: 18px;
   box-shadow: 0 10px 30px rgba(11, 77, 44, .45); line-height: 1.25; font-size: 14px; text-align: left; pointer-events: none;
-  animation: go-life 2s var(--d, 0ms) both; }
-@keyframes go-life { 0% { opacity: 0; transform: scale(.94); } 12%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(.98); } }
+  animation: go-life 2.6s var(--d, 0ms) both; }
+@keyframes go-life { 0% { opacity: 0; } 4%, 90% { opacity: 1; } 100% { opacity: 0; } }
 .goal-ov.mini { inset: 0; border-radius: 0; box-shadow: none; padding: 6px 14px; display: flex; align-items: center; }
-.go-w { flex: 1; min-width: 0; display: grid; align-items: center; column-gap: 10px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "gol row clk"; }
-.go-w .gt-gol { grid-area: gol; justify-self: start; }
-.go-w .gt-clk { grid-area: clk; }
-.go-w .go-row { grid-area: row; }
+.go-w { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.go-w .go-row { flex: 1; min-width: 0; }
 .go-n { display: none; }
 @media (max-width: 600px) {
   .go-w { display: none; }
   .go-n { flex: 1; min-width: 0; align-self: stretch; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
   .goal-ov.mini { padding: 6px 14px; }
 }
-.go-l { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.go-l .gt-gol { font-size: 11px; padding: 1px 6px; }
+.go-l { display: flex; align-items: center; min-width: 30px; }
 .go-ts { min-width: 0; display: grid; grid-template-rows: 1fr 1fr; align-self: stretch; align-items: center; }
 .go-t { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
 .go-t b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
 .go-t.on b { font-weight: 800; }
 .goal-ov .go-t img, .goal-ov .go-t .crest { width: 22px; height: 22px; flex: 0 0 auto; }
 .goal-ov .gt-sc.go-v { display: grid; grid-template-rows: 1fr 1fr; align-self: stretch; align-items: center; justify-items: center; font-size: 20px; padding: 0 10px; border-radius: 10px; gap: 0; }
-.goal-ov .gt-gol { animation: gt-pop .5s calc(var(--d, 0ms) + .12s) cubic-bezier(.3, 1.6, .5, 1) forwards; }
 .goal-ov .gt-sc { position: relative; }
-.goal-ov .gt-sc i.on { animation: gt-num .55s calc(var(--d, 0ms) + .12s) cubic-bezier(.3, 1.5, .5, 1) both; }
-.goal-ov.mini .gt-gol { font-size: 12px; padding: 1px 8px; }
+.goal-ov .gt-sc i.on { animation: gt-num .55s calc(var(--d, 0ms) + .75s) cubic-bezier(.3, 1.5, .5, 1) both; }
 .goal-ov.mini .gt-clk { font-size: 12px; }
 .go-row { display: flex; align-items: center; gap: 8px; }
 .go-tm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
@@ -791,5 +786,17 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .gburst i { position: absolute; width: 5px; height: 10px; border-radius: 1px; background: var(--c); opacity: 0; animation: gt-confetti 1.1s ease-out forwards; }
 @media (prefers-reduced-motion: reduce) {
   .gburst { display: none; }
-  .goal-ov, .goal-ov .gt-gol, .goal-ov .gt-sc i.on { animation: none; transform: none; opacity: 1; }
+  .goal-ov .gt-sc i.on { animation: none; transform: none; }
 }
+/* golün ilk anı: büyük "GOL!" yazısı kartın tamamını kaplar (yazı kartın boyuna göre), büyükten oturur, kısa durur,
+   büyüyüp kaybolarak alttaki skoru gösterir; kartlarda ayrıca GOL! rozeti yok */
+.gt-splash { position: absolute; inset: 0; z-index: 4; border-radius: inherit; background: #FFD54F; display: flex; align-items: center; justify-content: center;
+  container-type: size; pointer-events: none; opacity: 0; animation: gt-splash .9s var(--d, 0ms) linear both; }
+.gt-splash b { color: #0B3A21; font-weight: 800; line-height: 1; letter-spacing: .01em; font-size: 40px; font-size: min(72cqh, 30cqw);
+  animation: gt-splash-t .9s var(--d, 0ms) linear both; }
+@keyframes gt-splash { 0% { opacity: 0; } 11%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes gt-splash-t { 0% { transform: scale(1.6); } 22%, 72% { transform: none; } 100% { transform: scale(1.4); } }
+.go-scw { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.goal-ov.full .go-scw .gt-clk { font-size: 14px; }
+.goal-ov.mini .go-w .gt-clk { font-size: 13px; }
+.goal-ov.mini .go-l .gt-clk { font-size: 14px; }
