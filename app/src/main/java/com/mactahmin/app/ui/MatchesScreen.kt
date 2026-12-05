@@ -256,8 +256,8 @@ fun MatchesScreen(
                     // yalnızca canlı maçlar gösterilirken daraltılmış lig de açık görünür
                     val closed = comp.code in collapsed && !showLiveOnly
                     item(key = "g${comp.code}") {
-                        // bölümler eklenip çıkarken (canlı süzgeç, favori) diğerleri yumuşakça kayar
-                        Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
+                        // lig favoriye eklenip çıkarılınca bölüm kaymadan hemen yeni yerine geçer (animasyon yok)
+                        Box {
                         LeagueSection(
                             comp = comp,
                             list = list,
@@ -272,7 +272,14 @@ fun MatchesScreen(
                             onTable = { onTable(comp) },
                             onOpen = onOpen,
                             favorite = comp.code in fav.comps,
-                            onFavorite = fav.toggleComp?.let { t -> { t(comp) } },
+                            // liste olduğu yerde kalır: kaydırma konumu lig anahtarına bağlı kalsaydı ekran
+                            // yerini değiştiren ligle birlikte aşağı / yukarı giderdi
+                            onFavorite = fav.toggleComp?.let { t ->
+                                {
+                                    listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                                    t(comp)
+                                }
+                            },
                         )
                         }
                     }
@@ -419,7 +426,7 @@ private fun LeagueSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // lig adına dokununca puan durumu açılır; bütün maçlar aynı turdaysa tur bilgisi başlıkta küçük yazılır
-                    // Avrupa kupası: logo + ad; ülke yarışması: "bayrak Ülke - logo Lig" (bkz. CompTitle)
+                    // Avrupa kupası: logo + ad; ülke yarışması: "bayrak Ülke - Lig" (lig logosu yok)
                     if (comp.country == null) {
                         CupLogo(comp, 20.dp)
                         if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(6.dp))
@@ -427,7 +434,7 @@ private fun LeagueSection(
                     // üstte lig adı (yer kaplayan hafta / maç sayısı altta küçük, böylece ad kesilmez)
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CompTitle(comp, Modifier.weight(1f, fill = false), MaterialTheme.typography.titleSmall)
+                            CompTitle(comp, Modifier.weight(1f, fill = false), MaterialTheme.typography.titleSmall, showLogo = false)
                             // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez)
                             Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,

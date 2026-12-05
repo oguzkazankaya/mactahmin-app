@@ -1324,7 +1324,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       // ad tek başına üstte; hafta / tur, canlı ve maç sayısı altta küçük (uygulamadaki gibi, ad kesilmez)
       var sub = (best && (ms[0].domestic || single) ? esc(best) + ' · ' : '') + (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
       // ülkesi olanlarda (ligler, yerel kupalar) "bayrak Ülke - logo Ad"; Avrupa kupalarında "logo Ad"
-      var land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - ' + compLogo(c)
+      var land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - '
         : CUPLOGO[c] ? cupLogo(c) + ' ' : '';
       var rowsHtml = closed[c] ? '' : ms.map(row).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
@@ -1438,10 +1438,6 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   // lig başlığı: ülke bayrağı ve adı ("🏴 İngiltere - Premier Lig"); Avrupa kupalarında yok
   // kupa logoları: lisanslı veri kaynağının lig logoları
   var CUPLOGO = __COMP_CUPLOGO__;
-  var COMPLOGO = __COMP_LOGO__;
-  function compLogo(c) {
-    return COMPLOGO[c] ? '<img class="cl" loading="lazy" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + COMPLOGO[c] + '.png"> ' : '';
-  }
   function cupLogo(c) {
     return '<img class="cl" loading="lazy" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + CUPLOGO[c] + '.png">';
   }

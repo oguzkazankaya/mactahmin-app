@@ -190,6 +190,8 @@ fun CompTitle(
     style: androidx.compose.ui.text.TextStyle,
     fontWeight: FontWeight = FontWeight.Bold,
     logo: Dp = 18.dp,
+    /** false: lig logosu gösterilmez (maç listesi başlıkları) */
+    showLogo: Boolean = true,
 ) {
     val title = comp.title.substringBefore(" (")
     if (comp.country == null) {
@@ -203,7 +205,7 @@ fun CompTitle(
         androidx.compose.material3.Text(
             "${comp.flag} ${comp.country} - ", style = style, fontWeight = fontWeight, maxLines = 1, softWrap = false,
         )
-        if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) {
+        if (showLogo && com.mactahmin.app.BuildConfig.TEAM_LOGOS) {
             CompLogo(comp, logo, wide = 2.6f)
             androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
         }
