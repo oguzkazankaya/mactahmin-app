@@ -141,7 +141,7 @@ private fun PickRow(team: String, on: Boolean, onClick: () -> Unit) {
         }
         Icon(
             if (on) Icons.Filled.Star else ImageVector.vectorResource(com.mactahmin.app.R.drawable.ic_star_border),
-            contentDescription = if (on) "Favorilerden çıkar" else "Favorilere ekle",
+            contentDescription = if (on) "Favorilerden çıkar" else "Favorilerime ekle",
             tint = if (on) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.size(26.dp),
         )

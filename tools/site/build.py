@@ -1438,7 +1438,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   // kupa logoları: lisanslı veri kaynağının lig logoları
   var CUPLOGO = __COMP_CUPLOGO__;
   function cupLogo(c) {
-    return '<img class="cl" loading="lazy" alt="" src="https://media.api-sports.io/football/leagues/' + CUPLOGO[c] + '.png">';
+    return '<img class="cl" loading="lazy" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + CUPLOGO[c] + '.png">';
   }
   var LAND = __COMP_LAND__;
   var fallback = false, TITLES = __COMP_NAMES__;

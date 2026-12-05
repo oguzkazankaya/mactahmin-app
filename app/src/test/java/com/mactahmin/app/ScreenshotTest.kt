@@ -171,6 +171,11 @@ class ScreenshotTest {
             ) { com.mactahmin.app.ui.SeasonPill("2026/27", false) {} }
         }
         shot("takim") { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = false, onMatch = {}) }
+        // teknik direktör profili: takımın bu sezon oynanmış maçları
+        val coachGames = e.teamSeasonMatches(m.home, e.currentSeason).filter { it.played }.map { com.mactahmin.app.ui.CoachGame(it, m.home, "Unai Emery") }
+        for (dark in listOf(false, true)) shot(if (dark) "teknik_direktor_koyu" else "teknik_direktor", dark) {
+            com.mactahmin.app.ui.CoachPage(e, "U. Emery", m.home, emptyMap(), loadGames = { s -> (if (s.contains(e.currentSeason)) coachGames else emptyList()) to 0 }, onTeam = { _, _ -> }) {}
+        }
         shot("favoriler") {
             androidx.compose.runtime.CompositionLocalProvider(
                 com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(setOf(m.home, m.away)),

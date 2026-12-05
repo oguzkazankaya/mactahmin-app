@@ -151,11 +151,22 @@ fun MonogramCrest(team: String, size: Dp, modifier: Modifier = Modifier) {
 /** Kupa logosu (lisanslı veri kaynağının lig logosu); lig ise hiçbir şey çizmez. */
 @Composable
 fun CupLogo(comp: com.mactahmin.app.core.Competition, size: Dp, modifier: Modifier = Modifier) {
-    if (!com.mactahmin.app.BuildConfig.TEAM_LOGOS || comp.domestic) return
+    if (comp.domestic) return
+    CompLogo(comp, size, modifier)
+}
+
+/**
+ * Lig / kupa logosu: veri deposundaki saklanan kopya (takım logoları gibi; kaynağın görsel sunucusuna kullanıcı başına
+ * istek gitmez), alınamazsa kaynaktaki adres.
+ */
+@Composable
+fun CompLogo(comp: com.mactahmin.app.core.Competition, size: Dp, modifier: Modifier = Modifier) {
+    if (!com.mactahmin.app.BuildConfig.TEAM_LOGOS) return
     AsyncImage(
-        model = com.mactahmin.app.core.Media.league(comp.apiId),
+        model = com.mactahmin.app.core.Media.leagueMirror(comp.apiId),
         contentDescription = null,
         contentScale = ContentScale.Fit,
+        error = coil.compose.rememberAsyncImagePainter(com.mactahmin.app.core.Media.league(comp.apiId)),
         modifier = modifier.size(size),
     )
 }

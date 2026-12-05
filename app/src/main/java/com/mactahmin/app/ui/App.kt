@@ -123,6 +123,8 @@ sealed interface Page {
     data class PickTeams(val onboarding: Boolean = false) : Page
     /** Tahmin karnesi (son günlerde tahminlerin isabeti) */
     data object Record : Page
+    /** Teknik direktör profili ([team]: açılırken yönettiği takım) */
+    data class Coach(val name: String, val team: String) : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -363,7 +365,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         else while (stack.size > i + 1) stack.removeAt(stack.lastIndex)
     }
     val openPlayer: (String, String?, String) -> Unit = remember(stack) { { id, teamId, name -> stack.add(Page.Player(id, teamId, name)) } }
-    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer) {
+    val openCoach: (String, String) -> Unit = remember(stack) { { name, team -> stack.add(Page.Coach(name, team)) } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
@@ -423,6 +426,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.FavoriteTeams -> "Favorilerim"
                                 is Page.PickTeams -> "Favori takımlarını seç"
                                 is Page.Record -> "Tahmin karnesi"
+                                is Page.Coach -> page.name
                                 null -> APP_NAME
                             }
                         )
@@ -698,6 +702,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             stack.clear()
                         }
                         is Page.Search -> SearchPage(engine, searchQuery, { searchQuery = it }, onPlayer = openPlayer) { stack.add(Page.Team(it)) }
+                        is Page.Coach -> CoachPage(
+                            engine = engine,
+                            name = page.name,
+                            team = page.team,
+                            live = vm.live,
+                            loadGames = { seasons -> vm.coachGames(engine, page.name, seasons) },
+                            onTeam = { team, season -> stack.add(Page.Team(team, season.takeIf { it != engine.currentSeason })) },
+                        ) { m -> openMatch(engine, m, null) }
                         is Page.Player -> PlayerPage(
                             engine = engine,
                             playerId = page.id,
@@ -1066,6 +1078,7 @@ private fun pageStateKey(p: Page?, depth: Int): String = "$depth|" + when (p) {
     is Page.Team -> "takim:" + p.name
     is Page.Table -> "puan:" + p.comp.code
     is Page.Player -> "oyuncu:" + p.id
+    is Page.Coach -> "td:" + p.name
     is Page.Info -> "bilgi:" + p.match.key
     else -> p::class.simpleName.orEmpty()
 }

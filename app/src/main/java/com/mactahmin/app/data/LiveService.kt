@@ -185,6 +185,8 @@ class LiveService {
                     kind = EventKind.SUB, home = e.optBoolean("h"), minute = m, seconds = minuteSeconds(m),
                     player = e.optString("p").takeIf { it.isNotBlank() && !e.isNull("p") },
                     assist = e.optString("a").takeIf { it.isNotBlank() && !e.isNull("a") },
+                    playerId = idOf(e, "pi"),
+                    assistId = idOf(e, "ai"),
                 )
                 continue
             }
@@ -204,7 +206,8 @@ class LiveService {
                 seconds = minuteSeconds(m),
                 player = e.optString("p").takeIf { it.isNotBlank() && !e.isNull("p") },
                 assist = if (kind == EventKind.GOAL) e.optString("a").takeIf { it.isNotBlank() && !e.isNull("a") } else null,
-                playerId = if (e.isNull("pi")) null else e.optLong("pi").takeIf { it > 0 }?.toString(),
+                playerId = idOf(e, "pi"),
+                assistId = if (kind == EventKind.GOAL) idOf(e, "ai") else null,
             )
         }
         val hs = o.optJSONObject("home_stats")
@@ -341,6 +344,9 @@ class LiveService {
         for ((k, v) in pstats) if (k !in ratings) v.rating?.let { ratings[k] = it }
         return MatchSummary(Lineups(home, away), stats, assists, ratings, pstats)
     }
+
+    /** olaydaki oyuncu kimliği ("pi" / "ai"); yoksa ya da geçersizse null */
+    private fun idOf(e: JSONObject, k: String): String? = if (e.isNull(k)) null else e.optLong(k).takeIf { it > 0 }?.toString()
 
     private fun JSONObject.optIntOrNull(k: String): Int? = if (!has(k) || isNull(k)) null else optString(k).toIntOrNull()
 

@@ -23,6 +23,8 @@ data class MatchEvent(
     val assist: String? = null,
     /** oyuncunun kaynaktaki kimliği (biliniyorsa; adın doğru yazımı oyuncu dizininden bununla bulunur) */
     val playerId: String? = null,
+    /** [assist] alanındaki oyuncunun (asist yapan / oyuna giren) kimliği */
+    val assistId: String? = null,
 )
 
 /**

@@ -259,7 +259,7 @@ fun FavStar(on: Boolean, modifier: Modifier, size: androidx.compose.ui.unit.Dp, 
         androidx.compose.material3.Icon(
             if (on) androidx.compose.material.icons.Icons.Filled.Star
             else androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.mactahmin.app.R.drawable.ic_star_border),
-            contentDescription = if (on) "Favorilerden çıkar" else "Favorilere ekle",
+            contentDescription = if (on) "Favorilerden çıkar" else "Favorilerime ekle",
             tint = if (on) onColor else offColor,
             modifier = Modifier.size(size).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value },
         )

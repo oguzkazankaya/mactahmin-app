@@ -90,7 +90,7 @@ fun FavoritesPage(
         list.isEmpty() -> EmptyState(
             androidx.compose.material.icons.Icons.Filled.Star,
             "Favori takımlarının yaklaşan maçı yok",
-            "Takım sayfasındaki \"Favorilere ekle\" düğmesiyle takımları favorilerine ekle. " +
+            "Takım sayfasındaki \"Favorilerime ekle\" düğmesiyle takımları ekle. " +
                 "Maçları burada ve maç listesinin başında görünür; ilk 11, gol, kart ve sonuç bildirimleri telefonuna gelir.",
         )
         else -> LazyColumn(

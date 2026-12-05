@@ -126,7 +126,7 @@ fun TeamPage(
                         if (followed != null) {
                             // favori yıldızıyla aynı dil: favori takımken dolu yıldız, yeşile çalan çip
                             SoftChip(
-                                if (followed) "Favori takım" else "Favorilere ekle",
+                                if (followed) "Favori takım" else "Favorilerime ekle",
                                 onFollow,
                                 leading = {
                                     androidx.compose.material3.Icon(
@@ -142,7 +142,7 @@ fun TeamPage(
                     }
                     if (followed == true) {
                         Text(
-                            "Maçları favorilerine kendiliğinden eklenir; ilk 11, gol ve sonuç bildirimleri hep açık.",
+                            "Maçları Favorilerim'e kendiliğinden eklenir; ilk 11, gol ve sonuç bildirimleri hep açık.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp),
@@ -222,7 +222,7 @@ fun TeamPage(
                 SoftChip(
                     onlyComp?.let { "${it.title.removePrefix("UEFA ")} (${groups[it]?.size ?: 0})" } ?: "Tümü (${matches.size})",
                     { open = true },
-                    leading = onlyComp?.takeIf { !it.domestic }?.let { c -> { CupLogo(c, 16.dp) } },
+                    leading = onlyComp?.let { c -> { CompLogo(c, 18.dp) } },
                     trailing = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     description = "Turnuva seç",
                 )
@@ -233,7 +233,7 @@ fun TeamPage(
                     )
                     groups.forEach { (c, l) ->
                         androidx.compose.material3.DropdownMenuItem(
-                            leadingIcon = if (!c.domestic) ({ CupLogo(c, 20.dp) }) else null,
+                            leadingIcon = { CompLogo(c, 22.dp) },
                             text = { Text("${c.title.removePrefix("UEFA ")} (${l.size})", fontWeight = if (onlyComp == c) FontWeight.Bold else null) },
                             onClick = { only = c.code; open = false },
                         )
@@ -272,24 +272,24 @@ fun TeamPage(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (!comp.domestic) {
-                            CupLogo(comp, 20.dp)
-                            Spacer(Modifier.width(6.dp))
+                        CompLogo(comp, 20.dp)
+                        if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(6.dp))
+                        // başlık kısalmasın: logo turnuvayı gösterdiği için ülke adı yazılmaz, sayılar alt satırda
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                (if (com.mactahmin.app.BuildConfig.TEAM_LOGOS || comp.country == null) comp.title.removePrefix("UEFA ") else comp.label)
+                                    .substringBefore(" ("),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                "${list.size} maç · $played oynandı",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
                         }
-                        Text(
-                            comp.label.substringBefore(" ("),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            "${list.size} maç · $played oynandı",
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
                         Spacer(Modifier.width(6.dp))
                         ExpandChevron(isClosed)
                     }
@@ -318,7 +318,7 @@ private fun resultOf(m: Match, team: String, sc: Pair<Int, Int>): Char {
 }
 
 @Composable
-private fun TeamStat(label: String, value: String, modifier: Modifier) {
+internal fun TeamStat(label: String, value: String, modifier: Modifier) {
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
         Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -355,7 +355,7 @@ private val SHORT_DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM", T
 
 /** Sezon listesindeki kompakt maç satırı: tarih + turnuva, ev - deplasman, skor (canlıda kırmızı) ya da saat, G/B/M */
 @Composable
-private fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boolean = false, onClick: () -> Unit) {
+internal fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boolean = false, onClick: () -> Unit) {
     val isLive = !m.played && live?.state == "in"
     val liveDone = !m.played && live?.state == "post"
     val sc: Pair<Int, Int>? = when {
@@ -406,7 +406,10 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boolea
                     sc != null -> "${sc.first}-${sc.second}"
                     else -> kickoffTime(m)
                 },
-                style = if (sc != null) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                // saat de skorla aynı boyutta (gelecek maçlar küçük görünmesin)
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
                 fontWeight = if (sc != null) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     isLive -> LIVE_RED_T
@@ -424,7 +427,8 @@ private fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boolea
             style = TeamType.compact,
             fontWeight = if (m.away == team) TeamType.emphasis else FontWeight.Normal,
         )
-        Box(Modifier.width(22.dp), contentAlignment = Alignment.CenterEnd) {
+        // rozet yokken de aynı yükseklik: oynanmış ve oynanacak maç satırları eşit
+        Box(Modifier.width(22.dp).height(17.dp), contentAlignment = Alignment.CenterEnd) {
             if (sc != null && !isLive) FormBadge(resultOf(m, team, sc), 17.dp)
         }
     }

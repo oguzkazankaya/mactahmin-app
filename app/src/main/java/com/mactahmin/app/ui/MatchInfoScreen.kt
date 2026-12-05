@@ -109,7 +109,12 @@ fun MatchInfoScreen(
             }
         }
         item { HeadlineCard(m.home, m.away, m, info, summary) }
-        item { EventsCard(m.home, m.away, m, info, null, loading = infoLoading, assists = summary?.assists.orEmpty()) }
+        item {
+            // eski sezon maçı: oyuncu sayfası (bu sezonun verisi) açılmaz
+            androidx.compose.runtime.CompositionLocalProvider(LocalOpenPlayer provides null) {
+                EventsCard(m.home, m.away, m, info, null, loading = infoLoading, assists = summary?.assists.orEmpty())
+            }
+        }
         item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }
         if (!archived || h2h.isNotEmpty()) item {
             SectionCard("O tarihe kadarki karşılaşmalar") {
@@ -138,6 +143,6 @@ private fun InfoTeam(team: String, modifier: Modifier, coach: String? = null) {
         TeamLogo(team, 44.dp)
         androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
         TeamNameText(team, Modifier.fillMaxWidth(), style = TeamType.title, textAlign = TextAlign.Center, maxLines = 2, preferFull = true)
-        CoachLine(coach)
+        CoachLine(coach, team)
     }
 }

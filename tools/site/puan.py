@@ -145,7 +145,7 @@ SCRIPT = r"""
   var KIND = __COMP_KIND__;
   // kupa logosu: lisanslı veri kaynağının lig logosu
   function cupLogo(c) {
-    return '<img class="cl" alt="" src="https://media.api-sports.io/football/leagues/' + CUPLOGO[c] + '.png">';
+    return '<img class="cl" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + CUPLOGO[c] + '.png">';
   }
   var URL_L = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/players/';
   var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null, leaders = null, lmode = 'g', lall = false;

@@ -280,4 +280,6 @@ object Media {
     /** Veri deposundaki logo önbelleği (logos/t/<kimlik>.png): veri güncellemesi her logoyu bir kez indirir */
     const val MIRROR = "https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/"
     fun teamMirror(apiId: Int) = "${MIRROR}t/$apiId.png"
+    /** lig / kupa logosu (logos/l/<kimlik>.png, veri güncellemesi indirir) */
+    fun leagueMirror(apiId: Int) = "${MIRROR}l/$apiId.png"
 }

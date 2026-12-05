@@ -130,7 +130,6 @@ fun LineupsSection(
             val hr = remember(lineups) { lineups.home.pitchRows() }
             val ar = remember(lineups) { lineups.away.pitchRows() }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (expected) ExpectedNote(homeName, awayName, expectedFrom)
                 // maç istatistiği olan oyuncuya dokununca maç kartı; olmayan oyuncu (ya da kart içinden) oyuncu sayfası
                 val open: ((String, String?, String) -> Unit)? = if (pstats.isEmpty()) outer else { id, team, name ->
                     val p = (lineups.home.players + lineups.away.players).firstOrNull { it.id == id }
@@ -163,6 +162,8 @@ fun LineupsSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // muhtemel 11 açıklaması kadronun altında (saha önce görünsün)
+                if (expected) ExpectedNote(homeName, awayName, expectedFrom)
             }
         }
     }

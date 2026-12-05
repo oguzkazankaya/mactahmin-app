@@ -172,18 +172,7 @@ class ArchiveService(context: Context) {
      */
     suspend fun coaches(m: Match, known: Set<String>, current: String): Pair<String?, String?>? {
         if (!m.played) return null
-        val path = "coaches/${m.season}.json"
-        if (m.season == current && System.currentTimeMillis() - (coachLoaded[path] ?: 0L) > FRESH_MS) {
-            coachFiles.remove(path)
-            lock.withLock { texts.remove(path) }
-        }
-        val obj = coachFiles[path] ?: run {
-            val t = text(path, if (m.season == current) FRESH_MS else null) ?: return null
-            withContext(Dispatchers.Default) { runCatching { org.json.JSONObject(t) }.getOrNull() }?.also {
-                coachFiles[path] = it
-                coachLoaded[path] = System.currentTimeMillis()
-            } ?: return null
-        }
+        val obj = coachFile(m.season, current) ?: return null
         val arr = obj.optJSONArray(m.comp.code) ?: return null
         if (index == null) index(known)
         val k = archiveKnown ?: known
@@ -197,6 +186,48 @@ class ArchiveService(context: Context) {
                 return@withContext str(3) to str(4)
             }
             null
+        }
+    }
+
+    /** Sezonun teknik direktör dosyası (süren sezonunki 3 saatte bir yenilenir); alınamazsa null */
+    private suspend fun coachFile(season: String, current: String): org.json.JSONObject? {
+        val path = "coaches/$season.json"
+        if (season == current && System.currentTimeMillis() - (coachLoaded[path] ?: 0L) > FRESH_MS) {
+            coachFiles.remove(path)
+            lock.withLock { texts.remove(path) }
+        }
+        coachFiles[path]?.let { return it }
+        val t = text(path, if (season == current) FRESH_MS else null) ?: return null
+        return withContext(Dispatchers.Default) { runCatching { org.json.JSONObject(t) }.getOrNull() }?.also {
+            coachFiles[path] = it
+            coachLoaded[path] = System.currentTimeMillis()
+        }
+    }
+
+    /** Teknik direktör dosyasının bir satırı: maç ve iki takımın o maçtaki teknik direktörleri (adlar uygulamadaki adlar) */
+    class CoachRow(val comp: Competition, val date: java.time.LocalDate, val home: String, val away: String, val homeCoach: String?, val awayCoach: String?)
+
+    /** Sezonda [match] ile eşleşen teknik direktörün maçları (dosya alınamazsa null) */
+    suspend fun coachRows(season: String, known: Set<String>, current: String, match: (String) -> Boolean): List<CoachRow>? {
+        val obj = coachFile(season, current) ?: return null
+        if (index == null) index(known)
+        val k = archiveKnown ?: known
+        return withContext(Dispatchers.Default) {
+            val out = ArrayList<CoachRow>()
+            for (code in obj.keys()) {
+                val comp = Competition.of(code) ?: continue
+                val arr = obj.optJSONArray(code) ?: continue
+                for (i in 0 until arr.length()) {
+                    val row = arr.optJSONArray(i) ?: continue
+                    fun str(j: Int) = row.optString(j).takeIf { it.isNotBlank() && !row.isNull(j) }
+                    val hc = str(3)
+                    val ac = str(4)
+                    if ((hc == null || !match(hc)) && (ac == null || !match(ac))) continue
+                    val date = runCatching { java.time.LocalDate.parse(row.optString(0), DMY) }.getOrNull() ?: continue
+                    out += CoachRow(comp, date, Names.canonical(row.optString(1), k), Names.canonical(row.optString(2), k), hc, ac)
+                }
+            }
+            out
         }
     }
 

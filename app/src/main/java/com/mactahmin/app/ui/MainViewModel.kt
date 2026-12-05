@@ -421,6 +421,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return r
     }
 
+    /**
+     * Teknik direktörün [seasons] sezonlarındaki maçları (teknik direktör dosyalarından; sonuçlar motorun ya da arşivin
+     * maçlarından). Dosyası alınamayan sezon atlanır; ikinci değer alınamayan sezon sayısı.
+     */
+    suspend fun coachGames(engine: Engine, name: String, seasons: List<String>): Pair<List<CoachGame>, Int> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val key = Coaches.key(name)
+        val engineSeasons = com.mactahmin.app.core.DataAssembler.plan(engine.today).seasons.toSet()
+        val out = ArrayList<CoachGame>()
+        var failed = 0
+        for (season in seasons) {
+            val rows = runCatching { archive.coachRows(season, engine.knownTeams, engine.currentSeason) { Coaches.key(it) == key } }.getOrNull()
+            if (rows == null) { failed++; continue }
+            val homeSide: (com.mactahmin.app.data.ArchiveService.CoachRow) -> Boolean = { it.homeCoach != null && Coaches.key(it.homeCoach) == key }
+            for ((team, list) in rows.groupBy { if (homeSide(it)) it.home else it.away }) {
+                val matches = if (season in engineSeasons) engine.teamSeasonMatches(team, season)
+                    else runCatching { archive.teamMatches(team, season, engine.knownTeams) }.getOrNull().orEmpty()
+                for (r in list) {
+                    val m = matches.firstOrNull { it.home == r.home && it.away == r.away && kotlin.math.abs(it.date.toEpochDay() - r.date.toEpochDay()) <= 1 }
+                        ?: continue
+                    if (m.homeGoals == null || m.awayGoals == null) continue
+                    out += CoachGame(m, team, (if (homeSide(r)) r.homeCoach else r.awayCoach) ?: name)
+                }
+            }
+        }
+        out.distinctBy { it.match.key }.sortedBy { it.match.kickoff } to failed
+    }
+
     /** Maç özetleri (kadro + istatistik): anahtar Match.key -> (çekilme zamanı, özet) */
     private val summaryCache = HashMap<String, Pair<Long, com.mactahmin.app.core.MatchSummary?>>()
 
@@ -649,6 +677,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         followedIds = followedIds + server
         saveFollowed()
         followLoaded = true
+        // liste gelmeden yapılan eşitleme eski favori maçları bırakamadı: bir sonraki turda (10 sn) yeniden yapılsın
+        lastFollowSync = 0L
         flushFollow()
     }
 
@@ -675,15 +705,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         flushFollow()
         val now = java.time.LocalDateTime.now(ISTANBUL)
         val todo = engine.calendar.subMap(engine.today, true, engine.today.plusDays(7), true).values.flatten().filter { m ->
-            !m.played && isFollowedMatch(m) && m.kickoff.isAfter(now.minusHours(2)) && m.key !in favorites && m.key !in favBusy
+            !m.played && isFollowedMatch(m) && m.kickoff.isAfter(now.minusHours(2)) && m.key !in favorites
         }
+        // yazılmakta olan maçlar da dahil: favorites dokunuşla hemen güncellenir, yazmalarda son dokunuş kazanır (favSeq)
         for (m in todo) writeFavorite(engine, m, m.key, true, auto = true)
         // maçlar artık tek tek favorilenmiyor: favori takımın olmayan, başlamamış favori maçlar (eski sürümlerde elle
         // eklenen ya da favorilerden çıkarılan takımın maçı) bırakılır, bildirimleri gelmez.
         // Favori takımlar sunucudan alınmadan yapılmaz (eksik listeyle takımın maçları silinmesin)
         if (followLoaded) {
             val stale = engine.calendar.tailMap(engine.today.minusDays(1), true).values.flatten().filter { m ->
-                !m.played && m.key in favorites && m.key !in favBusy && !isFollowedMatch(m) && m.kickoff.isAfter(now)
+                !m.played && m.key in favorites && !isFollowedMatch(m) && m.kickoff.isAfter(now)
             }
             for (m in stale) writeFavorite(engine, m, m.key, false, auto = true)
         }

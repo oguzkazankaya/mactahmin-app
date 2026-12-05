@@ -263,7 +263,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var KIND = {"T1": "league", "E0": "league", "SP1": "league", "D1": "league", "I1": "league", "F1": "league", "T2": "league", "E1": "league", "SP2": "league", "D2": "league", "I2": "league", "F2": "league", "UCL": "euro", "UEL": "euro", "UECL": "euro", "TKF": "cup", "FAC": "cup", "EFL": "cup", "CDR": "cup", "DFB": "cup", "CIT": "cup", "CDF": "cup"};
   // kupa logosu: lisanslı veri kaynağının lig logosu
   function cupLogo(c) {
-    return '<img class="cl" alt="" src="https://media.api-sports.io/football/leagues/' + CUPLOGO[c] + '.png">';
+    return '<img class="cl" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + CUPLOGO[c] + '.png">';
   }
   var URL_L = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/players/';
   var TZ = 'Europe/Istanbul', data = null, sel = null, tab = null, leaders = null, lmode = 'g', lall = false;

@@ -145,8 +145,14 @@ fun MatchesScreen(
     // gün değişince yeni günün listesi hazırlanana kadar önceki liste soluk görünür (boş ekran / dönen simge yerine),
     // hazır olunca yeni liste gidilen yönden kayarak belirir
     // (durum değil, düz tutucu: kompozisyon sırasında yazılabilir; "loaded" değişince zaten yeniden çizilir)
-    val keep = remember { arrayOfNulls<Triple<LocalDate, List<Analysis>, List<Analysis>>>(1) }
-    loaded?.takeIf { it.first == day }?.let { keep[0] = it }
+    // sayfa yeniden kurulunca (ör. kenardan geri kaydırırken altta) son liste hemen gösterilir: iskelet çizilirse
+    // liste kısalıp kaydırma konumu başa dönüyordu
+    val keep = remember(engine) {
+        arrayOfNulls<Triple<LocalDate, List<Analysis>, List<Analysis>>>(1).also { k ->
+            dayListCache?.let { (e, t) -> if (e === engine) k[0] = t }
+        }
+    }
+    loaded?.takeIf { it.first == day }?.let { keep[0] = it; dayListCache = engine to it }
     val shown = keep[0]
     val stale = shown != null && shown?.first != day
     val analyses = shown?.second
@@ -863,3 +869,6 @@ private fun LiveClock(clock: String) {
         maxLines = 1,
     )
 }
+
+/** son hazırlanan maç günü listesi (motor başına; sayfa yeniden kurulunca iskelet yerine hemen gösterilir) */
+@Volatile private var dayListCache: Pair<Engine, Triple<LocalDate, List<Analysis>, List<Analysis>>>? = null
