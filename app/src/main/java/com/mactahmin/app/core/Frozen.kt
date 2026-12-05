@@ -32,6 +32,8 @@ class FrozenPrediction(
     val surprise: FrozenRec? = null,
     /** Joker ([Surprise]); 6 Aralık 2026'dan önceki kayıtlarda yok */
     val joker: FrozenRec? = null,
+    /** Kayıt altın / sürpriz / joker alanlarıyla mı yazıldı (Joker sütunlu dosya): isabet sayacı bunu kullanır */
+    val tracked: Boolean = false,
 )
 
 /** Kilitli öneri: [key] seçeneğin kodu ([Simulator.testFor]); tutup tutmadığı maç sonucundan hesaplanır */
@@ -55,6 +57,7 @@ object Frozen {
     )
 
     fun of(a: Analysis): FrozenPrediction = FrozenPrediction(
+        tracked = true,
         lambdaHome = a.prediction.lambdaHome, lambdaAway = a.prediction.lambdaAway,
         corners = a.corners?.let { Triple(it.home, it.away, it.dispersion) },
         cards = a.cards?.let { Triple(it.home, it.away, it.dispersion) },
@@ -146,7 +149,8 @@ object Frozen {
                 // eski kayıtlarda sürpriz sütununda %30 altı aday olabilir: joker sayılır
                 surprise = r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob >= Surprise.MIN_PROB },
                 joker = r["Joker"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }
-                    ?: r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob < Surprise.MIN_PROB },
+                    ?: r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob < Surprise.MIN_PROB && it.prob >= Surprise.FLOOR },
+                tracked = r.containsKey("Joker"),
             )
         }
         return out

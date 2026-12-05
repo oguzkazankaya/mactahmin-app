@@ -44,18 +44,56 @@ object Confidence {
 }
 
 /**
- * Sürpriz tahmin: piyasa oranı en az [MIN_ODDS] olan seçenekler (kombine, takım golleri, korner, kart dahil) içinde
- * gerçekleşme olasılığı en yüksek olanı; maç başına en fazla bir tane. Ölçüm (2024-25 .. 2026-27, oran 2,20-3,00
- * aralığındaki en olası seçenek): her sezon ~%40 tuttu (piyasanın beklentisi ~%39), ortalama oran ~2,4. "Modelimiz de
- * aynı fikirde" şartı burada tutmayı düşürdüğü için yok.
+ * Sürpriz tahmin ve joker: piyasa oranı en az [MIN_ODDS] olan seçenekler (kombine, takım golleri, korner, kart dahil)
+ * içinde kendi olasılık bandının en olası olanı; maç başına en fazla birer tane. Altın tahminle (ve joker sürprizle)
+ * çelişemez ([MIN_FIT]); uygun aday yoksa kart çıkmaz: maçta hiç, bir, iki ya da üç kart olabilir, motorun seçimi.
+ * "Modelimiz de aynı fikirde" ve "oran adil fiyatın üstünde" şartları ölçümde tutmayı artırmadı, yok.
  */
 object Surprise {
     const val MIN_ODDS = 2.20
     /**
-     * bu olasılık ve üstü sürpriz; altı (en az [FLOOR]) ayrı bir aday, joker (maçta ikisi birden olabilir). Ölçüm (backtest 2024-25'ten):
-     * ≥%30 n=2104 %39,0 (beklenen %38,8); %25-30 n=966 %28,5; %20-25 n=572 %22,7; %15-20 n=82 %15,9 (seyrek, dışarıda)
+     * bu olasılık ve üstü sürpriz, [FLOOR]..bu joker. Ölçüm (backtest 2025-26 + 2026-27, 4713 maç, çelişki kuralıyla):
+     * sürpriz n=2073 (maçların %44'ü) %39,0 tuttu (beklenen %38,8); joker n=1298 (%27,5) %29,0 (beklenen %27,3).
+     * %20-25 bandı beklenenin altında kaldı (%21,3, beklenen %23,1), dışarıda. Kart sayısı: 0 %34, 1 %58, 2 %8.
      */
     const val MIN_PROB = 0.30
     /** bundan uzak ihtimaller hiç önerilmez */
-    const val FLOOR = 0.20
+    const val FLOOR = 0.25
+    /** çelişki ölçüsü: iki tahminin birlikte gerçekleşme olasılığı, bağımsız olsalarınkinin en az bu katı olmalı */
+    const val MIN_FIT = 0.5
+}
+
+/** Bir tahmin türünün sonuçlanan tahmin sayısı ve tutanlar */
+data class TrackTally(val n: Int, val hit: Int) {
+    val rate: Double? get() = if (n > 0) hit.toDouble() / n else null
+}
+
+/**
+ * Tahmin türlerinin bugüne kadarki isabeti (kullanıcıyla açıkça paylaşılır; maçın kendi olasılığı motorda kalır).
+ * Veri güncellemesi (tools/bulletin/Export.kt TrackRecordExport) [since]'den bu yana biten bütün maçlardan sayar ve
+ * data/bulletin/record.json'a yazar; uygulama ve site bu dosyayı okur.
+ */
+data class TrackStats(val since: java.time.LocalDate, val gold: TrackTally, val surprise: TrackTally, val joker: TrackTally) {
+    companion object {
+        /** record.json: {"since":"2026-01-01","gold":{"n":57,"hit":38},"surprise":{...},"joker":{...}} */
+        fun parse(text: String): TrackStats? = runCatching {
+            fun num(obj: String, key: String): Int {
+                val o = Regex("\"$obj\"\\s*:\\s*\\{([^}]*)\\}").find(text)!!.groupValues[1]
+                return Regex("\"$key\"\\s*:\\s*(\\d+)").find(o)!!.groupValues[1].toInt()
+            }
+            fun tally(obj: String) = TrackTally(num(obj, "n"), num(obj, "hit"))
+            val since = Regex("\"since\"\\s*:\\s*\"([0-9-]{10})\"").find(text)!!.groupValues[1]
+            TrackStats(java.time.LocalDate.parse(since), tally("gold"), tally("surprise"), tally("joker"))
+        }.getOrNull()
+    }
+}
+
+/**
+ * Sayaç (data/bulletin/record.json) henüz gelmediyse kartlardaki isabet: 1 Ocak 2026 - 5 Aralık 2026 arası biten
+ * maçlarda (TrackRecordExport ilk çalışması) altın 57 tahminde %66,7, sürpriz 1124'te %39,2, joker 688'de %29,4.
+ */
+object TrackRecord {
+    const val GOLD = 0.67
+    const val SURPRISE = 0.39
+    const val JOKER = 0.29
 }

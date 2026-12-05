@@ -389,8 +389,8 @@ fun DetailScreen(
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> (lineupAnalysis ?: a).sim.recs
                         }
-                        // başlamamış maçta olasılık kartı; oynanan / canlı maçta tahmin listesi tek başına yeterli
-                        if (mode == RecMode.UPCOMING || a.limited) item(key = "summary") {
+                        // tahmin yapılmayan maç ya da ilk 11'e göre güncellenen tahmin notu (olasılık yüzdesi gösterilmez)
+                        if (a.limited || (mode == RecMode.UPCOMING && (lineupAnalysis ?: a).lineupXi != null)) item(key = "summary") {
                             PredictionSummary(if (mode == RecMode.UPCOMING) lineupAnalysis ?: a else a, mode)
                         }
                         // canlıda başlık yok: canlı olduğu sekmedeki işaretten ve kırmızı kartlardan anlaşılır
@@ -403,7 +403,7 @@ fun DetailScreen(
                         // emin tahmin koşulu yalnızca maç öncesi; sağlanmadıysa açıkça söylenir (kalanlar yalnızca olasılık)
                         if (mode == RecMode.UPCOMING && !a.limited && recs.isNotEmpty() && recs.none { it.sure }) {
                             item(key = "nosure") {
-                                InfoCard("Bu maçta altın tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
+                                InfoCard("Bu maçta altın tahmin yok. Aşağıdakiler motorun diğer tahminleri.")
                             }
                         }
                         // emin ve sürpriz tahmin kendi kartlarında, en üstte (maç başına en fazla birer tane);
@@ -429,7 +429,7 @@ fun DetailScreen(
                         }
                         if ((sure.isNotEmpty() || surprise != null || joker != null) && rest.isNotEmpty()) item(key = "rest") {
                             Text(
-                                "DİĞER OLASILIKLAR",
+                                "DİĞER TAHMİNLER",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -583,39 +583,6 @@ private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalD
     }
 }
 
-/** Küçük istatistik kutusu (yan yana dizilir) */
-@Composable
-private fun Stat(label: String, prob: Double?, modifier: Modifier, text: String? = null) {
-    // olasılık kartı, yüzde kadar alttan dolar
-    val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-    val fill = animatedShare((prob ?: 0.0).toFloat().coerceIn(0f, 1f), delayMillis = 120)
-    // zemin hafif tonlu: kutunun sınırı kart zemininden ayrılsın, dolgu kutunun içinde bir seviye gibi okunsun
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme()) 0.10f else 0.06f),
-        modifier = modifier,
-    ) {
-        Column(
-            Modifier
-                .drawBehind {
-                    if (prob != null) {
-                        val h = size.height * fill
-                        drawRect(fillColor, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
-                    }
-                }
-                .padding(vertical = 8.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text(
-                text ?: pct(prob ?: 0.0),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-        }
-    }
-}
 
 private val HEADER_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMMM EEEE", TR)
 private val SHORT_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMM", TR)
@@ -770,32 +737,7 @@ internal fun CoachLine(coach: String?, team: String? = null) {
     )
 }
 
-@Composable
-private fun Outcome(label: String, team: String, prob: Double, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(pct(prob), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(team, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-    }
-}
 
-@Composable
-private fun ProbLine(label: String, prob: Double) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(label, Modifier.weight(1.3f), style = MaterialTheme.typography.bodyMedium)
-        LinearProgressIndicator(
-            progress = { prob.toFloat() },
-            modifier = Modifier.weight(1f).height(6.dp),
-        )
-        Text(
-            pct(prob),
-            Modifier.width(48.dp),
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.End,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
 
 @Composable
 private fun TeamForm(name: String, form: List<FormItem>) {
@@ -1109,93 +1051,16 @@ private fun SummaryPoller(
     }
 }
 
-/** Öneriler sayfasının başındaki sade tahmin özeti: 1/X/2 ve 1,5 / 2,5 / 3,5 Üst, KG Var olasılıkları */
 /** Kupada lig verisi olmayan (alt lig) takımın maçı */
 internal const val LIMITED_TEXT = "Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor. " +
     "Skor, maç olayları ve turnuva ağacı yine gösterilir."
 
 @Composable
 private fun PredictionSummary(a: Analysis, mode: RecMode) {
-    if (a.limited) {
-        InfoCard(LIMITED_TEXT)
-        return
-    }
-    val p = a.prediction
-    SoftCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            // bölüm kartlarıyla aynı başlık
-            Text(
-                "Maç tahmini",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            a.lineupXi?.let { (h, w) ->
-                // kadro gücü: 100 = takımın alışılmış ilk 11'i
-                fun pct(x: Double) = (x * 100).roundToInt().coerceIn(0, 120)
-                Text(
-                    "İlk 11'lere göre güncellendi · kadro gücü ${pct(h)} / ${pct(w)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            // sayılar tahmin listesiyle aynı simülasyondan (yoksa doğrudan model)
-            val o = a.sim.outcomes
-            LabeledProbBar(o?.home ?: p.home, o?.draw ?: p.draw, o?.away ?: p.away)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                // olası skor ve beklenen gol yerine diğer durumların olasılıkları
-                Stat("1,5 Üst", o?.over15 ?: p.over(1.5), Modifier.weight(1f))
-                Stat("2,5 Üst", o?.over25 ?: p.over(2.5), Modifier.weight(1f))
-                Stat("3,5 Üst", o?.over35 ?: p.over(3.5), Modifier.weight(1f))
-                Stat("KG Var", o?.btts ?: p.btts, Modifier.weight(1f))
-            }
-        }
-    }
+    if (a.limited) InfoCard(LIMITED_TEXT)
+    else if (a.lineupXi != null) InfoCard("Tahminler açıklanan ilk 11'lere göre güncellendi.")
 }
 
-/**
- * 1 / X / 2 olasılık çubuğu: kalın, her yüzde kendi renkli parçasının tam ortasında.
- * Çok küçük bir olasılıkta da yazı sığsın diye her parça en az %16 genişlikte çizilir.
- */
-@Composable
-private fun LabeledProbBar(home: Double, draw: Double, away: Double) {
-    val cs = MaterialTheme.colorScheme
-    val shown = pcts100(home, draw, away)
-    val parts = listOf(
-        Triple("1", home, cs.primary to cs.onPrimary),
-        Triple("X", draw, cs.outlineVariant to cs.onSurface),
-        Triple("2", away, cs.tertiary to cs.onTertiary),
-    )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .clip(RoundedCornerShape(50)),
-    ) {
-        parts.forEachIndexed { idx, (label, v, colors) ->
-            // çubuk açılışta eşit bölümlerden gerçek oranlara akar
-            val w = animatedShare(v.toFloat().coerceAtLeast(0.16f), start = 1f / 3)
-            Box(
-                Modifier
-                    .weight(w.coerceAtLeast(0.01f))
-                    .fillMaxHeight()
-                    .background(colors.first),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "$label  %${shown[idx]}",
-                    color = colors.second,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-    }
-}
 
 /** Ayrıntılı maç istatistikleri: maç özeti varsa o, yoksa skor tablosu / veri deposu */
 @Composable

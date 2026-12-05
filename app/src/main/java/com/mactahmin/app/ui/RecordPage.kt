@@ -64,7 +64,7 @@ private class DayRecord(val day: LocalDate) {
     val sure = Tally()
     /** sürpriz tahminler ([com.mactahmin.app.core.Surprise]); kilitli kayıtta 5 Aralık 2026'dan beri */
     val surprise = Tally()
-    /** jokerler (olasılık %20-30) */
+    /** jokerler (olasılık %25-30) */
     val joker = Tally()
     val best = Tally()
     val result = Tally()
@@ -157,22 +157,13 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         if (!done) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         // ana ölçü: motorun emin olduğu tahminler (yalnızca bunlar "öneri"; kalanlar olasılık)
         item(key = "sure") {
-            TallyCard(
-                PredictionStyle.GOLD, "ALTIN TAHMİNLER", sure,
-                "Piyasa ile kendi modelimiz aynı sonuçta birleşince çıkar; çoğu maçta altın tahmin yok.",
-            ) { SealIcon(PredictionStyle.GOLD.onAccent, 13.dp) }
+            TallyCard(PredictionStyle.GOLD, "ALTIN TAHMİNLER", sure) { SealIcon(PredictionStyle.GOLD.onAccent, 13.dp) }
         }
         item(key = "surprise") {
-            TallyCard(
-                PredictionStyle.SURPRISE, "SÜRPRİZ TAHMİNLER", surprise,
-                "Oranı yüksek seçeneklerin en olasısı (%30 ve üstü).",
-            ) { BoltIcon(PredictionStyle.SURPRISE.onAccent, 13.dp) }
+            TallyCard(PredictionStyle.SURPRISE, "SÜRPRİZ TAHMİNLER", surprise) { BoltIcon(PredictionStyle.SURPRISE.onAccent, 13.dp) }
         }
         item(key = "joker") {
-            TallyCard(
-                PredictionStyle.JOKER, "JOKERLER", joker,
-                "Oranı yüksek seçeneklerin %20-30 olasılıklı en olasısı.",
-            ) { SparkleIcon(PredictionStyle.JOKER.onAccent, 13.dp) }
+            TallyCard(PredictionStyle.JOKER, "JOKERLER", joker) { SparkleIcon(PredictionStyle.JOKER.onAccent, 13.dp) }
         }
         item(key = "sum") {
             SoftCard(Modifier.fillMaxWidth()) {
@@ -264,7 +255,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         }
         item(key = "note") {
             Text(
-                "Her maç yalnızca maç öncesi verilerle değerlendirilir. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.",
+                "Santra Live Tahmin Motoru'nun yalnızca maç öncesi verilerle yaptığı tahminler. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -332,7 +323,7 @@ private fun MiniTally(title: String, sub: String, t: Tally, modifier: Modifier =
 
 /** Emin / sürpriz tahminlerin karnesi: kendi kart renginde (temadan bağımsız) */
 @Composable
-private fun TallyCard(style: PredictionStyle, title: String, t: Tally, note: String, icon: @Composable () -> Unit) {
+private fun TallyCard(style: PredictionStyle, title: String, t: Tally, icon: @Composable () -> Unit) {
     val white = style.ink
     PredictionCardFrame(style) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -352,7 +343,7 @@ private fun TallyCard(style: PredictionStyle, title: String, t: Tally, note: Str
                 )
             }
             Text(
-                "$note 5 Aralık 2026'dan beri kaydediliyor.",
+                "5 Aralık 2026'dan beri kaydediliyor.",
                 style = MaterialTheme.typography.labelSmall,
                 color = white.copy(alpha = 0.75f),
             )

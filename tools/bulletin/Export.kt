@@ -53,6 +53,14 @@ fun main(args: Array<String>) {
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
     }
+    // tahmin türlerinin bugüne kadarki isabeti (kullanıcıyla açıkça paylaşılır): uygulama ve site aynı dosyayı okur
+    try {
+        val rec = TrackRecordExport.run(data, engine, dataDir, today)
+        File(outDir, "record.json").writeText(Json.write(rec))
+        println("İsabet sayacı: $rec")
+    } catch (e: Exception) {
+        System.err.println("UYARI isabet sayacı yazılamadı: $e")
+    }
     // puan durumları ve kupa eşleşmeleri (sitede lig başlığına dokununca açılan sayfa)
     File(outDir, "tables.json").writeText(Json.write(tablesJson(engine, logos)))
     // takım logoları tek kaynak: uygulama ve site aynı dosyayı okur (motorun takım adı -> logo adresi)
@@ -423,5 +431,50 @@ internal object Prematch {
         }
         val recent = byEvent.entries.sortedWith(compareBy({ it.value.first }, { it.key })).map { it.value.second }
         return com.mactahmin.app.core.LineupEffect.xi(starters, recent)
+    }
+}
+
+/**
+ * Bugüne kadarki isabet: tahminlerin başladığı tarihten ([Engine.PREDICTIONS_SINCE]) bu yana biten bütün maçlarda
+ * altın / sürpriz / joker tahminlerin kaçı tuttu. Kayıt bu alanlarla kilitlenmişse (FrozenPrediction.tracked) kilitli
+ * kayıt, değilse (alanlar eklenmeden önceki maçlar) motor aynı maçı yalnızca maç öncesi verilerle yeniden
+ * değerlendirir; bu sonuçlar bir kez hesaplanıp data/frozen/record_base.csv'de saklanır (her çalışmada yeniden değil).
+ */
+internal object TrackRecordExport {
+    fun run(data: com.mactahmin.app.core.DataSet, engine: Engine, dataDir: File, today: LocalDate): Map<String, Any?> {
+        val baseFile = File(dataDir, "frozen/record_base.csv")
+        val base = java.util.TreeMap<String, String>()
+        if (baseFile.isFile) baseFile.readLines().drop(1).forEach { l -> l.indexOf(',').takeIf { it > 0 }?.let { base[l.substring(0, it)] = l.substring(it + 1) } }
+        val fresh by lazy { Engine(data, today, useRecords = false) }
+        val matches = (data.league.values.flatten() + data.fixtures + data.euro + data.cup)
+            .filter { it.played && engine.predictable(it) }
+            .groupBy { it.key }.values.map { it.first() }
+        val n = IntArray(3); val hit = IntArray(3)
+        fun mark(h: Boolean?): String = when (h) { true -> "1"; false -> "0"; null -> "" }
+        var added = 0
+        for (m in matches) {
+            val f = engine.frozenFor(m)
+            val row: String = if (f != null && f.tracked) {
+                val a = engine.analyze(m)
+                if (a.limited) continue
+                listOf(a.sim.recs.firstOrNull { it.sure }?.hit, a.sim.surprise?.hit, a.sim.joker?.hit).joinToString(",") { mark(it) }
+            } else base[m.key] ?: run {
+                val a = fresh.analyze(m)
+                val r = if (a.limited) ",," else
+                    listOf(a.sim.recs.firstOrNull { it.sure }?.hit, a.sim.surprise?.hit, a.sim.joker?.hit).joinToString(",") { mark(it) }
+                base[m.key] = r; added++
+                r
+            }
+            row.split(',').forEachIndexed { i, v -> if (i < 3 && v.isNotEmpty()) { n[i]++; if (v == "1") hit[i]++ } }
+        }
+        if (added > 0) {
+            baseFile.parentFile.mkdirs()
+            baseFile.writeText("Key,Gold,Surprise,Joker\n" + base.entries.joinToString("") { "${it.key},${it.value}\n" })
+        }
+        fun t(i: Int) = mapOf("n" to n[i], "hit" to hit[i])
+        return mapOf(
+            "since" to Engine.PREDICTIONS_SINCE.toLocalDate().toString(),
+            "gold" to t(0), "surprise" to t(1), "joker" to t(2),
+        )
     }
 }

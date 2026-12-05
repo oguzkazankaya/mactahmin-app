@@ -228,6 +228,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun archiveMatches(engine: Engine, team: String, season: String): List<com.mactahmin.app.core.Match>? =
         runCatching { archive.teamMatches(team, season, engine.knownTeams) }.getOrNull()
     private val logoService = com.mactahmin.app.data.LogoService(app)
+    private val trackRecord = com.mactahmin.app.data.TrackRecordService(app)
 
     /** Takım logoları: takım adı -> logo adresi */
     var logos by mutableStateOf<Map<String, String>>(emptyMap())
@@ -862,6 +863,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadLogos(engine: Engine) {
         lastLogoEngine = engine
+        // tahmin türlerinin bugüne kadarki isabeti (kartlarda); veri her yenilendiğinde yeniden bakılır
+        viewModelScope.launch { runCatching { trackRecord.load() }.getOrNull()?.let { TrackRecordState.stats = it } }
         viewModelScope.launch {
             try {
                 runCatching { logoService.load(engine.knownTeams, engine.data.teamInfo) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it }

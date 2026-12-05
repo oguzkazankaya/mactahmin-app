@@ -1038,10 +1038,8 @@ private fun shareMatch(ctx: android.content.Context, a: com.mactahmin.app.core.A
             append(" · ").append(m.kickoff.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.forLanguageTag("tr"))))
         }
         if (!a.limited && m?.played != true) {
-            val p = a.prediction
-            val o = a.sim.outcomes
-            val (ph, pd, pa) = pcts100(o?.home ?: p.home, o?.draw ?: p.draw, o?.away ?: p.away)
-            append("\nSantra Live tahmini: 1 %$ph · X %$pd · 2 %$pa")
+            // olasılık yüzdesi paylaşılmaz (motorda kalır): yalnızca tahmin
+            (a.sim.recs.firstOrNull { it.sure } ?: a.sim.recs.firstOrNull())?.let { append("\nSantra Live tahmini: ${it.label}") }
         }
         // maçın bağlantısı: uygulaması olan telefonda maç uygulamada açılır (MainActivity.handleLink, App Links),
         // olmayanda sitedeki bültende o maç açılır (bülten bugünden 2 gün öncesini ve 7 gün sonrasını kapsar)

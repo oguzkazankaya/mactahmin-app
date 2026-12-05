@@ -466,6 +466,10 @@ class ScreenshotTest {
 
     @Test
     fun sureRecs() {
+        com.mactahmin.app.ui.TrackRecordState.stats = com.mactahmin.app.core.TrackStats(
+            java.time.LocalDate.of(2026, 1, 1), com.mactahmin.app.core.TrackTally(57, 38),
+            com.mactahmin.app.core.TrackTally(1124, 441), com.mactahmin.app.core.TrackTally(688, 202),
+        )
         // emin tahmin rozeti: büyük kartta (1.) ve küçük kartta; emin olmayan kart rozetsiz
         val recs = listOf(
             com.mactahmin.app.core.Rec("Maç sonucu", "MS 1 · Arsenal kazanır", 0.62, null, odds = 1.55, key = "1", sure = true),
@@ -480,9 +484,9 @@ class ScreenshotTest {
                 com.mactahmin.app.ui.SureCard(recs[0])
                 com.mactahmin.app.ui.SurpriseCard(surprise)
                 com.mactahmin.app.ui.JokerCard(surprise.copy(label = "Kırmızı kart: Var", family = "Kart", prob = 0.24, hit = false))
-                androidx.compose.material3.Text("DİĞER OLASILIKLAR")
+                androidx.compose.material3.Text("DİĞER TAHMİNLER")
                 com.mactahmin.app.ui.RecCard(recs[2], 1, com.mactahmin.app.ui.RecMode.UPCOMING, hero = false)
-                com.mactahmin.app.ui.InfoCard("Bu maçta altın tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
+                com.mactahmin.app.ui.InfoCard("Bu maçta altın tahmin yok. Aşağıdakiler motorun diğer tahminleri.")
             }
         }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")

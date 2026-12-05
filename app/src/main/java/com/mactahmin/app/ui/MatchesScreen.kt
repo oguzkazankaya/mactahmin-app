@@ -694,9 +694,6 @@ fun MainPickPill(rec: Rec, played: Boolean) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(pct(rec.prob), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-            }
             if (hit != null) {
                 Spacer(Modifier.width(8.dp))
                 HitIcon(hit, 24.dp)
@@ -706,7 +703,7 @@ fun MainPickPill(rec: Rec, played: Boolean) {
 }
 
 
-/** Diğer öneriler: olasılığı yüksek olanlar daha belirgin. */
+/** Diğer öneriler: güçlü olanlar daha belirgin (olasılık yüzdesi gösterilmez). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EventChips(recs: List<Rec>) {
@@ -723,12 +720,7 @@ fun EventChips(recs: List<Rec>) {
             }
             Surface(shape = RoundedCornerShape(8.dp), color = bg) {
                 Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.label, style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        "  ${pct(r.prob)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (strong) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    )
+                    Text(r.label, style = MaterialTheme.typography.labelMedium, fontWeight = if (strong) FontWeight.ExtraBold else FontWeight.SemiBold)
                     r.hit?.let {
                         Spacer(Modifier.width(4.dp))
                         HitIcon(it, 15.dp)

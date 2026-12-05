@@ -326,8 +326,8 @@ object Simulator {
         val actualCards = played?.let { RateModel.cards(it) }
 
         val best = LinkedHashMap<String, Rec>()
-        var surprise: Rec? = null
-        var joker: Rec? = null
+        val longshots = ArrayList<Triple<Event, Double, Double>>()
+        val chosen = ArrayList<Pair<Event, Double>>() // altın, sonra seçilen sürpriz: sonrakiler bunlarla çelişemez
         for (e in ev) {
             // maç öncesi: piyasa oranı eşiğin altında kalan (ya da oranı olmayan) seçenek hiç hesaplanmaz
             val price = if (market != null) market.price(e.key)?.takeIf { it >= MarketBook.MIN_ODDS } ?: continue else null
@@ -348,15 +348,8 @@ object Simulator {
                 Kind.CORNERS -> actualCorners
                 Kind.CARDS -> actualCards
             }
-            // sürpriz: oranı yüksek seçenekler içinde en olası (olasılık alt sınırından bağımsız)
-            if (price != null && price >= Surprise.MIN_ODDS && p >= Surprise.FLOOR) {
-                // olasılık ≥ %30: sürpriz; %20-30: joker (ikisi ayrı, her biri kendi bandının en olasısı)
-                val cur = if (p >= Surprise.MIN_PROB) surprise else joker
-                if (cur == null || p > cur.prob) {
-                    val rec = Rec(e.family, e.label, p, actual?.let { e.test(it.first, it.second) }, kind = e.kind.name, test = e.test, odds = price, key = e.key)
-                    if (p >= Surprise.MIN_PROB) surprise = rec else joker = rec
-                }
-            }
+            // sürpriz / joker adayı: oranı yüksek seçenekler (olasılık alt sınırından bağımsız); seçim döngüden sonra
+            if (price != null && price >= Surprise.MIN_ODDS && p >= Surprise.FLOOR) longshots += Triple(e, p, price)
             // üst sınır: oran varsa eşik zaten uygulandı; oran yoksa (canlı oranı gelmeyen maç) olasılıktan çevrilen eşik
             if (p < MIN_PROB || p > (if (market == null) LIVE_MAX_PROB else MAX_PROB)) continue
             val rec = Rec(
@@ -365,7 +358,29 @@ object Simulator {
             )
             val cur = best[e.family]
             if (cur == null || (rec.sure && !cur.sure) || (rec.sure == cur.sure && rec.prob > cur.prob)) best[e.family] = rec
+            if (rec.sure) chosen += e to p
         }
+        // sürpriz, sonra joker: kendi bandında en olası, altın (ve sürpriz) tahminle çelişmeyen seçenek; uygunu yoksa çıkmaz
+        fun hist(k: Kind) = when (k) { Kind.GOALS -> goalHist to G; Kind.CORNERS -> cornerHist!! to C; Kind.CARDS -> cardHist!! to C }
+        fun fits(e: Event, p: Double) = chosen.all { (o, q) ->
+            if (o.kind != e.kind) return@all true // farklı sayımlar ayrı çekiliyor: bağımsız
+            val (hs, size) = hist(e.kind)
+            var both = 0
+            for (i in 0 until size) for (j in 0 until size) {
+                val c = hs[i * size + j]
+                if (c != 0 && e.test(i, j) && o.test(i, j)) both += c
+            }
+            both.toDouble() / N >= Surprise.MIN_FIT * p * q
+        }
+        fun pick(lo: Double, hi: Double): Rec? {
+            val (e, p, price) = longshots.filter { it.second >= lo && it.second < hi && fits(it.first, it.second) }
+                .maxByOrNull { it.second } ?: return null
+            chosen += e to p
+            val actual = when (e.kind) { Kind.GOALS -> actualGoals; Kind.CORNERS -> actualCorners; Kind.CARDS -> actualCards }
+            return Rec(e.family, e.label, p, actual?.let { e.test(it.first, it.second) }, kind = e.kind.name, test = e.test, odds = price, key = e.key)
+        }
+        val surprise = pick(Surprise.MIN_PROB, 2.0)
+        val joker = pick(Surprise.FLOOR, Surprise.MIN_PROB)
         // maç kartındaki oranlar da aynı simülasyondan (kart ile tahmin listesi birebir aynı sayıyı gösterir)
         var oh = 0; var od = 0; var oa = 0; var o15 = 0; var o25 = 0; var o35 = 0; var bt = 0
         for (i in 0 until G) for (j in 0 until G) {

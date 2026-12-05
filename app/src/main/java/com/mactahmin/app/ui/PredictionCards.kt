@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +40,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mactahmin.app.core.Rec
+import com.mactahmin.app.core.TrackRecord
+import com.mactahmin.app.core.TrackStats
+import com.mactahmin.app.core.TrackTally
 import kotlin.math.roundToInt
+
+/** Tahmin türlerinin bugüne kadarki isabeti (data/bulletin/record.json; MainViewModel yükler) */
+object TrackRecordState {
+    var stats by androidx.compose.runtime.mutableStateOf<TrackStats?>(null)
+}
 
 /**
  * Adına özel tahmin kartlarının görünümü. Temadan bağımsızdır: açık / koyu modda (ve ileride renk paletinde) aynı
@@ -47,7 +56,7 @@ import kotlin.math.roundToInt
  * degrade halka ve çerçeve, arkada türün soluk simgesi.
  *  - Altın tahmin (kodda "emin"): metalik altın zemin (parlama şeridiyle), koyu bronz yazı ve halka
  *  - Sürpriz tahmin (olasılık ≥ %30): metalik platin / gümüş (altının eşi), koyu antrasit yazı ve halka
- *  - Joker (olasılık %20-30, sürprizden ayrı): gece moru → petrol, neon yeşil / camgöbeği / pembe
+ *  - Joker (olasılık %25-30, sürprizden ayrı): gece moru → petrol, neon yeşil / camgöbeği / pembe
  */
 class PredictionStyle(
     /** zemin degradesi (sol üstten sağ alta) */
@@ -148,10 +157,9 @@ private fun CardHeader(style: PredictionStyle, title: String, hit: Boolean?, ico
     }
 }
 
-/** Tahmin adı, tür etiketi ve olasılık halkası */
+/** Tahmin adı, tür etiketi ve türün simgesi; halka türün bugüne kadarki isabeti kadar dolu (maçın olasılığı motorda kalır) */
 @Composable
-private fun CardBody(style: PredictionStyle, r: Rec) {
-    val anim by animateFloatAsState(r.prob.toFloat(), tween(700), label = "pp")
+private fun CardBody(style: PredictionStyle, r: Rec, rate: Double, emblem: @Composable () -> Unit) {
     val ink = style.ink
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -168,12 +176,10 @@ private fun CardBody(style: PredictionStyle, r: Rec) {
             )
         }
         Spacer(Modifier.width(12.dp))
+        val anim by animateFloatAsState(rate.toFloat(), tween(700), label = "rate")
         Box(contentAlignment = Alignment.Center) {
             GradientRing(anim, style.ring, ink.copy(alpha = 0.16f), Modifier.size(76.dp))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("%${(anim * 100).roundToInt()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = ink)
-                Text("olasılık", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.7f))
-            }
+            emblem()
         }
     }
 }
@@ -189,18 +195,15 @@ fun SureCard(r: Rec, modifier: Modifier = Modifier) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "ALTIN TAHMİN", r.hit) { SealIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
-            CardBody(s, r)
-            Meter(s, r.prob, "Güven", "altın tahminden")
-            Spacer(Modifier.height(10.dp))
-            CardNote(s, "Hem piyasa hem kendi modelimiz bu sonuçta birleşti. Çoğu maçta altın tahmin çıkmaz.")
+            Record(s, r, TrackRecordState.stats?.gold, TrackRecord.GOLD) { SealIcon(s.ink, 30.dp) }
         }
     }
 }
 
 /**
  * Sürpriz tahmin kartı ([com.mactahmin.app.core.Surprise]): oranı yüksek seçenekler içinde gerçekleşme olasılığı en
- * yüksek olan. Olasılığı %30 ve üstüyse "Sürpriz tahmin", altındaysa "Joker" kartı. Oran gösterilmez; risk tahminin
- * kendi olasılığından "her 5 tahminden ~k'sı" göstergesiyle anlatılır (ölçümde olasılıklar gerçekleşenle örtüşüyor).
+ * yüksek olan. Olasılığı %30 ve üstüyse "Sürpriz tahmin", altındaysa "Joker" kartı. Oran ve olasılık gösterilmez
+ * (motorda kalır); türün bugüne kadarki isabeti ("Bugüne kadar %39 oranında başarılı") yazar.
  */
 @Composable
 fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
@@ -210,15 +213,12 @@ fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "SÜRPRİZ TAHMİN", r.hit) { BoltIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
-            CardBody(s, r)
-            Meter(s, r.prob, "Risk", "sürprizden")
-            Spacer(Modifier.height(10.dp))
-            CardNote(s, "Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.")
+            Record(s, r, TrackRecordState.stats?.surprise, TrackRecord.SURPRISE) { BoltIcon(s.ink, 30.dp) }
         }
     }
 }
 
-/** Joker kartı: oranı yüksek, olasılığı %20-30 seçeneklerin en olasısı; sürprizin altında */
+/** Joker kartı: oranı yüksek, olasılığı %25-30 seçeneklerin en olasısı; sürprizin altında */
 @Composable
 fun JokerCard(r: Rec, modifier: Modifier = Modifier) {
     val s = PredictionStyle.JOKER
@@ -226,23 +226,9 @@ fun JokerCard(r: Rec, modifier: Modifier = Modifier) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "JOKER", r.hit) { SparkleIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
-            CardBody(s, r)
-            Meter(s, r.prob, "Yüksek risk", "jokerden")
-            Spacer(Modifier.height(10.dp))
-            CardNote(s, "Uzak ama mümkün: oranı yüksek seçeneklerin %30'un altındaki en olasısı. Tutarsa büyük kazandırır.")
+            Record(s, r, TrackRecordState.stats?.joker, TrackRecord.JOKER) { SparkleIcon(s.ink, 30.dp) }
         }
     }
-}
-
-/** 5 üzerinden kaç tahminin tutması beklenir (olasılıktan; en az 1, en çok 4) */
-fun outOfFive(p: Double): Int = (p * 5).roundToInt().coerceIn(1, 4)
-
-/** Sayıya gelen iyelik eki: 1'i, 2'si, 3'ü, 4'ü */
-fun countSuffix(n: Int): String = when (n) { 1 -> "'i"; 2 -> "'si"; else -> "'ü" }
-
-@Composable
-private fun CardNote(s: PredictionStyle, text: String) {
-    Text(text, style = MaterialTheme.typography.labelSmall, color = s.ink.copy(alpha = 0.78f))
 }
 
 @Composable
@@ -250,20 +236,31 @@ private fun Divider(s: PredictionStyle) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(s.ink.copy(alpha = 0.14f)))
 }
 
-/** Ayraç + "her 5 tahminden ~k'sı tutar" noktaları (k tahminin kendi olasılığından) */
+/**
+ * Tahmin, türün bugüne kadarki isabeti (halka) ve "Bugüne kadar %67 oranında başarılı" satırı. Sayaç henüz
+ * yüklenmediyse ilk sayımdaki oran ([TrackRecord]).
+ */
 @Composable
-private fun Meter(s: PredictionStyle, p: Double, lead: String, noun: String) {
-    val k = outOfFive(p)
+private fun Record(s: PredictionStyle, r: Rec, t: TrackTally?, fallback: Double, emblem: @Composable () -> Unit) {
+    val rate = t?.rate ?: fallback
+    CardBody(s, r, rate, emblem)
     Spacer(Modifier.height(14.dp))
     Divider(s)
     Spacer(Modifier.height(12.dp))
+    val k = (rate * 5).roundToInt().coerceIn(0, 5)
     Row(verticalAlignment = Alignment.CenterVertically) {
         repeat(5) { i ->
             Box(Modifier.size(12.dp).background(if (i < k) s.ring[i % (s.ring.size - 1)] else s.ink.copy(alpha = 0.2f), CircleShape))
             Spacer(Modifier.width(5.dp))
         }
         Spacer(Modifier.width(5.dp))
-        Text("$lead: her 5 $noun ~$k${countSuffix(k)} tutar", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = s.ink)
+        Text(
+            "Bugüne kadar %${(rate * 100).roundToInt()} oranında başarılı",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = s.ink,
+        )
     }
 }
 

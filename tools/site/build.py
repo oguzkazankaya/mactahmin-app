@@ -516,9 +516,9 @@ f'''
 </div>
 ''')
 
-page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live tahminlerinin arkasındaki yöntem: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.",
+page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live Tahmin Motoru'nun yöntemi: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.",
 '''
-<div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Santra Live'ın tahminleri istatistiksel modellerden ve maç simülasyonlarından gelir. İşte adım adım yöntem.</p></div></div>
+<div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Tahminleri <b>Santra Live Tahmin Motoru</b> üretir: istatistiksel modeller, piyasa beklentisi ve maç simülasyonları. İşte adım adım yöntem.</p></div></div>
 <div class="prose">
   <h2>1. Veri</h2>
   <p>Süper Lig, Avrupa'nın 5 büyük ligi ve bu ülkelerin ikinci liglerinin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının ve yerel kupaların (Türkiye Kupası, FA Cup, Lig Kupası, Kral Kupası, DFB Kupası, İtalya Kupası, Fransa Kupası) son dört sezonu tutulur. Kupa tahminleri son üç sezonla yapılır; daha eskisi geçmiş maçlarda ve ikili rekabette görünür. Veriler günde birkaç kez güncellenir. Maç saati yaklaşınca sakat ve cezalı oyuncular, açıklanan ilk 11'ler ve son piyasa beklentisi 15 dakikada bir eklenir; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
@@ -541,7 +541,9 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live ta
     <li>Herkesin bildiği, neredeyse kesin sonuçlar önerilmez: yalnızca piyasa oranı <b>en az 1,50</b> olan seçenekler (piyasanın %67'den az olası gördükleri) değerlendirilir. Piyasa oranı olmayan maçta öneri yapılmaz.</li>
     <li><b>Altın tahmin</b>: piyasa bir sonuca (MS 1, MS 2 ya da 2,5 Üst) en az %60 olasılık veriyor ve piyasaya hiç bakmayan kendi modelimiz (reyting, istatistik, Elo, ilk 11) de aynı sonuca en az o kadar olasılık veriyorsa bu tahmin maçın <b>altın tahmini</b> olur. Çoğu maçta altın tahmin çıkmaz. Geçmiş sezonlarda yaklaşık 3'te 2'si tuttu; piyasanın beklediğinden birkaç puan daha sık.</li>
     <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan (en az %30). Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
-    <li><b>Joker</b>: aynı seçeneklerden olasılığı %20-30 arasında olanların en olasısı; her 5 jokerden yaklaşık 1'i tutar. Olasılıklar ölçümde gerçekleşenle örtüştü. Her maçta en fazla bir altın tahmin, bir sürpriz ve bir joker olur; sıra hep bu.</li>
+    <li><b>Joker</b>: aynı seçeneklerden olasılığı %25-30 arasında olanların en olasısı; her 10 jokerden yaklaşık 3'ü tutar. Olasılıklar ölçümde gerçekleşenle örtüştü.</li>
+    <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç, bir, iki ya da üç kart olabilir: seçim tamamen <b>Santra Live Tahmin Motoru</b>'nun. Sıra hep altın, sürpriz, joker.</li>
+    <li>Maçın kendi olasılığı motorda kalır; kartlarda her türün <b>bugüne kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
     <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde.</li>
   </ul>
 
@@ -1098,6 +1100,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   // canlı yoklamayı bülten kendisi yapar: ortak gol betiği ayrıca yoklamaz
   window.SANTRA_OWN_LIVE = true;
   var BASE = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/';
+  var TREC = null;
   var TZ = 'Europe/Istanbul';
   var closed = {}, open = {};
   // maç bağlantısı (#YYYY-MM-DD/<anahtar>): açılacak maç, kısa vurgu ve "Bağlantı kopyalandı" notu
@@ -1121,6 +1124,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pct(x) { return '%' + Math.round(x); }
+
+
   // toplamı tam 100 olan yuvarlama (en büyük kalan): 1 / X / 2 yüzdeleri %101 etmesin
   function pcts100(xs) {
     var t = xs.reduce(function (s, x) { return s + x; }, 0) || 1;
@@ -1460,61 +1465,46 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     // başlamamış maçta olasılık çubuğu ve kartlar; oynanan / canlı maçta tahmin listesi tek başına yeterli (uygulamadaki gibi)
     // başlamış mı: olay / istatistik henüz gelmemiş canlı maç da başlamış sayılır (uygulamadaki RecMode gibi)
     var Lr = live[m.key], ended = m.played || (Lr && Lr.state === 'post'), running = Lr && Lr.state === 'in';
-    if (!(ended || running)) {
-      out += '<div class="note" style="margin:14px 0 0">' + 'Maç tahmini' + '</div>';
-      // uygulamadaki gibi: 1-X-2 olasılık çubuğu ve altında yüzdesi kadar dolan 4 kart
-      var tot = (p.h + p.d + p.a) || 1;
-      // uygulamadaki kalın çubuk: her parça olasılığı kadar geniş, yazısı içinde
-      var sh = pcts100([p.h, p.d, p.a]);
-      out += '<div class="pbar2" role="img" aria-label="Ev sahibi %' + sh[0] + ', beraberlik %' + sh[1] + ', deplasman %' + sh[2] + '">' +
-        [['1', p.h, sh[0]], ['X', p.d, sh[1]], ['2', p.a, sh[2]]].map(function (x) { return '<i style="flex-grow:' + (100 * x[1] / tot).toFixed(1) + '">' + x[0] + ' %' + x[2] + '</i>'; }).join('') + '</div>';
-      out += '<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">' +
-        [['1,5 Üst', p.over15 != null ? p.over15 : overXg(p, 1)], ['2,5 Üst', p.over25], ['3,5 Üst', p.over35 != null ? p.over35 : overXg(p, 3)], ['KG Var', p.btts]].filter(function (x) { return x[1] != null; }).map(function (x) {
-          // kart, olasılık kadar alttan dolar
-          var v = Math.max(0, Math.min(100, x[1]));
-          return '<div class="card pcard" style="--fill:' + v.toFixed(1) + '%"><div class="note">' + x[0] + '</div><b>' + esc(pct(x[1])) + '</b></div>';
-        }).join('') + '</div>';
-    }
     // altın ve sürpriz / joker tahmin: listeden ayrı, en üstte kendi kartlarında (temadan bağımsız renkler; maç başına
-    // birer tane). Gösterge tahminin kendi olasılığından: her 5 tahminden ~k'sı tutar
+    // en fazla birer tane). Maçın kendi olasılığı gösterilmez (motorda kalır); halkada türün ölçülmüş isabeti
+    // (uygulamadaki core/Confidence.kt TrackRecord ile aynı)
     var sures = m.recs.filter(function (r) { return r.sure; }).slice(0, 1);
     var sp = m.surprise || null;
     var jk = m.joker || (sp && sp.p < 30 ? sp : null);
     if (sp && sp.p < 30) sp = null;
     var rest = m.recs.filter(function (r) { return !r.sure && !(sp && r.label === sp.label) && !(jk && r.label === jk.label); });
     function hitMark(h) { return h === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : h === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : ''; }
-    function specCard(cls, icon, title, r, lead, noun, note) {
+    // tür: 'gold' / 'surprise' / 'joker'; fb: sayaç gelmezse ilk sayımdaki isabet (%)
+    function specCard(cls, icon, title, r, kind, fb) {
       r = Object.assign({}, r, { hit: judgeRec(r, m) });
-      var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
-      var k = Math.max(1, Math.min(4, Math.round(r.p / 20)));
-      var sfx = k === 1 ? "'i" : k === 2 ? "'si" : "'ü";
+      var t = TREC && TREC[kind], rate = t && t.n > 0 ? Math.round(100 * t.hit / t.n) : fb;
+      var k = Math.max(0, Math.min(5, Math.round(rate / 20)));
       var dots = ''; for (var i = 0; i < 5; i++) dots += i < k ? '<i class="on"></i>' : '<i></i>';
-      var txt = lead + ': her 5 ' + noun + ' ~' + k + sfx + ' tutar';
+      var txt = 'Bugüne kadar %' + rate + ' oranında başarılı';
       return '<div class="surecard' + cls + '"><div class="sc-head"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + title + '</span>' + hitMark(r.hit) + '</div>' +
         '<div class="sc-top"><div class="rx"><b>' + esc(r.label) + '</b>' + (r.family ? '<span class="chip">' + esc(r.family) + '</span>' : '') + '</div>' +
-        '<div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div></div>' +
-        '<div class="risk" role="img" aria-label="' + esc(txt) + '">' + dots + '<span>' + esc(txt) + '</span></div><p class="note">' + note + '</p></div>';
+        '<div class="ring" title="Bu tür tahminlerin bugüne kadarki isabeti"><i style="--v:' + rate + '"></i><span aria-hidden="true">' + icon + '</span></div></div>' +
+        '<div class="risk" role="img" aria-label="' + esc(txt) + '">' + dots + '<span>' + esc(txt) + '</span></div></div>';
     }
     // sıra hep: altın, sürpriz, joker
     if (sures.length || sp || jk) {
       out += '<div class="recs" style="margin-top:14px">' + sures.map(function (r) {
-        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'Güven', 'altın tahminden', 'Hem piyasa hem kendi modelimiz bu sonuçta birleşti. Çoğu maçta altın tahmin çıkmaz.');
+        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'gold', 67);
       }).join('') +
-        (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'Risk', 'sürprizden', 'Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.') : '') +
-        (jk ? specCard(' joker', '✦', 'JOKER', jk, 'Yüksek risk', 'jokerden', 'Uzak ama mümkün: oranı yüksek seçeneklerin %30\'un altındaki en olasısı. Tutarsa büyük kazandırır.') : '') + '</div>';
+        (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'surprise', 39) : '') +
+        (jk ? specCard(' joker', '✦', 'JOKER', jk, 'joker', 29) : '') + '</div>';
     }
     if (rest.length) {
-      out += '<div class="note" style="margin:14px 0 8px">' + (sures.length || sp || jk ? 'Diğer olasılıklar' : 'Tahminler') + '</div><div class="recs">';
-      // uygulamadaki gibi: en güçlü tahmin vurgulu kart (halkada olasılık), ötekiler sıra numarası ve çubukla
+      out += '<div class="note" style="margin:14px 0 8px">' + (sures.length || sp || jk ? 'Diğer tahminler' : 'Tahminler') + '</div><div class="recs">';
+      // uygulamadaki gibi: en güçlü tahmin vurgulu kart, ötekiler sıra numarasıyla (olasılık yüzdesi gösterilmez)
       out += rest.map(function (r, i) {
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
         var meta = esc(r.family || '');
-        var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
         if (i === 0 && !sures.length && !sp && !jk) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + 'En güçlü tahmin' + '</small><b>' + esc(r.label) + '</b>' +
-          (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>';
+          (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div>' + hit + '</div>';
         return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') +
-          '<span class="bar"><i style="width:' + v + '%"></i></span></div><b class="rp">' + pct(r.p) + '</b>' + hit + '</div>';
+          '</div>' + hit + '</div>';
       }).join('') + '</div>';
     }
     out += cmpBlock(m);
@@ -1757,6 +1747,8 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
 
   // takım logoları: uygulamayla aynı tek kaynak (logos.json); yoksa puan durumu verisindeki logolar. Gelince liste yenilenir
   var TLOGO = {};
+  // tahmin türlerinin bugüne kadarki isabeti (uygulamayla aynı dosya); gelmezse geçmiş maçlardaki ölçüm
+  getJson(BASE + 'record.json').then(function (r) { if (r && r.gold) { TREC = r; if (day) render(); } }).catch(function () {});
   getJson(BASE + 'logos.json').then(function (l) { TLOGO = l || {}; if (day) render(); }).catch(function () {
     return getJson(BASE + 'tables.json').then(function (t) {
       Object.keys(t.comps || {}).forEach(function (k) {

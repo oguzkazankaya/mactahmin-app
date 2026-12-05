@@ -103,34 +103,19 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
 fun recsNote(mode: RecMode): String = when (mode) {
     RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve reytingler ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
     RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan tahminler ve sonuçları."
-    RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi; olasılıklar piyasa beklentisinden. Altın tahmin: piyasa bu sonuca en az %60 " +
-        "olasılık veriyor ve bizim modelimiz (reyting, istatistik, Elo, ilk 11) de en az o kadar emin. Sürpriz / Joker: oranı " +
-        "yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan (riskli; %30 altı Joker)."
+    RecMode.UPCOMING -> "Santra Live Tahmin Motoru maçı 10.000 kez simüle etti. Altın tahmin: piyasa ve kendi modelimiz aynı " +
+        "sonuçta birleşti. Sürpriz / Joker: oranı yüksek seçenekler arasında motorun en güçlü bulduğu. Kartlar birbiriyle " +
+        "çelişmez; uygun aday yoksa çıkmaz."
 }
 
 /**
- * Tahmin kartı. 1. sıradaki büyük (halka göstergeli), diğerleri sıra numaralı ve çubuklu.
- * Olasılık değişince kart parlar ve ▲/▼ farkı birkaç saniye görünür.
+ * Tahmin kartı. 1. sıradaki büyük, diğerleri sıra numaralı. Olasılık yüzdesi gösterilmez (motorda kalır): sıra ve
+ * renk tonu tahminin gücünü anlatır.
  */
 @Composable
 fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier, hero: Boolean = rank == 1) {
     // canlı tahminler kırmızı (maç öncesi / geçmiş mavi): canlı olduğu bir bakışta anlaşılsın
     val tier = if (mode == RecMode.LIVE) LIVE_REC else tierColor(r.prob)
-    val anim by animateFloatAsState(r.prob.toFloat(), tween(700), label = "p")
-    var prev by remember { mutableStateOf<Double?>(null) }
-    var delta by remember { mutableStateOf<Double?>(null) }
-    val flash = remember { Animatable(0f) }
-    LaunchedEffect(r.prob) {
-        val p = prev
-        prev = r.prob
-        if (p != null && abs(r.prob - p) >= 0.005) {
-            delta = r.prob - p
-            flash.snapTo(1f)
-            flash.animateTo(0f, tween(1600))
-            delay(2500)
-            delta = null
-        }
-    }
     val hitBg = when (r.hit) {
         true -> ResultColors.win.copy(alpha = 0.16f)
         false -> ResultColors.loss.copy(alpha = 0.16f)
@@ -147,17 +132,12 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier, her
                 Modifier
                     .fillMaxWidth()
                     .background(Brush.linearGradient(listOf(tier, tier.copy(alpha = 0.65f))))
-                    .background(Color.White.copy(alpha = 0.25f * flash.value))
                     .padding(16.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            when (mode) {
-                                RecMode.LIVE -> "Şu an en güçlü tahmin"
-                                RecMode.PAST -> "En güçlü tahmin"
-                                RecMode.UPCOMING -> "En güçlü tahmin"
-                            },
+                            if (mode == RecMode.LIVE) "Şu an en güçlü tahmin" else "En güçlü tahmin",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = Color.White.copy(alpha = 0.85f),
@@ -165,22 +145,7 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier, her
                         Spacer(Modifier.height(4.dp))
                         Text(r.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Pill(r.family, Color.White.copy(alpha = 0.22f), Color.White)
-                            Spacer(Modifier.width(6.dp))
-                            delta?.let { Spacer(Modifier.width(6.dp)); DeltaBadge(it, onDark = true) }
-                        }
-                    }
-                    Box(contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(
-                            progress = { anim },
-                            modifier = Modifier.size(72.dp),
-                            color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.25f),
-                            strokeWidth = 7.dp,
-                            strokeCap = StrokeCap.Round,
-                        )
-                        Text("%${(anim * 100).roundToInt()}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Pill(r.family, Color.White.copy(alpha = 0.22f), Color.White)
                     }
                     r.hit?.let {
                         Spacer(Modifier.width(10.dp))
@@ -195,7 +160,6 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier, her
                 Modifier
                     .fillMaxWidth()
                     .background(hitBg)
-                    .background(tier.copy(alpha = 0.22f * flash.value))
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -210,19 +174,6 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier, her
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.height(5.dp))
-                        LinearProgressIndicator(
-                            progress = { anim },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                            color = tier,
-                            trackColor = tier.copy(alpha = 0.18f),
-                            strokeCap = StrokeCap.Round,
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("%${(anim * 100).roundToInt()}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = tier)
-                        delta?.let { DeltaBadge(it, onDark = false) }
                     }
                     r.hit?.let {
                         Spacer(Modifier.width(8.dp))
@@ -238,21 +189,6 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier, her
 private fun Pill(text: String, bg: Color, fg: Color) {
     Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
         Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-    }
-}
-
-@Composable
-private fun DeltaBadge(d: Double, onDark: Boolean) {
-    val up = d > 0
-    val c = if (up) ResultColors.win else ResultColors.loss
-    Surface(shape = RoundedCornerShape(50), color = if (onDark) Color.White else c.copy(alpha = 0.15f)) {
-        Text(
-            (if (up) "▲ +" else "▼ ") + (d * 100).roundToInt(),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = c,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-        )
     }
 }
 
