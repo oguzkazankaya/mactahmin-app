@@ -244,22 +244,30 @@ private fun PitchCard(
             ) {
                 val w = maxWidth
                 val density = LocalDensity.current
-                // her hatta ~64 dp (ölçek 1): yuvarlak + ad etiketi bir sonraki hatta değmez
-                val rows = maxOf(homeRows.size, awayRows.size).coerceAtLeast(1)
-                val need = 64.dp * rows * 2 + 8.dp
-                val natural = maxOf(w * 1.55f, need)
+                // hatlar arası boşluk oyuncu işaretinin gerçek boyundan (PitchPlayer ile aynı ölçüler): merkezden yukarı yuvarlağın
+                // yarısı + rozet payı, aşağı yuvarlağın yarısı + ad etiketi (büyük yazı ayarında en çok %15 büyür). Hiçbir ölçekte
+                // bir hattın adı sonraki hattın fotoğrafına değmez; kaleci etiketleri de saha dışına taşmaz.
+                val rows = maxOf(homeRows.size, awayRows.size).coerceAtLeast(2)
+                val fsc = minOf(density.fontScale, 1.15f)
+                fun above(sc: Float) = 38.dp * sc / 2 + 5.dp
+                fun below(sc: Float) = 38.dp * sc / 2 + 5.dp + 13.dp * sc * fsc + 3.dp
+                fun rowNeed(sc: Float) = above(sc) + below(sc) + 4.dp
+                // yarı saha: kenar + hatlar + orta çizgi payı
+                fun minH(sc: Float) = (rowNeed(sc) * rows + 5.dp) * 2
+                val natural = maxOf(w * 1.55f, minH(1f))
                 // saha ekrana sığsın: sayfanın görünen yüksekliğinden (başlık küçülmüş hâliyle) iki takım şeridi ve
-                // kenar boşlukları düşülür; sığmazsa oyuncu işaretleri en çok %70'e kadar küçülür
+                // kenar boşlukları düşülür; sığmazsa oyuncu işaretleri en çok %70'e kadar küçülür, yine sığmazsa saha uzar
                 val viewport = LocalViewportHeight.current
                 val bar = 24.dp + maxOf(24.dp, with(density) { TeamType.title.lineHeight.toDp() })
                 val fit = if (viewport.isSpecified) viewport - bar * 2 - 28.dp else natural
-                val h = fit.coerceIn(minOf(natural, need * 0.7f), natural)
-                val s = (h / need).coerceIn(0.7f, 1f)
+                var s = 1f
+                while (s > 0.7f && minH(s) > fit) s = (s - 0.05f).coerceAtLeast(0.7f)
+                val h = maxOf(minH(s), minOf(fit, natural))
                 Box(Modifier.fillMaxWidth().height(h)) {
                     PitchCanvas(Modifier.fillMaxSize())
                     // ev sahibi üst yarıda aşağı hücum eder: kaleci en üstte, oyuncunun solu ekranın sağında
-                    val homeTop = 28.dp * s
-                    val homeBottom = h / 2 - 40.dp * s
+                    val homeTop = above(s) + 6.dp
+                    val homeBottom = h / 2 - below(s) - 3.dp
                     homeRows.forEachIndexed { r, row ->
                         val y = homeTop + (homeBottom - homeTop) * (r / (homeRows.size - 1).coerceAtLeast(1).toFloat())
                         row.reversed().forEachIndexed { i, p ->
@@ -267,8 +275,8 @@ private fun PitchCard(
                         }
                     }
                     // deplasman alt yarıda yukarı hücum eder: kaleci en altta
-                    val awayTop = h / 2 + 30.dp * s
-                    val awayBottom = h - 42.dp * s
+                    val awayTop = h / 2 + above(s) + 3.dp
+                    val awayBottom = h - below(s) - 6.dp
                     awayRows.forEachIndexed { r, row ->
                         val y = awayBottom - (awayBottom - awayTop) * (r / (awayRows.size - 1).coerceAtLeast(1).toFloat())
                         row.forEachIndexed { i, p ->
