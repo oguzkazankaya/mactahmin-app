@@ -419,21 +419,15 @@ private fun LeagueSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // lig adına dokununca puan durumu açılır; bütün maçlar aynı turdaysa tur bilgisi başlıkta küçük yazılır
-                    if (!comp.domestic) {
+                    // Avrupa kupası: logo + ad; ülke yarışması: "bayrak Ülke - logo Lig" (bkz. CompTitle)
+                    if (comp.country == null) {
                         CupLogo(comp, 20.dp)
-                        Spacer(Modifier.width(6.dp))
+                        if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(6.dp))
                     }
                     // üstte lig adı (yer kaplayan hafta / maç sayısı altta küçük, böylece ad kesilmez)
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                comp.label.substringBefore(" ("),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
+                            CompTitle(comp, Modifier.weight(1f, fill = false), MaterialTheme.typography.titleSmall)
                             // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez)
                             Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,

@@ -449,6 +449,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         out.distinctBy { it.match.key }.sortedBy { it.match.kickoff } to failed
     }
 
+    /** Takımın güncel teknik direktörü (bu sezonun son maçındaki; alınamazsa null) */
+    suspend fun currentCoach(engine: Engine, team: String): String? =
+        runCatching { archive.latestCoach(team, engine.currentSeason, engine.knownTeams, engine.currentSeason)?.first }.getOrNull()
+
     /** Maç özetleri (kadro + istatistik): anahtar Match.key -> (çekilme zamanı, özet) */
     private val summaryCache = HashMap<String, Pair<Long, com.mactahmin.app.core.MatchSummary?>>()
 

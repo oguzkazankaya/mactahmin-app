@@ -204,6 +204,31 @@ class ArchiveService(context: Context) {
         }
     }
 
+    /** Takımın sezondaki son maçının teknik direktörü (sezonun teknik direktör dosyasından); yoksa null */
+    suspend fun latestCoach(team: String, season: String, known: Set<String>, current: String): Pair<String, java.time.LocalDate>? {
+        val obj = coachFile(season, current) ?: return null
+        if (index == null) index(known)
+        val k = archiveKnown ?: known
+        return withContext(Dispatchers.Default) {
+            var best: Pair<String, java.time.LocalDate>? = null
+            for (code in obj.keys()) {
+                val arr = obj.optJSONArray(code) ?: continue
+                for (i in 0 until arr.length()) {
+                    val row = arr.optJSONArray(i) ?: continue
+                    val side = when (team) {
+                        Names.canonical(row.optString(1), k) -> 3
+                        Names.canonical(row.optString(2), k) -> 4
+                        else -> continue
+                    }
+                    val coach = row.optString(side).takeIf { it.isNotBlank() && !row.isNull(side) } ?: continue
+                    val date = runCatching { java.time.LocalDate.parse(row.optString(0), DMY) }.getOrNull() ?: continue
+                    if (best == null || date > best.second) best = coach to date
+                }
+            }
+            best
+        }
+    }
+
     /** Teknik direktör dosyasının bir satırı: maç ve iki takımın o maçtaki teknik direktörleri (adlar uygulamadaki adlar) */
     class CoachRow(val comp: Competition, val date: java.time.LocalDate, val home: String, val away: String, val homeCoach: String?, val awayCoach: String?)
 

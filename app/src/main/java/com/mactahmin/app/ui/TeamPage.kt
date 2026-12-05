@@ -1,5 +1,6 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +71,8 @@ fun TeamPage(
     initialTab: Int = 0,
     /** arşiv sezonunun maçları (uygulamanın açılışta okumadığı eski sezonlar; indirilemezse null) */
     loadArchive: suspend (String) -> List<Match>? = { null },
+    /** güncel teknik direktör (bu sezonun son maçındaki) */
+    loadCoach: suspend () -> String? = { null },
     onMatch: (Match) -> Unit,
 ) {
     val archived = remember(engine, season) { season !in com.mactahmin.app.core.DataAssembler.plan(engine.today).seasons }
@@ -161,6 +164,10 @@ fun TeamPage(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    if (isCurrent) {
+                        val coach by androidx.compose.runtime.produceState<String?>(null, team) { value = loadCoach() }
+                        coach?.let { c -> CoachRow(c, team) }
                     }
                     Spacer(Modifier.height(8.dp))
                     var w = 0; var d = 0; var l = 0; var gf = 0; var ga = 0
@@ -272,18 +279,13 @@ fun TeamPage(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CompLogo(comp, 20.dp)
-                        if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(6.dp))
-                        // başlık kısalmasın: logo turnuvayı gösterdiği için ülke adı yazılmaz, sayılar alt satırda
+                        // Avrupa kupası: logo + ad; ülke yarışması: "bayrak Ülke - logo Lig"; sayılar alt satırda (başlık kısalmasın)
+                        if (comp.country == null) {
+                            CompLogo(comp, 20.dp)
+                            if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(6.dp))
+                        }
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                (if (com.mactahmin.app.BuildConfig.TEAM_LOGOS || comp.country == null) comp.title.removePrefix("UEFA ") else comp.label)
-                                    .substringBefore(" ("),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            CompTitle(comp, style = MaterialTheme.typography.titleSmall)
                             Text(
                                 "${list.size} maç · $played oynandı",
                                 style = MaterialTheme.typography.labelSmall,
@@ -434,3 +436,40 @@ internal fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boole
     }
 }
 
+
+/** Takım özetinde güncel teknik direktör: dokununca profili açılır */
+@Composable
+private fun CoachRow(coach: String, team: String) {
+    val open = LocalOpenCoach.current
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme()) 0.16f else 0.08f),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+        Row(
+            Modifier
+                .then(if (open != null) Modifier.clickable { open(coach, team) } else Modifier)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(30.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                val parts = coach.split(Regex("[\\s.]+")).filter { it.isNotBlank() }
+                Text(
+                    ((parts.firstOrNull()?.take(1) ?: "") + (if (parts.size > 1) parts.last().take(1) else "")).uppercase(),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Teknik direktör", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(coach, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (open != null) Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}

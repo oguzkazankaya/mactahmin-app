@@ -240,7 +240,7 @@ private fun PitchCard(
         Column {
             TeamBar(homeName, lineups.home.formation, kits.home)
             BoxWithConstraints(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(14.dp)),
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(18.dp)),
             ) {
                 val w = maxWidth
                 val density = LocalDensity.current
@@ -318,8 +318,10 @@ private fun TeamBar(team: String, formation: String?, kit: Kit) {
     }
 }
 
-private val GRASS_DARK = Color(0xFF2B7A3D)
-private val GRASS_LIGHT = Color(0xFF318744)
+private val GRASS_DARK = Color(0xFF16703F)
+private val GRASS_LIGHT = Color(0xFF1F8A4E)
+/** ad etiketindeki forma numarası (marka yeşilinin koyusu) */
+private val PITCH_NUMBER = Color(0xFF0B6B38)
 
 @Composable
 private fun PitchCanvas(modifier: Modifier) {
@@ -328,11 +330,11 @@ private fun PitchCanvas(modifier: Modifier) {
         val h = size.height
         // çim: yumuşak dikey geçiş üzerinde ince şeritler
         drawRect(Brush.verticalGradient(listOf(GRASS_LIGHT, GRASS_DARK, GRASS_LIGHT)))
-        val stripes = 14
+        val stripes = 12
         for (i in 0 until stripes step 2) {
-            drawRect(Color.White.copy(alpha = 0.035f), topLeft = Offset(0f, h * i / stripes), size = Size(w, h / stripes))
+            drawRect(Color.White.copy(alpha = 0.045f), topLeft = Offset(0f, h * i / stripes), size = Size(w, h / stripes))
         }
-        val line = Color.White.copy(alpha = 0.38f)
+        val line = Color.White.copy(alpha = 0.32f)
         val sw = 1.5.dp.toPx()
         val stroke = Stroke(width = sw)
         val m = 8.dp.toPx()
@@ -396,9 +398,9 @@ private fun PitchPlayer(
             .then(if (open != null && p.id.isNotBlank()) Modifier.clickable { open(p.id, teamId, p.name) } else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // fotoğraf gelene (ya da hiç yoksa) forma renginde numara; fotoğraf gelince numara ad etiketine geçer
+        var hasPhoto by remember(p.photo) { mutableStateOf(false) }
         Box(Modifier.size(avatar + 8.dp).offset(y = (-4).dp)) {
-            // fotoğraf gelene (ya da hiç yoksa) forma renginde numara; fotoğraf gelince numara rozete geçer
-            var hasPhoto by remember(p.photo) { mutableStateOf(false) }
             PlayerAvatar(
                 p.photo,
                 p.jersey.ifBlank { initialsOf(p.name) },
@@ -409,11 +411,6 @@ private fun PitchPlayer(
                 ring = if (hasPhoto) kit.fill else Color.White.copy(alpha = 0.9f),
                 onShown = { hasPhoto = true },
             )
-            if (hasPhoto && p.jersey.isNotBlank()) {
-                Badge(Modifier.align(Alignment.BottomStart), kit.fill) {
-                    Text(p.jersey, color = kit.text, fontSize = badge, fontWeight = FontWeight.Bold, lineHeight = badgeLh)
-                }
-            }
             if (goals > 0) {
                 Badge(Modifier.align(Alignment.TopStart), Color.White) {
                     Text(if (goals > 1) "⚽$goals" else "⚽", color = Color(0xFF151515), fontSize = badge, lineHeight = badgeLh, fontWeight = FontWeight.Bold)
@@ -460,16 +457,23 @@ private fun PitchPlayer(
                 }
             }
         }
-        Box(
-            Modifier.offset(y = (-4).dp)
-                .background(Color.Black.copy(alpha = 0.42f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 5.dp, vertical = 1.dp),
+        // ad etiketi: beyaz hap, koyu yazı (çimin üstünde okunaklı); fotoğraf varsa forma numarası başında
+        Row(
+            Modifier.offset(y = (-3).dp)
+                .background(Color.White.copy(alpha = 0.94f), RoundedCornerShape(50))
+                .padding(horizontal = 6.dp, vertical = 1.5.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp * k, lineHeight = 13.sp * k)
+            if (hasPhoto && p.jersey.isNotBlank()) {
+                Text(p.jersey, style = labelStyle, fontWeight = FontWeight.Bold, color = PITCH_NUMBER, maxLines = 1, softWrap = false)
+                Spacer(Modifier.width(3.dp))
+            }
             Text(
                 if (crowded) surname(p.shortName) else p.shortName,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp * k, lineHeight = 13.sp * k),
-                fontWeight = FontWeight.Medium,
-                color = Color.White,
+                style = labelStyle,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF14261B),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,

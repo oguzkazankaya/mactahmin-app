@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -160,15 +162,56 @@ fun CupLogo(comp: com.mactahmin.app.core.Competition, size: Dp, modifier: Modifi
  * istek gitmez), alınamazsa kaynaktaki adres.
  */
 @Composable
-fun CompLogo(comp: com.mactahmin.app.core.Competition, size: Dp, modifier: Modifier = Modifier) {
+fun CompLogo(
+    comp: com.mactahmin.app.core.Competition,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    /** yatay logolar (ör. Süper Lig) yüksekliği koruyarak en çok bu kat genişler */
+    wide: Float = 1f,
+) {
     if (!com.mactahmin.app.BuildConfig.TEAM_LOGOS) return
     AsyncImage(
         model = com.mactahmin.app.core.Media.leagueMirror(comp.apiId),
         contentDescription = null,
         contentScale = ContentScale.Fit,
         error = coil.compose.rememberAsyncImagePainter(com.mactahmin.app.core.Media.league(comp.apiId)),
-        modifier = modifier.size(size),
+        modifier = if (wide > 1f) modifier.height(size).widthIn(max = size * wide) else modifier.size(size),
     )
+}
+
+/**
+ * Yarışma başlığı: ülke yarışmasında "bayrak Ülke - logo Lig" (ülke etiketi kalır, logo lig adının önünde),
+ * Avrupa kupasında yalnızca ad (logosu başlığın başında ayrıca çizilir). Lig adı sığmazsa kısalır, ülke kısalmaz.
+ */
+@Composable
+fun CompTitle(
+    comp: com.mactahmin.app.core.Competition,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle,
+    fontWeight: FontWeight = FontWeight.Bold,
+    logo: Dp = 18.dp,
+) {
+    val title = comp.title.substringBefore(" (")
+    if (comp.country == null) {
+        androidx.compose.material3.Text(
+            title, modifier, style = style, fontWeight = fontWeight, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        return
+    }
+    androidx.compose.foundation.layout.Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.Text(
+            "${comp.flag} ${comp.country} - ", style = style, fontWeight = fontWeight, maxLines = 1, softWrap = false,
+        )
+        if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) {
+            CompLogo(comp, logo, wide = 2.6f)
+            androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
+        }
+        androidx.compose.material3.Text(
+            title, Modifier.weight(1f, fill = false), style = style, fontWeight = fontWeight, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /**

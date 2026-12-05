@@ -71,6 +71,8 @@ VALUES = {
     "__COMP_LAND__": _js({c[0]: [c[4], c[5]] for c in COMPS if c[4]}),
     # kupa logosu: lisanslı veri kaynağının lig logosu (yalnızca kupalar)
     "__COMP_CUPLOGO__": _js({c[0]: c[2] for c in COMPS if c[3] != "league"}),
+    # bütün yarışmaların logosu (bülten başlığında "bayrak Ülke - logo Lig")
+    "__COMP_LOGO__": _js({c[0]: c[2] for c in COMPS}),
     "__COMP_KIND__": _js({c[0]: c[3] for c in COMPS}),
     "__TEAM_NAMES__": _js(_team_names()),
 }

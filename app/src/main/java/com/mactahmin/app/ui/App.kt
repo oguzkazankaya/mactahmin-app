@@ -739,6 +739,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             },
                             initialTab = page.tab,
                             loadArchive = { season -> vm.archiveMatches(engine, page.name, season) },
+                            loadCoach = { vm.currentCoach(engine, page.name) },
                         ) { m -> openMatch(engine, m, null) }
                         is Page.Info -> MatchInfoScreen(
                             engine = engine,
