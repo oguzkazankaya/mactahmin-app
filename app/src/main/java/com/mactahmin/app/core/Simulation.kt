@@ -114,6 +114,8 @@ class SimResult(
     val outcomes: Outcomes? = null,
     /** Sürpriz tahmin ([Surprise]): oranı en az [Surprise.MIN_ODDS] olanlar içinde en olası seçenek; maç öncesine özgü */
     val surprise: Rec? = null,
+    /** Joker ([Surprise]): oranı yüksek, olasılığı %20-30 seçeneklerin en olasısı (sürprizden ayrı) */
+    val joker: Rec? = null,
 ) {
     val best: Rec? get() = recs.firstOrNull()
 }
@@ -325,6 +327,7 @@ object Simulator {
 
         val best = LinkedHashMap<String, Rec>()
         var surprise: Rec? = null
+        var joker: Rec? = null
         for (e in ev) {
             // maç öncesi: piyasa oranı eşiğin altında kalan (ya da oranı olmayan) seçenek hiç hesaplanmaz
             val price = if (market != null) market.price(e.key)?.takeIf { it >= MarketBook.MIN_ODDS } ?: continue else null
@@ -346,8 +349,13 @@ object Simulator {
                 Kind.CARDS -> actualCards
             }
             // sürpriz: oranı yüksek seçenekler içinde en olası (olasılık alt sınırından bağımsız)
-            if (price != null && price >= Surprise.MIN_ODDS && p >= Surprise.FLOOR && (surprise == null || p > surprise.prob)) {
-                surprise = Rec(e.family, e.label, p, actual?.let { e.test(it.first, it.second) }, kind = e.kind.name, test = e.test, odds = price, key = e.key)
+            if (price != null && price >= Surprise.MIN_ODDS && p >= Surprise.FLOOR) {
+                // olasılık ≥ %30: sürpriz; %20-30: joker (ikisi ayrı, her biri kendi bandının en olasısı)
+                val cur = if (p >= Surprise.MIN_PROB) surprise else joker
+                if (cur == null || p > cur.prob) {
+                    val rec = Rec(e.family, e.label, p, actual?.let { e.test(it.first, it.second) }, kind = e.kind.name, test = e.test, odds = price, key = e.key)
+                    if (p >= Surprise.MIN_PROB) surprise = rec else joker = rec
+                }
             }
             // üst sınır: oran varsa eşik zaten uygulandı; oran yoksa (canlı oranı gelmeyen maç) olasılıktan çevrilen eşik
             if (p < MIN_PROB || p > (if (market == null) LIVE_MAX_PROB else MAX_PROB)) continue
@@ -378,6 +386,7 @@ object Simulator {
             sumA.toDouble() / N,
             Outcomes(oh / n, od / n, oa / n, o15 / n, o25 / n, o35 / n, bt / n),
             surprise = surprise,
+            joker = joker,
         )
     }
 

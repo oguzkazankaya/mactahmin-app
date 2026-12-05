@@ -57,7 +57,7 @@ fun main(args: Array<String>) {
                     k + 1, r.family, r.label.replace(",", "."), f(r.prob), f(r.odds), if (r.hit == true) 1 else 0, if (r.sure) 1 else 0).joinToString(",") + "\n")
             }
             // sürpriz tahmin: sıra "S"
-            a.sim.surprise?.let { r ->
+            listOfNotNull(a.sim.surprise, a.sim.joker).forEach { r ->
                 if (r.hit != null) recOut.write(listOf(m.comp.code, m.season, m.date, m.home.replace(",", " "), m.away.replace(",", " "),
                     "S", r.family, r.label.replace(",", "."), f(r.prob), f(r.odds), if (r.hit == true) 1 else 0, 0).joinToString(",") + "\n")
             }

@@ -64,7 +64,7 @@ private class DayRecord(val day: LocalDate) {
     val sure = Tally()
     /** sürpriz tahminler ([com.mactahmin.app.core.Surprise]); kilitli kayıtta 5 Aralık 2026'dan beri */
     val surprise = Tally()
-    /** olasılığı %30'un altındaki sürpriz adayları (Joker kartı) */
+    /** jokerler (olasılık %20-30) */
     val joker = Tally()
     val best = Tally()
     val result = Tally()
@@ -84,7 +84,8 @@ private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
         val hg = m.regHomeGoals ?: m.homeGoals!!
         val ag = m.regAwayGoals ?: m.awayGoals!!
         a.sim.recs.forEach { if (it.sure) r.sure.add(it.hit) }
-        a.sim.surprise?.let { if (it.prob < com.mactahmin.app.core.Surprise.MIN_PROB) r.joker.add(it.hit) else r.surprise.add(it.hit) }
+        a.sim.surprise?.let { r.surprise.add(it.hit) }
+        a.sim.joker?.let { r.joker.add(it.hit) }
         val best = a.sim.best?.hit
         r.best.add(best)
         if (best != null) r.byComp.getOrPut(a.comp) { Tally() }.add(best)
@@ -170,7 +171,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         item(key = "joker") {
             TallyCard(
                 PredictionStyle.JOKER, "JOKERLER", joker,
-                "%30'u geçen sürprizi olmayan maçlarda oranı yüksek seçeneklerin en olasısı (%20-30).",
+                "Oranı yüksek seçeneklerin %20-30 olasılıklı en olasısı.",
             ) { SparkleIcon(PredictionStyle.JOKER.onAccent, 13.dp) }
         }
         item(key = "sum") {

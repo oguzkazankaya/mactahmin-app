@@ -30,6 +30,8 @@ class FrozenPrediction(
     val lineupXi: Pair<Double, Double>? = null,
     /** Sürpriz tahmin ([Surprise]); 6 Aralık 2026'dan önceki kayıtlarda yok */
     val surprise: FrozenRec? = null,
+    /** Joker ([Surprise]); 6 Aralık 2026'dan önceki kayıtlarda yok */
+    val joker: FrozenRec? = null,
 )
 
 /** Kilitli öneri: [key] seçeneğin kodu ([Simulator.testFor]); tutup tutmadığı maç sonucundan hesaplanır */
@@ -49,7 +51,7 @@ object Frozen {
     const val VERSION = 1
     private val HEADER = listOf(
         "Key", "V", "LH", "LA", "Corners", "Cards", "Method", "Runs", "GH", "GA", "Outcomes", "Recs",
-        "HomeRating", "AwayRating", "Limited", "Market", "Model", "Lineup", "Surprise",
+        "HomeRating", "AwayRating", "Limited", "Market", "Model", "Lineup", "Surprise", "Joker",
     )
 
     fun of(a: Analysis): FrozenPrediction = FrozenPrediction(
@@ -62,6 +64,7 @@ object Frozen {
         homeRating = a.homeRating, awayRating = a.awayRating, limited = a.limited, market = a.market,
         model = a.model, lineupXi = a.lineupXi,
         surprise = a.sim.surprise?.let { FrozenRec(it.family, it.label, it.prob, it.kind, it.key ?: "", it.odds) },
+        joker = a.sim.joker?.let { FrozenRec(it.family, it.label, it.prob, it.kind, it.key ?: "", it.odds) },
     )
 
     // --- yazma / okuma (CSV; alt alanlar ';', öneriler '|', öneri alanları '~' ile ayrılır)
@@ -82,6 +85,7 @@ object Frozen {
         p.model?.let { m -> "${d(m.lambdaHome)};${d(m.lambdaAway)};${triple(m.corners?.let { Triple(it.home, it.away, it.dispersion) }).replace(';', ':')};${triple(m.cards?.let { Triple(it.home, it.away, it.dispersion) }).replace(';', ':')}" } ?: "",
         p.lineupXi?.let { "${d(it.first)};${d(it.second)}" } ?: "",
         p.surprise?.let { recField(it) } ?: "",
+        p.joker?.let { recField(it) } ?: "",
     ).joinToString(",") { quote(it) }
 
     private fun recField(r: FrozenRec): String =
@@ -139,7 +143,10 @@ object Frozen {
                     val h = dd(x[0]); val a = dd(x[1])
                     if (h != null && a != null) h to a else null
                 },
-                surprise = r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) },
+                // eski kayıtlarda sürpriz sütununda %30 altı aday olabilir: joker sayılır
+                surprise = r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob >= Surprise.MIN_PROB },
+                joker = r["Joker"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }
+                    ?: r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob < Surprise.MIN_PROB },
             )
         }
         return out

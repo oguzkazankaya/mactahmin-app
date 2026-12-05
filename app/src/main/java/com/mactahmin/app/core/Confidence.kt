@@ -52,7 +52,7 @@ object Confidence {
 object Surprise {
     const val MIN_ODDS = 2.20
     /**
-     * bu olasılık ve üstü "Sürpriz tahmin" kartı; altı (en az [FLOOR]) "Joker" kartı. Ölçüm (backtest 2024-25'ten):
+     * bu olasılık ve üstü sürpriz; altı (en az [FLOOR]) ayrı bir aday, joker (maçta ikisi birden olabilir). Ölçüm (backtest 2024-25'ten):
      * ≥%30 n=2104 %39,0 (beklenen %38,8); %25-30 n=966 %28,5; %20-25 n=572 %22,7; %15-20 n=82 %15,9 (seyrek, dışarıda)
      */
     const val MIN_PROB = 0.30

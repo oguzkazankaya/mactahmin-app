@@ -218,6 +218,10 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>): 
         "surprise" to a.sim.surprise?.let { r ->
             linkedMapOf("family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit, "kind" to r.kind, "t" to testTable(r))
         },
+        // joker: oranı yüksek, olasılığı %20-30 seçeneklerin en olasısı (sürprizin altında kendi kartında)
+        "joker" to a.sim.joker?.let { r ->
+            linkedMapOf("family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit, "kind" to r.kind, "t" to testTable(r))
+        },
     )
 }
 

@@ -496,12 +496,12 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 @keyframes w-in { from { width: 0; } }
 .rec .rp { color: var(--tier); font-size: 18px; font-weight: 800; white-space: nowrap; }
 /* adına özel tahmin kartları: temadan bağımsız sabit renkler (açık / koyu aynı), uygulamadaki PredictionStyle ile aynı */
-.surecard { --a: #FFE45C; --ink: #0A2A8F; --r1: #FFF4B0; --r2: #FFE45C; --r3: #7CF5FF; --t: #fff; position: relative; border-radius: 22px; overflow: hidden; color: var(--t); padding: 16px 18px;
-  border: 1.5px solid transparent; box-shadow: 0 14px 30px -16px #00C2D8;
-  background: radial-gradient(circle at 105% 105%, rgba(124, 245, 255, .38), transparent 55%) padding-box,
-    radial-gradient(circle at 5% -5%, rgba(138, 92, 255, .38), transparent 50%) padding-box,
-    linear-gradient(135deg, #0A2A8F, #1565FF 55%, #00C2D8) padding-box,
-    linear-gradient(135deg, #FFF4B0, #FFE45C, #7CF5FF, #FFF4B0) border-box; }
+.surecard { --a: #1F2A37; --ink: #F4F7FA; --r1: #3A4757; --r2: #1F2A37; --r3: #5B6B7D; --t: #1F2A37; position: relative; border-radius: 22px; overflow: hidden; color: var(--t); padding: 16px 18px;
+  border: 1.5px solid transparent; box-shadow: 0 14px 30px -16px #7A8796;
+  background: radial-gradient(circle at 105% 105%, rgba(90, 105, 125, .35), transparent 55%) padding-box,
+    radial-gradient(circle at 5% -5%, rgba(255, 255, 255, .7), transparent 50%) padding-box,
+    linear-gradient(135deg, #7D8A99, #C9D2DC 30%, #F4F7FA 50%, #B7C1CC 72%, #7A8796) padding-box,
+    linear-gradient(135deg, #FFFFFF, #7A8796, #FFFFFF) border-box; }
 /* altın tahmin: metalik altın, koyu bronz yazı */
 .surecard.gold { --a: #4A3205; --ink: #FAE39A; --r1: #6B4708; --r2: #3E2803; --r3: #8A5A0A; --t: #3B2604; box-shadow: 0 14px 30px -14px #A8741A;
   background: radial-gradient(circle at 5% -5%, rgba(255, 248, 220, .55), transparent 50%) padding-box,
@@ -515,7 +515,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
     linear-gradient(135deg, #0E0B1F, #22124A 55%, #0A4157) padding-box,
     linear-gradient(135deg, #C6FF3D, #00E5FF, #FF2E93, #C6FF3D) border-box; }
 .surecard::after { content: "✓"; position: absolute; right: -6px; bottom: -40px; font-size: 170px; font-weight: 900; line-height: 1; color: rgba(255, 255, 255, .06); pointer-events: none; }
-.surecard::after { content: "⚡"; filter: grayscale(1) brightness(5); opacity: .08; }
+.surecard::after { content: "⚡"; filter: grayscale(1) brightness(.4); opacity: .1; }
 .surecard.gold::after { content: "✓"; filter: none; opacity: 1; color: rgba(59, 38, 4, .08); }
 .surecard.joker::after { content: "✦"; filter: none; opacity: 1; color: rgba(255, 255, 255, .07); }
 .surecard > * { position: relative; z-index: 1; }

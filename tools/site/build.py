@@ -540,8 +540,8 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live ta
     <li>Her bahis türünden en olası seçenek alınır, en güçlü <b>5 tahmin</b> gösterilir.</li>
     <li>Herkesin bildiği, neredeyse kesin sonuçlar önerilmez: yalnızca piyasa oranı <b>en az 1,50</b> olan seçenekler (piyasanın %67'den az olası gördükleri) değerlendirilir. Piyasa oranı olmayan maçta öneri yapılmaz.</li>
     <li><b>Altın tahmin</b>: piyasa bir sonuca (MS 1, MS 2 ya da 2,5 Üst) en az %60 olasılık veriyor ve piyasaya hiç bakmayan kendi modelimiz (reyting, istatistik, Elo, ilk 11) de aynı sonuca en az o kadar olasılık veriyorsa bu tahmin maçın <b>altın tahmini</b> olur. Çoğu maçta altın tahmin çıkmaz. Geçmiş sezonlarda yaklaşık 3'te 2'si tuttu; piyasanın beklediğinden birkaç puan daha sık.</li>
-    <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan. Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
-    <li><b>Joker</b>: maçta olasılığı %30'u geçen sürpriz yoksa aynı seçeneklerin en olasısı (%20-30) Joker olarak gösterilir; her 5 jokerden yaklaşık 1'i tutar. Olasılıkları ölçümde gerçekleşenle örtüştü. Her maçta en fazla bir altın tahmin ve bir sürpriz ya da joker olur.</li>
+    <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan (en az %30). Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
+    <li><b>Joker</b>: aynı seçeneklerden olasılığı %20-30 arasında olanların en olasısı; her 5 jokerden yaklaşık 1'i tutar. Olasılıklar ölçümde gerçekleşenle örtüştü. Her maçta en fazla bir altın tahmin, bir sürpriz ve bir joker olur; sıra hep bu.</li>
     <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde.</li>
   </ul>
 
@@ -1479,7 +1479,9 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     // birer tane). Gösterge tahminin kendi olasılığından: her 5 tahminden ~k'sı tutar
     var sures = m.recs.filter(function (r) { return r.sure; }).slice(0, 1);
     var sp = m.surprise || null;
-    var rest = m.recs.filter(function (r) { return !r.sure && !(sp && r.label === sp.label); });
+    var jk = m.joker || (sp && sp.p < 30 ? sp : null);
+    if (sp && sp.p < 30) sp = null;
+    var rest = m.recs.filter(function (r) { return !r.sure && !(sp && r.label === sp.label) && !(jk && r.label === jk.label); });
     function hitMark(h) { return h === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : h === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : ''; }
     function specCard(cls, icon, title, r, lead, noun, note) {
       r = Object.assign({}, r, { hit: judgeRec(r, m) });
@@ -1493,22 +1495,23 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
         '<div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div></div>' +
         '<div class="risk" role="img" aria-label="' + esc(txt) + '">' + dots + '<span>' + esc(txt) + '</span></div><p class="note">' + note + '</p></div>';
     }
-    if (sures.length || sp) {
+    // sıra hep: altın, sürpriz, joker
+    if (sures.length || sp || jk) {
       out += '<div class="recs" style="margin-top:14px">' + sures.map(function (r) {
         return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'Güven', 'altın tahminden', 'Hem piyasa hem kendi modelimiz bu sonuçta birleşti. Çoğu maçta altın tahmin çıkmaz.');
-      }).join('') + (!sp ? '' : sp.p < 30
-        ? specCard(' joker', '✦', 'JOKER', sp, 'Yüksek risk', 'jokerden', 'Uzak ama mümkün: bu maçta %30\'u geçen sürpriz yok; oranı yüksek seçeneklerin en olasısı bu. Tutarsa büyük kazandırır.')
-        : specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'Risk', 'sürprizden', 'Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.')) + '</div>';
+      }).join('') +
+        (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'Risk', 'sürprizden', 'Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.') : '') +
+        (jk ? specCard(' joker', '✦', 'JOKER', jk, 'Yüksek risk', 'jokerden', 'Uzak ama mümkün: oranı yüksek seçeneklerin %30\'un altındaki en olasısı. Tutarsa büyük kazandırır.') : '') + '</div>';
     }
     if (rest.length) {
-      out += '<div class="note" style="margin:14px 0 8px">' + (sures.length || sp ? 'Diğer olasılıklar' : 'Tahminler') + '</div><div class="recs">';
+      out += '<div class="note" style="margin:14px 0 8px">' + (sures.length || sp || jk ? 'Diğer olasılıklar' : 'Tahminler') + '</div><div class="recs">';
       // uygulamadaki gibi: en güçlü tahmin vurgulu kart (halkada olasılık), ötekiler sıra numarası ve çubukla
       out += rest.map(function (r, i) {
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
         var meta = esc(r.family || '');
         var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
-        if (i === 0 && !sures.length && !sp) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + 'En güçlü tahmin' + '</small><b>' + esc(r.label) + '</b>' +
+        if (i === 0 && !sures.length && !sp && !jk) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + 'En güçlü tahmin' + '</small><b>' + esc(r.label) + '</b>' +
           (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>';
         return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') +
           '<span class="bar"><i style="width:' + v + '%"></i></span></div><b class="rp">' + pct(r.p) + '</b>' + hit + '</div>';

@@ -410,17 +410,24 @@ fun DetailScreen(
                         // listede kalanlar yalnızca olasılık
                         val sure = if (mode == RecMode.LIVE) emptyList() else recs.filter { it.sure }.take(1)
                         val shownA = if (mode == RecMode.UPCOMING) lineupAnalysis ?: a else a
-                        val surprise = if (mode == RecMode.LIVE || a.limited) null else shownA.sim.surprise?.let { s ->
-                            if (mode == RecMode.PAST) info?.takeIf { it.state == "post" }?.let { LiveSim.judge(listOf(s), it).firstOrNull() } ?: s else s
-                        }
-                        val rest = recs.filter { r -> !r.sure && r.label != surprise?.label }
+                        // biten maçta korner / kart sonucu canlı verinin maç sonu istatistiklerinden değerlendirilir
+                        fun judged(x: Rec?): Rec? = if (x == null || mode == RecMode.LIVE || a.limited) null
+                            else if (mode == RecMode.PAST) info?.takeIf { it.state == "post" }?.let { LiveSim.judge(listOf(x), it).firstOrNull() } ?: x
+                            else x
+                        val surprise = judged(shownA.sim.surprise)
+                        val joker = judged(shownA.sim.joker)
+                        val rest = recs.filter { r -> !r.sure && r.label != surprise?.label && r.label != joker?.label }
                         sure.forEach { r ->
                             item(key = "sure_" + r.label) { SureCard(r, Modifier.animateItem()) }
                         }
+                        // sıra hep: altın, sürpriz, joker
                         surprise?.let { r ->
                             item(key = "surprise_" + r.label) { SurpriseCard(r, Modifier.animateItem()) }
                         }
-                        if ((sure.isNotEmpty() || surprise != null) && rest.isNotEmpty()) item(key = "rest") {
+                        joker?.let { r ->
+                            item(key = "joker_" + r.label) { JokerCard(r, Modifier.animateItem()) }
+                        }
+                        if ((sure.isNotEmpty() || surprise != null || joker != null) && rest.isNotEmpty()) item(key = "rest") {
                             Text(
                                 "DİĞER OLASILIKLAR",
                                 style = MaterialTheme.typography.labelMedium,
@@ -439,7 +446,7 @@ fun DetailScreen(
                         }
                         itemsIndexed(rest, key = { _, r -> r.label }) { i, r ->
                             // emin tahmin varsa büyük kart onundur; kalanlar küçük kart
-                            RecCard(r, i + 1, mode, Modifier.animateItem(), hero = i == 0 && sure.isEmpty() && surprise == null)
+                            RecCard(r, i + 1, mode, Modifier.animateItem(), hero = i == 0 && sure.isEmpty() && surprise == null && joker == null)
                         }
                         item(key = "rf") {
                             Text(

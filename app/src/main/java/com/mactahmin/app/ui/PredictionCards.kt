@@ -46,8 +46,8 @@ import kotlin.math.roundToInt
  * kalır, kart türü renginden tanınır. Tek renk değil: çok duraklı degrade zemin, köşelerde başka renkte parıltılar,
  * degrade halka ve çerçeve, arkada türün soluk simgesi.
  *  - Altın tahmin (kodda "emin"): metalik altın zemin (parlama şeridiyle), koyu bronz yazı ve halka
- *  - Sürpriz tahmin (olasılık ≥ %30): lacivert → elektrik mavisi → camgöbeği, limon sarısı vurgu
- *  - Joker (sürpriz adayı %20-30): gece moru → petrol, neon yeşil / camgöbeği / pembe
+ *  - Sürpriz tahmin (olasılık ≥ %30): metalik platin / gümüş (altının eşi), koyu antrasit yazı ve halka
+ *  - Joker (olasılık %20-30, sürprizden ayrı): gece moru → petrol, neon yeşil / camgöbeği / pembe
  */
 class PredictionStyle(
     /** zemin degradesi (sol üstten sağ alta) */
@@ -79,11 +79,13 @@ class PredictionStyle(
             border = listOf(Color(0xFFFFF3C4), Color(0xFFB8860B), Color(0xFFFFF3C4)),
         )
         val SURPRISE = PredictionStyle(
-            background = listOf(Color(0xFF0A2A8F), Color(0xFF1565FF), Color(0xFF00C2D8)),
-            glows = listOf(Color(0xFF7CF5FF) to false, Color(0xFF8A5CFF) to true),
-            accent = Color(0xFFFFE45C),
-            ring = listOf(Color(0xFFFFF4B0), Color(0xFFFFE45C), Color(0xFF7CF5FF), Color(0xFFFFF4B0)),
-            onAccent = Color(0xFF0A2A8F),
+            background = listOf(Color(0xFF7D8A99), Color(0xFFC9D2DC), Color(0xFFF4F7FA), Color(0xFFB7C1CC), Color(0xFF7A8796)),
+            glows = listOf(Color(0xFFFFFFFF) to true, Color(0xFF5A697D) to false),
+            accent = Color(0xFF1F2A37),
+            ring = listOf(Color(0xFF3A4757), Color(0xFF1F2A37), Color(0xFF5B6B7D), Color(0xFF3A4757)),
+            onAccent = Color(0xFFF4F7FA),
+            ink = Color(0xFF1F2A37),
+            border = listOf(Color(0xFFFFFFFF), Color(0xFF7A8796), Color(0xFFFFFFFF)),
         )
         val JOKER = PredictionStyle(
             background = listOf(Color(0xFF0E0B1F), Color(0xFF22124A), Color(0xFF0A4157)),
@@ -202,22 +204,9 @@ fun SureCard(r: Rec, modifier: Modifier = Modifier) {
  */
 @Composable
 fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
-    if (r.prob < com.mactahmin.app.core.Surprise.MIN_PROB) {
-        val s = PredictionStyle.JOKER
-        PredictionCardFrame(s, modifier, watermark = { sparkle(Color.White.copy(alpha = 0.07f)) }) {
-            Column(Modifier.padding(16.dp)) {
-                CardHeader(s, "JOKER", r.hit) { SparkleIcon(s.onAccent, 15.dp) }
-                Spacer(Modifier.height(12.dp))
-                CardBody(s, r)
-                Meter(s, r.prob, "Yüksek risk", "jokerden")
-                Spacer(Modifier.height(10.dp))
-                CardNote(s, "Uzak ama mümkün: bu maçta %30'u geçen sürpriz yok; oranı yüksek seçeneklerin en olasısı bu. Tutarsa büyük kazandırır.")
-            }
-        }
-        return
-    }
+    if (r.prob < com.mactahmin.app.core.Surprise.MIN_PROB) return JokerCard(r, modifier)
     val s = PredictionStyle.SURPRISE
-    PredictionCardFrame(s, modifier, watermark = { bolt(Color.White.copy(alpha = 0.07f)) }) {
+    PredictionCardFrame(s, modifier, watermark = { bolt(s.ink.copy(alpha = 0.07f)) }) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "SÜRPRİZ TAHMİN", r.hit) { BoltIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
@@ -225,6 +214,22 @@ fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
             Meter(s, r.prob, "Risk", "sürprizden")
             Spacer(Modifier.height(10.dp))
             CardNote(s, "Oranı yüksek seçenekler arasında gerçekleşme olasılığı en yüksek olan. Tutunca kazandırır, ama çoğu zaman tutmaz.")
+        }
+    }
+}
+
+/** Joker kartı: oranı yüksek, olasılığı %20-30 seçeneklerin en olasısı; sürprizin altında */
+@Composable
+fun JokerCard(r: Rec, modifier: Modifier = Modifier) {
+    val s = PredictionStyle.JOKER
+    PredictionCardFrame(s, modifier, watermark = { sparkle(Color.White.copy(alpha = 0.07f)) }) {
+        Column(Modifier.padding(16.dp)) {
+            CardHeader(s, "JOKER", r.hit) { SparkleIcon(s.onAccent, 15.dp) }
+            Spacer(Modifier.height(12.dp))
+            CardBody(s, r)
+            Meter(s, r.prob, "Yüksek risk", "jokerden")
+            Spacer(Modifier.height(10.dp))
+            CardNote(s, "Uzak ama mümkün: oranı yüksek seçeneklerin %30'un altındaki en olasısı. Tutarsa büyük kazandırır.")
         }
     }
 }
