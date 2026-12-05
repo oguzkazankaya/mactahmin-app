@@ -272,6 +272,8 @@ class ScreenshotTest {
         shot("buyuk_detay") { big { DetailScreen(e, a) } }
         shot("buyuk_puan") { big { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) } }
         shot("buyuk_takim") { big { TeamPage(e, m.home, e.currentSeason, emptyMap(), followed = true, onMatch = {}) } }
+        // üç reytingli takım (Lig + Avrupa + Kupa): reytingler ve favori düğmesi büyük yazıda sığmalı
+        if ("Galatasaray" in e.knownTeams) shot("buyuk_takim_gs") { big { TeamPage(e, "Galatasaray", e.currentSeason, emptyMap(), followed = false, onMatch = {}, loadCoach = { "Okan Buruk" }) } }
         shot("buyuk_karne") { big { com.mactahmin.app.ui.RecordPage(e) {} } }
         if (com.mactahmin.app.data.Players.peek(e.currentSeason, "47") != null) shot("buyuk_oyuncu") { big { com.mactahmin.app.ui.PlayerPage(e, "18784", "47", "James Maddison", {}, {}) } }
     }
