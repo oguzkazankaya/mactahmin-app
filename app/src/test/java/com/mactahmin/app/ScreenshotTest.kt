@@ -102,6 +102,20 @@ class ScreenshotTest {
                     comps = setOf("T1", "UCL"), initialTab = 1,
                 )
             }
+            // maç sonu manşeti: geç gelen galibiyet golü, kırmızı kart, maçın oyuncusu, şut istatistiği
+            for (dark in listOf(false, true)) shot("manset" + if (dark) "_koyu" else "", dark) {
+                val ev = listOf(
+                    com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, false, "23'", 23 * 60, "E. Bulut"),
+                    com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, true, "58'", 58 * 60, "Barış Alper Yılmaz"),
+                    com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.RED, false, "71'", 71 * 60, "A. Mocsi"),
+                    com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, true, "90'+3'", 90 * 60 + 3, "V. Osimhen"),
+                )
+                val h = com.mactahmin.app.core.Headlines.build(
+                    "Galatasaray", "Rizespor", 2, 1, ev,
+                    stats = listOf(Triple("Toplam şut", "21", "6"), Triple("Topa sahip olma %", "68", "32")),
+                )
+                androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.HeadlineView(h) }
+            }
         }
         val m = e.calendar[day].orEmpty().first { e.predictable(it) }
         val a = e.analyze(m)

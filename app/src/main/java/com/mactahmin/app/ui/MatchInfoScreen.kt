@@ -108,6 +108,7 @@ fun MatchInfoScreen(
                 }
             }
         }
+        item { HeadlineCard(m.home, m.away, m, info, summary) }
         item { EventsCard(m.home, m.away, m, info, null, loading = infoLoading, assists = summary?.assists.orEmpty()) }
         item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }
         if (!archived || h2h.isNotEmpty()) item {

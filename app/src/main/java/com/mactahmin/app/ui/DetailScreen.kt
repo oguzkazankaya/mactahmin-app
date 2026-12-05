@@ -301,6 +301,7 @@ fun DetailScreen(
                 )
                 when (tabs[page]) {
                     "Maç olayları" -> {
+                        item(key = "manset") { HeadlineCard(a.home, a.away, a.match, info, summary) }
                         item {
                             // asistler maç özetinden (skor tabelası verisinde yok)
                             SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
