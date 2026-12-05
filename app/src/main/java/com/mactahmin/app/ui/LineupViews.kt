@@ -116,6 +116,8 @@ fun LineupsSection(
     expectedFrom: Pair<java.time.LocalDate?, java.time.LocalDate?>? = null,
     /** ilk gösterilen takım: 0 ev sahibi, 1 deplasman */
     initialTeam: Int = 0,
+    /** seçili takım dışarıdan verilirse seçici burada çizilmez (maç sayfasında listenin üstünde sabit duran [TeamSwitch]) */
+    team: Int? = null,
     /** eksikler (ev, deplasman; sakat / cezalı / şüpheli); maç bilgisi yoksa null */
     absences: Pair<List<com.mactahmin.app.data.Absence>, List<com.mactahmin.app.data.Absence>>? = null,
     /** API takım kimlikleri (ev, deplasman): eksik oyuncuya dokununca oyuncu sayfası için */
@@ -124,7 +126,8 @@ fun LineupsSection(
     played: Boolean = false,
 ) {
     var sheet by remember { mutableStateOf<Pair<LineupPlayer, Boolean>?>(null) }
-    var side by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialTeam) }
+    var ownSide by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialTeam) }
+    val side = team ?: ownSide
     val outer = LocalOpenPlayer.current
     when {
         loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -152,7 +155,7 @@ fun LineupsSection(
                 }
               androidx.compose.runtime.CompositionLocalProvider(LocalRatings provides ratings, LocalOpenPlayer provides open) {
                 // iki takımın kadrosu ve yedekleri seçiciyle ayrı ayrı
-                TeamSwitch(homeName, awayName, side) { side = it }
+                if (team == null) TeamSwitch(homeName, awayName, side) { ownSide = it }
                 val home = side == 0
                 val name = if (home) homeName else awayName
                 val tl = if (home) lineups.home else lineups.away
@@ -251,7 +254,7 @@ private val NOTE_DOUBT = Color(0xFFE08A00)
 
 /** Kadrolar sekmesinde takım seçici: logo + ad, seçili takım marka yeşilinin açık tonunda */
 @Composable
-private fun TeamSwitch(homeName: String, awayName: String, selected: Int, onSelect: (Int) -> Unit) {
+fun TeamSwitch(homeName: String, awayName: String, selected: Int, onSelect: (Int) -> Unit) {
     val cs = MaterialTheme.colorScheme
     SoftCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

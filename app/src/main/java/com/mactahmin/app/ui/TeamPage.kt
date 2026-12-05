@@ -259,7 +259,7 @@ fun TeamPage(
                         TeamStat("G", "$w", Modifier.weight(1f))
                         TeamStat("B", "$d", Modifier.weight(1f))
                         TeamStat("M", "$l", Modifier.weight(1f))
-                        TeamStat("Gol", "$gf-$ga", Modifier.weight(1.3f))
+                        TeamStat("Attı-Yedi", "$gf-$ga", Modifier.weight(1.5f))
                     }
                     if (done.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))

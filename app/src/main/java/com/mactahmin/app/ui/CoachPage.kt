@@ -237,7 +237,7 @@ private fun CoachSeasonCard(label: String, games: List<CoachGame>) {
             TeamStat("G", "${r.w}", Modifier.weight(1f))
             TeamStat("B", "${r.d}", Modifier.weight(1f))
             TeamStat("M", "${r.l}", Modifier.weight(1f))
-            TeamStat("Gol", "${r.gf}-${r.ga}", Modifier.weight(1.3f))
+            TeamStat("Attı-Yedi", "${r.gf}-${r.ga}", Modifier.weight(1.5f))
         }
         Spacer(Modifier.height(10.dp))
         // galibiyet oranı çubuğu
@@ -316,7 +316,7 @@ private fun CoachCareerCard(
                 Column(Modifier.weight(1f)) {
                     TeamNameText(team, style = TeamType.row, fontWeight = TeamType.emphasis)
                     Text(
-                        "${r.games.size} maç · ${r.w}G ${r.d}B ${r.l}M · ${r.gf}-${r.ga}",
+                        "${r.games.size} maç · ${r.w}G ${r.d}B ${r.l}M · ${r.gf} gol attı, ${r.ga} yedi",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

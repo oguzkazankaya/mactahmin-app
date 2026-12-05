@@ -84,9 +84,9 @@ import kotlin.math.roundToInt
 
 private const val RECS_TAB = "Tahminler"
 
-@OptIn(ExperimentalFoundationApi::class)
 private const val FORUM_TAB = "Forum"
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(
     engine: Engine,
@@ -243,6 +243,8 @@ fun DetailScreen(
     )) { HeaderCollapse() }
     val density = androidx.compose.ui.platform.LocalDensity.current
     var tabsH by remember { mutableStateOf(0) }
+    // Kadrolar sekmesinde seçili takım (0 ev sahibi, 1 deplasman); seçici kaydırırken listenin üstünde sabit kalır
+    var lineupTeam by rememberSaveable(a.key) { mutableStateOf(0) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // başlık küçükken sayfanın görünen yüksekliği (saha bu ölçüye sığdırılır)
     val viewport = if (collapse.min > 0 && tabsH > 0) with(density) { (constraints.maxHeight - tabsH - collapse.min).toDp() }
@@ -326,6 +328,14 @@ fun DetailScreen(
                         }
                     }
                     "Kadrolar" -> {
+                        // takım seçici yalnızca kadro (ya da muhtemel 11) gösterilirken; sekmelerin altında sabit durur
+                        val lineupsKnown = summaryLoaded && (summary?.lineups?.announced == true ||
+                            (extra?.expected?.announced == true && m0?.played != true && info?.state != "post" && info?.state != "in"))
+                        if (lineupsKnown) stickyHeader(key = "lineup_team") {
+                            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(bottom = 2.dp)) {
+                                TeamSwitch(a.home, a.away, lineupTeam) { lineupTeam = it }
+                            }
+                        }
                         item(key = "lineups") {
                             SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
                             // oyuncu verisi yalnızca güncel sezonda var: eski sezon maçında oyuncu sayfası açılmaz
@@ -367,6 +377,7 @@ fun DetailScreen(
                                         absences = extra?.let { x -> x.absences[x.homeApi].orEmpty() to x.absences[x.awayApi].orEmpty() },
                                         absenceTeams = extra?.let { x -> x.homeApi.toString() to x.awayApi.toString() } ?: (null to null),
                                         played = ended,
+                                        team = if (lineupsKnown) lineupTeam else null,
                                     )
                                     MatchInfoCard(
                                         summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
