@@ -50,8 +50,11 @@ object Headlines {
                 homeGoals > 0
             title = when {
                 pens -> {
-                    val w = if (cup!!.advance == 'H') h else a
-                    if (cup.stage == "final") "$w penaltılarla kupayı kazandı" else "$w penaltılarla tur atladı"
+                    val homeAdv = cup!!.advance == 'H'
+                    val w = if (homeAdv) h else a
+                    val l = if (homeAdv) a else h
+                    val where = if (homeAdv || neutral) "$l karşısında" else "$l deplasmanında"
+                    if (cup.stage == "final") "$w, $where penaltılarla kupayı kazandı" else "$w, $where penaltılarla tur atladı"
                 }
                 homeGoals == 0 -> "$h ile $a golsüz berabere kaldı"
                 lateLeveller -> {
@@ -83,13 +86,13 @@ object Headlines {
             val et = if (extraTime) "uzatmalarda " else ""
             title = when {
                 consistent && hatTrick != null && hatTrick.key.second == homeWon ->
-                    "${hatTrick.key.first} ${trickWord(hatTrick.value)}: $w, $where $score kazandı"
+                    "${hatTrick.key.first} ${trickWord(hatTrick.value)}: $w, $where $et$score kazandı"
                 lateWinner -> {
                     val mt = minuteText(last!!.minute)
                     "$w, $where $mt${locative(mt)} gelen golle $score kazandı"
                 }
-                consistent && worst <= -2 -> "$w, $where ${-worst} gol geriden gelip $score kazandı"
-                consistent && worst < 0 -> "$w, $where geriden gelip $score kazandı"
+                consistent && worst <= -2 -> "$w, $where ${-worst} gol geriden gelip $et$score kazandı"
+                consistent && worst < 0 -> "$w, $where geriden gelip $et$score kazandı"
                 wg - lg >= 3 -> "$w, $where farka koştu: $score"
                 else -> "$w, $where $et$score kazandı".replace("  ", " ")
             }
@@ -115,7 +118,8 @@ object Headlines {
             if (reds.isEmpty()) continue
             val team = if (side) h else a
             val left = (11 - reds.size).coerceAtLeast(7)
-            lines += "$team ${minuteText(reds.first().minute)}. dakikadan itibaren $left kişi oynadı"
+            lines += if (reds.size == 1) "$team ${minuteText(reds.first().minute)}. dakikada 10 kişi kaldı"
+            else "$team ${minuteText(reds.first().minute)}. dakikadan sonra ${reds.size} kırmızı kart gördü, $left kişi kaldı"
         }
         // maçın oyuncusu: en yüksek puan (kadrodaki adıyla)
         if (ratings.isNotEmpty() && lineups != null) {
