@@ -152,14 +152,13 @@ fun MatchesScreen(
     val analyses = shown?.second
     val carried = shown?.third.orEmpty().filter { live[it.key]?.state == "in" }
     val fav = LocalFavorites.current
-    // favorilenen maçlar listenin başındaki bölümde bir kez daha görünür; kendi lig bölümlerinde de yerinde kalır
-    // (iki satır ayrı liste öğelerinde: Lazy anahtarları çakışmaz)
+    // favorilenen maçlar listenin başında ayrı bölümde, lig bölümlerinde tekrar görünmez
     val isLiveNow: (Analysis) -> Boolean = { live[it.key]?.state == "in" && it.match?.played != true }
     val liveTotal = (carried + analyses.orEmpty()).count(isLiveNow)
     val showLiveOnly = onlyLive && liveTotal > 0
     val favList = (carried + analyses.orEmpty()).filter { it.key in fav.keys && (!showLiveOnly || isLiveNow(it)) }.sortedBy { it.match?.kickoff }
-    val allGroups = remember(analyses, carried) {
-        (carried + analyses.orEmpty()).groupBy { it.comp }.toSortedMap(compareBy { it.ordinal })
+    val allGroups = remember(analyses, carried, fav.keys) {
+        (carried + analyses.orEmpty()).filter { it.key !in fav.keys }.groupBy { it.comp }.toSortedMap(compareBy { it.ordinal })
     }
     val groups = if (!showLiveOnly) allGroups else allGroups.mapValues { (_, l) -> l.filter(isLiveNow) }.filterValues { it.isNotEmpty() }
 

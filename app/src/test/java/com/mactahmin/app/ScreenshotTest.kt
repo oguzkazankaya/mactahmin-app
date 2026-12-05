@@ -79,16 +79,6 @@ class ScreenshotTest {
                 )
             }
         }
-        // favorilenen maç hem en üstteki Favoriler bölümünde hem kendi liginde görünür
-        for (dark in listOf(false, true)) shot("maclar_favori" + if (dark) "_koyu" else "", dark) {
-            val keys = e.calendar[day].orEmpty().filter { e.predictable(it) }.take(2).map { it.key }.toSet()
-            androidx.compose.runtime.CompositionLocalProvider(com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(keys, null)) {
-                MatchesScreen(
-                    engine = e, day = day, onDay = {}, collapsed = emptySet(), onToggle = {},
-                    listState = rememberLazyListState(), onOpen = {}, live = emptyMap(), goals = emptyMap(), onTable = {},
-                )
-            }
-        }
         val m = e.calendar[day].orEmpty().first { e.predictable(it) }
         val a = e.analyze(m)
         shot("detay") { DetailScreen(e, a) }
