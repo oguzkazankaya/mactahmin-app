@@ -300,8 +300,6 @@ fun MatchesScreen(
             }
         }
     }
-    // herhangi bir canlı maçta gol: alttan küçük skor tabelası (1,5 sn) + gol efekti
-    GoalToast(engine, goals, live, carried + analyses.orEmpty(), onOpen)
     }
 }
 
@@ -495,13 +493,12 @@ private fun LeagueSection(
 
 private val LIVE_RED = Color(0xFFE53935)
 
-private val GOAL_GLOW = Color(0xFF2E9D5B)
 private val CARD_YELLOW = Color(0xFFFFD000)
 private val CARD_RED = Color(0xFFE53935)
 
 /**
  * Kompakt maç satırı: solda saat / MS / canlı dakika, ortada iki takım alt alta, sağda skor.
- * Canlı maçta gol olunca satır parlar ve golü atan takımın yanında "GOL!" görünür.
+ * Canlı maçta gol olunca (satır ekrandaysa) satırın üstünde 1,5 saniye gol kartı görünür ([GoalOverlay]).
  */
 @Composable
 fun MatchRow(
@@ -526,28 +523,9 @@ fun MatchRow(
     // ertelenmiş / iptal edilmiş maç: saat yerine "Ert." yazılır
     val postponed = !played && !isLive && live?.postponed == true
 
-    // gol efekti: skorun üzerinde "GOL!" iki kez görünüp kaybolur; aynı gol bir daha gösterilmez
-    val flash = remember { Animatable(0f) }
-    val golAlpha = remember { Animatable(0f) }
     // satır ekrana yerleşmeden (ör. listenin önceden hazırlanan kısmı) efekt "görüldü" sayılmasın
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(goal?.at, placed) {
-        if (!placed) return@LaunchedEffect
-        val g = goal ?: return@LaunchedEffect
-        if (System.currentTimeMillis() - g.at < 60_000 && GoalSeen.first("${a.key}|${g.at}")) {
-            repeat(2) {
-                kotlinx.coroutines.coroutineScope {
-                    launch { flash.animateTo(1f, tween(350)); flash.animateTo(0f, tween(550)) }
-                    golAlpha.animateTo(1f, tween(250))
-                    delay(450)
-                    golAlpha.animateTo(0f, tween(250))
-                }
-                delay(150)
-            }
-        }
-        golAlpha.snapTo(0f)
-        flash.snapTo(0f)
-    }
+    val rowFx = rememberGoalFx(goal, "satir|" + a.key, ready = placed)
     // yeni kart: her kart için satır o kartın renginde yanıp söner
     val cardAnim = remember { Animatable(0f) }
     var cardColor by remember { mutableStateOf(CARD_YELLOW) }
@@ -567,10 +545,11 @@ fun MatchRow(
         cardAnim.snapTo(0f)
     }
 
+    // ekranda görünen maçın golü: alttan çıkan gol kartının aynısı satırın üstünde, aynı yerde (satır yer değiştirmez)
+    Box(Modifier.fillMaxWidth().markOnScreen(a.key)) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(GOAL_GLOW.copy(alpha = 0.35f * flash.value))
             .background(cardColor.copy(alpha = 0.45f * cardAnim.value))
             .onGloballyPositioned { if (!placed && it.isAttached && it.size.height > 0) placed = true }
             .clickable(onClick = onClick)
@@ -606,9 +585,9 @@ fun MatchRow(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 TeamLine(a.home, emphasis = homeWon || (isLive && hs != null && aws != null && hs > aws), dim = awayWon,
-                    penalty = isLive && penalty == true, gol = if (goal?.homeScored == true) golAlpha.value else 0f)
+                    penalty = isLive && penalty == true)
                 TeamLine(a.away, emphasis = awayWon || (isLive && hs != null && aws != null && aws > hs), dim = homeWon,
-                    penalty = isLive && penalty == false, gol = if (goal?.homeScored == false) golAlpha.value else 0f)
+                    penalty = isLive && penalty == false)
             }
             if (hs != null && aws != null) {
                 // skor: iki sayı alt alta, yumuşak bir hap içinde; canlıda kırmızımsı
@@ -653,14 +632,16 @@ fun MatchRow(
             )
         }
     }
+    if (isLive) GoalOverlay(rowFx, a.home, a.away, live, compact = true, modifier = Modifier.matchParentSize().padding(horizontal = 4.dp, vertical = 2.dp))
+    }
 }
 
 /**
  * Maç satırında bir takım: arma + ad (standart liste ölçüsü). Kazanan yarı kalın, kaybeden soluk;
- * canlı maçta gol atan tarafta kısa süre "GOL!" ([gol] görünürlük), bekleyen penaltıda düdük.
+ * bekleyen penaltıda düdük (gol kutlaması satırın üstündeki gol kartında: [GoalOverlay]).
  */
 @Composable
-private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boolean, gol: Float) {
+private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TeamLogo(team, 18.dp)
         Spacer(Modifier.width(8.dp))
@@ -673,19 +654,6 @@ private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boo
         if (penalty) {
             Spacer(Modifier.width(6.dp))
             PenaltyBadge()
-        }
-        if (gol > 0f) {
-            Spacer(Modifier.width(6.dp))
-            Surface(shape = RoundedCornerShape(6.dp), color = GOAL_GLOW, contentColor = Color.White, modifier = Modifier.alpha(gol)) {
-                Text(
-                    "GOL!",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                )
-            }
         }
     }
 }
@@ -769,22 +737,6 @@ fun EventChips(recs: List<Rec>) {
             }
         }
     }
-}
-
-/** Golden sonra skorun yanıp sönmesi için saydamlık değeri (1 = normal) */
-@Composable
-fun rememberGoalBlink(goal: GoalEvent?, key: String = ""): Float {
-    val blink = remember { Animatable(1f) }
-    LaunchedEffect(goal?.at) {
-        // aynı gol için bir kez (sayfaya geri dönünce tekrar etmez)
-        if (goal != null && System.currentTimeMillis() - goal.at < 60_000 && GoalSeen.first("blink|$key|${goal.at}")) {
-            repeat(2) {
-                blink.animateTo(0.1f, tween(260))
-                blink.animateTo(1f, tween(260))
-            }
-        }
-    }
-    return blink.value
 }
 
 /** Gösterilen gol ve kart efektleri (uygulama açıkken aynı olay ikinci kez canlandırılmaz) */

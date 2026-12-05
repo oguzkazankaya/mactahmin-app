@@ -247,7 +247,7 @@ fun DetailScreen(
     // başlık küçükken sayfanın görünen yüksekliği (saha bu ölçüye sığdırılır)
     val viewport = if (collapse.min > 0 && tabsH > 0) with(density) { (constraints.maxHeight - tabsH - collapse.min).toDp() }
         else androidx.compose.ui.unit.Dp.Unspecified
-    Column(Modifier.fillMaxSize().nestedScroll(collapse.conn)) {
+    Column(Modifier.fillMaxSize().nestedScroll(collapse.conn).markOnScreen(a.key)) {
         androidx.compose.ui.layout.Layout(
             content = {
                 Box(
@@ -262,7 +262,7 @@ fun DetailScreen(
                         lu?.away?.coach ?: fileCoaches?.second ?: extra?.expected?.away?.coach?.takeIf { upcoming },
                     )
                 }
-                Box(Modifier.graphicsLayer { alpha = collapse.fraction }) { CompactHeader(a, live, engine.today) }
+                Box(Modifier.graphicsLayer { alpha = collapse.fraction }) { CompactHeader(a, live, engine.today, goal) }
             },
             modifier = Modifier.fillMaxWidth().clipToBounds(),
         ) { ms, c ->
@@ -486,7 +486,8 @@ private class HeaderCollapse {
 
 /** Küçülmüş başlık: armalar, kısa adlar ve skor (canlıda dakika) tek satırda */
 @Composable
-private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalDate) {
+private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalDate, goal: GoalEvent? = null) {
+    val fx = rememberGoalFx(goal, "kucuk|" + a.key)
     val m = a.match
     val played = m?.played == true
     val liveOn = !played && live != null && live.state != "pre" && live.home != null && live.away != null
@@ -505,6 +506,7 @@ private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalD
     val cs = MaterialTheme.colorScheme
     // açık başlıkla aynı kart; skor marka yeşili hapta (canlıda kırmızı), altında durum / dakika
     SoftCard(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp)) {
+        Box {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -539,6 +541,8 @@ private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalD
             )
             Spacer(Modifier.width(8.dp))
             TeamLogo(a.away, 24.dp)
+        }
+        if (inPlay) GoalOverlay(fx, a.home, a.away, live, compact = true, modifier = Modifier.matchParentSize())
         }
     }
 }
@@ -585,7 +589,7 @@ private fun Header(
     a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boolean?, today: java.time.LocalDate, onTeam: (String) -> Unit,
     homeCoach: String? = null, awayCoach: String? = null,
 ) {
-    val blink = rememberGoalBlink(goal, a.key)
+    val fx = rememberGoalFx(goal, "buyuk|" + a.key)
     val p = a.prediction
     val m = a.match
     val played = m?.played == true
@@ -596,6 +600,8 @@ private fun Header(
         listOf(MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme()) 0.16f else 0.09f), Color.Transparent),
     )
     SoftCard(Modifier.fillMaxWidth()) {
+        // golde alttan çıkan gol kartının aynısı skor kartının üstünde, aynı yerde 1,5 saniye
+        Box {
         Column(Modifier.background(heroTint).padding(horizontal = 14.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LeagueTag(a.comp)
@@ -626,7 +632,6 @@ private fun Header(
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (live.state == "in") red else Color.Unspecified,
-                                modifier = Modifier.alpha(blink),
                             )
                             Text(
                                 if (live.state == "in") "Canlı ${live.clock}" else "MS",
@@ -667,6 +672,8 @@ private fun Header(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        if (liveOn && live?.state == "in") GoalOverlay(fx, a.home, a.away, live, compact = false, modifier = Modifier.matchParentSize())
         }
     }
 }

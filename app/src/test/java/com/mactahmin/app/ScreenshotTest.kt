@@ -358,6 +358,39 @@ class ScreenshotTest {
     }
 
     @Test
+    fun goalOverlay() {
+        // ekrandaki maçın golü: gol kartı satırın ve skor kartının üstünde (efektin ortasında)
+        val ev = listOf(com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, false, "67'", 0, "Kerem Aktürkoğlu"))
+        val lv = com.mactahmin.app.core.LiveScore("in", 1, 2, "67'", ev)
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h520dp-xxhdpi")
+        for (dark in listOf(false, true)) for (fs in listOf(1f, 1.3f)) {
+            shot("gol_karti" + (if (fs > 1f) "_buyuk" else "") + if (dark) "_koyu" else "", dark) {
+                val d = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fs),
+                ) {
+                    val fx = androidx.compose.runtime.remember {
+                        com.mactahmin.app.ui.GoalFx().apply { active = true; homeScored = false; seed = 7L }
+                    }
+                    androidx.compose.runtime.LaunchedEffect(Unit) { fx.burst.snapTo(0.3f) }
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.padding(12.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                    ) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height((58 * fs).dp)) {
+                            com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = true, modifier = Modifier.matchParentSize())
+                        }
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(230.dp)) {
+                            com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = false, modifier = Modifier.matchParentSize())
+                        }
+                    }
+                }
+            }
+        }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+    }
+
+    @Test
     fun lineups() {
         val e = engine
         // maç kadroları: kaydedilmiş gerçek canlı veri satırları (live_fx, SANTRA_LINEUPS klasörü), uzun ekranda

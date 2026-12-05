@@ -953,6 +953,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
             runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://santralive.com"))) }
         },
     )
+    // hangi sayfada olursa olsun canlı bir maçta gol: alttan küçük skor tabelası (açık maçın golünü o sayfadaki skor kartı kutlar)
+    (vm.state as? UiState.Ready)?.engine?.let { eng ->
+        if (!intro) GoalToast(eng, vm.goals, vm.live, skip = (page as? Page.Detail)?.analysis?.key) { m -> openMatch(eng, m, null) }
+    }
     if (intro) IntroOverlay(
         ready = vm.state !is UiState.Loading,
         settled = vm.state is UiState.Error || (vm.liveSettled && vm.logosSettled),

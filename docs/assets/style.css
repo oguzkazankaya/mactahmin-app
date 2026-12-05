@@ -742,3 +742,39 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
   .gt-burst { display: none; }
   .goal-toast.in .gt-gol, .goal-toast.in .gt-sc i.on { animation: none; transform: none; opacity: 1; }
 }
+.goal-toast { display: block; text-decoration: none; color: #fff; }
+/* ekranda görünen maçın golü yerinde: alttan çıkan kartın aynısı satırın / tabelanın üstünde açılır, 1,5 sn kalır, kaybolur
+   (--d: golden bu yana geçen süre, eksi; liste yeniden çizilince canlandırma kaldığı yerden sürer) */
+.gfx { position: relative; }
+.goal-ov { position: absolute; z-index: 3; background: linear-gradient(180deg, #13804A, #0B4D2C); color: #fff; border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(11, 77, 44, .45); line-height: 1.25; font-size: 14px; text-align: left; pointer-events: none;
+  animation: go-life 2s var(--d, 0ms) both; }
+@keyframes go-life { 0% { opacity: 0; transform: scale(.94); } 12%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(.98); } }
+.goal-ov.mini { left: 4px; right: 4px; top: 50%; min-height: calc(100% - 4px); translate: 0 -50%; padding: 6px 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.goal-ov.full { inset: 0; padding: 12px; display: flex; flex-direction: column; justify-content: center; border-radius: 14px; }
+.goal-ov.full .gt-top { justify-content: center; }
+.goal-ov .gt-gol { animation: gt-pop .5s calc(var(--d, 0ms) + .12s) cubic-bezier(.3, 1.6, .5, 1) forwards; }
+.goal-ov .gt-sc { position: relative; }
+.goal-ov .gt-sc i.on { animation: gt-num .55s calc(var(--d, 0ms) + .12s) cubic-bezier(.3, 1.5, .5, 1) both; }
+.goal-ov.mini .gt-gol { font-size: 12px; padding: 1px 8px; }
+.goal-ov.mini .gt-clk { font-size: 12px; }
+.go-who { flex: 1; min-width: 0; text-align: right; font-size: 12px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.go-row { display: flex; align-items: center; gap: 8px; }
+.go-tm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.go-tm.r { justify-content: flex-end; }
+.go-tm b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.go-tm.on b { font-weight: 800; }
+.goal-ov .go-tm img, .goal-ov .go-tm .crest { width: 20px; height: 20px; flex: 0 0 auto; }
+.goal-ov.mini .gt-sc { font-size: 18px; padding: 0 10px; gap: 6px; border-radius: 10px; }
+.goal-ov.mini .gt-sc em { font-size: 15px; }
+.goal-ov.full .gt-mid { margin-top: 10px; }
+.goal-ov.full .gt-side img, .goal-ov.full .gt-side .crest { width: 40px; height: 40px; }
+.goal-ov.full .gt-side b { font-size: 15px; }
+.goal-ov.full .gt-sc { font-size: 30px; padding: 4px 14px; }
+.goal-ov.full .gt-who { margin-top: 8px; font-size: 13.5px; }
+.gburst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2; }
+.gburst i { position: absolute; width: 5px; height: 10px; border-radius: 1px; background: var(--c); opacity: 0; animation: gt-confetti 1.1s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .gburst { display: none; }
+  .goal-ov, .goal-ov .gt-gol, .goal-ov .gt-sc i.on { animation: none; transform: none; opacity: 1; }
+}

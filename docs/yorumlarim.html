@@ -14,7 +14,7 @@
 <meta property="og:description" content="Santra Live maç forumlarına yazdığın yorumlar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=be2d04c8">
+<link rel="stylesheet" href="/assets/style.css?v=ae980bf2">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -252,6 +252,135 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (!s) { show('loading', false); show('need', true); return; }
     me = s.user.id; load();
   });
+})();
+</script>
+<script>
+(function () {
+  var NAMES = {"T1": "S\u00fcper Lig", "E0": "Premier Lig", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1", "T2": "1. Lig", "E1": "Championship", "SP2": "LaLiga 2", "D2": "2. Bundesliga", "I2": "Serie B", "F2": "Ligue 2", "UCL": "UEFA \u015eampiyonlar Ligi", "UEL": "UEFA Avrupa Ligi", "UECL": "UEFA Konferans Ligi", "TKF": "T\u00fcrkiye Kupas\u0131", "FAC": "FA Cup", "EFL": "Lig Kupas\u0131 (Carabao Cup)", "CDR": "Kral Kupas\u0131 (Copa del Rey)", "DFB": "Almanya Kupas\u0131 (DFB-Pokal)", "CIT": "\u0130talya Kupas\u0131 (Coppa Italia)", "CDF": "Fransa Kupas\u0131 (Coupe de France)"}, LANDS = {"T1": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E0": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP1": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D1": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I1": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F1": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "T2": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E1": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP2": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D2": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I2": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F2": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "TKF": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "FAC": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "EFL": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "CDR": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "DFB": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "CIT": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "CDF": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"]};
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // konfeti: golü atan tarafın skorundan saçılır (el: negatif gecikme, yeniden çizilen listede canlandırma sürsün)
+  function burst(n, el) {
+    var h = '';
+    for (var i = 0; i < n; i++) {
+      var a = (-90 + (Math.random() - 0.5) * 220) * Math.PI / 180, d = 50 + Math.random() * 80;
+      h += '<i style="--x:' + (Math.cos(a) * d).toFixed(0) + 'px;--y:' + (Math.sin(a) * d).toFixed(0) + 'px;--r:' + (Math.random() * 720 - 360).toFixed(0) + 'deg;--c:' +
+        ['#FFD54F', '#fff', '#B7F0CB', '#7BE0A5', '#FFB74D', '#13804A'][i % 6] + ';animation-delay:' + ((Math.random() * 80) - (el || 0)).toFixed(0) + 'ms"></i>';
+    }
+    return h;
+  }
+  var q = [], busy = false;
+  function show(o) { q.push(o); if (!busy) next(); }
+  function next() {
+    var o = q.shift();
+    if (!o) { busy = false; return; }
+    busy = true;
+    var c = o.comp, land = LANDS[c] ? '<span class="flag">' + LANDS[c][0] + '</span> ' + esc(LANDS[c][1]) + ' - ' : '';
+    var title = c ? land + esc(String(NAMES[c] || o.compTitle || c).replace(/ \(.*\)$/, '')) : '';
+    function side(name, logo, raw, on) {
+      return '<span class="gt-side' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
+    }
+    var sc = o.scorer, home = o.homeScored;
+    var el = document.createElement(o.href ? 'a' : 'div');
+    el.className = 'goal-toast';
+    el.setAttribute('role', 'status');
+    if (o.href) el.href = o.href;
+    el.innerHTML = '<div class="gt-top"><span class="gt-gol">⚽ GOL!</span><span class="gt-comp">' + title + '</span><span class="gt-clk">' + esc(o.clock || '') + '</span></div>' +
+      '<div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) +
+      '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i></span>' +
+      side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
+      (sc && sc.p ? '<div class="gt-who">⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') + '</div>' : '') +
+      '<span class="gt-burst' + (home ? '' : ' away') + '" aria-hidden="true">' + burst(22) + '</span>';
+    if (o.onClick) el.onclick = function (e) { e.preventDefault(); o.onClick(); };
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('in'); }); });
+    setTimeout(function () {
+      el.classList.remove('in'); el.classList.add('out');
+      setTimeout(function () { el.remove(); next(); }, 300);
+    }, 280 + 1500);
+  }
+  // son gol olayı (golü atan tarafın): yoksa yalnızca "GOL!"
+  function scorerOf(evs, home) {
+    var g = (evs || []).filter(function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; });
+    var e = g.length ? g[g.length - 1] : null;
+    return e && (e.k === 'kk' || !!e.h === home) ? e : null;
+  }
+  // ekranda görünen maçın satırı / tabelası üstüne aynı gol kartı (uygulamadaki GoalOverlay gibi): yerinde açılır,
+  // 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre (yeniden çizimde canlandırma kaldığı yerden sürer)
+  function overlay(o, compact, el) {
+    var home = o.homeScored, sc = o.scorer;
+    var who = sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
+    var score = '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i>' +
+      '<span class="gburst" style="left:' + (home ? '28%' : '72%') + '" aria-hidden="true">' + burst(compact ? 18 : 26, el) + '</span></span>';
+    var head = '<div class="gt-top"><span class="gt-gol">⚽ GOL!</span><span class="gt-clk">' + esc(o.clock || '') + '</span>';
+    var body;
+    if (compact) {
+      var tm = function (name, logo, raw, on, right) {
+        var img = CREST.img(logo, name, raw), nm = '<b>' + esc(name) + '</b>';
+        return '<span class="go-tm' + (right ? ' r' : '') + (on ? ' on' : '') + '">' + (right ? nm + img : img + nm) + '</span>';
+      };
+      body = head + '<span class="go-who">' + who + '</span></div>' +
+        '<div class="go-row">' + tm(o.home, o.homeLogo, o.homeRaw, home, true) + score + tm(o.away, o.awayLogo, o.awayRaw, !home, false) + '</div>';
+    } else {
+      var side = function (name, logo, raw, on) {
+        return '<span class="gt-side' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
+      };
+      body = head + '</div><div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) + score + side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
+        (who ? '<div class="gt-who">' + who + '</div>' : '');
+    }
+    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + '" role="status" aria-live="polite" style="--d:-' + Math.max(0, el | 0) + 'ms">' + body + '</div>';
+  }
+  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: 2000 };
+  if (window.SANTRA_OWN_LIVE) return;
+
+  var SB = 'https://pvthsrzrurautohnwhnn.supabase.co/rest/v1/live_fx_v?select=id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,kickoff,events';
+  var KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ', BASE = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/';
+  var prev = {}, mark = null, full = 0, delta = true, timer = null, days = {};
+  function dayOf(iso) { try { return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); } catch (e) { return String(iso).slice(0, 10); } }
+  function bulletin(d) {
+    if (!days[d]) days[d] = fetch(BASE + d + '.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    return days[d];
+  }
+  function announce(x, home) {
+    var d = dayOf(x.kickoff), st = String(x.status || '').toUpperCase();
+    var clock = st === 'HT' ? 'İY' : x.elapsed != null ? x.elapsed + "'" + (x.extra > 0 ? '+' + x.extra + "'" : '') : '';
+    bulletin(d).then(function (b) {
+      var m = b && (b.matches || []).filter(function (m) { return m.comp === x.comp && String(m.ha) === String(x.home_id) && String(m.aa) === String(x.away_id); })[0];
+      show({
+        comp: x.comp, compTitle: m && m.compTitle, home: m ? m.home : x.home_name, away: m ? m.away : x.away_name,
+        homeLogo: m && m.homeLogo, awayLogo: m && m.awayLogo, homeRaw: m ? m.homeRaw : x.home_name, awayRaw: m ? m.awayRaw : x.away_name,
+        hs: x.home_score, as: x.away_score, clock: clock, homeScored: home, scorer: scorerOf(x.events, home),
+        href: m ? '/bulten#' + d + '/' + encodeURIComponent(m.key) : '/bulten'
+      });
+    });
+  }
+  async function poll() {
+    var now = Date.now(), n = -1;
+    try {
+      if (document.hidden) return;
+      var useDelta = delta && mark && now - full < 180e3, url = SB + (delta ? ',changed_at' : '') + '&state=eq.in';
+      if (useDelta) url += '&changed_at=gt.' + encodeURIComponent(new Date(Date.parse(mark) - 20e3).toISOString());
+      var r = await fetch(url, { headers: { apikey: KEY }, cache: 'no-store' });
+      if (r.status === 400 && delta) { delta = false; return; }
+      if (!r.ok) return;
+      var rows = await r.json();
+      if (!useDelta) { full = now; n = rows.length; } else n = Object.keys(prev).length;
+      rows.forEach(function (x) {
+        if (x.changed_at && (!mark || Date.parse(x.changed_at) > Date.parse(mark))) mark = x.changed_at;
+        var o = prev[x.id];
+        if (o && o.hs != null && x.home_score != null) {
+          if (+x.home_score > +o.hs) announce(x, true); else if (+x.away_score > +o.as) announce(x, false);
+        }
+        prev[x.id] = { hs: x.home_score, as: x.away_score };
+      });
+    } catch (e) {}
+    finally {
+      clearTimeout(timer);
+      // canlı maç varken 30 sn'de bir, yokken 3 dakikada bir
+      timer = setTimeout(poll, n === 0 ? 180e3 : 30e3);
+    }
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  poll();
 })();
 </script>
 </body>
