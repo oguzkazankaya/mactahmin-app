@@ -1473,19 +1473,35 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
           return '<div class="card pcard" style="--fill:' + v.toFixed(1) + '%"><div class="note">' + x[0] + '</div><b>' + esc(pct(x[1])) + '</b></div>';
         }).join('') + '</div>';
     }
-    if (m.recs.length) {
-      out += '<div class="note" style="margin:14px 0 8px">' + (ended || running ? 'Maç öncesi tahminler' : 'Tahminler') + '</div><div class="recs">';
+    // emin tahmin: listeden ayrı, en üstte özel kart (piyasa ve kendi modelimiz yan yana)
+    var sures = m.recs.filter(function (r) { return r.sure; });
+    var rest = m.recs.filter(function (r) { return !r.sure; });
+    if (sures.length) {
+      out += '<div class="recs" style="margin-top:14px">' + sures.map(function (r) {
+        r = Object.assign({}, r, { hit: judgeRec(r, m) });
+        var hit = r.hit === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
+        var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
+        function op(t, x) {
+          var w = x == null ? 0 : Math.max(0, Math.min(100, x));
+          return '<div class="op"><div><small>' + t + '</small><b>' + (x == null ? '–' : pct(x)) + '</b></div><span class="bar"><i style="width:' + w.toFixed(1) + '%"></i></span></div>';
+        }
+        return '<div class="surecard"><div class="sc-top"><div class="rx"><small>👍 ' + (ended || running ? 'MAÇ ÖNCESİ EMİN TAHMİN' : 'EMİN TAHMİN') + '</small><b>' + esc(r.label) + '</b>' +
+          (r.family ? '<span class="chip">' + esc(r.family) + '</span>' : '') + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>' +
+          '<div class="sc-ops">' + op('PİYASA', r.p) + op('MODELİMİZ', r.mp) + '</div>' +
+          '<p class="note">İki bağımsız görüş aynı sonuçta birleşti: piyasa en az %60 veriyor, kendi modelimiz de en az o kadar emin.</p></div>';
+      }).join('') + '</div>';
+    }
+    if (rest.length) {
+      out += '<div class="note" style="margin:14px 0 8px">' + (sures.length ? 'Diğer olasılıklar' : ended || running ? 'Maç öncesi tahminler' : 'Tahminler') + '</div><div class="recs">';
       // uygulamadaki gibi: en güçlü tahmin vurgulu kart (halkada olasılık), ötekiler sıra numarası ve çubukla
-      out += m.recs.map(function (r, i) {
+      out += rest.map(function (r, i) {
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
         var meta = esc(r.family || '');
-        // emin tahmin (piyasa ve modelimiz birleşti): rozet
-        var sure = r.sure ? '<span class="sure">👍 EMİN</span>' : '';
         var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
-        if (i === 0) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + (ended || running ? 'Maç öncesi ' + (r.sure ? 'emin' : 'en güçlü') + ' tahmin' : (r.sure ? 'Emin tahmin' : 'En güçlü tahmin')) + '</small><b>' + esc(r.label) + '</b>' +
-          (meta ? '<span class="chip">' + meta + '</span>' : '') + sure + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>';
-        return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') + sure +
+        if (i === 0 && !sures.length) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + (ended || running ? 'Maç öncesi en güçlü tahmin' : 'En güçlü tahmin') + '</small><b>' + esc(r.label) + '</b>' +
+          (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>';
+        return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') +
           '<span class="bar"><i style="width:' + v + '%"></i></span></div><b class="rp">' + pct(r.p) + '</b>' + hit + '</div>';
       }).join('') + '</div>';
     }

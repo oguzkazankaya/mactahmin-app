@@ -405,6 +405,22 @@ fun DetailScreen(
                                 InfoCard("Bu maçta emin tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
                             }
                         }
+                        // emin tahminler ayrı kartta, en üstte; listede kalanlar yalnızca olasılık
+                        val sure = if (mode == RecMode.LIVE) emptyList() else recs.filter { it.sure }
+                        val rest = recs - sure.toSet()
+                        val shownA = if (mode == RecMode.UPCOMING) lineupAnalysis ?: a else a
+                        sure.forEach { r ->
+                            item(key = "sure_" + r.label) { SureCard(r, mode, modelProb(shownA, r.key), Modifier.animateItem()) }
+                        }
+                        if (sure.isNotEmpty() && rest.isNotEmpty()) item(key = "rest") {
+                            Text(
+                                "DİĞER OLASILIKLAR",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                            )
+                        }
                         if (recs.isEmpty() && !a.limited) {
                             item(key = "re") {
                                 InfoCard(
@@ -413,8 +429,9 @@ fun DetailScreen(
                                 )
                             }
                         }
-                        itemsIndexed(recs, key = { _, r -> r.label }) { i, r ->
-                            RecCard(r, i + 1, mode, Modifier.animateItem())
+                        itemsIndexed(rest, key = { _, r -> r.label }) { i, r ->
+                            // emin tahmin varsa büyük kart onundur; kalanlar küçük kart
+                            RecCard(r, i + 1, mode, Modifier.animateItem(), hero = i == 0 && sure.isEmpty())
                         }
                         item(key = "rf") {
                             Text(
@@ -1221,3 +1238,14 @@ private fun fallbackStats(m: Match?, info: LiveScore?): List<Triple<String, Stri
 @Composable
 fun StatsCardPublic(home: String, away: String, m: Match?, info: LiveScore?, summary: com.mactahmin.app.core.MatchSummary?, loading: Boolean) =
     StatsCard(home, away, m, info, summary, loading)
+
+/** Bizim modelin (piyasasız, varsa ilk 11'e göre) emin tahmin seçeneğine verdiği olasılık */
+private fun modelProb(a: Analysis, key: String?): Double? {
+    val p = com.mactahmin.app.core.Prediction.of(a.model.lambdaHome, a.model.lambdaAway)
+    return when (key) {
+        "1" -> p.home
+        "2" -> p.away
+        "O2.5" -> p.over(2.5)
+        else -> null
+    }
+}

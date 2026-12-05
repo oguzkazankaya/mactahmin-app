@@ -474,7 +474,10 @@ class ScreenshotTest {
         )
         for (dark in listOf(false, true)) shot("emin_tahmin" + if (dark) "_koyu" else "", dark) {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                recs.forEachIndexed { i, r -> com.mactahmin.app.ui.RecCard(r, i + 1, com.mactahmin.app.ui.RecMode.UPCOMING) }
+                com.mactahmin.app.ui.SureCard(recs[0], com.mactahmin.app.ui.RecMode.UPCOMING, 0.66)
+                com.mactahmin.app.ui.SureCard(recs[1], com.mactahmin.app.ui.RecMode.PAST, 0.63)
+                androidx.compose.material3.Text("DİĞER OLASILIKLAR")
+                com.mactahmin.app.ui.RecCard(recs[2], 1, com.mactahmin.app.ui.RecMode.UPCOMING, hero = false)
                 com.mactahmin.app.ui.InfoCard("Bu maçta emin tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
             }
         }

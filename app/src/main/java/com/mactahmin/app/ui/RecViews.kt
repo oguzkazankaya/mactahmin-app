@@ -104,7 +104,7 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
 fun recsNote(mode: RecMode): String = when (mode) {
     RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve reytingler ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
     RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan tahminler ve sonuçları."
-    RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi; olasılıklar piyasa beklentisinden. EMİN: piyasa bu sonuca en az %60 " +
+    RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi; olasılıklar piyasa beklentisinden. Emin tahmin: piyasa bu sonuca en az %60 " +
         "olasılık veriyor ve bizim modelimiz (reyting, istatistik, Elo, ilk 11) de en az o kadar emin."
 }
 
@@ -113,7 +113,7 @@ fun recsNote(mode: RecMode): String = when (mode) {
  * Olasılık değişince kart parlar ve ▲/▼ farkı birkaç saniye görünür.
  */
 @Composable
-fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
+fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier, hero: Boolean = rank == 1) {
     // canlı tahminler kırmızı (maç öncesi / geçmiş mavi): canlı olduğu bir bakışta anlaşılsın
     val tier = if (mode == RecMode.LIVE) LIVE_REC else tierColor(r.prob)
     val anim by animateFloatAsState(r.prob.toFloat(), tween(700), label = "p")
@@ -136,7 +136,7 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
         false -> ResultColors.loss.copy(alpha = 0.16f)
         null -> Color.Transparent
     }
-    if (rank == 1) {
+    if (hero) {
         Card(
             modifier.fillMaxWidth().softShadow(MaterialTheme.shapes.large, isDarkTheme(), 10.dp),
             shape = MaterialTheme.shapes.large,
@@ -153,12 +153,10 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            when {
-                                mode == RecMode.LIVE -> "Şu an en güçlü tahmin"
-                                r.sure && mode == RecMode.PAST -> "Maç öncesi emin tahmin"
-                                r.sure -> "Emin tahmin"
-                                mode == RecMode.PAST -> "Maç öncesi en güçlü tahmin"
-                                else -> "En güçlü tahmin"
+                            when (mode) {
+                                RecMode.LIVE -> "Şu an en güçlü tahmin"
+                                RecMode.PAST -> "Maç öncesi en güçlü tahmin"
+                                RecMode.UPCOMING -> "En güçlü tahmin"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -170,7 +168,6 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Pill(r.family, Color.White.copy(alpha = 0.22f), Color.White)
                             Spacer(Modifier.width(6.dp))
-                            if (r.sure) SureBadge(onDark = true)
                             delta?.let { Spacer(Modifier.width(6.dp)); DeltaBadge(it, onDark = true) }
                         }
                     }
@@ -208,14 +205,11 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(r.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                r.family,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (r.sure) { Spacer(Modifier.width(6.dp)); SureBadge(onDark = false) }
-                        }
+                        Text(
+                            r.family,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Spacer(Modifier.height(5.dp))
                         LinearProgressIndicator(
                             progress = { anim },
@@ -241,21 +235,89 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
 }
 
 /**
- * Emin tahmin rozeti ([com.mactahmin.app.core.Confidence]): piyasa ve bizim model aynı sonuçta birleşti.
- * Koyu (renkli) kartta beyaz zemin, açık kartta marka yeşili.
+ * Emin tahmin kartı ([com.mactahmin.app.core.Confidence]): listeden ayrı, en üstte. Yeşil bantta tahmin ve olasılık
+ * halkası; altında iki bağımsız görüş (piyasa, bizim model) yan yana. Geçmiş maçta tuttu / tutmadı işareti.
+ * [model]: bizim modelin (piyasasız) aynı seçeneğe verdiği olasılık (bilinmiyorsa null).
  */
 @Composable
-fun SureBadge(onDark: Boolean) {
-    val fg = if (onDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
-    val bg = if (onDark) Color.White else MaterialTheme.colorScheme.primary
-    Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
-        Row(Modifier.padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(
-                androidx.compose.material.icons.Icons.Filled.ThumbUp, null, Modifier.size(11.dp), tint = fg,
-            )
-            Spacer(Modifier.width(4.dp))
-            Text("EMİN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = fg)
+fun SureCard(r: Rec, mode: RecMode, model: Double?, modifier: Modifier = Modifier) {
+    val anim by animateFloatAsState(r.prob.toFloat(), tween(700), label = "sp")
+    SoftCard(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().background(BrandGradient).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(22.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.Icon(
+                                androidx.compose.material.icons.Icons.Filled.ThumbUp, null, Modifier.size(13.dp), tint = Color(0xFF13804A),
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (mode == RecMode.PAST) "MAÇ ÖNCESİ EMİN TAHMİN" else "EMİN TAHMİN",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White.copy(alpha = 0.92f),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(r.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Spacer(Modifier.height(6.dp))
+                    Pill(r.family, Color.White.copy(alpha = 0.2f), Color.White)
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        progress = { anim },
+                        modifier = Modifier.size(72.dp),
+                        color = Color.White,
+                        trackColor = Color.White.copy(alpha = 0.25f),
+                        strokeWidth = 7.dp,
+                        strokeCap = StrokeCap.Round,
+                    )
+                    Text("%${(anim * 100).roundToInt()}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+                r.hit?.let {
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.size(34.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { HitIcon(it, 26.dp) }
+                }
+            }
         }
+        // iki bağımsız görüş
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+            Opinion("PİYASA", r.prob, Modifier.weight(1f))
+            Spacer(Modifier.width(16.dp))
+            Opinion("MODELİMİZ", model, Modifier.weight(1f))
+        }
+        Text(
+            "İki bağımsız görüş aynı sonuçta birleşti: piyasa en az %60 veriyor, kendi modelimiz de en az o kadar emin.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun Opinion(title: String, p: Double?, modifier: Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                p?.let { "%${(it * 100).roundToInt()}" } ?: "–",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { (p ?: 0.0).toFloat().coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+            strokeCap = StrokeCap.Round,
+        )
     }
 }
 
