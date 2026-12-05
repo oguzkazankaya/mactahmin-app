@@ -25,7 +25,7 @@ Bu secret silinir ya da değişirse yeni APK'lar telefondaki sürümün üzerine
 Tek sayfa:
 
 - **Maçlar**: tarih şeridiyle günler arasında gezinme, lig başlıkları altında açılıp kapanan bölümler
-- Her maç **10.000 kez simüle edilir**; her bahis türünden en olası durum, bahis oranı en az 1,35 olacak
+- Her maç **10.000 kez simüle edilir**; her bahis türünden en olası durum, bahis oranı en az 1,45 olacak
   şekilde önerilir (ör. "1X & 3,5 Alt %66 · oran ~1,43"). Geçmiş maçlarda tutan tahminler yeşil tik,
   tutmayanlar kırmızı çarpı.
 - **Maç analizi** (maça dokununca): simülasyon tahminleri, skor / gol / korner / kart olasılıkları,

@@ -1,5 +1,5 @@
 -- v40: Canlı bahis oranları (API-Football odds/live). Canlı tahmin önerileri de maç öncesindeki gibi yalnızca piyasa
--- oranı en az 1,35 olan seçeneklerden yapılır (uygulama: LiveSim, MarketBook.MIN_ODDS).
+-- oranı en az 1,45 olan seçeneklerden yapılır (uygulama: LiveSim, MarketBook.MIN_ODDS).
 --  * Tek istek bütün canlı maçların oranlarını getirir: oynanan maç varken olağan kipte dakikada bir, tasarruf kipinde
 --    3 dakikada bir, kalan hak 300'ün altındayken hiç. Hafta sonu günde en çok ~700 istek.
 --  * live_fx.odds: maç öncesi oran defteriyle aynı biçim ("1=1.85 X=3.4 2=4.5 O2.5=1.9 ..."; MarketBook kodları):
