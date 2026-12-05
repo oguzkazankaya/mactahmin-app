@@ -25,22 +25,52 @@ def clean_urls(html):
     html = re.sub(r'(["\'(])assets/', r'\1/assets/', html)
     return html.replace("<head>\n", "<head>\n" + STRIP, 1)
 
-# telefonda alt gezinme çubuğu (uygulamadaki gibi): ana bölümler başparmak altında
-TABBAR = [
-    ("index.html", "Ana sayfa", '<path d="M12 3.2 3 10.4V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.6z" fill="currentColor"/>'),
-    ("bulten.html", "Bülten", '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m12 7.6 3.3 2.4-1.3 3.9H10L8.7 10z" fill="currentColor"/>'),
-    ("puan.html", "Puan", '<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z" fill="currentColor"/>'),
-    ("hesap.html", "Hesap", '<circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20.5c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z" fill="currentColor"/>'),
-]
+# telefonda menü: uygulamadaki gibi sağdan açılan panel (yeşil degrade hesap başlığı, KISAYOLLAR / AYARLAR /
+# KVKK VE HAKKINDA / DESTEK bölümleri; satırlarda yeşil kutucuk içinde simge, başlık, sağda kısa durum ve ok)
+_IC = {
+    "home": '<path d="M12 3.2 3 10.4V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.6z"/>',
+    "ball": '<path d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 2a7.5 7.5 0 0 1 2.6.47L12 6.7 9.4 4.97A7.5 7.5 0 0 1 12 4.5zm-4.9 1.8 3.4 2.3-1 3.5-3.2 1.2-1.7-1.3a7.5 7.5 0 0 1 2.5-5.7zm9.8 0a7.5 7.5 0 0 1 2.5 5.7l-1.7 1.3-3.2-1.2-1-3.5zM12 10.2l2.4 1.7-.9 2.8h-3l-.9-2.8zm-6.3 5 2.6-1 2 2.6-.4 2.7a7.5 7.5 0 0 1-4.2-4.3zm12.6 0a7.5 7.5 0 0 1-4.2 4.3l-.4-2.7 2-2.6z"/>',
+    "list": '<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z"/>',
+    "check": '<path d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm-1.4 13.6-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4z"/>',
+    "edit": '<path d="M4 17.2V20h2.8l8.3-8.3-2.8-2.8zm15.7-7.6a1 1 0 0 0 0-1.4l-1.9-1.9a1 1 0 0 0-1.4 0l-1.5 1.5 2.8 2.8z"/>',
+    "theme": '<path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zm0 2a6.5 6.5 0 0 1 0 13z"/>',
+    "gear": '<path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/>',
+    "lock": '<path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4zm2 10a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>',
+    "rules": '<path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.8 7.5 10 4.3-1.2 7.5-5.4 7.5-10v-6zm-1.2 13.6-3.4-3.4 1.4-1.4 2 2 4.6-4.6 1.4 1.4z"/>',
+    "mail": '<path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v.4l8 5 8-5V7zm0 2.8V17h16V9.8l-8 5z"/>',
+    "dl": '<path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/>',
+}
+_CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.3 6.3 5.7 5.7-5.7 5.7-1.4-1.4 4.3-4.3-4.3-4.3z" fill="currentColor"/></svg>'
 ACCOUNT_PAGES = ("hesap.html", "sifre.html", "hesap-sil.html", "yorumlarim.html")
 
-def tabbar(fname):
-    def on(h):
-        return h == fname or (h == "hesap.html" and fname in ACCOUNT_PAGES)
-    items = "".join(
-        f'<a href="{h}"{' class="on" aria-current="page"' if on(h) else ""}><span><svg viewBox="0 0 24 24" aria-hidden="true">{svg}</svg></span>{t}</a>'
-        for h, t, svg in TABBAR)
-    return f'<nav class="tabbar" aria-label="Ana bölümler">{items}</nav>'
+def _row(fname, href, icon, title, attrs="", value=""):
+    on = ' class="on" aria-current="page"' if href == fname else ""
+    tag = f'<a href="{href}"{on}{attrs}>' if href else f'<button type="button"{attrs}>'
+    close = "</a>" if href else "</button>"
+    v = f'<em>{value}</em>' if value or not href else ""
+    return (f'{tag}<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">{_IC[icon]}</svg></span>'
+            f'<b>{title}</b>{v}{_CHEV}{close}')
+
+def drawer(fname):
+    r = lambda *a, **k: _row(fname, *a, **k)
+    sec = lambda title, rows: f'<div class="dr-sec"><h4>{title}</h4>{"".join(rows)}</div>'
+    return f'''<label for="menu" class="scrim" aria-hidden="true"></label>
+<aside class="drawer" id="drawer" aria-label="Menü">
+  <div class="dr-head">
+    <div class="dr-title"><span>Menü</span><label for="menu" class="dr-x" aria-label="Menüyü kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z" fill="currentColor"/></svg></label></div>
+    <div class="dr-user"><span class="dr-av" id="dr-av"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20.5c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z" fill="currentColor"/></svg></span>
+      <div><b id="dr-name">Misafir</b><small data-auth="out">Yorum yapmak için giriş yap</small><small data-auth="in" class="hidden">Oturum açık</small></div></div>
+    <div class="dr-btns"><a data-auth="out" href="hesap.html#giris">Giriş yap</a><a data-auth="out" class="ghost" href="hesap.html#kayit">Kayıt ol</a><a data-auth="in" class="hidden" href="hesap.html">Hesabım</a></div>
+  </div>
+  <div class="dr-body">
+    {sec("Kısayollar", [r("index.html", "home", "Ana sayfa"), r("bulten.html", "ball", "Bülten"), r("puan.html", "list", "Puan durumları"),
+        r("nasil-calisir.html", "check", "Nasıl çalışır"), r("yorumlarim.html", "edit", "Yorumlarım", ' data-auth="in"')])}
+    {sec("Ayarlar", [r("", "theme", "Tema", ' id="dr-theme"'), r("admin.html", "gear", "Yönetim paneli", ' data-auth="admin"')])}
+    {sec("KVKK ve hakkında", [r("gizlilik.html", "lock", "KVKK, gizlilik ve koşullar"), r("forum-kurallari.html", "rules", "Forum kuralları")])}
+    {sec("Destek", [r("iletisim.html", "mail", "İletişim"), r("indir.html", "dl", "Uygulamayı indir")])}
+  </div>
+  <p class="dr-foot">Santra Live</p>
+</aside>'''
 
 # İçerik güvenlik politikası: sayfa yalnızca bu adreslerle konuşabilir. Olası bir betik sızdırmasında (XSS) oturum
 # anahtarı başka bir sunucuya gönderilemez. Satır içi betikler ve olay öznitelikleri (onclick) nedeniyle 'unsafe-inline'.
@@ -89,9 +119,10 @@ def page(fname, title, desc, body, scripts="", head=""):
         </div>
       </div>
     </div>
-    <div class="menu-btn"><label for="menu" aria-label="Menü">☰</label></div>
+    <div class="menu-btn"><label for="menu" aria-label="Menü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" fill="currentColor"/></svg></label></div>
   </div>
 </header>
+{drawer(fname)}
 <script>
 // giriş yapılmışsa "Hesabım", yapılmamışsa "Giriş yap" ve "Kayıt ol" (oturum bilgisi tarayıcıda)
 window.SANTRA_NAV = function () {{
@@ -103,6 +134,15 @@ window.SANTRA_NAV = function () {{
   document.getElementById('nav-acc').classList.toggle('hidden', !on);
   document.getElementById('nav-login').classList.toggle('hidden', on);
   document.getElementById('nav-signup').classList.toggle('hidden', on);
+  var name = 'Misafir';
+  if (on) {{ try {{ var u = JSON.parse(localStorage.getItem('santra-auth')).user; name = (u.user_metadata && u.user_metadata.username) || (u.email || '').split('@')[0] || 'Hesabım'; }} catch (e) {{}} }}
+  document.getElementById('dr-name').textContent = name;
+  var av = document.getElementById('dr-av');
+  if (on) av.textContent = name.charAt(0).toLocaleUpperCase('tr');
+  document.querySelectorAll('[data-auth]').forEach(function (x) {{
+    var k = x.getAttribute('data-auth');
+    x.classList.toggle('hidden', k === 'in' ? !on : k === 'out' ? on : !adm);
+  }});
 }};
 SANTRA_NAV();
 // tema: cihaz varsayılanı (seçim yok) / açık / koyu; seçim bu tarayıcıda hatırlanır
@@ -114,7 +154,15 @@ SANTRA_NAV();
     if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
     btn.innerHTML = ICON[t];
     menu.querySelectorAll('button').forEach(function (b) {{ var on = b.getAttribute('data-t') === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }});
+    dt.querySelector('em').textContent = {{ auto: 'Cihaz', light: 'Açık', dark: 'Koyu' }}[t];
   }}
+  var dt = document.getElementById('dr-theme');
+  dt.onclick = function () {{
+    var t = {{ auto: 'light', light: 'dark', dark: 'auto' }}[cur()];
+    try {{ if (t === 'auto') localStorage.removeItem('santra-tema'); else localStorage.setItem('santra-tema', t); }} catch (e) {{}}
+    apply(t);
+  }};
+  document.addEventListener('keydown', function (e) {{ if (e.key === 'Escape') document.getElementById('menu').checked = false; }});
   function close() {{ menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }}
   btn.onclick = function (e) {{ e.stopPropagation(); var o = menu.classList.toggle('hidden'); btn.setAttribute('aria-expanded', String(!o)); }};
   menu.querySelectorAll('button').forEach(function (b) {{
@@ -136,7 +184,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {{
 }}
 </script>
 {body}
-{tabbar(fname)}
 <footer>
   <div class="wrap">
     <div>
