@@ -528,7 +528,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .surecard .chip { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 2px 10px; color: var(--t); border-radius: 999px; background: color-mix(in srgb, var(--t) 16%, transparent); color: var(--t); }
 .surecard .ring i { background: conic-gradient(var(--r1), var(--r2) calc(var(--v) * .5%), var(--r3) calc(var(--v) * 1%), color-mix(in srgb, var(--t) 16%, transparent) 0); }
 .surecard .ring span { color: var(--t); text-align: center; line-height: 1.05; }
-.surecard .ring span { font-size: 26px; }
+.surecard .ring span small { display: block; font-size: 10px; font-weight: 600; opacity: .75; }
 .surecard .risk { display: flex; align-items: center; gap: 5px; margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--t) 14%, transparent); font-weight: 700; font-size: 13px; }
 .surecard .risk i { width: 11px; height: 11px; border-radius: 50%; background: color-mix(in srgb, var(--t) 20%, transparent); }
 .surecard .risk i.on { background: var(--r2); } .surecard .risk i.on + i.on { background: var(--r3); }

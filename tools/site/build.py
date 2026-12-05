@@ -1492,7 +1492,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
       var txt = sinceText(TREC && TREC.since) + ' bugüne kadar %' + rate + ' oranında başarılı';
       return '<div class="surecard' + cls + '"><div class="sc-head"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + title + '</span>' + hitMark(r.hit) + '</div>' +
         '<div class="sc-top"><div class="rx"><b>' + esc(r.label) + '</b>' + (r.family ? '<span class="chip">' + esc(r.family) + '</span>' : '') + '</div>' +
-        '<div class="ring" title="Bu tür tahminlerin bugüne kadarki isabeti"><i style="--v:' + rate + '"></i><span aria-hidden="true">' + icon + '</span></div></div>' +
+        '<div class="ring" title="Bu tür tahminlerin bugüne kadarki isabeti"><i style="--v:' + rate + '"></i><span>%' + rate + '<small>başarı</small></span></div></div>' +
         '<div class="risk" role="img" aria-label="' + esc(txt) + '">' + dots + '<span>' + esc(txt) + '</span></div></div>';
     }
     // sıra hep: altın, sürpriz, joker

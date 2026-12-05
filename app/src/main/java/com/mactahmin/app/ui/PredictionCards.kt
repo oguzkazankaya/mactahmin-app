@@ -157,9 +157,9 @@ private fun CardHeader(style: PredictionStyle, title: String, hit: Boolean?, ico
     }
 }
 
-/** Tahmin adı, tür etiketi ve türün simgesi; halka türün bugüne kadarki isabeti kadar dolu (maçın olasılığı motorda kalır) */
+/** Tahmin adı, tür etiketi ve halkada türün bugüne kadarki başarı yüzdesi (maçın kendi olasılığı motorda kalır) */
 @Composable
-private fun CardBody(style: PredictionStyle, r: Rec, rate: Double, emblem: @Composable () -> Unit) {
+private fun CardBody(style: PredictionStyle, r: Rec, rate: Double) {
     val ink = style.ink
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -179,7 +179,10 @@ private fun CardBody(style: PredictionStyle, r: Rec, rate: Double, emblem: @Comp
         val anim by animateFloatAsState(rate.toFloat(), tween(700), label = "rate")
         Box(contentAlignment = Alignment.Center) {
             GradientRing(anim, style.ring, ink.copy(alpha = 0.16f), Modifier.size(76.dp))
-            emblem()
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("%${(rate * 100).roundToInt()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = ink)
+                Text("başarı", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.7f))
+            }
         }
     }
 }
@@ -195,7 +198,7 @@ fun SureCard(r: Rec, modifier: Modifier = Modifier) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "ALTIN TAHMİN", r.hit) { SealIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
-            Record(s, r, TrackRecordState.stats?.gold, TrackRecord.GOLD) { SealIcon(s.ink, 30.dp) }
+            Record(s, r, TrackRecordState.stats?.gold, TrackRecord.GOLD)
         }
     }
 }
@@ -213,7 +216,7 @@ fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "SÜRPRİZ TAHMİN", r.hit) { BoltIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
-            Record(s, r, TrackRecordState.stats?.surprise, TrackRecord.SURPRISE) { BoltIcon(s.ink, 30.dp) }
+            Record(s, r, TrackRecordState.stats?.surprise, TrackRecord.SURPRISE)
         }
     }
 }
@@ -226,7 +229,7 @@ fun JokerCard(r: Rec, modifier: Modifier = Modifier) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "JOKER", r.hit) { SparkleIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
-            Record(s, r, TrackRecordState.stats?.joker, TrackRecord.JOKER) { SparkleIcon(s.ink, 30.dp) }
+            Record(s, r, TrackRecordState.stats?.joker, TrackRecord.JOKER)
         }
     }
 }
@@ -249,9 +252,9 @@ private fun sinceText(d: java.time.LocalDate?): String {
  * yüklenmediyse ilk sayımdaki oran ([TrackRecord]).
  */
 @Composable
-private fun Record(s: PredictionStyle, r: Rec, t: TrackTally?, fallback: Double, emblem: @Composable () -> Unit) {
+private fun Record(s: PredictionStyle, r: Rec, t: TrackTally?, fallback: Double) {
     val rate = t?.rate ?: fallback
-    CardBody(s, r, rate, emblem)
+    CardBody(s, r, rate)
     Spacer(Modifier.height(14.dp))
     Divider(s)
     Spacer(Modifier.height(12.dp))

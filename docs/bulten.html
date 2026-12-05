@@ -14,7 +14,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=5d73428f">
+<link rel="stylesheet" href="/assets/style.css?v=d2b4901d">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -559,7 +559,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       var txt = sinceText(TREC && TREC.since) + ' bugüne kadar %' + rate + ' oranında başarılı';
       return '<div class="surecard' + cls + '"><div class="sc-head"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + title + '</span>' + hitMark(r.hit) + '</div>' +
         '<div class="sc-top"><div class="rx"><b>' + esc(r.label) + '</b>' + (r.family ? '<span class="chip">' + esc(r.family) + '</span>' : '') + '</div>' +
-        '<div class="ring" title="Bu tür tahminlerin bugüne kadarki isabeti"><i style="--v:' + rate + '"></i><span aria-hidden="true">' + icon + '</span></div></div>' +
+        '<div class="ring" title="Bu tür tahminlerin bugüne kadarki isabeti"><i style="--v:' + rate + '"></i><span>%' + rate + '<small>başarı</small></span></div></div>' +
         '<div class="risk" role="img" aria-label="' + esc(txt) + '">' + dots + '<span>' + esc(txt) + '</span></div></div>';
     }
     // sıra hep: altın, sürpriz, joker
