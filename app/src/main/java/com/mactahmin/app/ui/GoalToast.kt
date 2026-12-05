@@ -177,8 +177,8 @@ internal fun BoxScope.GoalBoard(
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 14.dp)
-            .widthIn(max = 520.dp)
+            .padding(horizontal = 36.dp, vertical = 14.dp)
+            .widthIn(max = 340.dp)
             .graphicsLayer {
                 translationY = slide * (size.height + 60.dp.toPx())
                 alpha = 1f - slide * 0.4f
@@ -187,51 +187,51 @@ internal fun BoxScope.GoalBoard(
         Column(
             Modifier
                 .fillMaxWidth()
-                .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Color(0xFF0B4D2C), spotColor = Color(0xFF0B4D2C))
-                .clip(RoundedCornerShape(22.dp))
+                .shadow(12.dp, RoundedCornerShape(18.dp), ambientColor = Color(0xFF0B4D2C), spotColor = Color(0xFF0B4D2C))
+                .clip(RoundedCornerShape(18.dp))
                 .background(BrandGradient)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .semantics {
                     liveRegion = LiveRegionMode.Polite
                     contentDescription = "Gol! $hName ${hs ?: ""} - ${aws ?: ""} $aName"
                 }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (comp != null) {
                         CompTitle(
                             comp, Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelMedium.copy(color = Color.White.copy(alpha = 0.85f)),
+                            style = MaterialTheme.typography.labelSmall.copy(color = Color.White.copy(alpha = 0.85f)),
                             fontWeight = FontWeight.SemiBold, showLogo = false,
                         )
                     } else Spacer(Modifier.weight(1f))
                     lv?.clock?.takeIf { it.isNotBlank() }?.let {
                         Spacer(Modifier.width(6.dp))
-                        Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = SPARK, maxLines = 1)
+                        Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = SPARK, maxLines = 1)
                     }
                 }
                 // takımlar: logo üstte, ad altta (adlara genişlik kalır); takım adı standardı: liste satırı ölçüsü, küçülmez
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     @Composable
                     fun Side(team: String, scored: Boolean, m: Modifier) = Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
-                        TeamLogo(team, 30.dp)
+                        TeamLogo(team, 22.dp)
                         TeamNameText(
-                            team, Modifier.padding(top = 3.dp), style = TeamType.row, color = Color.White,
+                            team, Modifier.padding(top = 2.dp), style = TeamType.row, color = Color.White,
                             fontWeight = if (scored) FontWeight.ExtraBold else FontWeight.SemiBold, textAlign = TextAlign.Center,
                         )
                     }
                     Side(home, goal.homeScored, Modifier.weight(1f))
                     Row(
-                        Modifier.padding(horizontal = 6.dp)
-                            .background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 3.dp),
+                        Modifier.padding(horizontal = 4.dp)
+                            .background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 9.dp, vertical = 1.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        ScoreDigit(hs, goal.homeScored, pop)
-                        Text("-", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
-                        ScoreDigit(aws, !goal.homeScored, pop)
+                        ScoreDigit(hs, goal.homeScored, pop, 19.sp)
+                        Text("-", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
+                        ScoreDigit(aws, !goal.homeScored, pop, 19.sp)
                     }
                     Side(away, !goal.homeScored, Modifier.weight(1f))
                 }
@@ -240,9 +240,9 @@ internal fun BoxScope.GoalBoard(
         // gol efekti: golü atan tarafın skorundan dışarı saçılan konfeti
         val seed = goal.at
         Canvas(Modifier.matchParentSize()) {
-            drawConfetti(Offset(size.width / 2 + (if (goal.homeScored) -1 else 1) * 20.dp.toPx(), 62.dp.toPx()), burst, seed)
+            drawConfetti(Offset(size.width / 2 + (if (goal.homeScored) -1 else 1) * 16.dp.toPx(), 44.dp.toPx()), burst, seed, count = 20, spread = 0.75f)
         }
-        GoalSplash(splash, Modifier.matchParentSize().clip(RoundedCornerShape(22.dp)))
+        GoalSplash(splash, Modifier.matchParentSize().clip(RoundedCornerShape(18.dp)))
     }
 }
 
