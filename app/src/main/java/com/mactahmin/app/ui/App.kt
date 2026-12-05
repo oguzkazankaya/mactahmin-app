@@ -414,7 +414,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             text = when (page) {
                                 is Page.Detail -> "Maç analizi"
-                                is Page.Table -> page.comp.label
+                                is Page.Table -> if (page.comp.kind == com.mactahmin.app.core.Kind.CUP) page.comp.label else "Puan durumları"
                                 is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
                                 is Page.Changelog -> "Sürüm geçmişi"
                                 is Page.Auth -> "Üyelik"
@@ -1091,7 +1091,8 @@ private data class NavTarget(val page: Page?, val depth: Int)
 private fun titleKey(p: Page?): Any? = when (p) {
     is Page.Detail -> "detay"
     is Page.Team -> "takim:" + p.name
-    is Page.Table -> "puan:" + p.comp
+    // seçiciden lig değişince başlık ("Puan durumları") yeniden kayarak gelmesin
+    is Page.Table -> if (p.comp.kind == com.mactahmin.app.core.Kind.CUP) "puan:" + p.comp else "puan"
     else -> p
 }
 

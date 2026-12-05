@@ -113,49 +113,10 @@ fun StandingsPage(
         else -> "Lig aşaması$week"
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        if (onComp != null && (comp.domestic || comp.euro) && comps.size > 1) {
-            // iki grup: Ligler / Avrupa; grubun içinde yatay kaydırmalı yarışma seçici (sitedeki gibi)
-            val leagues = comps.filter { it.domestic }
-            val euros = comps.filter { it.euro }
-            if (leagues.isNotEmpty() && euros.isNotEmpty()) {
-                item(key = "grup") {
-                    PillTabRow(
-                        if (comp.euro) 1 else 0,
-                        listOf("Ligler", "Avrupa"),
-                        { g ->
-                            val target = if (g == 1) lastEuro?.takeIf { it in euros } ?: euros.first()
-                            else lastLeague?.takeIf { it in leagues } ?: leagues.first()
-                            if (target != comp) onComp(target)
-                        },
-                        scrollable = false,
-                    )
-                }
-            }
-            val group = if (comp.euro) euros else leagues
-            if (comp.euro) lastEuro = comp else lastLeague = comp
-            if (group.size > 1) item(key = "secici") {
-                // seçili çip görünür olsun (ör. sondaki bir lig seçildiğinde satır başa dönmesin)
-                val rowState = androidx.compose.foundation.lazy.rememberLazyListState(
-                    initialFirstVisibleItemIndex = (group.indexOf(comp) - 1).coerceAtLeast(0),
-                )
-                androidx.compose.foundation.lazy.LazyRow(
-                    state = rowState,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    // çiplerin gölgesi kesilmesin
-                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-                ) {
-                    items(group.size) { i ->
-                        val c = group[i]
-                        SoftChip(
-                            c.label.substringBefore(" ("),
-                            { if (c != comp) onComp(c) },
-                            selected = c == comp,
-                            leading = if (!c.domestic) ({ CupLogo(c, 16.dp) }) else null,
-                        )
-                    }
-                }
-            }
+        // üst satır: seçili yarışma bültendeki gibi "bayrak Ülke - logo Lig"; dokununca bütün ligler ve Avrupa
+        // kupaları tek açılır listeden seçilir
+        item(key = "secici") {
+            CompPicker(comp, comps.takeIf { onComp != null && (comp.domestic || comp.euro) }.orEmpty()) { c -> if (c != comp) onComp?.invoke(c) }
         }
         if (comp.euro) {
             item {
@@ -571,6 +532,53 @@ fun LeagueTable(
     }
 }
 
-/** Puan durumu sayfasında gruplar arası geçişte her grubun son seçilen yarışması (uygulama açık kaldıkça) */
-private var lastLeague: Competition? = null
-private var lastEuro: Competition? = null
+/** Puan durumlarında yarışma seçici: seçili yarışma logolu başlıkla, açılır listede Ligler ve Avrupa grupları */
+@Composable
+private fun CompPicker(comp: Competition, comps: List<Competition>, onPick: (Competition) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val canPick = comps.size > 1
+    Box(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp)) {
+        SoftCard(Modifier.fillMaxWidth(), onClick = if (canPick) ({ open = true }) else null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (comp.country == null) {
+                    CompLogo(comp, 24.dp)
+                    if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(8.dp))
+                }
+                CompTitle(comp, Modifier.weight(1f), MaterialTheme.typography.titleMedium, logo = 22.dp)
+                if (canPick) {
+                    Spacer(Modifier.width(8.dp))
+                    // aşağı ok (liste açıkken yukarı döner)
+                    ExpandChevron(!open, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val groups = listOf("LİGLER" to comps.filter { it.domestic }, "AVRUPA" to comps.filter { it.euro })
+            groups.filter { it.second.isNotEmpty() }.forEach { (title, list) ->
+                Text(
+                    title,
+                    Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                list.forEach { c ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        leadingIcon = if (c.country == null) ({ CompLogo(c, 22.dp) }) else null,
+                        text = {
+                            CompTitle(
+                                c, style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (c == comp) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        },
+                        onClick = { open = false; onPick(c) },
+                    )
+                }
+            }
+        }
+    }
+}

@@ -228,7 +228,7 @@ fun BoxScope.SideMenu(
                 MenuSection("Kısayollar") {
                     MenuItem(Icons.Filled.Star, "Favorilerim", onClick = onFavoriteTeams)
                     MenuItem(Icons.Filled.Search, "Takım ve oyuncu ara", onClick = onSearch)
-                    MenuItem(Icons.AutoMirrored.Filled.List, "Puan durumu", onClick = onStandings)
+                    MenuItem(Icons.AutoMirrored.Filled.List, "Puan durumları", onClick = onStandings)
                     MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", onClick = onRecord)
                     if (username != null) MenuItem(Icons.Filled.Edit, "Yorumlarım", onClick = onMyComments)
                 }
@@ -242,7 +242,7 @@ fun BoxScope.SideMenu(
                     MenuItem(if (isDarkTheme()) ThemeIcons.Moon else ThemeIcons.Sun, "Tema", themeLabel, onClick = onTheme)
                     // Alternatif renk temaları: yer tutucu, temalar eklenince etkinleştirilir (enabled + onClick)
                     MenuItem(
-                        ThemeIcons.Palette, "Renk temaları",
+                        ThemeIcons.Palette, "Renk paleti",
                         enabled = false, badge = "Yakında", swatches = THEME_SWATCHES,
                         onClick = {},
                     )
@@ -362,5 +362,5 @@ private fun MenuItem(
     }
 }
 
-/** Renk temaları önizlemesi (açık + koyu mod): şimdilik tek tema, marka yeşili; yeni temalar eklendikçe listeye girer */
+/** Renk paletleri önizlemesi (açık + koyu mod): şimdilik tek palet, marka yeşili; yeni paletler eklendikçe listeye girer */
 private val THEME_SWATCHES = listOf(Color(0xFF13804A))

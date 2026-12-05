@@ -377,7 +377,7 @@ page("forum-kurallari.html", "Forum kuralları ve kullanım koşulları — Sant
   <p>Santra Live'da hakaret, nefret söylemi, taciz, müstehcen ve yasa dışı içeriğe <b>hiçbir şekilde izin verilmez</b>.</p>
   <ul>
     <li><b>Şikâyet et:</b> uygunsuz bir yorumu, yorumun yanındaki <b>⋮</b> menüsünden bildirebilirsin. Şikâyetler yöneticiler tarafından incelenir; kurala aykırı yorumlar kaldırılır. Bir yorum <b>3 farklı üye</b> tarafından şikâyet edilirse inceleme beklenmeden otomatik olarak gizlenir.</li>
-    <li><b>Kullanıcıyı engelle:</b> aynı menüden bir üyeyi engellediğinde onun yorumlarını artık görmezsin. Engellenen kişiye bildirilmez; engeli <b>Hesabım → Engellenen kullanıcılar</b> bölümünden kaldırabilirsin.</li>
+    <li><b>Kullanıcıyı engelle:</b> aynı menüden bir üyeyi engellediğinde onun yorumlarını artık görmezsin. Engellenen kişiye bildirilmez; engellediğin üyeleri <b>Hesabım → Engellenenler</b> bölümünde görür, engeli oradan kaldırabilirsin.</li>
     <li>Kuralları ihlal eden yorumlar kaldırılır; ağır ya da tekrarlanan ihlallerde hesap uyarı yapılmadan kapatılır.</li>
   </ul>
 
@@ -394,7 +394,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
   <p>Bu politika Santra Live Android uygulaması (Google Play'den ya da bu siteden indirilen) ve santralive.com için geçerlidir. Veri sorumlusu: Santra Live, <a href="mailto:info@santralive.com">info@santralive.com</a>.</p>
 
   <h2>Üye olmadan</h2>
-  <p>Uygulamayı üye olmadan kullanabilirsin. Bu durumda seni tanımlayan hiçbir bilgi toplanmaz. Uygulama maç verilerini ve canlı skorları indirir; <b>reklam, analiz ya da izleme aracı kullanmaz</b>. Siteden indirilen sürüm takım logolarını ve oyuncu fotoğraflarını lisanslı veri sağlayıcımızın (API-Football) görsel sunucusundan indirir; bu sunucu, her internet isteğinde olduğu gibi, cihazının IP adresini görür.</p>
+  <p>Uygulamayı üye olmadan kullanabilirsin. Bu durumda seni tanımlayan hiçbir bilgi toplanmaz. Uygulama maç verilerini ve canlı skorları indirir; <b>reklam, analiz ya da izleme aracı kullanmaz</b>. Takım ve lig logoları bizim veri depomuzdan (GitHub) yüklenir; siteden indirilen sürüm oyuncu fotoğraflarını (ve depoda bulunmayan logoları) lisanslı veri sağlayıcımızın (API-Football) görsel sunucusundan indirir. Bu sunucular, her internet isteğinde olduğu gibi, cihazının IP adresini görür.</p>
 
   <h2>Üye olursan</h2>
   <ul>
@@ -403,8 +403,8 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
     <li><b>Engellediğin kullanıcılar:</b> engel listen yalnızca sana gösterilir; engellenen kişiye bildirilmez.</li>
-    <li><b>Favori maçlar:</b> hangi cihazdan girersen gir aynı listeyi görmen ve bildirim alabilmen için saklanır.</li>
-    <li><b>Bildirim jetonu:</b> favori maçlarında gol ve sonuç bildirimi gönderebilmek için cihazına ait bildirim kimliği (Firebase Cloud Messaging) saklanır. Çıkış yaptığında sunucudan silinir.</li>
+    <li><b>Favori takımlar:</b> hangi cihazdan girersen gir aynı listeyi görmen ve bu takımların maçlarının bildirimlerini alabilmen için saklanır; favori takımlarının yaklaşan maçları da bu amaçla kaydedilir. Favori ligler ve turnuvalar yalnızca telefonunda tutulur.</li>
+    <li><b>Bildirim jetonu:</b> favori takımlarının maçlarında ilk 11, maç başladı, gol, kırmızı kart ve sonuç bildirimi gönderebilmek için cihazına ait bildirim kimliği (Firebase Cloud Messaging) saklanır. Çıkış yaptığında sunucudan silinir.</li>
     <li><b>Kullanım koşulları ve 18 yaş onayı:</b> kayıt sırasında verdiğin onay saklanır.</li>
   </ul>
 
@@ -421,7 +421,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
   <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda saklar; çıkış yaptığında silinir.</p>
 
   <h2>Hesabını ve verilerini silme</h2>
-  <p>Hesabını uygulamada <b>Hesabım → Hesabı sil</b> bölümünden ya da <a href="hesap-sil.html">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin ve bildirim jetonun kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
+  <p>Hesabını uygulamada <b>Hesabım → Hesabımı sil</b> düğmesinden ya da <a href="hesap-sil.html">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin ve bildirim jetonun kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
 
   <h2>Çocuklar</h2>
   <p>Santra Live 18 yaş ve üstü kullanıcılar içindir; 18 yaşından küçüklerin üye olmasına izin verilmez ve bilerek veri toplanmaz.</p>

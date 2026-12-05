@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.data.Comment
 import com.mactahmin.app.data.Forum
@@ -413,7 +415,7 @@ private fun CommentBubble(
             text = {
                 Text(
                     "Bu üyenin yorumlarını ve yanıtlarını artık görmezsin. Engellediğin bildirilmez. " +
-                        "Engeli Hesabım > Engellenen kullanıcılar bölümünden kaldırabilirsin.",
+                        "Engeli Hesabım > Engellenenler bölümünden kaldırabilirsin.",
                 )
             },
             confirmButton = { TextButton(onClick = { askBlock = false; onBlock() }) { Text("Engelle") } },
@@ -1058,33 +1060,65 @@ private fun shrinkPhoto(ctx: android.content.Context, uri: android.net.Uri): Pai
     return out.toByteArray() to bmp.asImageBitmap()
 }
 
-/** Hesabım > Engellenen kullanıcılar: liste ve engeli kaldırma (liste boşsa hiç gösterilmez) */
+/**
+ * Hesabım > Engellenenler: forumda engellenen üyeler ve engeli kaldırma. Liste boşken de görünür (nasıl
+ * engelleneceği yazar): kullanım koşullarında söz verilen engelleme her zaman buradan yönetilebilir.
+ */
 @Composable
 private fun BlockedUsers() {
     val scope = rememberCoroutineScope()
-    var open by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var busyId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { runCatching { Forum.syncBlocks() } }
     val list = Forum.blocked
-    if (list.isEmpty()) return
-    if (!open) {
-        OutlinedButtonCompat("Engellenen kullanıcılar (${list.size})") { open = true }
-        return
-    }
     SoftCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Engellenen kullanıcılar", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = { open = false }) { Text("Kapat") }
+                Box(Modifier.width(18.dp).height(3.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "ENGELLENENLER",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (list.isNotEmpty()) Text("${list.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (list.isEmpty()) {
+                Text(
+                    "Engellediğin üye yok. Forumda bir üyenin yorumundaki menüden onu engelleyebilirsin; yorumlarını ve yanıtlarını artık görmezsin.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             list.entries.sortedBy { it.value.lowercase(TR) }.forEach { (id, name) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name.ifBlank { "Üye" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = {
-                        scope.launch {
-                            error = try { Forum.unblock(id); null } catch (e: ForumException) { e.message }
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(32.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                name.ifBlank { "Ü" }.take(1).uppercase(TR),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                         }
-                    }) { Text("Engeli kaldır") }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        name.ifBlank { "Üye" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    SoftChip(if (busyId == id) "Kaldırılıyor…" else "Engeli kaldır", {
+                        if (busyId == null) {
+                            busyId = id
+                            scope.launch {
+                                error = try { Forum.unblock(id); null } catch (e: ForumException) { e.message }
+                                busyId = null
+                            }
+                        }
+                    })
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
