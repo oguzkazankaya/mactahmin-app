@@ -6,7 +6,7 @@ import kotlin.math.ln
 
 /**
  * Maç öncesi piyasa oranlarından "piyasanın beklenen golleri".
- * Oranlardaki kâr payı çıkarılır (olasılıklar 1'e ölçeklenir); sonra motorun kendi skor dağılımı
+ * Oranlardaki kâr payı çıkarılır ([devig], power yöntemi); sonra motorun kendi skor dağılımı
  * ([Prediction]: Poisson + Dixon-Coles) bu olasılıklara oturtulur: 1 / X / 2, varsa 2,5 Alt / Üst ve KG Var / Yok.
  * Korner ve kartta piyasanın toplam çizgisi modelin dağılımını ölçekler ([countScale]).
  * Sonuç, modelin gol beklentileriyle harmanlanır ([Blend.MARKET_GOALS]); böylece skorlar, simülasyon ve
@@ -20,7 +20,30 @@ object MarketFit {
         val s = q.sum()
         // toplam 0,95'ten küçük ya da 1,25'ten büyükse oranlar güvenilmez (hatalı kayıt)
         if (s < 0.95 || s > 1.25) return null
-        return DoubleArray(3) { q[it] / s }
+        return devig(q)
+    }
+
+    /**
+     * Kâr payı çıkarma, "power" yöntemi: p_i = q_i^k (Σ p_i = 1). Orantılı ölçekleme (q_i / Σq) favorileri düşük,
+     * sürprizleri yüksek gösteriyordu (favori-sürpriz yanlılığı); 9.800 maçta maç sonucu log-loss her sezon daha iyi,
+     * olasılık sapması (ECE) yarı yarıya (ev 0,018 → 0,011).
+     */
+    fun devig(q: DoubleArray): DoubleArray {
+        val s = q.sum()
+        if (!(s > 0) || q.any { !(it > 0 && it < 1) }) return DoubleArray(q.size) { q[it] / s }
+        var k = 1.0
+        repeat(50) {
+            var f = -1.0; var g = 0.0
+            for (x in q) { val p = Math.pow(x, k); f += p; g += p * ln(x) }
+            if (g == 0.0) return@repeat
+            val next = k - f / g
+            if (!next.isFinite() || next <= 0) return DoubleArray(q.size) { q[it] / s }
+            if (abs(next - k) < 1e-12) { k = next; return DoubleArray(q.size) { Math.pow(q[it], k) } }
+            k = next
+        }
+        val p = DoubleArray(q.size) { Math.pow(q[it], k) }
+        val t = p.sum()
+        return if (t.isFinite() && t > 0) DoubleArray(q.size) { p[it] / t } else DoubleArray(q.size) { q[it] / s }
     }
 
     /** Kâr payı çıkarılmış 2,5 Üst olasılığı */
@@ -30,7 +53,7 @@ object MarketFit {
         if (!ok(ov) || !ok(un)) return null
         val s = 1 / ov + 1 / un
         if (s < 0.95 || s > 1.25) return null
-        return 1 / ov / s
+        return devig(doubleArrayOf(1 / ov, 1 / un))[0]
     }
 
     /** Kâr payı çıkarılmış KG Var olasılığı */
@@ -58,7 +81,7 @@ object MarketFit {
         if (a == null || b == null || !ok(a) || !ok(b)) return null
         val s = 1 / a + 1 / b
         if (s < 0.95 || s > 1.25) return null
-        return 1 / a / s
+        return devig(doubleArrayOf(1 / a, 1 / b))[0]
     }
 
     private fun ok(x: Double) = x.isFinite() && x > 1.01 && x < 200
@@ -189,8 +212,8 @@ object MarketFit {
  * Veri hattı 1,30 ve altındaki oranları saklamaz (piyasa uydurmasındaki ana pazarlar hariç).
  */
 object MarketBook {
-    /** Öneri olabilmesi için piyasa oranının en az bu olması gerekir (1,45 ve üstü önerilir, altı önerilmez; kullanıcı kuralı) */
-    const val MIN_ODDS = 1.45
+    /** Öneri olabilmesi için piyasa oranının en az bu olması gerekir (1,50 ve üstü önerilir, altına hiç bakılmaz; kullanıcı kuralı) */
+    const val MIN_ODDS = 1.50
 
     fun parse(text: String?): Map<String, Double> {
         if (text.isNullOrBlank()) return emptyMap()

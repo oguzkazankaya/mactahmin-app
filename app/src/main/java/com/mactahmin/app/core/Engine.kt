@@ -714,7 +714,7 @@ class Engine(
         )
     }
 
-    /** Maç öncesi öneri süzgeci: yalnızca bu maçın piyasa oranı en az 1,45 olan seçenekleri (oranı yoksa öneri yok) */
+    /** Maç öncesi öneri süzgeci: yalnızca bu maçın piyasa oranı en az 1,50 olan seçenekleri (oranı yoksa öneri yok) */
     private fun preMatchFilter(m: Match?): MarketFilter = MarketFilter { key -> MarketBook.price(m?.odds, key) }
 
     private fun cupNote(cup: CupView, m: Match): String? {

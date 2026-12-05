@@ -79,12 +79,12 @@ for k, q in sorted(Q.items(), key=lambda x: -x[1][0]):
     roi = f"getiri (piyasa oranıyla) %{100 * q[4] / q[3]:+.1f} (n={q[3]})" if q[3] else ""
     print(f"  {k}: n={q[0]:5d} tuttu %{100 * q[1] / q[0]:.1f}  beklenen %{100 * q[2] / q[0]:.1f}  {roi}")
 
-# maç öncesi öneriler (yalnızca piyasa oranı en az 1,45 olan seçenekler): tutma oranı ve gerçek ortalama oranla getiri
+# maç öncesi öneriler (yalnızca piyasa oranı en az 1,50 olan seçenekler): tutma oranı ve gerçek ortalama oranla getiri
 import os
 rp = sys.argv[1][:-4] + "_recs.csv"
 if os.path.exists(rp):
     RC = list(csv.DictReader(open(rp)))
-    print(f"\nÖneriler (oran ≥ 1,45): {len(RC)} öneri, {len({(r['comp'], r['date'], r['home']) for r in RC})} maçta;"
+    print(f"\nÖneriler (oran ≥ 1,50): {len(RC)} öneri, {len({(r['comp'], r['date'], r['home']) for r in RC})} maçta;"
           f" oranı olan maçlar {sum(1 for r in ALL if r['oH'])} / {len(ALL)}")
     def summ(xs, name):
         if not xs: return

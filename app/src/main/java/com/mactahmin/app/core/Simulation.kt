@@ -126,8 +126,8 @@ object Simulator {
     /** Bunun üstündeki (neredeyse kesin) durumlar öneri sayılmaz */
     const val MAX_PROB = 0.80
     /**
-     * Canlı oranı gelmeyen maç (oran yok): 1,45 oran eşiği ([MarketBook.MIN_ODDS]) olasılığa çevrilir. Adil oranı 1,45'in altında
-     * kalan (olasılığı 1 / 1,45 ≈ %69'dan yüksek) seçenekler canlıda da önerilmez.
+     * Canlı oranı gelmeyen maç (oran yok): 1,50 oran eşiği ([MarketBook.MIN_ODDS]) olasılığa çevrilir. Adil oranı 1,50'in altında
+     * kalan (olasılığı 1 / 1,50 ≈ %67'dan yüksek) seçenekler canlıda da önerilmez.
      */
     val LIVE_MAX_PROB = minOf(MAX_PROB, 1.0 / MarketBook.MIN_ODDS)
     /** Gösterilen en fazla öneri sayısı */

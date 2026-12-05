@@ -111,8 +111,8 @@ object LiveSim {
         val cardsNow = cardCount(live.events, true) to cardCount(live.events, false)
         val cards = baseCards?.let { CountPrediction(it.home * remain, it.away * remain, it.dispersion) }
 
-        // canlı piyasa oranı varsa öneriler maç öncesindeki gibi yalnızca oranı en az 1,45 olan seçeneklerden yapılır
-        // (oranı olmayan seçenek hesaplanmaz); bu maç için canlı oran yoksa 1,45 olasılığa çevrilir (LIVE_MAX_PROB)
+        // canlı piyasa oranı varsa öneriler maç öncesindeki gibi yalnızca oranı en az 1,50 olan seçeneklerden yapılır
+        // (oranı olmayan seçenek hesaplanmaz); bu maç için canlı oran yoksa 1,50 olasılığa çevrilir (LIVE_MAX_PROB)
         val book = live.odds
         val market = if (book.isEmpty()) null else MarketFilter { k -> k?.let { book[it] } }
         return Simulator.run(
