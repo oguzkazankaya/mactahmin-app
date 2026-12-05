@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -145,9 +146,7 @@ fun BoxScope.GoalToast(
     val away = m?.away ?: parts.takeIf { it.size == 4 }?.get(3) ?: return
     val comp = m?.comp
     val lv = live[key]
-    val scorer = scorerOf(lv, goal.homeScored)
-
-    GoalBoard(home, away, comp, lv, goal, scorer, slide.value, pop.value, burst.value, m?.let { mm -> { onOpen(mm) } })
+    GoalBoard(home, away, comp, lv, goal, slide.value, pop.value, burst.value, m?.let { mm -> { onOpen(mm) } })
 }
 
 /** Gol tabelasının kendisi (canlandırma değerleri dışarıdan: [slide] 1 = gizli, [pop] 0..1, [burst] 0..1) */
@@ -158,7 +157,6 @@ internal fun BoxScope.GoalBoard(
     comp: com.mactahmin.app.core.Competition?,
     lv: LiveScore?,
     goal: GoalEvent,
-    scorer: com.mactahmin.app.core.MatchEvent?,
     slide: Float,
     pop: Float,
     burst: Float,
@@ -189,8 +187,7 @@ internal fun BoxScope.GoalBoard(
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .semantics {
                     liveRegion = LiveRegionMode.Polite
-                    contentDescription = "Gol! $hName ${hs ?: ""} - ${aws ?: ""} $aName" +
-                        (scorer?.player?.let { ", ${it}" } ?: "")
+                    contentDescription = "Gol! $hName ${hs ?: ""} - ${aws ?: ""} $aName"
                 }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
@@ -247,16 +244,6 @@ internal fun BoxScope.GoalBoard(
                         ScoreDigit(aws, !goal.homeScored, pop)
                     }
                     Side(away, !goal.homeScored, Modifier.weight(1f))
-                }
-                scorer?.player?.let { p ->
-                    Text(
-                        "⚽ $p" + scorerTag(scorer.kind),
-                        Modifier.fillMaxWidth().padding(top = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.88f),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }
@@ -414,7 +401,7 @@ fun GoalOverlay(
                 val s = 0.94f + 0.06f * shown
                 scaleX = s; scaleY = s
             }
-            .shadow(if (compact) 6.dp else 12.dp, shape, ambientColor = Color(0xFF0B4D2C), spotColor = Color(0xFF0B4D2C))
+            .shadow(if (compact) 0.dp else 12.dp, shape, ambientColor = Color(0xFF0B4D2C), spotColor = Color(0xFF0B4D2C))
             .clip(shape)
             .background(BrandGradient)
             .goalConfetti(fx, count = if (compact) 18 else 26, spread = if (compact) 0.55f else 0.9f) { sz ->
@@ -424,48 +411,71 @@ fun GoalOverlay(
                 liveRegion = LiveRegionMode.Polite
                 contentDescription = "Gol! ${Names.display(home)} ${live?.home ?: ""} - ${live?.away ?: ""} ${Names.display(away)}"
             }
-            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 4.dp else 10.dp),
+            .padding(horizontal = if (compact) 12.dp else 14.dp, vertical = if (compact) 4.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             if (compact) {
-                Column(verticalArrangement = Arrangement.Center) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        GoalPill(fx, small = true)
-                        live?.clock?.takeIf { it.isNotBlank() }?.let {
-                            Spacer(Modifier.width(6.dp))
-                            Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = SPARK, maxLines = 1)
-                        }
-                        scorer?.player?.let { p ->
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "⚽ $p" + scorerTag(scorer.kind), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
-                            )
-                        }
+                // kartın içi tamamen dolar: alçak yerde (küçülmüş skor kartı) tek satır, satır yüksekliği yetiyorsa iki satır
+                // (üstte GOL! ve dakika, altta logolar, adlar, skor), satırlar yüksekliğe eşit yayılır; golcü yalnızca büyük kartta
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val oneLine = maxHeight < 50.dp
+                    @Composable
+                    fun Score(sz: Int) = Row(
+                        Modifier.padding(horizontal = 6.dp).background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 9.dp, vertical = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ScoreDigit(live?.home, home1, pop, sz.sp)
+                        Text(" - ", fontSize = (sz - 3).sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
+                        ScoreDigit(live?.away, !home1, pop, sz.sp)
                     }
-                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TeamLogo(home, 18.dp)
+                    @Composable
+                    fun Teams(logo: androidx.compose.ui.unit.Dp, sz: Int, m: Modifier) = Row(m, verticalAlignment = Alignment.CenterVertically) {
+                        TeamLogo(home, logo)
                         Spacer(Modifier.width(6.dp))
                         TeamNameText(home, Modifier.weight(1f), style = TeamType.row, color = Color.White,
                             fontWeight = if (home1) FontWeight.ExtraBold else FontWeight.SemiBold)
-                        Row(
-                            Modifier.padding(horizontal = 6.dp).background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ScoreDigit(live?.home, home1, pop, 17.sp)
-                            Text(" - ", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
-                            ScoreDigit(live?.away, !home1, pop, 17.sp)
-                        }
+                        Score(sz)
                         TeamNameText(away, Modifier.weight(1f), style = TeamType.row, color = Color.White, textAlign = TextAlign.End,
                             fontWeight = if (!home1) FontWeight.ExtraBold else FontWeight.SemiBold)
                         Spacer(Modifier.width(6.dp))
-                        TeamLogo(away, 18.dp)
+                        TeamLogo(away, logo)
+                    }
+                    @Composable
+                    fun Clock() = live?.clock?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = SPARK, maxLines = 1)
+                    }
+                    if (oneLine) {
+                        // tek satırda iki ad sığmaz (kesilirdi): logolar skorun yanında, kalan yerde golü atan takım
+                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                            GoalPill(fx, small = true)
+                            Spacer(Modifier.width(8.dp))
+                            TeamLogo(home, 22.dp)
+                            Score(18)
+                            TeamLogo(away, 22.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                Names.display(if (home1) home else away),
+                                Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold,
+                                color = Color.White.copy(alpha = 0.95f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Clock()
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                GoalPill(fx, small = true)
+                                Spacer(Modifier.weight(1f))
+                                Clock()
+                            }
+                            Teams(22.dp, 19, Modifier.fillMaxWidth())
+                        }
                     }
                 }
             } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GoalPill(fx)
                         live?.clock?.takeIf { it.isNotBlank() }?.let {

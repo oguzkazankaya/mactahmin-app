@@ -632,7 +632,7 @@ fun MatchRow(
             )
         }
     }
-    if (isLive) GoalOverlay(rowFx, a.home, a.away, live, compact = true, modifier = Modifier.matchParentSize().padding(horizontal = 4.dp, vertical = 2.dp))
+    if (isLive) GoalOverlay(rowFx, a.home, a.away, live, compact = true, modifier = Modifier.matchParentSize(), shape = androidx.compose.ui.graphics.RectangleShape)
     }
 }
 

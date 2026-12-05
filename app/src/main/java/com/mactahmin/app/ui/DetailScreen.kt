@@ -542,7 +542,7 @@ private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalD
             Spacer(Modifier.width(8.dp))
             TeamLogo(a.away, 24.dp)
         }
-        if (inPlay) GoalOverlay(fx, a.home, a.away, live, compact = true, modifier = Modifier.matchParentSize())
+        if (inPlay) GoalOverlay(fx, a.home, a.away, live, compact = true, modifier = Modifier.matchParentSize(), shape = androidx.compose.ui.graphics.RectangleShape)
         }
     }
 }

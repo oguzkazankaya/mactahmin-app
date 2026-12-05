@@ -348,7 +348,7 @@ class ScreenshotTest {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                         GoalBoard(
                             "Galatasaray", "Fenerbahce", com.mactahmin.app.core.Competition.T1, lv,
-                            com.mactahmin.app.ui.GoalEvent(0L, false), ev[0], slide = 0f, pop = 1f, burst = 0.35f, onClick = null,
+                            com.mactahmin.app.ui.GoalEvent(0L, false), slide = 0f, pop = 1f, burst = 0.35f, onClick = null,
                         )
                     }
                 }
@@ -377,8 +377,12 @@ class ScreenshotTest {
                         Modifier.padding(12.dp),
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
                     ) {
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height((58 * fs).dp)) {
-                            com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = true, modifier = Modifier.matchParentSize())
+                        // maç listesi satırı (iki satır) ve küçülmüş skor kartı (tek satır): kart, satırı kenardan kenara kaplar
+                        for (h in listOf(58 * fs, 44 * fs)) com.mactahmin.app.ui.SoftCard(Modifier.fillMaxWidth()) {
+                            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(h.dp)) {
+                                com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = true, modifier = Modifier.matchParentSize(),
+                                    shape = androidx.compose.ui.graphics.RectangleShape)
+                            }
                         }
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(230.dp)) {
                             com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = false, modifier = Modifier.matchParentSize())
