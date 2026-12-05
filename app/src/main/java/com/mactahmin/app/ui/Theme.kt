@@ -85,10 +85,6 @@ private val AppShapes = Shapes(
 /** Marka degradesi (üst çubuk, vurgulu alanlar): sitedeki yeşil bant */
 val BrandGradient: Brush = Brush.verticalGradient(listOf(Color(0xFF13804A), Color(0xFF0B4D2C)))
 
-/** Kartların ince çerçevesi (yumuşak: gölge ile birlikte neredeyse görünmez) */
-@Composable
-fun cardBorder(): BorderStroke = softBorder()
-
 /** Galibiyet / beraberlik / mağlubiyet renkleri */
 object ResultColors {
     val win = Color(0xFF2E9D5B)
@@ -147,16 +143,6 @@ object ThemeIcons {
     private fun icon(name: String, d: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
         .addPath(PathParser().parsePathString(d).toNodes(), fill = SolidColor(Color.Black))
         .build()
-
-    /** Bütün ligleri daralt (Material "unfold_less") */
-    val UnfoldLess: ImageVector by lazy {
-        icon("Daralt", "M7.41,18.59L8.83,20 12,16.83 15.17,20l1.41,-1.41L12,14l-4.59,4.59zM16.59,5.41L15.17,4 12,7.17 8.83,4 7.41,5.41 12,10l4.59,-4.59z")
-    }
-
-    /** Bütün ligleri aç (Material "unfold_more") */
-    val UnfoldMore: ImageVector by lazy {
-        icon("Aç", "M12,5.83L15.17,9l1.41,-1.41L12,3 7.41,7.59 8.83,9 12,5.83zM12,18.17L8.83,15l-1.41,1.41L12,21l4.59,-4.59L15.17,15 12,18.17z")
-    }
 
     /** Renk temaları (Material "palette") */
     val Palette: ImageVector by lazy {

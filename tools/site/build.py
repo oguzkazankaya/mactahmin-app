@@ -543,7 +543,7 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live Ta
     <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan (en az %30). Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
     <li><b>Joker</b>: aynı seçeneklerden olasılığı %25-30 arasında olanların en olasısı; her 10 jokerden yaklaşık 3'ü tutar. Olasılıklar ölçümde gerçekleşenle örtüştü.</li>
     <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç, bir, iki ya da üç kart olabilir: seçim tamamen <b>Santra Live Tahmin Motoru</b>'nun. Sıra hep altın, sürpriz, joker.</li>
-    <li>Maçın kendi olasılığı motorda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar ("1 Ocak 2026'dan itibaren %67 başarılı olmuştur.") (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
+    <li>Maçın kendi olasılığı motorda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
     <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde.</li>
   </ul>
 
@@ -1123,7 +1123,6 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   var carry = [];
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function pct(x) { return '%' + Math.round(x); }
   // "1 Ocak 2026'dan": isabet sayacının başladığı gün; yılın ayrılma eki okunuşuna göre (2024'ten, 2026'dan, 2027'den)
   function sinceText(s) {
     var d = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s || '') ? s : '2026-01-01', y = +d.slice(0, 4);
@@ -1134,15 +1133,6 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     return +d.slice(8, 10) + ' ' + mo + ' ' + y + "'" + (hard ? 't' : 'd') + (back ? 'a' : 'e') + 'n';
   }
 
-
-  // toplamı tam 100 olan yuvarlama (en büyük kalan): 1 / X / 2 yüzdeleri %101 etmesin
-  function pcts100(xs) {
-    var t = xs.reduce(function (s, x) { return s + x; }, 0) || 1;
-    var sc = xs.map(function (x) { return x * 100 / t; }), b = sc.map(Math.floor);
-    var left = 100 - b.reduce(function (s, x) { return s + x; }, 0);
-    sc.map(function (x, i) { return i; }).sort(function (i, j) { return (sc[j] - b[j]) - (sc[i] - b[i]); }).forEach(function (i) { if (left > 0) { b[i]++; left--; } });
-    return b;
-  }
 
   async function getJson(u) { var r = await fetch(u + '?t=' + Math.floor(Date.now() / 60000)); if (!r.ok) throw new Error(r.status); return r.json(); }
 
@@ -1416,12 +1406,6 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
   }
 
   // eski bülten dosyalarında 1,5 / 3,5 Üst yoksa beklenen gollerden (Poisson) hesaplanır
-  function overXg(p, k) {
-    if (p.xgH == null || p.xgA == null) return null;
-    var l = p.xgH + p.xgA, t = Math.exp(-l), c = 0;
-    for (var i = 0; i <= k; i++) { c += t; t *= l / (i + 1); }
-    return 100 * (1 - c);
-  }
 
   // karşılaştırma: iki takımın son 5 maçı ve aralarındaki son maçlar (uygulamadaki Karşılaştırma sekmesi gibi)
   function cmpBlock(m) {

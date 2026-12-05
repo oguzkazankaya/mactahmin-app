@@ -245,7 +245,7 @@ private fun sinceText(d: java.time.LocalDate?): String {
 }
 
 /**
- * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Ocak 2026'dan itibaren %67 başarılı olmuştur." satırı. Sayaç henüz
+ * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Ocak 2026'dan itibaren %69 başarılı olmuştur." satırı. Sayaç henüz
  * yüklenmediyse ilk sayımdaki oran ([TrackRecord]).
  */
 @Composable

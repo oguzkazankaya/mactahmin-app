@@ -436,6 +436,3 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> 
         )
     }
 }
-
-@Suppress("unused")
-private fun Modifier.roundClip() = this.clip(androidx.compose.foundation.shape.CircleShape)

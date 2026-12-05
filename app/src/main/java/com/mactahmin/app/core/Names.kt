@@ -95,9 +95,6 @@ object Names {
         "Real Oviedo" to "Oviedo",
     )
 
-    /** Ekranda gösterilecek ad tanımlı olan bütün veri adları (test için). */
-    val knownNames: Set<String> get() = DISPLAY.keys
-
     /** Veri kaynağındaki ad -> ekranda gösterilecek doğru ve tam ad (bütün lig ve Avrupa takımları) */
     private val DISPLAY = mapOf(
         // --- Süper Lig

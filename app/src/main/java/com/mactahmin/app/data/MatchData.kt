@@ -61,16 +61,6 @@ object MatchData {
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "data/match")
 
-    /** Hazır metinden (ekran görüntüsü testleri için) */
-    fun primeInfo(season: String, text: String) {
-        val all = parseInfo(text)
-        info = InfoCache(season, System.currentTimeMillis(), index(all), all)
-    }
-
-    fun primeFile(season: String, date: LocalDate, homeApi: Int, awayApi: Int, text: String) {
-        parseFile(text)?.let { files.put("$season/${name(date, homeApi, awayApi)}", it) }
-    }
-
     private fun name(date: LocalDate, h: Int, a: Int) = "${date}_${h}_$a.json"
     private fun key(date: LocalDate, h: Int, a: Int) = "$date|$h|$a"
 

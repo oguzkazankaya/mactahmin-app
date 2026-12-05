@@ -43,14 +43,6 @@ class Prediction private constructor(
         return s
     }
 
-    fun topScores(n: Int = 6): List<ScoreProb> {
-        val all = ArrayList<ScoreProb>()
-        for (i in 0..MAX) for (j in 0..MAX) all.add(ScoreProb(i, j, m[i][j]))
-        return all.sortedByDescending { it.p }.take(n)
-    }
-
-    val mostLikely: ScoreProb get() = topScores(1).first()
-
     /**
      * Kartta gösterilen olası skor: önce en olası sonuç (1, X, 2) seçilir,
      * sonra o sonucu veren skorlar içinden en olası olanı alınır.

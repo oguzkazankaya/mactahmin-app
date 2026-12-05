@@ -646,9 +646,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun isFollowedMatch(m: com.mactahmin.app.core.Match) = m.home in followedTeams || m.away in followedTeams
 
-    /** Maç favori takımın maçı mı (yıldızı kilitli, bildirimleri hep açık) */
-    fun isFavoriteTeamMatch(m: com.mactahmin.app.core.Match?) = m != null && isFollowedMatch(m)
-
     /**
      * Favori takım listesi telefondaki üyeye aittir: başka bir hesapla girilince önceki üyenin listesi bırakılır
      * (yeni üyenin favorilerine karışmasın).

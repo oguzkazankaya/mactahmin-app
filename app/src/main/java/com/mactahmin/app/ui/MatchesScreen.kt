@@ -668,68 +668,6 @@ fun HitIcon(hit: Boolean, size: Dp = 18.dp) {
     )
 }
 
-/** En güçlü öneri: belirgin kutu. Oynanmış maçta tuttuysa yeşil tik, tutmadıysa kırmızı çarpı. */
-@Composable
-fun MainPickPill(rec: Rec, played: Boolean) {
-    val hit = rec.hit
-    val bg = when (hit) {
-        true -> ResultColors.win.copy(alpha = 0.18f)
-        false -> ResultColors.loss.copy(alpha = 0.18f)
-        null -> MaterialTheme.colorScheme.primaryContainer
-    }
-    Surface(shape = RoundedCornerShape(10.dp), color = bg, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (played) "Tahminimiz" else "En güçlü tahmin",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    rec.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (hit != null) {
-                Spacer(Modifier.width(8.dp))
-                HitIcon(hit, 24.dp)
-            }
-        }
-    }
-}
-
-
-/** Diğer öneriler: güçlü olanlar daha belirgin (olasılık yüzdesi gösterilmez). */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun EventChips(recs: List<Rec>) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        recs.forEach { r ->
-            val strong = r.prob >= 0.6
-            val bg = when (r.hit) {
-                true -> ResultColors.win.copy(alpha = 0.14f)
-                false -> ResultColors.loss.copy(alpha = 0.14f)
-                null -> if (strong) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-            }
-            Surface(shape = RoundedCornerShape(8.dp), color = bg) {
-                Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.label, style = MaterialTheme.typography.labelMedium, fontWeight = if (strong) FontWeight.ExtraBold else FontWeight.SemiBold)
-                    r.hit?.let {
-                        Spacer(Modifier.width(4.dp))
-                        HitIcon(it, 15.dp)
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** Gösterilen gol ve kart efektleri (uygulama açıkken aynı olay ikinci kez canlandırılmaz) */
 object GoalSeen {

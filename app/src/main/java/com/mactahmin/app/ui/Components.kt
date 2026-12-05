@@ -37,9 +37,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mactahmin.app.core.Competition
-import com.mactahmin.app.core.ISTANBUL
-import java.time.Instant
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -59,33 +56,8 @@ fun openUrl(ctx: android.content.Context, url: String) {
 }
 val HOUR_MIN: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", TR)
 val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yy", TR)
-private val DAY_LONG = DateTimeFormatter.ofPattern("d MMMM EEEE", TR)
-private val UPDATED = DateTimeFormatter.ofPattern("d MMMM HH:mm", TR)
 
 fun pct(p: Double): String = "%" + (p * 100).roundToInt()
-
-/** Toplamı tam 100 olan yuvarlama (en büyük kalan yöntemi): 1 / X / 2 yüzdeleri %101 ya da %99 etmesin */
-fun pcts100(vararg p: Double): List<Int> {
-    val raw = p.map { it * 100 }
-    val total = raw.sum()
-    if (total <= 0) return raw.map { it.roundToInt() }
-    val scaled = raw.map { it * 100 / total }
-    val base = scaled.map { kotlin.math.floor(it).toInt() }.toMutableList()
-    var left = 100 - base.sum()
-    scaled.indices.sortedByDescending { scaled[it] - base[it] }.forEach { if (left > 0) { base[it]++; left-- } }
-    return base
-}
-fun dec1(x: Double): String = String.format(TR, "%.1f", x)
-
-fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
-    today -> "Bugün"
-    today.plusDays(1) -> "Yarın"
-    else -> day.format(DAY_LONG).replaceFirstChar { it.titlecase(TR) }
-}
-
-fun updatedLabel(iso: String?): String? = iso?.let {
-    runCatching { Instant.parse(it).atZone(ISTANBUL).format(UPDATED) }.getOrNull()
-}
 
 @Composable
 fun ProbBar(home: Double, draw: Double, away: Double, modifier: Modifier = Modifier, height: Dp = 8.dp) {

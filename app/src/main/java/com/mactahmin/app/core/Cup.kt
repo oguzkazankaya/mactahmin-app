@@ -80,10 +80,6 @@ class CupView(
         }
     }
 
-    val hasLeaguePhase: Boolean get() = leaguePhase.isNotEmpty() || officialTable.isNotEmpty()
-
-    val remaining: List<Match> = matches.filter { !it.played }.sortedBy { it.kickoff }
-
     // ------------------------------------------------------------ lig aşaması tablosu
 
     private class Acc(val team: String) {

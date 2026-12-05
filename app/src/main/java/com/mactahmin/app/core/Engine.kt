@@ -391,11 +391,6 @@ class Engine(
     /** Takımın oynanmış bütün maçları (lig + Avrupa, eldeki bütün sezonlar), en yeniden eskiye. */
     fun teamHistory(team: String): List<Match> = playedByTeam[team].orEmpty()
 
-    /** Takımın bu sezon listelenmiş oynanmamış maçları, tarih sırasıyla. */
-    fun teamUpcoming(team: String): List<Match> =
-        calendar.values.asSequence().flatten().filter { !it.played && it.involves(team) && !it.kickoff.toLocalDate().isBefore(today) }
-            .sortedBy { it.kickoff }.toList()
-
     /** Takımın bu sezon oynadığı lig */
     fun teamLeague(team: String): Competition? = currentLeagues[team]
 

@@ -105,23 +105,6 @@ fun Modifier.pressScale(source: InteractionSource, pressed: Float = 0.97f): Modi
     graphicsLayer { scaleX = s; scaleY = s }
 }
 
-/** clickable + basınca küçülme */
-fun Modifier.softClickable(
-    onClickLabel: String? = null,
-    role: Role? = Role.Button,
-    pressed: Float = 0.98f,
-    onClick: () -> Unit,
-): Modifier = composed {
-    val src = remember { MutableInteractionSource() }
-    pressScale(src, pressed).clickable(
-        interactionSource = src,
-        indication = LocalIndication.current,
-        onClickLabel = onClickLabel,
-        role = role,
-        onClick = onClick,
-    )
-}
-
 /**
  * Yumuşak gölge: açık temada yeşile çalan, yayvan, çok hafif bir gölge (sert çerçeve yerine);
  * koyu temada gölge görünmediği için yalnızca ince kenar kullanılır.

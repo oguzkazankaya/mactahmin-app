@@ -191,6 +191,3 @@ private fun Pill(text: String, bg: Color, fg: Color) {
         Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
-
-@Suppress("unused")
-private val spacing = Arrangement.spacedBy(8.dp)
