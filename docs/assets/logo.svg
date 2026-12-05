@@ -10,7 +10,7 @@
 <path d="M54,25 A29,29 0 1,1 28.89,39.50" fill="none" stroke="#F3FBF4" stroke-opacity=".92" stroke-width="3.2" stroke-linecap="round"/>
 <ellipse cx="29.99" cy="40.80" rx="4.4" ry="3.6" fill="url(#sh)"/>
 <circle cx="28.89" cy="39.50" r="3.8" fill="url(#sp)"/>
-<circle cx="54" cy="54" r="1.7" fill="#F3FBF4" fill-opacity=".92"/>
+<circle cx="54" cy="54" r="2" fill="#F3FBF4" fill-opacity=".97"/>
 <circle cx="54" cy="54" r="54" fill="url(#lt)"/>
 <circle cx="54" cy="54" r="52.9" fill="none" stroke="url(#rim)" stroke-width="2.2"/>
 </g></svg>

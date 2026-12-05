@@ -292,7 +292,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(
             )
         }
         // santra noktası (tebeşir; açılışta büyüyerek belirir)
-        drawCircle(CHALK.copy(alpha = 0.92f), radius = 1.7f * u * ballScale.coerceIn(0f, 1.3f), center = c)
+        drawCircle(CHALK.copy(alpha = 0.97f), radius = 2f * u * ballScale.coerceIn(0f, 1.3f), center = c)
         // ortak ışık: sol üst aydınlık, sağ alt koyu
         drawCircle(
             Brush.radialGradient(

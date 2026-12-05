@@ -27,7 +27,7 @@
         </aapt:attr>
     </path>
     <!-- santra noktası (tebeşir) -->
-    <path android:fillColor="#EBF3FBF4" android:pathData="M52.3,54a1.7,1.7 0,1 1,3.4 0a1.7,1.7 0,1 1,-3.4 0z" />
+    <path android:fillColor="#F7F3FBF4" android:pathData="M52,54a2,2 0,1 1,4 0a2,2 0,1 1,-4 0z" />
     <!-- ortak ışık: sol üst aydınlık, sağ alt koyu (çim, çizgiler ve top aynı ışıkta) -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">

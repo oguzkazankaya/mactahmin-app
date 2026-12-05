@@ -35,7 +35,7 @@ def svg():
 <path d="M54,25 A29,29 0 1,1 {ex:.2f},{ey:.2f}" fill="none" stroke="{CHALK}" stroke-opacity=".92" stroke-width="3.2" stroke-linecap="round"/>
 <ellipse cx="{ex + 1.1:.2f}" cy="{ey + 1.3:.2f}" rx="4.4" ry="3.6" fill="url(#sh)"/>
 <circle cx="{ex:.2f}" cy="{ey:.2f}" r="3.8" fill="url(#sp)"/>
-<circle cx="54" cy="54" r="1.7" fill="{CHALK}" fill-opacity=".92"/>
+<circle cx="54" cy="54" r="2" fill="{CHALK}" fill-opacity=".97"/>
 <circle cx="54" cy="54" r="54" fill="url(#lt)"/>
 <circle cx="54" cy="54" r="52.9" fill="none" stroke="url(#rim)" stroke-width="2.2"/>
 </g></svg>'''

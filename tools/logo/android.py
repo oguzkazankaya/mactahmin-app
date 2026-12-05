@@ -29,7 +29,7 @@ f'    <path android:strokeColor="#EBF3FBF4" android:strokeWidth="3.2" android:st
 shadow(ex + 1.1, ey + 1.3, 4.4, 3.6),
 grad_circle(ex, ey, 3.8, [(0, '#FFFFF6C4'), (0.45, '#FFFFD54F'), (1, '#FFC98F00')], ex - 1.14, ey - 1.52, 5.7, '    '),
 '    <!-- santra noktası (tebeşir) -->',
-'    <path android:fillColor="#EBF3FBF4" android:pathData="M52.3,54a1.7,1.7 0,1 1,3.4 0a1.7,1.7 0,1 1,-3.4 0z" />',
+'    <path android:fillColor="#F7F3FBF4" android:pathData="M52,54a2,2 0,1 1,4 0a2,2 0,1 1,-4 0z" />',
 '    <!-- ortak ışık: sol üst aydınlık, sağ alt koyu (çim, çizgiler ve top aynı ışıkta) -->',
 '    <path android:pathData="M0,0h108v108h-108z">',
 '        <aapt:attr name="android:fillColor">',
