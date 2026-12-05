@@ -53,7 +53,7 @@ object Frozen {
     const val VERSION = 1
     private val HEADER = listOf(
         "Key", "V", "LH", "LA", "Corners", "Cards", "Method", "Runs", "GH", "GA", "Outcomes", "Recs",
-        "HomeRating", "AwayRating", "Limited", "Market", "Model", "Lineup", "Surprise", "Joker",
+        "HomeRating", "AwayRating", "Limited", "Market", "Model", "Lineup", "Surprise", "Joker", "Tracked",
     )
 
     fun of(a: Analysis): FrozenPrediction = FrozenPrediction(
@@ -89,6 +89,7 @@ object Frozen {
         p.lineupXi?.let { "${d(it.first)};${d(it.second)}" } ?: "",
         p.surprise?.let { recField(it) } ?: "",
         p.joker?.let { recField(it) } ?: "",
+        if (p.tracked) "1" else "",
     ).joinToString(",") { quote(it) }
 
     private fun recField(r: FrozenRec): String =
@@ -150,7 +151,7 @@ object Frozen {
                 surprise = r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob >= Surprise.MIN_PROB },
                 joker = r["Joker"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }
                     ?: r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob < Surprise.MIN_PROB && it.prob >= Surprise.FLOOR },
-                tracked = r.containsKey("Joker"),
+                tracked = r["Tracked"]?.trim() == "1",
             )
         }
         return out

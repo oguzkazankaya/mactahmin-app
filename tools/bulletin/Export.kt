@@ -453,17 +453,22 @@ internal object TrackRecordExport {
         fun mark(h: Boolean?): String = when (h) { true -> "1"; false -> "0"; null -> "" }
         var added = 0
         for (m in matches) {
-            val f = engine.frozenFor(m)
-            val row: String = if (f != null && f.tracked) {
-                val a = engine.analyze(m)
-                if (a.limited) continue
-                listOf(a.sim.recs.firstOrNull { it.sure }?.hit, a.sim.surprise?.hit, a.sim.joker?.hit).joinToString(",") { mark(it) }
-            } else base[m.key] ?: run {
-                val a = fresh.analyze(m)
-                val r = if (a.limited) ",," else
+            // Tek bir maçta hata olursa sayaç durmaz, o maç atlanır.
+            val row: String = try {
+                val f = engine.frozenFor(m)
+                if (f != null && f.tracked) {
+                    val a = engine.analyze(m)
+                    if (a.limited) continue
                     listOf(a.sim.recs.firstOrNull { it.sure }?.hit, a.sim.surprise?.hit, a.sim.joker?.hit).joinToString(",") { mark(it) }
-                base[m.key] = r; added++
-                r
+                } else base[m.key] ?: run {
+                    val a = fresh.analyze(m)
+                    val r = if (a.limited) ",," else
+                        listOf(a.sim.recs.firstOrNull { it.sure }?.hit, a.sim.surprise?.hit, a.sim.joker?.hit).joinToString(",") { mark(it) }
+                    base[m.key] = r; added++
+                    r
+                }
+            } catch (e: Exception) {
+                System.err.println("isabet sayacı: ${m.key} atlandı: $e"); continue
             }
             row.split(',').forEachIndexed { i, v -> if (i < 3 && v.isNotEmpty()) { n[i]++; if (v == "1") hit[i]++ } }
         }

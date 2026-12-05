@@ -90,10 +90,10 @@ data class TrackStats(val since: java.time.LocalDate, val gold: TrackTally, val 
 
 /**
  * Sayaç (data/bulletin/record.json) henüz gelmediyse kartlardaki isabet: 1 Ocak 2026 - 5 Aralık 2026 arası biten
- * maçlarda (TrackRecordExport ilk çalışması) altın 57 tahminde %66,7, sürpriz 1124'te %39,2, joker 688'de %29,4.
+ * maçlarda (TrackRecordExport ilk çalışması) altın 101 tahminde %69,3, sürpriz 2073'te %39,0, joker 1298'de %29,0.
  */
 object TrackRecord {
-    const val GOLD = 0.67
+    const val GOLD = 0.69
     const val SURPRISE = 0.39
     const val JOKER = 0.29
 }

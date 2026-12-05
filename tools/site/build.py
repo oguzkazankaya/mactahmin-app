@@ -1496,7 +1496,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     // sıra hep: altın, sürpriz, joker
     if (sures.length || sp || jk) {
       out += '<div class="recs" style="margin-top:14px">' + sures.map(function (r) {
-        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'gold', 67);
+        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'gold', 69);
       }).join('') +
         (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'surprise', 39) : '') +
         (jk ? specCard(' joker', '✦', 'JOKER', jk, 'joker', 29) : '') + '</div>';

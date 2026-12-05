@@ -467,8 +467,8 @@ class ScreenshotTest {
     @Test
     fun sureRecs() {
         com.mactahmin.app.ui.TrackRecordState.stats = com.mactahmin.app.core.TrackStats(
-            java.time.LocalDate.of(2026, 1, 1), com.mactahmin.app.core.TrackTally(57, 38),
-            com.mactahmin.app.core.TrackTally(1124, 441), com.mactahmin.app.core.TrackTally(688, 202),
+            java.time.LocalDate.of(2026, 1, 1), com.mactahmin.app.core.TrackTally(101, 70),
+            com.mactahmin.app.core.TrackTally(2073, 809), com.mactahmin.app.core.TrackTally(1298, 376),
         )
         // emin tahmin rozeti: büyük kartta (1.) ve küçük kartta; emin olmayan kart rozetsiz
         val recs = listOf(
