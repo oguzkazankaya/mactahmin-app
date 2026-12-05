@@ -112,6 +112,8 @@ class SimResult(
     val goalAway: Double,
     /** simülasyonun maç sonucu / gol oranları (simülasyon yapılmadıysa null) */
     val outcomes: Outcomes? = null,
+    /** Sürpriz tahmin ([Surprise]): oranı en az [Surprise.MIN_ODDS] olanlar içinde en olası seçenek; maç öncesine özgü */
+    val surprise: Rec? = null,
 ) {
     val best: Rec? get() = recs.firstOrNull()
 }
@@ -322,6 +324,7 @@ object Simulator {
         val actualCards = played?.let { RateModel.cards(it) }
 
         val best = LinkedHashMap<String, Rec>()
+        var surprise: Rec? = null
         for (e in ev) {
             // maç öncesi: piyasa oranı eşiğin altında kalan (ya da oranı olmayan) seçenek hiç hesaplanmaz
             val price = if (market != null) market.price(e.key)?.takeIf { it >= MarketBook.MIN_ODDS } ?: continue else null
@@ -336,13 +339,18 @@ object Simulator {
                 if (c != 0 && e.test(i, j)) cnt += c
             }
             val p = cnt.toDouble() / N
-            // üst sınır: oran varsa eşik zaten uygulandı; oran yoksa (canlı oranı gelmeyen maç) olasılıktan çevrilen eşik
-            if (p < MIN_PROB || p > (if (market == null) LIVE_MAX_PROB else MAX_PROB) || p.isNaN()) continue
+            if (p.isNaN()) continue
             val actual = when (e.kind) {
                 Kind.GOALS -> actualGoals
                 Kind.CORNERS -> actualCorners
                 Kind.CARDS -> actualCards
             }
+            // sürpriz: oranı yüksek seçenekler içinde en olası (olasılık alt sınırından bağımsız)
+            if (price != null && price >= Surprise.MIN_ODDS && p >= Surprise.MIN_PROB && (surprise == null || p > surprise.prob)) {
+                surprise = Rec(e.family, e.label, p, actual?.let { e.test(it.first, it.second) }, kind = e.kind.name, test = e.test, odds = price, key = e.key)
+            }
+            // üst sınır: oran varsa eşik zaten uygulandı; oran yoksa (canlı oranı gelmeyen maç) olasılıktan çevrilen eşik
+            if (p < MIN_PROB || p > (if (market == null) LIVE_MAX_PROB else MAX_PROB)) continue
             val rec = Rec(
                 e.family, e.label, p, actual?.let { e.test(it.first, it.second) },
                 kind = e.kind.name, test = e.test, odds = price, key = e.key, sure = e.key in sure,
@@ -369,6 +377,7 @@ object Simulator {
             sumH.toDouble() / N,
             sumA.toDouble() / N,
             Outcomes(oh / n, od / n, oa / n, o15 / n, o25 / n, o35 / n, bt / n),
+            surprise = surprise,
         )
     }
 

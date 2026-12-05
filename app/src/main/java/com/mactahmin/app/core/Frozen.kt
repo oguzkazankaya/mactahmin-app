@@ -28,6 +28,8 @@ class FrozenPrediction(
     val model: ModelView? = null,
     /** İlk 11'e göre güncellendiyse kadro gücü (ev, deplasman) */
     val lineupXi: Pair<Double, Double>? = null,
+    /** Sürpriz tahmin ([Surprise]); 6 Aralık 2026'dan önceki kayıtlarda yok */
+    val surprise: FrozenRec? = null,
 )
 
 /** Kilitli öneri: [key] seçeneğin kodu ([Simulator.testFor]); tutup tutmadığı maç sonucundan hesaplanır */
@@ -47,7 +49,7 @@ object Frozen {
     const val VERSION = 1
     private val HEADER = listOf(
         "Key", "V", "LH", "LA", "Corners", "Cards", "Method", "Runs", "GH", "GA", "Outcomes", "Recs",
-        "HomeRating", "AwayRating", "Limited", "Market", "Model", "Lineup",
+        "HomeRating", "AwayRating", "Limited", "Market", "Model", "Lineup", "Surprise",
     )
 
     fun of(a: Analysis): FrozenPrediction = FrozenPrediction(
@@ -59,6 +61,7 @@ object Frozen {
         recs = a.sim.recs.map { FrozenRec(it.family, it.label, it.prob, it.kind, it.key ?: "", it.odds, it.sure) },
         homeRating = a.homeRating, awayRating = a.awayRating, limited = a.limited, market = a.market,
         model = a.model, lineupXi = a.lineupXi,
+        surprise = a.sim.surprise?.let { FrozenRec(it.family, it.label, it.prob, it.kind, it.key ?: "", it.odds) },
     )
 
     // --- yazma / okuma (CSV; alt alanlar ';', öneriler '|', öneri alanları '~' ile ayrılır)
@@ -73,12 +76,24 @@ object Frozen {
         key, VERSION.toString(), d(p.lambdaHome), d(p.lambdaAway), triple(p.corners), triple(p.cards), p.method,
         p.runs.toString(), d(p.goalHome), d(p.goalAway),
         p.outcomes?.let { o -> listOf(o.home, o.draw, o.away, o.over15, o.over25, o.over35, o.btts).joinToString(";") { d(it) } } ?: "",
-        p.recs.joinToString("|") { r -> listOf(clean(r.family), clean(r.label), d(r.prob), r.kind, r.key, r.odds?.let { d(it) } ?: "").plus(if (r.sure) listOf("1") else emptyList()).joinToString("~") },
+        p.recs.joinToString("|") { recField(it) },
         rating(p.homeRating), rating(p.awayRating), if (p.limited) "1" else "",
         p.market?.let { m -> listOf(m.lambdaHome, m.lambdaAway, m.corners, m.cards).joinToString(";") { it?.let(::d) ?: "" } } ?: "",
         p.model?.let { m -> "${d(m.lambdaHome)};${d(m.lambdaAway)};${triple(m.corners?.let { Triple(it.home, it.away, it.dispersion) }).replace(';', ':')};${triple(m.cards?.let { Triple(it.home, it.away, it.dispersion) }).replace(';', ':')}" } ?: "",
         p.lineupXi?.let { "${d(it.first)};${d(it.second)}" } ?: "",
+        p.surprise?.let { recField(it) } ?: "",
     ).joinToString(",") { quote(it) }
+
+    private fun recField(r: FrozenRec): String =
+        listOf(clean(r.family), clean(r.label), d(r.prob), r.kind, r.key, r.odds?.let { d(it) } ?: "")
+            .plus(if (r.sure) listOf("1") else emptyList()).joinToString("~")
+
+    private fun parseRec(e: String): FrozenRec? {
+        val f = e.split('~')
+        // 7. alan: emin tahmin (sonradan eklendi; eski satırlarda 6 alan)
+        if (f.size != 6 && f.size != 7) return null
+        return FrozenRec(f[0], f[1], dd(f[2]) ?: return null, f[3], f[4], dd(f[5]), f.getOrNull(6) == "1")
+    }
 
     fun write(rows: Map<String, FrozenPrediction>): String = buildString {
         append(HEADER.joinToString(",")).append('\n')
@@ -100,12 +115,7 @@ object Frozen {
             val lh = dd(r["LH"].orEmpty()) ?: continue
             val la = dd(r["LA"].orEmpty()) ?: continue
             val o = r["Outcomes"]?.split(';')?.mapNotNull { dd(it) }?.takeIf { it.size == 7 }
-            val recs = r["Recs"].orEmpty().split('|').filter { it.isNotBlank() }.mapNotNull { e ->
-                val f = e.split('~')
-                // 7. alan: emin tahmin (sonradan eklendi; eski satırlarda 6 alan)
-                if (f.size != 6 && f.size != 7) return@mapNotNull null
-                FrozenRec(f[0], f[1], dd(f[2]) ?: return@mapNotNull null, f[3], f[4], dd(f[5]), f.getOrNull(6) == "1")
-            }
+            val recs = r["Recs"].orEmpty().split('|').filter { it.isNotBlank() }.mapNotNull { parseRec(it) }
             val mk = r["Market"]?.split(';')?.takeIf { it.size == 4 }
             out[key] = FrozenPrediction(
                 lambdaHome = lh, lambdaAway = la,
@@ -129,6 +139,7 @@ object Frozen {
                     val h = dd(x[0]); val a = dd(x[1])
                     if (h != null && a != null) h to a else null
                 },
+                surprise = r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) },
             )
         }
         return out

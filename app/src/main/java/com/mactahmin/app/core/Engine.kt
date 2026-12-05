@@ -681,14 +681,15 @@ class Engine(
             "CORNERS" to played?.let { RateModel.corners(it) },
             "CARDS" to played?.let { RateModel.cards(it) },
         )
-        val recs = f.recs.map { r ->
+        fun rec(r: FrozenRec): Rec {
             val t = Simulator.testFor(r.key)
-            Rec(
+            return Rec(
                 r.family, r.label, r.prob,
                 hit = if (t == null) null else actual[r.kind]?.let { (x, y) -> t.second(x, y) },
                 kind = r.kind, test = t?.second ?: { _, _ -> false }, odds = r.odds, key = r.key, sure = r.sure,
             )
         }
+        val recs = f.recs.map(::rec)
         return Analysis(
             comp = comp, home = m.home, away = m.away, match = m,
             prediction = prediction, method = f.method,
@@ -708,7 +709,7 @@ class Engine(
             markets = markets(prediction, m.odds),
             corners = corners, cards = cards,
             preMatch = pre,
-            sim = SimResult(f.runs, recs, f.goalHome, f.goalAway, f.outcomes),
+            sim = SimResult(f.runs, recs, f.goalHome, f.goalAway, f.outcomes, surprise = f.surprise?.let(::rec)),
             limited = f.limited,
             market = f.market,
             model = f.model ?: ModelView(prediction.lambdaHome, prediction.lambdaAway, corners, cards),

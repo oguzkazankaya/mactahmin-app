@@ -7,7 +7,8 @@ package com.mactahmin.app.core
  *     [MarketBook.MIN_ODDS] (yani oran yaklaşık 1,50-1,62 arası).
  *  2. Bizim modelimiz (reyting + istatistik + Elo, piyasaya hiç bakmadan; varsa ilk 11'e göre güncellenmiş) aynı
  *     seçeneğe en az piyasa kadar olasılık veriyor.
- *  3. Seçenek MS 1, MS 2 ya da 2,5 Üst ([KEYS]). Beraberlik bu olasılığa hiç ulaşmaz; 2,5 Alt'ta model sistemli
+ *  3. Seçenek MS 1, MS 2 ya da 2,5 Üst ([KEYS]). Birden çoğu sağlarsa piyasanın en olası gördüğü (maç başına en fazla bir).
+ *     Beraberlik bu olasılığa hiç ulaşmaz; 2,5 Alt'ta model sistemli
  *     yanılıyor (eğitim sezonlarında model "Alt" dediğinde %49,8 tuttu), dışarıda.
  *
  * Ölçüm (maç sonucu + 2,5 Üst, oranı ≥1,50; kural 2024-25 ve 2025-26'da seçildi, 2026-27'de sınandı):
@@ -25,18 +26,31 @@ object Confidence {
      */
     fun keys(model: Prediction, odds: Odds?, price: (String) -> Double?): Set<String> {
         if (odds == null) return emptySet()
-        val out = HashSet<String>(2)
+        val out = HashMap<String, Double>(4)
         val res = MarketFit.outcome(odds)
         if (res != null) {
             check(out, "1", res[0], model.home, price)
             check(out, "2", res[2], model.away, price)
         }
         MarketFit.over25(odds)?.let { check(out, "O2.5", it, model.over(2.5), price) }
-        return out
+        // maç başına en fazla bir emin tahmin: piyasanın en olası gördüğü
+        return out.maxByOrNull { it.value }?.let { setOf(it.key) } ?: emptySet()
     }
 
-    private fun check(out: MutableSet<String>, key: String, market: Double, model: Double, price: (String) -> Double?) {
+    private fun check(out: MutableMap<String, Double>, key: String, market: Double, model: Double, price: (String) -> Double?) {
         val o = price(key) ?: return
-        if (o >= MarketBook.MIN_ODDS && market >= MIN_MARKET && model >= market) out += key
+        if (o >= MarketBook.MIN_ODDS && market >= MIN_MARKET && model >= market) out[key] = market
     }
+}
+
+/**
+ * Sürpriz tahmin: piyasa oranı en az [MIN_ODDS] olan seçenekler (kombine, takım golleri, korner, kart dahil) içinde
+ * gerçekleşme olasılığı en yüksek olanı; maç başına en fazla bir tane. Ölçüm (2024-25 .. 2026-27, oran 2,20-3,00
+ * aralığındaki en olası seçenek): her sezon ~%40 tuttu (piyasanın beklentisi ~%39), ortalama oran ~2,4. "Modelimiz de
+ * aynı fikirde" şartı burada tutmayı düşürdüğü için yok.
+ */
+object Surprise {
+    const val MIN_ODDS = 2.20
+    /** çok uzak ihtimaller sürpriz sayılmaz */
+    const val MIN_PROB = 0.30
 }

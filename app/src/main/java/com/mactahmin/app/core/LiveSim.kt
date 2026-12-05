@@ -12,6 +12,12 @@ import kotlin.math.pow
  * Mevcut skor / korner / kart üstüne eklenir; her canlı skor yenilemesinde 10.000 kez yeniden hesaplanır.
  */
 object LiveSim {
+    /**
+     * Canlı tahminler şimdilik kapalı (kullanıcı kararı): devam eden maçta maç öncesinin kilitli tahminleri
+     * gösterilir, canlı simülasyon hiç çalışmaz. Açılınca uygulama ve liste yoklaması yeniden hesaplar.
+     */
+    const val ENABLED = false
+
     /** Ortalama maç süresi (uzatmalar dahil), dakika */
     private const val MATCH_MINUTES = 95.0
     private val MINUTE = Regex("""(\d+)'?(?:\s*\+\s*(\d+))?""")

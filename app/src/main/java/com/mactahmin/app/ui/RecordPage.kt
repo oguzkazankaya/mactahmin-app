@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,8 @@ private class Tally {
 private class DayRecord(val day: LocalDate) {
     /** emin tahminler ([com.mactahmin.app.core.Confidence]); kilitli kayıtta işaret 5 Aralık 2026'dan beri var */
     val sure = Tally()
+    /** sürpriz tahminler ([com.mactahmin.app.core.Surprise]); kilitli kayıtta 5 Aralık 2026'dan beri */
+    val surprise = Tally()
     val best = Tally()
     val result = Tally()
     val goals = Tally()
@@ -79,6 +82,7 @@ private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
         val hg = m.regHomeGoals ?: m.homeGoals!!
         val ag = m.regAwayGoals ?: m.awayGoals!!
         a.sim.recs.forEach { if (it.sure) r.sure.add(it.hit) }
+        a.sim.surprise?.let { r.surprise.add(it.hit) }
         val best = a.sim.best?.hit
         r.best.add(best)
         if (best != null) r.byComp.getOrPut(a.comp) { Tally() }.add(best)
@@ -119,7 +123,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
             val day = d
             if (engine.calendar[day].orEmpty().any { it.played }) {
                 val rec = withContext(Dispatchers.Default) { recordOf(day, engine.dayAnalyses(day, cancelled)) }
-                if (rec.best.total + rec.result.total + rec.sure.total > 0) {
+                if (rec.best.total + rec.result.total + rec.sure.total + rec.surprise.total > 0) {
                     acc += rec
                     value = acc.toList()
                 }
@@ -131,10 +135,10 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
     }
     val list = days.orEmpty()
     val done = doneSpan == span && days != null
-    val best = Tally(); val result = Tally(); val goals = Tally(); val sure = Tally()
+    val best = Tally(); val result = Tally(); val goals = Tally(); val sure = Tally(); val surprise = Tally()
     val comps = LinkedHashMap<Competition, Tally>()
     list.forEach { r ->
-        best += r.best; result += r.result; goals += r.goals; sure += r.sure
+        best += r.best; result += r.result; goals += r.goals; sure += r.sure; surprise += r.surprise
         r.byComp.forEach { (c, t) -> comps.getOrPut(c) { Tally() } += t }
     }
     LazyColumn(
@@ -150,44 +154,16 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         if (!done) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         // ana ölçü: motorun emin olduğu tahminler (yalnızca bunlar "öneri"; kalanlar olasılık)
         item(key = "sure") {
-            SoftCard(Modifier.fillMaxWidth()) {
-                Column {
-                    Box(Modifier.fillMaxWidth().background(BrandGradient).padding(horizontal = 16.dp, vertical = 14.dp)) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "EMİN TAHMİNLER",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f),
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    share(sure),
-                                    style = MaterialTheme.typography.displaySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = androidx.compose.ui.graphics.Color.White,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    if (sure.total == 0) "Henüz sonuç yok" else "${sure.total} tahminin ${sure.hit}'${suffix(sure.hit)} tuttu",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f),
-                                    modifier = Modifier.padding(bottom = 6.dp),
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        "Motor yalnızca piyasa ile kendi modelimiz aynı sonuçta birleşince \"emin\" der; çoğu maçta emin tahmin çıkmaz. " +
-                            "Emin tahminler 5 Aralık 2026'dan beri kaydediliyor.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                }
-            }
+            TallyCard(
+                PredictionStyle.SURE, "BANKOLAR", sure,
+                "Motor yalnızca piyasa ile kendi modelimiz aynı sonuçta birleşince banko der; çoğu maçta banko çıkmaz.",
+            ) { SealIcon(PredictionStyle.SURE.onAccent, 13.dp) }
+        }
+        item(key = "surprise") {
+            TallyCard(
+                PredictionStyle.SURPRISE, "SÜRPRİZLER", surprise,
+                "Oranı yüksek seçeneklerin en olasısı: uzun vadede her 5 sürprizden ~2'si tutar.",
+            ) { BoltIcon(PredictionStyle.SURPRISE.onAccent, 13.dp) }
         }
         item(key = "sum") {
             SoftCard(Modifier.fillMaxWidth()) {
@@ -341,6 +317,36 @@ private fun MiniTally(title: String, sub: String, t: Tally, modifier: Modifier =
             Text("${t.hit}/${t.total} tuttu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             HitBar(t, 6.dp)
+        }
+    }
+}
+
+/** Emin / sürpriz tahminlerin karnesi: kendi kart renginde (temadan bağımsız) */
+@Composable
+private fun TallyCard(style: PredictionStyle, title: String, t: Tally, note: String, icon: @Composable () -> Unit) {
+    val white = androidx.compose.ui.graphics.Color.White
+    PredictionCardFrame(style) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(22.dp).background(style.accent, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { icon() }
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp), color = style.accent)
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(share(t), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = white)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (t.total == 0) "Henüz sonuç yok" else "${t.total} tahminin ${t.hit}'${suffix(t.hit)} tuttu",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = white.copy(alpha = 0.9f),
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+            Text(
+                "$note 5 Aralık 2026'dan beri kaydediliyor.",
+                style = MaterialTheme.typography.labelSmall,
+                color = white.copy(alpha = 0.75f),
+            )
         }
     }
 }

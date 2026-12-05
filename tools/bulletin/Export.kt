@@ -210,10 +210,13 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>): 
                 "family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit,
                 // sitede sonuç sonradan (canlı veriden) değerlendirilebilsin: tür ve (ev, dep) sayılarına göre tutma tablosu
                 "kind" to r.kind, "t" to testTable(r),
-                // emin tahmin (Confidence): sitede ayrı kart; "mp" bizim modelin (piyasasız) aynı seçeneğe verdiği olasılık
+                // emin tahmin (Confidence): sitede ayrı kart
                 "sure" to r.sure,
-                "mp" to if (r.sure) sureModel(a, r.key)?.let { pct(it) } else null,
             )
+        },
+        // sürpriz tahmin (Surprise): oranı yüksek seçeneklerin en olasısı; sitede kendi kartında (oran gösterilmez)
+        "surprise" to a.sim.surprise?.let { r ->
+            linkedMapOf("family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit, "kind" to r.kind, "t" to testTable(r))
         },
     )
 }
@@ -416,16 +419,5 @@ internal object Prematch {
         }
         val recent = byEvent.entries.sortedWith(compareBy({ it.value.first }, { it.key })).map { it.value.second }
         return com.mactahmin.app.core.LineupEffect.xi(starters, recent)
-    }
-}
-
-/** Emin tahmin seçeneğine bizim modelin (piyasasız, varsa ilk 11'e göre) verdiği olasılık */
-private fun sureModel(a: com.mactahmin.app.core.Analysis, key: String?): Double? {
-    val p = com.mactahmin.app.core.Prediction.of(a.model.lambdaHome, a.model.lambdaAway)
-    return when (key) {
-        "1" -> p.home
-        "2" -> p.away
-        "O2.5" -> p.over(2.5)
-        else -> null
     }
 }

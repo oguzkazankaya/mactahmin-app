@@ -84,6 +84,8 @@ import os
 rp = sys.argv[1][:-4] + "_recs.csv"
 if os.path.exists(rp):
     RC = list(csv.DictReader(open(rp)))
+    SR = [r for r in RC if r['rank'] == 'S']
+    RC = [r for r in RC if r['rank'] != 'S']
     print(f"\nÖneriler (oran ≥ 1,50): {len(RC)} öneri, {len({(r['comp'], r['date'], r['home']) for r in RC})} maçta;"
           f" oranı olan maçlar {sum(1 for r in ALL if r['oH'])} / {len(ALL)}")
     def summ(xs, name):
@@ -94,6 +96,9 @@ if os.path.exists(rp):
               f"  ort. oran {sum(float(r['odds']) for r in xs)/n:.2f}  getiri %{100*roi:+.1f}")
     summ(RC, "hepsi")
     summ([r for r in RC if r.get('sure') == '1'], "EMİN TAHMİN")
+    summ(SR, "SÜRPRİZ TAHMİN")
+    for fam in sorted({r['family'] for r in SR}, key=lambda f: -sum(1 for r in SR if r['family'] == f))[:6]:
+        summ([r for r in SR if r['family'] == fam], "  sürpriz: " + fam)
     summ([r for r in RC if r['rank'] == '1'], "1. öneri")
     for fam in sorted({r['family'] for r in RC}, key=lambda f: -sum(1 for r in RC if r['family'] == f)):
         summ([r for r in RC if r['family'] == fam], fam)

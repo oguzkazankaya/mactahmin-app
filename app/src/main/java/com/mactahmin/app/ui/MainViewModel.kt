@@ -376,7 +376,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (newCards.isNotEmpty()) cards = cards + newCards
         // canlı öneriler: devam eden her maç için kalan süre yeniden simüle edilir
         val running = res.filterValues { it.state == "in" }
-        if (running.isNotEmpty()) {
+        if (LiveSim.ENABLED && running.isNotEmpty()) {
             val recs = withContext(Dispatchers.Default) {
                 // takvim İngiltere tarihine göredir; Türkiye saatiyle maç günü bir gün kayabilir
                 val days = listOf(day, day.plusDays(1), day.minusDays(1))

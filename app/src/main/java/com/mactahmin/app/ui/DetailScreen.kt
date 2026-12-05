@@ -131,7 +131,7 @@ fun DetailScreen(
     // eklenir. Kadrolar maç özetinden 5 dakikada bir okunur.
     val squadXi by produceState<Pair<Pair<Double, Double>, Pair<Double, Double>>?>(null, a.key, live?.state == "in") {
         val m = m0 ?: return@produceState
-        if (live?.state != "in" || !currentSeason || a.limited) return@produceState
+        if (!LiveSim.ENABLED || live?.state != "in" || !currentSeason || a.limited) return@produceState
         val home = engine.data.teamInfo[a.home]?.id ?: return@produceState
         val away = engine.data.teamInfo[a.away]?.id ?: return@produceState
         val sh = runCatching { com.mactahmin.app.data.Players.squad(appCtx, engine.currentSeason, home) }.getOrNull() ?: return@produceState
@@ -156,7 +156,7 @@ fun DetailScreen(
     val liveSimLocal by produceState<SimResult?>(null, a.key, live, liveSim, squadXi) {
         val l = live
         val xi = squadXi
-        value = if (l != null && l.state == "in" && (liveSim == null || xi != null))
+        value = if (LiveSim.ENABLED && l != null && l.state == "in" && (liveSim == null || xi != null))
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 LiveSim.run(a, l, onField = xi?.second, starting = xi?.first)
             }
@@ -379,7 +379,8 @@ fun DetailScreen(
                     RECS_TAB -> {
                         val mode = when {
                             a.preMatch || info?.state == "post" -> RecMode.PAST
-                            live?.state == "in" -> RecMode.LIVE
+                            // canlı tahmin şimdilik kapalı: devam eden maçta maç öncesi (kilitli) tahminler
+                            live?.state == "in" -> if (LiveSim.ENABLED) RecMode.LIVE else RecMode.PAST
                             else -> RecMode.UPCOMING
                         }
                         val recs: List<Rec> = when (mode) {
@@ -402,17 +403,24 @@ fun DetailScreen(
                         // emin tahmin koşulu yalnızca maç öncesi; sağlanmadıysa açıkça söylenir (kalanlar yalnızca olasılık)
                         if (mode == RecMode.UPCOMING && !a.limited && recs.isNotEmpty() && recs.none { it.sure }) {
                             item(key = "nosure") {
-                                InfoCard("Bu maçta emin tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
+                                InfoCard("Bu maçta banko yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
                             }
                         }
-                        // emin tahminler ayrı kartta, en üstte; listede kalanlar yalnızca olasılık
-                        val sure = if (mode == RecMode.LIVE) emptyList() else recs.filter { it.sure }
-                        val rest = recs - sure.toSet()
+                        // emin ve sürpriz tahmin kendi kartlarında, en üstte (maç başına en fazla birer tane);
+                        // listede kalanlar yalnızca olasılık
+                        val sure = if (mode == RecMode.LIVE) emptyList() else recs.filter { it.sure }.take(1)
                         val shownA = if (mode == RecMode.UPCOMING) lineupAnalysis ?: a else a
-                        sure.forEach { r ->
-                            item(key = "sure_" + r.label) { SureCard(r, mode, modelProb(shownA, r.key), Modifier.animateItem()) }
+                        val surprise = if (mode == RecMode.LIVE || a.limited) null else shownA.sim.surprise?.let { s ->
+                            if (mode == RecMode.PAST) info?.takeIf { it.state == "post" }?.let { LiveSim.judge(listOf(s), it).firstOrNull() } ?: s else s
                         }
-                        if (sure.isNotEmpty() && rest.isNotEmpty()) item(key = "rest") {
+                        val rest = recs.filter { r -> !r.sure && r.label != surprise?.label }
+                        sure.forEach { r ->
+                            item(key = "sure_" + r.label) { SureCard(r, Modifier.animateItem()) }
+                        }
+                        surprise?.let { r ->
+                            item(key = "surprise_" + r.label) { SurpriseCard(r, Modifier.animateItem()) }
+                        }
+                        if ((sure.isNotEmpty() || surprise != null) && rest.isNotEmpty()) item(key = "rest") {
                             Text(
                                 "DİĞER OLASILIKLAR",
                                 style = MaterialTheme.typography.labelMedium,
@@ -431,7 +439,7 @@ fun DetailScreen(
                         }
                         itemsIndexed(rest, key = { _, r -> r.label }) { i, r ->
                             // emin tahmin varsa büyük kart onundur; kalanlar küçük kart
-                            RecCard(r, i + 1, mode, Modifier.animateItem(), hero = i == 0 && sure.isEmpty())
+                            RecCard(r, i + 1, mode, Modifier.animateItem(), hero = i == 0 && sure.isEmpty() && surprise == null)
                         }
                         item(key = "rf") {
                             Text(
@@ -1110,7 +1118,7 @@ private fun PredictionSummary(a: Analysis, mode: RecMode) {
         Column(Modifier.padding(16.dp)) {
             // bölüm kartlarıyla aynı başlık
             Text(
-                if (mode == RecMode.UPCOMING) "Maç tahmini" else "Maç öncesi tahmin",
+                "Maç tahmini",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -1238,14 +1246,3 @@ private fun fallbackStats(m: Match?, info: LiveScore?): List<Triple<String, Stri
 @Composable
 fun StatsCardPublic(home: String, away: String, m: Match?, info: LiveScore?, summary: com.mactahmin.app.core.MatchSummary?, loading: Boolean) =
     StatsCard(home, away, m, info, summary, loading)
-
-/** Bizim modelin (piyasasız, varsa ilk 11'e göre) emin tahmin seçeneğine verdiği olasılık */
-private fun modelProb(a: Analysis, key: String?): Double? {
-    val p = com.mactahmin.app.core.Prediction.of(a.model.lambdaHome, a.model.lambdaAway)
-    return when (key) {
-        "1" -> p.home
-        "2" -> p.away
-        "O2.5" -> p.over(2.5)
-        else -> null
-    }
-}
