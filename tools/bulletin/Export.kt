@@ -210,6 +210,8 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>): 
                 "family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit,
                 // sitede sonuç sonradan (canlı veriden) değerlendirilebilsin: tür ve (ev, dep) sayılarına göre tutma tablosu
                 "kind" to r.kind, "t" to testTable(r),
+                // emin tahmin (Confidence): sitede rozet
+                "sure" to r.sure,
             )
         },
     )

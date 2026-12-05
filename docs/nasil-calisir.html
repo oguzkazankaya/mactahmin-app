@@ -14,7 +14,7 @@
 <meta property="og:description" content="Santra Live tahminlerinin arkasındaki yöntem: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=7eefbb67">
+<link rel="stylesheet" href="/assets/style.css?v=4a7b3824">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -153,7 +153,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. İlk 11'ler açıklanınca (açıklanmadıysa muhtemel 11'lerle) sahaya çıkan kadronun gücü de hesaba katılır: eksik bir yıldız oyuncu takımın beklentisini düşürür. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
 
   <h2>4. Piyasa beklentisi</h2>
-  <p>Modelin beklentisi, maçın kendi piyasa olasılıklarıyla (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol beklentisi) <b>harmanlanır</b>: gollerde piyasanın payı %90, korner toplamında %70'tir; kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan oturtulur. Böylece model, son dakika takım haberleri gibi verimize henüz girmemiş bilgileri de yakalar.</p>
+  <p>Gösterilen olasılıklar maçın kendi piyasa oranlarından gelir (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol; korner toplamında piyasanın payı %70, kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan). Üç sezonluk ölçümde modelimize verilen her pay olasılıkları bozdu: piyasa, son dakika takım haberleri gibi verimize girmemiş bilgileri de taşıyor. Modelimiz ise <b>ikinci görüş</b> olarak çalışır (aşağıda: emin tahmin).</p>
 
   <h2>5. 10.000 simülasyon</h2>
   <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, takım golleri, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar.</p>
@@ -162,6 +162,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   <ul>
     <li>Her bahis türünden en olası seçenek alınır, en güçlü <b>5 tahmin</b> gösterilir.</li>
     <li>Herkesin bildiği, neredeyse kesin sonuçlar önerilmez: yalnızca piyasa oranı <b>en az 1,50</b> olan seçenekler (piyasanın %67'den az olası gördükleri) değerlendirilir. Piyasa oranı olmayan maçta öneri yapılmaz.</li>
+    <li><b>Emin tahmin</b>: piyasa bir sonuca (MS 1, MS 2 ya da 2,5 Üst) en az %60 olasılık veriyor ve piyasaya hiç bakmayan kendi modelimiz (reyting, istatistik, Elo, ilk 11) de aynı sonuca en az o kadar olasılık veriyorsa tahmin "EMİN" olarak işaretlenir. Çoğu maçta emin tahmin çıkmaz. Geçmiş sezonlarda bu koşulu sağlayan tahminler, piyasanın beklediğinden birkaç puan daha sık tuttu.</li>
     <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde.</li>
   </ul>
 

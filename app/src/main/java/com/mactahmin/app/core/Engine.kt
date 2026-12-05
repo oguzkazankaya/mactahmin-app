@@ -603,6 +603,7 @@ class Engine(
                 blended, corners, cards, home, away, match,
                 seed = (match?.key ?: "${comp.code}|$home|$away").hashCode().toLong(),
                 market = preMatchFilter(match),
+                sure = sureKeys(modelPrediction, odds),
             ),
             limited = limited,
             model = ModelView(modelPrediction.lambdaHome, modelPrediction.lambdaAway, modelCorners, modelCards),
@@ -632,6 +633,8 @@ class Engine(
                 p, a.corners, a.cards, a.home, a.away, m,
                 seed = (m?.key ?: "${a.comp.code}|${a.home}|${a.away}").hashCode().toLong(),
                 market = preMatchFilter(m),
+                // ikinci görüş de ilk 11'e göre güncellenmiş bizim model
+                sure = sureKeys(Prediction.of(a.model.lambdaHome * fh, a.model.lambdaAway * fa), m?.odds),
             ),
             limited = false,
             lineupXi = xiHome to xiAway,
@@ -683,7 +686,7 @@ class Engine(
             Rec(
                 r.family, r.label, r.prob,
                 hit = if (t == null) null else actual[r.kind]?.let { (x, y) -> t.second(x, y) },
-                kind = r.kind, test = t?.second ?: { _, _ -> false }, odds = r.odds, key = r.key,
+                kind = r.kind, test = t?.second ?: { _, _ -> false }, odds = r.odds, key = r.key, sure = r.sure,
             )
         }
         return Analysis(
@@ -716,6 +719,10 @@ class Engine(
 
     /** Maç öncesi öneri süzgeci: yalnızca bu maçın piyasa oranı en az 1,50 olan seçenekleri (oranı yoksa öneri yok) */
     private fun preMatchFilter(m: Match?): MarketFilter = MarketFilter { key -> MarketBook.price(m?.odds, key) }
+
+    /** Emin tahmin koşulunu sağlayan seçenekler ([Confidence]); [model] piyasa katılmamış bizim model */
+    private fun sureKeys(model: Prediction, odds: Odds?): Set<String> =
+        Confidence.keys(model, odds) { key -> MarketBook.price(odds, key) }
 
     private fun cupNote(cup: CupView, m: Match): String? {
         val c = m.cup ?: return null

@@ -93,6 +93,7 @@ if os.path.exists(rp):
         print(f"  {name:22s} n={n:5d} tuttu %{100*h/n:5.1f}  beklenen %{100*sum(float(r['prob']) for r in xs)/n:5.1f}"
               f"  ort. oran {sum(float(r['odds']) for r in xs)/n:.2f}  getiri %{100*roi:+.1f}")
     summ(RC, "hepsi")
+    summ([r for r in RC if r.get('sure') == '1'], "EMİN TAHMİN")
     summ([r for r in RC if r['rank'] == '1'], "1. öneri")
     for fam in sorted({r['family'] for r in RC}, key=lambda f: -sum(1 for r in RC if r['family'] == f)):
         summ([r for r in RC if r['family'] == fam], fam)

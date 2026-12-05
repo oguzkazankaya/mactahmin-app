@@ -31,9 +31,11 @@ object Blend {
 
     /**
      * Maç öncesi: piyasa beklentisinin payı (kalanı bizim model). Goller: maçın kendi 1/X/2, Alt/Üst ve KG oranlarına
-     * oturtulan skor dağılımı ile bizim beklentimizin geometrik ortalaması. Geçmiş ~9.700 maçta ölçüldü (backtest.sh).
+     * oturtulan skor dağılımı ile bizim beklentimizin geometrik ortalaması. 2024-25 .. 2026-27'de modele verilen her pay
+     * (0,1 bile) maç sonucu log-loss'unu üç sezonda da kötüleştirdi (model piyasadan ayrıldığında piyasa haklı çıkıyor):
+     * olasılıklar tamamen piyasadan. Bizim model ikinci görüş olarak kalır ([Confidence]) ve canlı motorun girdisidir.
      */
-    const val MARKET_GOALS = 0.9
+    const val MARKET_GOALS = 1.0
     /** Korner toplamında piyasanın payı (ana çizgiden); ev / deplasman payı ve dağılım bizim modelden */
     const val MARKET_COUNTS = 0.7
 
@@ -82,6 +84,8 @@ data class Rec(
     val odds: Double? = null,
     /** Seçeneğin kodu ([MarketBook], [Simulator.testFor]) */
     val key: String? = null,
+    /** Emin tahmin: piyasa ve bizim model aynı fikirde ([Confidence]); maç öncesine özgü */
+    val sure: Boolean = false,
 ) {
     /** Sonuç bilgisiyle değerlendir (ilgili sayı yoksa null) */
     fun evaluate(goals: Pair<Int, Int>?, corners: Pair<Int, Int>?, cards: Pair<Int, Int>?): Boolean? {
@@ -219,6 +223,8 @@ object Simulator {
          * oranı gelmeyen maç), eşik olasılığa çevrilir ([LIVE_MAX_PROB]).
          */
         market: MarketFilter? = null,
+        /** Emin tahmin koşulunu sağlayan seçenek kodları ([Confidence.keys]); türünde öne geçer, listede en üstte */
+        sure: Set<String> = emptySet(),
     ): SimResult {
         val rnd = Random(seed)
         // --- örnekleme: histogramlar (kalan + mevcut)
@@ -339,10 +345,10 @@ object Simulator {
             }
             val rec = Rec(
                 e.family, e.label, p, actual?.let { e.test(it.first, it.second) },
-                kind = e.kind.name, test = e.test, odds = price, key = e.key,
+                kind = e.kind.name, test = e.test, odds = price, key = e.key, sure = e.key in sure,
             )
             val cur = best[e.family]
-            if (cur == null || rec.prob > cur.prob) best[e.family] = rec
+            if (cur == null || (rec.sure && !cur.sure) || (rec.sure == cur.sure && rec.prob > cur.prob)) best[e.family] = rec
         }
         // maç kartındaki oranlar da aynı simülasyondan (kart ile tahmin listesi birebir aynı sayıyı gösterir)
         var oh = 0; var od = 0; var oa = 0; var o15 = 0; var o25 = 0; var o35 = 0; var bt = 0
@@ -359,7 +365,7 @@ object Simulator {
         val n = N.toDouble()
         return SimResult(
             N,
-            best.values.sortedByDescending { it.prob }.take(MAX_RECS),
+            best.values.sortedWith(compareByDescending<Rec> { it.sure }.thenByDescending { it.prob }).take(MAX_RECS),
             sumH.toDouble() / N,
             sumA.toDouble() / N,
             Outcomes(oh / n, od / n, oa / n, o15 / n, o25 / n, o35 / n, bt / n),

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.ThumbUp
 import com.mactahmin.app.core.Rec
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -103,7 +104,8 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
 fun recsNote(mode: RecMode): String = when (mode) {
     RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve reytingler ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
     RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan tahminler ve sonuçları."
-    RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi (reyting + maç istatistikleri). En olası durumlar."
+    RecMode.UPCOMING -> "Maç 10.000 kez simüle edildi; olasılıklar piyasa beklentisinden. EMİN: piyasa bu sonuca en az %60 " +
+        "olasılık veriyor ve bizim modelimiz (reyting, istatistik, Elo, ilk 11) de en az o kadar emin."
 }
 
 /**
@@ -151,10 +153,12 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            when (mode) {
-                                RecMode.LIVE -> "Şu an en güçlü tahmin"
-                                RecMode.PAST -> "Maç öncesi en güçlü tahmin"
-                                RecMode.UPCOMING -> "En güçlü tahmin"
+                            when {
+                                mode == RecMode.LIVE -> "Şu an en güçlü tahmin"
+                                r.sure && mode == RecMode.PAST -> "Maç öncesi emin tahmin"
+                                r.sure -> "Emin tahmin"
+                                mode == RecMode.PAST -> "Maç öncesi en güçlü tahmin"
+                                else -> "En güçlü tahmin"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -166,6 +170,7 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Pill(r.family, Color.White.copy(alpha = 0.22f), Color.White)
                             Spacer(Modifier.width(6.dp))
+                            if (r.sure) SureBadge(onDark = true)
                             delta?.let { Spacer(Modifier.width(6.dp)); DeltaBadge(it, onDark = true) }
                         }
                     }
@@ -203,11 +208,14 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(r.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            r.family,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                r.family,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (r.sure) { Spacer(Modifier.width(6.dp)); SureBadge(onDark = false) }
+                        }
                         Spacer(Modifier.height(5.dp))
                         LinearProgressIndicator(
                             progress = { anim },
@@ -228,6 +236,25 @@ fun RecCard(r: Rec, rank: Int, mode: RecMode, modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Emin tahmin rozeti ([com.mactahmin.app.core.Confidence]): piyasa ve bizim model aynı sonuçta birleşti.
+ * Koyu (renkli) kartta beyaz zemin, açık kartta marka yeşili.
+ */
+@Composable
+fun SureBadge(onDark: Boolean) {
+    val fg = if (onDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
+    val bg = if (onDark) Color.White else MaterialTheme.colorScheme.primary
+    Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
+        Row(Modifier.padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.ThumbUp, null, Modifier.size(11.dp), tint = fg,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text("EMİN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = fg)
         }
     }
 }

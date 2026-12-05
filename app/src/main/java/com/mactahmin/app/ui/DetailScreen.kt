@@ -399,6 +399,12 @@ fun DetailScreen(
                                 if (mode == RecMode.LIVE) "${live!!.clock}  ${live.home}-${live.away}" else null,
                             )
                         }
+                        // emin tahmin koşulu yalnızca maç öncesi; sağlanmadıysa açıkça söylenir (kalanlar yalnızca olasılık)
+                        if (mode == RecMode.UPCOMING && !a.limited && recs.isNotEmpty() && recs.none { it.sure }) {
+                            item(key = "nosure") {
+                                InfoCard("Bu maçta emin tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
+                            }
+                        }
                         if (recs.isEmpty() && !a.limited) {
                             item(key = "re") {
                                 InfoCard(

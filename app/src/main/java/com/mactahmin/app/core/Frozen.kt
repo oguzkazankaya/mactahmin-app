@@ -31,7 +31,11 @@ class FrozenPrediction(
 )
 
 /** Kilitli öneri: [key] seçeneğin kodu ([Simulator.testFor]); tutup tutmadığı maç sonucundan hesaplanır */
-class FrozenRec(val family: String, val label: String, val prob: Double, val kind: String, val key: String, val odds: Double?)
+class FrozenRec(
+    val family: String, val label: String, val prob: Double, val kind: String, val key: String, val odds: Double?,
+    /** Emin tahmin ([Confidence]); eski kayıtlarda alan yok (false) */
+    val sure: Boolean = false,
+)
 
 object Frozen {
     /** Kilitli tahminlerin başladığı sezon (öncesi yeniden hesaplanır) */
@@ -52,7 +56,7 @@ object Frozen {
         cards = a.cards?.let { Triple(it.home, it.away, it.dispersion) },
         method = a.method, runs = a.sim.runs, goalHome = a.sim.goalHome, goalAway = a.sim.goalAway,
         outcomes = a.sim.outcomes,
-        recs = a.sim.recs.map { FrozenRec(it.family, it.label, it.prob, it.kind, it.key ?: "", it.odds) },
+        recs = a.sim.recs.map { FrozenRec(it.family, it.label, it.prob, it.kind, it.key ?: "", it.odds, it.sure) },
         homeRating = a.homeRating, awayRating = a.awayRating, limited = a.limited, market = a.market,
         model = a.model, lineupXi = a.lineupXi,
     )
@@ -69,7 +73,7 @@ object Frozen {
         key, VERSION.toString(), d(p.lambdaHome), d(p.lambdaAway), triple(p.corners), triple(p.cards), p.method,
         p.runs.toString(), d(p.goalHome), d(p.goalAway),
         p.outcomes?.let { o -> listOf(o.home, o.draw, o.away, o.over15, o.over25, o.over35, o.btts).joinToString(";") { d(it) } } ?: "",
-        p.recs.joinToString("|") { r -> listOf(clean(r.family), clean(r.label), d(r.prob), r.kind, r.key, r.odds?.let { d(it) } ?: "").joinToString("~") },
+        p.recs.joinToString("|") { r -> listOf(clean(r.family), clean(r.label), d(r.prob), r.kind, r.key, r.odds?.let { d(it) } ?: "").plus(if (r.sure) listOf("1") else emptyList()).joinToString("~") },
         rating(p.homeRating), rating(p.awayRating), if (p.limited) "1" else "",
         p.market?.let { m -> listOf(m.lambdaHome, m.lambdaAway, m.corners, m.cards).joinToString(";") { it?.let(::d) ?: "" } } ?: "",
         p.model?.let { m -> "${d(m.lambdaHome)};${d(m.lambdaAway)};${triple(m.corners?.let { Triple(it.home, it.away, it.dispersion) }).replace(';', ':')};${triple(m.cards?.let { Triple(it.home, it.away, it.dispersion) }).replace(';', ':')}" } ?: "",
@@ -98,8 +102,9 @@ object Frozen {
             val o = r["Outcomes"]?.split(';')?.mapNotNull { dd(it) }?.takeIf { it.size == 7 }
             val recs = r["Recs"].orEmpty().split('|').filter { it.isNotBlank() }.mapNotNull { e ->
                 val f = e.split('~')
-                if (f.size != 6) return@mapNotNull null
-                FrozenRec(f[0], f[1], dd(f[2]) ?: return@mapNotNull null, f[3], f[4], dd(f[5]))
+                // 7. alan: emin tahmin (sonradan eklendi; eski satırlarda 6 alan)
+                if (f.size != 6 && f.size != 7) return@mapNotNull null
+                FrozenRec(f[0], f[1], dd(f[2]) ?: return@mapNotNull null, f[3], f[4], dd(f[5]), f.getOrNull(6) == "1")
             }
             val mk = r["Market"]?.split(';')?.takeIf { it.size == 4 }
             out[key] = FrozenPrediction(

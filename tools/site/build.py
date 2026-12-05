@@ -475,7 +475,7 @@ f'''
     <p class="sub">Tahminler sezgiyle değil, binlerce maçın verisiyle üretilir. Hiçbir şey saklanmaz: geçmiş tahminlerin tutup tutmadığı ✓ / ✗ ile açıkça görünür.</p>
     <div class="steps">
       <div class="step"><h3>Veri</h3><p>Son sezonların bütün sonuçları; şut, korner, kart ve beklenen gol (xG) verileri günde birkaç kez güncellenir. Maç saati yaklaşınca ilk 11'ler, sakat ve cezalı oyuncular da eklenir.</p></div>
-      <div class="step"><h3>Model</h3><p>Her takımın hücum ve savunma gücü reytingiyle birleştirilir; ev sahipliği, son form ve sahaya çıkan kadro da hesaba katılır, sonuç piyasanın beklentisiyle harmanlanır.</p></div>
+      <div class="step"><h3>Model</h3><p>Her takımın hücum ve savunma gücü reytingiyle birleştirilir; ev sahipliği, son form ve sahaya çıkan kadro da hesaba katılır. Olasılıklar piyasadan; model ikinci görüş: ikisi birleşince tahmin "emin" olur.</p></div>
       <div class="step"><h3>Simülasyon</h3><p>Maç 10.000 kez oynatılır. Hangi sonucun, kaç golün, kaç kornerin ne sıklıkla geldiği sayılır; neredeyse kesin olanlar elenir, en güçlü tahminler buradan çıkar.</p></div>
     </div>
     <p style="margin-top:22px"><a href="nasil-calisir.html">Ayrıntılı anlatım →</a></p>
@@ -530,7 +530,7 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live ta
   <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. İlk 11'ler açıklanınca (açıklanmadıysa muhtemel 11'lerle) sahaya çıkan kadronun gücü de hesaba katılır: eksik bir yıldız oyuncu takımın beklentisini düşürür. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
 
   <h2>4. Piyasa beklentisi</h2>
-  <p>Modelin beklentisi, maçın kendi piyasa olasılıklarıyla (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol beklentisi) <b>harmanlanır</b>: gollerde piyasanın payı %90, korner toplamında %70'tir; kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan oturtulur. Böylece model, son dakika takım haberleri gibi verimize henüz girmemiş bilgileri de yakalar.</p>
+  <p>Gösterilen olasılıklar maçın kendi piyasa oranlarından gelir (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol; korner toplamında piyasanın payı %70, kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan). Üç sezonluk ölçümde modelimize verilen her pay olasılıkları bozdu: piyasa, son dakika takım haberleri gibi verimize girmemiş bilgileri de taşıyor. Modelimiz ise <b>ikinci görüş</b> olarak çalışır (aşağıda: emin tahmin).</p>
 
   <h2>5. 10.000 simülasyon</h2>
   <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, takım golleri, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar.</p>
@@ -539,6 +539,7 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live ta
   <ul>
     <li>Her bahis türünden en olası seçenek alınır, en güçlü <b>5 tahmin</b> gösterilir.</li>
     <li>Herkesin bildiği, neredeyse kesin sonuçlar önerilmez: yalnızca piyasa oranı <b>en az 1,50</b> olan seçenekler (piyasanın %67'den az olası gördükleri) değerlendirilir. Piyasa oranı olmayan maçta öneri yapılmaz.</li>
+    <li><b>Emin tahmin</b>: piyasa bir sonuca (MS 1, MS 2 ya da 2,5 Üst) en az %60 olasılık veriyor ve piyasaya hiç bakmayan kendi modelimiz (reyting, istatistik, Elo, ilk 11) de aynı sonuca en az o kadar olasılık veriyorsa tahmin "EMİN" olarak işaretlenir. Çoğu maçta emin tahmin çıkmaz. Geçmiş sezonlarda bu koşulu sağlayan tahminler, piyasanın beklediğinden birkaç puan daha sık tuttu.</li>
     <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde.</li>
   </ul>
 
@@ -1479,10 +1480,12 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
         var meta = esc(r.family || '');
+        // emin tahmin (piyasa ve modelimiz birleşti): rozet
+        var sure = r.sure ? '<span class="sure">👍 EMİN</span>' : '';
         var v = Math.max(0, Math.min(100, r.p)).toFixed(1);
-        if (i === 0) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + (ended || running ? 'Maç öncesi en güçlü tahmin' : 'En güçlü tahmin') + '</small><b>' + esc(r.label) + '</b>' +
-          (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>';
-        return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') +
+        if (i === 0) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + (ended || running ? 'Maç öncesi ' + (r.sure ? 'emin' : 'en güçlü') + ' tahmin' : (r.sure ? 'Emin tahmin' : 'En güçlü tahmin')) + '</small><b>' + esc(r.label) + '</b>' +
+          (meta ? '<span class="chip">' + meta + '</span>' : '') + sure + '</div><div class="ring"><i style="--v:' + v + '"></i><span>' + pct(r.p) + '</span></div>' + hit + '</div>';
+        return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') + sure +
           '<span class="bar"><i style="width:' + v + '%"></i></span></div><b class="rp">' + pct(r.p) + '</b>' + hit + '</div>';
       }).join('') + '</div>';
     }

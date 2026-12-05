@@ -465,6 +465,22 @@ class ScreenshotTest {
     }
 
     @Test
+    fun sureRecs() {
+        // emin tahmin rozeti: büyük kartta (1.) ve küçük kartta; emin olmayan kart rozetsiz
+        val recs = listOf(
+            com.mactahmin.app.core.Rec("Maç sonucu", "MS 1 · Arsenal kazanır", 0.62, null, odds = 1.55, key = "1", sure = true),
+            com.mactahmin.app.core.Rec("Toplam gol", "Gol 2,5 Üst", 0.61, true, odds = 1.57, key = "O2.5", sure = true),
+            com.mactahmin.app.core.Rec("Korner", "Korner 9,5 Üst", 0.58, false, kind = "CORNERS", odds = 1.62, key = "CO9.5"),
+        )
+        for (dark in listOf(false, true)) shot("emin_tahmin" + if (dark) "_koyu" else "", dark) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                recs.forEachIndexed { i, r -> com.mactahmin.app.ui.RecCard(r, i + 1, com.mactahmin.app.ui.RecMode.UPCOMING) }
+                com.mactahmin.app.ui.InfoCard("Bu maçta emin tahmin yok: piyasa ile modelimiz hiçbir sonuçta yeterince birleşmiyor. Aşağıdakiler yalnızca olasılıklar.")
+            }
+        }
+    }
+
+    @Test
     fun matchExtras() {
         val e = engine
         val dir = java.io.File(System.getenv("SANTRA_DATA") ?: return)

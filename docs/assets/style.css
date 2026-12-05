@@ -495,6 +495,8 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .det.anim .rec .bar i { animation: w-in .9s var(--ease) both; }
 @keyframes w-in { from { width: 0; } }
 .rec .rp { color: var(--tier); font-size: 18px; font-weight: 800; white-space: nowrap; }
+.rec .sure { align-self: flex-start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; letter-spacing: .02em; }
+.rec.best .sure { background: #fff; color: #13804A; }
 .rec .hit { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; }
 .rec .hit.ok { background: #2E9E5B; } .rec .hit.no { background: var(--red); }
 .rec.best { border: 0; padding: 16px 18px; color: #fff; background: linear-gradient(120deg, var(--tier), color-mix(in srgb, var(--tier) 65%, var(--surface))); box-shadow: 0 12px 28px -14px rgba(63, 136, 197, .8); }
