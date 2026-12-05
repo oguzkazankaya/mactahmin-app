@@ -23,13 +23,17 @@ def ring_end():
 # iOS / maskable simgesi: köşeleri sistem yuvarlar; daire ve kenar kabartması yok, çim kareyi kenarına kadar doldurur,
 # orta saha çizgisi kenardan kenara, görünen alan ortadaki 88 birim (yay simgenin ~%70'i, maskenin içinde kalır)
 SQUARE_VIEW = (10, 10, 88, 88)
-def svg(square=False):
+def svg(square=False, arc=True):
     grass = open(os.path.join(HERE, 'pitch.b64')).read()
     ex, ey = ring_end()
     view = ' '.join(str(v) for v in SQUARE_VIEW) if square else '0 0 108 108'
     clip = '<rect width="108" height="108"/>' if square else '<circle cx="54" cy="54" r="54"/>'
     line = 'M0,54L108,54' if square else 'M12,54L96,54'
     light = '<rect width="108" height="108" fill="url(#lt)"/>' if square else '<circle cx="54" cy="54" r="54" fill="url(#lt)"/>'
+    orbit = (f'''<path d="M54,25 A29,29 0 1,1 {ex:.2f},{ey:.2f}" fill="none" stroke="{CHALK}" stroke-opacity=".92" stroke-width="3.2" stroke-linecap="round"/>
+<ellipse cx="{ex + 1.1:.2f}" cy="{ey + 1.3:.2f}" rx="4.4" ry="3.6" fill="url(#sh)"/>
+<circle cx="{ex:.2f}" cy="{ey:.2f}" r="3.8" fill="url(#sp)"/>
+''') if arc else ''
     rim = '' if square else '\n<circle cx="54" cy="54" r="52.9" fill="none" stroke="url(#rim)" stroke-width="2.2"/>'
     return f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="{view}"><defs>
 <clipPath id="disc">{clip}</clipPath>
@@ -40,11 +44,18 @@ def svg(square=False):
 </defs><g clip-path="url(#disc)">
 <image width="108" height="108" preserveAspectRatio="none" xlink:href="data:image/webp;base64,{grass}" href="data:image/webp;base64,{grass}"/>
 <path d="{line}" stroke="{CHALK}" stroke-opacity=".78" stroke-width="2.2" stroke-linecap="round"/>
-<path d="M54,25 A29,29 0 1,1 {ex:.2f},{ey:.2f}" fill="none" stroke="{CHALK}" stroke-opacity=".92" stroke-width="3.2" stroke-linecap="round"/>
-<ellipse cx="{ex + 1.1:.2f}" cy="{ey + 1.3:.2f}" rx="4.4" ry="3.6" fill="url(#sh)"/>
-<circle cx="{ex:.2f}" cy="{ey:.2f}" r="3.8" fill="url(#sp)"/>
-<circle cx="54" cy="54" r="2" fill="{CHALK}" fill-opacity=".97"/>
+{orbit}<circle cx="54" cy="54" r="2" fill="{CHALK}" fill-opacity=".97"/>
 {light}{rim}
 </g></svg>'''
+def orbit_svg():
+    # sitenin açılış ekranında dönen katman: yay, sarı nokta ve gölgesi (zemini logo-base.svg)
+    ex, ey = ring_end()
+    return (f'<svg viewBox="0 0 108 108" aria-hidden="true"><defs>'
+            '<radialGradient id="ish"><stop offset="0" stop-color="#03140A" stop-opacity=".62"/><stop offset=".55" stop-color="#03140A" stop-opacity=".28"/><stop offset="1" stop-color="#03140A" stop-opacity="0"/></radialGradient>'
+            '<radialGradient id="isp" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#FFF6C4"/><stop offset=".45" stop-color="#FFD54F"/><stop offset="1" stop-color="#C98F00"/></radialGradient></defs>'
+            f'<path d="M54,25 A29,29 0 1,1 {ex:.2f},{ey:.2f}" fill="none" stroke="{CHALK}" stroke-opacity=".92" stroke-width="3.2" stroke-linecap="round"/>'
+            f'<ellipse cx="{ex + 1.1:.2f}" cy="{ey + 1.3:.2f}" rx="4.4" ry="3.6" fill="url(#ish)"/>'
+            f'<circle cx="{ex:.2f}" cy="{ey:.2f}" r="3.8" fill="url(#isp)"/></svg>')
 if __name__ == '__main__':
     open(os.path.join(ROOT, 'docs/assets/logo.svg'), 'w').write(svg())
+    open(os.path.join(ROOT, 'docs/assets/logo-base.svg'), 'w').write(svg(arc=False))

@@ -236,6 +236,22 @@ GOAL_JS = r"""<script>
 })();
 </script>""".replace("__SB_PUB__", _SB_PUB)
 
+# Açılış karşılaması (uygulamadaki açılışla aynı sahne): tarayıcı oturumunda bir kez; bülten maçlar gelince kapatır
+import importlib.util as _ilu
+_rs = _ilu.spec_from_file_location("logo_render", os.path.join(REPO, "tools", "logo", "render.py"))
+_render = _ilu.module_from_spec(_rs); _rs.loader.exec_module(_render)
+INTRO_SKIP = ("admin.html", "onay.html")
+INTRO_HEAD = ("<script>try{if(!sessionStorage.getItem('santra-intro')){sessionStorage.setItem('santra-intro','1');"
+              "document.documentElement.classList.add('intro');}}catch(e){}</script>"
+              '<script src="assets/intro.js?v=' + _v("intro.js") + '" defer></script>')
+def intro(fname):
+    wait = fname == "bulten.html"
+    status = "Maçlar hazırlanıyor…" if wait else "Yükleniyor…"
+    return (f'<div id="intro" aria-hidden="true"{" data-wait" if wait else ""}><canvas></canvas><div class="in-col">'
+            f'<div class="in-logo"><img src="assets/logo-base.svg?v={_v("logo-base.svg")}" alt="">{_render.orbit_svg()}</div>'
+            '<div class="in-txt"><b class="in-name">Santra <i>Live</i></b><span class="in-tag">CANLI SKOR · TAHMİN · İSTATİSTİK</span>'
+            f'<span class="in-bar"><i></i></span><span class="in-st">{status}</span></div></div></div>')
+
 def page(fname, title, desc, body, scripts="", head=""):
     links = "".join(f'<a href="{h}"{' class="on" aria-current="page"' if h == fname else ""}>{t}</a>' for h, t in NAV)
     html = f'''<!doctype html>
@@ -249,6 +265,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="#13804A">
 <script>try{{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
+{INTRO_HEAD if fname not in INTRO_SKIP else ''}
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
@@ -263,6 +280,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 {_comps.CREST_JS}
 {head}</head>
 <body>
+{intro(fname) if fname not in INTRO_SKIP else ''}
 <header class="top">
   <div class="wrap">
     <div class="center">
@@ -1697,6 +1715,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     catch (e) {
       if (gen === G) {
         document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. 30 saniye sonra yeniden denenecek.</p>';
+        if (window.SantraIntro) SantraIntro.done();
         timer = setTimeout(function () { if (gen === G) loadDay(); }, 30000);
       }
       return;
@@ -1710,6 +1729,7 @@ page("bulten.html", "Bülten — Santra Live", "Günün maçları, canlı skorla
     day = d; render();
     var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
     if (near) { try { await refreshLive(gen); } catch (e) {} if (gen !== G) return; ln = render(); }
+    if (window.SantraIntro) SantraIntro.done();
     if (pendingK) { pendingK = null; missK = true; render(); }
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
     arm(gen, ln);

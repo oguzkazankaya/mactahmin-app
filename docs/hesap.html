@@ -10,6 +10,7 @@
 <meta name="description" content="Santra Live hesabına giriş yap, üye ol ya da hesabını yönet.">
 <meta name="theme-color" content="#13804A">
 <script>try{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<script>try{if(!sessionStorage.getItem('santra-intro')){sessionStorage.setItem('santra-intro','1');document.documentElement.classList.add('intro');}}catch(e){}</script><script src="/assets/intro.js?v=70e93f1b" defer></script>
 <meta property="og:title" content="Hesabım — Santra Live">
 <meta property="og:description" content="Santra Live hesabına giriş yap, üye ol ya da hesabını yönet.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
@@ -20,7 +21,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Santra Live">
-<link rel="stylesheet" href="/assets/style.css?v=c3da84e7">
+<link rel="stylesheet" href="/assets/style.css?v=643d9cde">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -51,6 +52,7 @@ window.CREST = (function () {
 </script>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><canvas></canvas><div class="in-col"><div class="in-logo"><img src="/assets/logo-base.svg?v=c5026779" alt=""><svg viewBox="0 0 108 108" aria-hidden="true"><defs><radialGradient id="ish"><stop offset="0" stop-color="#03140A" stop-opacity=".62"/><stop offset=".55" stop-color="#03140A" stop-opacity=".28"/><stop offset="1" stop-color="#03140A" stop-opacity="0"/></radialGradient><radialGradient id="isp" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#FFF6C4"/><stop offset=".45" stop-color="#FFD54F"/><stop offset="1" stop-color="#C98F00"/></radialGradient></defs><path d="M54,25 A29,29 0 1,1 28.89,39.50" fill="none" stroke="#F3FBF4" stroke-opacity=".92" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="29.99" cy="40.80" rx="4.4" ry="3.6" fill="url(#ish)"/><circle cx="28.89" cy="39.50" r="3.8" fill="url(#isp)"/></svg></div><div class="in-txt"><b class="in-name">Santra <i>Live</i></b><span class="in-tag">CANLI SKOR · TAHMİN · İSTATİSTİK</span><span class="in-bar"><i></i></span><span class="in-st">Yükleniyor…</span></div></div></div>
 <header class="top">
   <div class="wrap">
     <div class="center">

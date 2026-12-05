@@ -10,6 +10,7 @@
 <meta name="description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta name="theme-color" content="#13804A">
 <script>try{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<script>try{if(!sessionStorage.getItem('santra-intro')){sessionStorage.setItem('santra-intro','1');document.documentElement.classList.add('intro');}}catch(e){}</script><script src="/assets/intro.js?v=70e93f1b" defer></script>
 <meta property="og:title" content="Bülten — Santra Live">
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
@@ -20,7 +21,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Santra Live">
-<link rel="stylesheet" href="/assets/style.css?v=c3da84e7">
+<link rel="stylesheet" href="/assets/style.css?v=643d9cde">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -52,6 +53,7 @@ window.CREST = (function () {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap&text=%F0%9F%87%A9%F0%9F%87%AA%F0%9F%87%AA%F0%9F%87%B8%F0%9F%87%AB%F0%9F%87%B7%F0%9F%87%AE%F0%9F%87%B9%F0%9F%87%B9%F0%9F%87%B7%F0%9F%8F%B4%F3%A0%81%A7%F3%A0%81%A2%F3%A0%81%A5%F3%A0%81%AE%F3%A0%81%A7%F3%A0%81%BF" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap{zoom:1.25}}@media (min-width:1400px){.bwrap{zoom:1.35}}</style>
 </head>
 <body>
+<div id="intro" aria-hidden="true" data-wait><canvas></canvas><div class="in-col"><div class="in-logo"><img src="/assets/logo-base.svg?v=c5026779" alt=""><svg viewBox="0 0 108 108" aria-hidden="true"><defs><radialGradient id="ish"><stop offset="0" stop-color="#03140A" stop-opacity=".62"/><stop offset=".55" stop-color="#03140A" stop-opacity=".28"/><stop offset="1" stop-color="#03140A" stop-opacity="0"/></radialGradient><radialGradient id="isp" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#FFF6C4"/><stop offset=".45" stop-color="#FFD54F"/><stop offset="1" stop-color="#C98F00"/></radialGradient></defs><path d="M54,25 A29,29 0 1,1 28.89,39.50" fill="none" stroke="#F3FBF4" stroke-opacity=".92" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="29.99" cy="40.80" rx="4.4" ry="3.6" fill="url(#ish)"/><circle cx="28.89" cy="39.50" r="3.8" fill="url(#isp)"/></svg></div><div class="in-txt"><b class="in-name">Santra <i>Live</i></b><span class="in-tag">CANLI SKOR · TAHMİN · İSTATİSTİK</span><span class="in-bar"><i></i></span><span class="in-st">Maçlar hazırlanıyor…</span></div></div></div>
 <header class="top">
   <div class="wrap">
     <div class="center">
@@ -756,6 +758,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     catch (e) {
       if (gen === G) {
         document.getElementById('list').innerHTML = '<p class="msg err">Bülten şu an alınamadı. 30 saniye sonra yeniden denenecek.</p>';
+        if (window.SantraIntro) SantraIntro.done();
         timer = setTimeout(function () { if (gen === G) loadDay(); }, 30000);
       }
       return;
@@ -769,6 +772,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     day = d; render();
     var near = Math.abs(new Date(sel) - new Date(today)) <= 2 * 864e5, ln = 0;
     if (near) { try { await refreshLive(gen); } catch (e) {} if (gen !== G) return; ln = render(); }
+    if (window.SantraIntro) SantraIntro.done();
     if (pendingK) { pendingK = null; missK = true; render(); }
     // bugün ya da canlı maç varken 10 saniyede bir (uygulamayla aynı sıklık)
     arm(gen, ln);
