@@ -4,11 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,6 +48,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.imageResource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -327,36 +329,195 @@ fun AppBarLogo(size: Dp = 34.dp) {
     }
 }
 
-/** Yükleme ekranı: dönen yörüngeli logo (veriler gelene kadar) */
+/** Açılış logosunun boyu: sistem açılış ekranındaki logo (`drawable/splash_icon`) da aynı boyda, ekranın tam ortasında */
+private val INTRO_LOGO = 168.dp
+
+/**
+ * Açılış zemini: ekran kuşbakışı bir saha. Biçme şeritleri, sol üstten ışık, kenarlarda gölge; logonun orta saha çizgisi
+ * ekranın orta saha çizgisine uzanır (logonun yayı orta yuvarlak), üstte ve altta ceza sahaları.
+ * [lines] 0..1 saha çizgilerinin çizilmesi, [reveal] 0..1 sistem açılış renginden (düz marka yeşili) bu zemine geçiş.
+ */
 @Composable
-fun LoadingLogo() {
-    val t = rememberInfiniteTransition(label = "load")
-    val spin = t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
-    val pulse = t.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
-    Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedLogoMark(140.dp, ring = { 1f }, spin = { spin.value }, ballScale = { pulse.value })
-            Spacer(Modifier.height(18.dp))
-            Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Spacer(Modifier.height(6.dp))
-            Text("Veriler hazırlanıyor…", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+private fun PitchBackdrop(lines: () -> Float, reveal: () -> Float) {
+    Canvas(Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val c = Offset(w / 2, h / 2)
+        drawRect(Brush.verticalGradient(0f to Color(0xFF15874F), 0.5f to Color(0xFF0E6B3C), 1f to Color(0xFF07361F)))
+        // biçme şeritleri (gerçek sahadaki gibi açık / koyu bantlar)
+        val bands = 12
+        val band = h / bands
+        for (i in 0 until bands step 2) drawRect(Color.White.copy(alpha = 0.035f), Offset(0f, i * band), Size(w, band))
+        // ışık sol üstten (logoyla aynı), kenarlarda gölge
+        val big = maxOf(w, h)
+        drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent), center = Offset(w * 0.15f, h * 0.08f), radius = big * 0.8f))
+        drawRect(Brush.radialGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.34f), center = c, radius = big * 0.72f))
+        val p = lines().coerceIn(0f, 1f)
+        if (p > 0f) {
+            val sw = 1.6.dp.toPx()
+            val chalk = CHALK.copy(alpha = 0.17f)
+            // orta saha çizgisi: logonun kenarından ekranın kenarına doğru uzar
+            val lr = INTRO_LOGO.toPx() / 2
+            val reach = lr + (w / 2 - lr) * p
+            drawLine(chalk, Offset(c.x - reach, c.y), Offset(c.x - lr, c.y), sw)
+            drawLine(chalk, Offset(c.x + lr, c.y), Offset(c.x + reach, c.y), sw)
+            // ceza sahaları gerçek oranlarla (40,3 x 16,5 m; kale alanı 18,3 x 5,5 m; penaltı yayı 9,15 m), belirerek
+            val box = chalk.copy(alpha = chalk.alpha * p)
+            val bh = minOf(w * 0.25f, h * 0.14f)
+            val bw = bh * 2.44f
+            val gw = bh * 1.11f
+            val gh = bh * 0.333f
+            val arcR = bh * 0.555f
+            val spot = bh * 0.667f
+            val stroke = Stroke(sw)
+            for (top in listOf(true, false)) {
+                val y0 = if (top) -sw else h + sw
+                val dir = if (top) 1f else -1f
+                drawRect(box, Offset((w - bw) / 2, if (top) y0 else y0 - bh), Size(bw, bh), style = stroke)
+                drawRect(box, Offset((w - gw) / 2, if (top) y0 else y0 - gh), Size(gw, gh), style = stroke)
+                val sy = y0 + dir * spot
+                drawCircle(box, 2.dp.toPx(), Offset(c.x, sy))
+                // yayın ceza sahası dışında kalan kısmı (≈ ±54°)
+                drawArc(
+                    box, if (top) 36f else 216f, 108f, false,
+                    Offset(c.x - arcR, sy - arcR), Size(arcR * 2, arcR * 2), style = stroke,
+                )
+            }
         }
+        val rv = reveal().coerceIn(0f, 1f)
+        if (rv < 1f) drawRect(BRAND_GREEN.copy(alpha = 1f - rv))
+    }
+}
+
+/** Yükleme çubuğu: ince iz üstünde kayan parıltı; [done] 0..1 olunca iz dolar */
+@Composable
+private fun IntroLoader(done: () -> Float) {
+    val t = rememberInfiniteTransition(label = "loader")
+    val x = t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing)), label = "x")
+    Canvas(Modifier.width(132.dp).height(4.dp)) {
+        val w = size.width
+        val h = size.height
+        val r = androidx.compose.ui.geometry.CornerRadius(h / 2)
+        drawRoundRect(Color.White.copy(alpha = 0.18f), cornerRadius = r)
+        val d = done().coerceIn(0f, 1f)
+        if (d < 1f) {
+            val seg = w * 0.38f
+            val left = -seg + (w + seg) * x.value
+            clipRect {
+                drawRoundRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.95f * (1 - d)), Color.Transparent), startX = left, endX = left + seg),
+                    topLeft = Offset(left, 0f), size = Size(seg, h), cornerRadius = r,
+                )
+            }
+        }
+        if (d > 0f) drawRoundRect(Color.White.copy(alpha = 0.9f), size = Size(w * d, h), cornerRadius = r)
     }
 }
 
 /**
- * Açılış animasyonu: logo belirir, ardından maçlar yüklenene kadar yörünge döner;
- * [ready] olunca (maçlar hazır ya da hata) yumuşakça kaybolur. Veri yüklemeyi bekletmez,
- * yükleme arkada sürer; yalnızca boş ekran yerine gösterilir.
+ * Açılış sahnesi (durumsuz; açılış animasyonu, yükleme ekranı ve ekran görüntüsü testi aynı çizimi kullanır):
+ * saha zemini, ortada gölgeli logo, altında ad, kısa tanım ve yükleme çubuğu, en altta sürüm.
+ */
+@Composable
+fun IntroScene(
+    reveal: () -> Float = { 1f },
+    lines: () -> Float = { 1f },
+    text: () -> Float = { 1f },
+    spin: () -> Float = { 0f },
+    done: () -> Float = { 0f },
+    status: String = "Maçlar hazırlanıyor…",
+) {
+    Box(Modifier.fillMaxSize()) {
+        PitchBackdrop(lines, reveal)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(1f))
+            // logo tam ortada (sistem açılış ekranındaki logoyla aynı yerde): gölgesi sağ alta düşer
+            Box(
+                Modifier.size(INTRO_LOGO).drawBehind {
+                    val s = size.width
+                    drawOval(
+                        Brush.radialGradient(
+                            listOf(Color.Black.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.16f), Color.Transparent),
+                            center = Offset(s * 0.54f, s * 0.58f), radius = s * 0.6f,
+                        ),
+                        topLeft = Offset(-s * 0.06f, -s * 0.02f), size = Size(s * 1.2f, s * 1.2f),
+                    )
+                },
+            ) {
+                AnimatedLogoMark(INTRO_LOGO, ring = { 1f }, spin = spin, ballScale = { 1f })
+            }
+            Column(
+                Modifier.weight(1f).graphicsLayer {
+                    alpha = text()
+                    translationY = (1f - text()) * 18.dp.toPx()
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(26.dp))
+                val name = APP_NAME.substringBefore(' ')
+                val live = APP_NAME.substringAfter(' ', "")
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(name)
+                        if (live.isNotEmpty()) withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFA6F2C9))) { append(" $live") }
+                    },
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "CANLI SKOR · TAHMİN · İSTATİSTİK",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.sp,
+                    color = Color.White.copy(alpha = 0.66f),
+                )
+                Spacer(Modifier.height(30.dp))
+                IntroLoader(done)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    status,
+                    Modifier.graphicsLayer { alpha = 1f - done().coerceIn(0f, 1f) },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.72f),
+                )
+            }
+        }
+        // en altta ortada uygulama sürümü
+        Text(
+            "v${com.mactahmin.app.BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .graphicsLayer { alpha = text() }
+                .navigationBarsPadding()
+                .padding(bottom = 20.dp),
+        )
+    }
+}
+
+/** Yükleme ekranı (veriler gelene kadar): açılışla aynı sahne, yörünge döner */
+@Composable
+fun LoadingLogo() {
+    val t = rememberInfiniteTransition(label = "load")
+    val spin = t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
+    IntroScene(spin = { spin.value }, status = "Veriler hazırlanıyor…")
+}
+
+/**
+ * Açılış animasyonu: sistem açılış ekranının düz yeşilinden saha zeminine geçilir (logo aynı yerde kalır), saha
+ * çizgileri çizilir, ad ve yükleme çubuğu belirir; maçlar yüklenene kadar yörünge döner. [ready] olunca (maçlar hazır
+ * ya da hata) çubuk dolar ve sahne yumuşakça kaybolur. Veri yüklemeyi bekletmez, yükleme arkada sürer.
  */
 @Composable
 fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> Unit = {}, onDone: () -> Unit) {
-    val ring = remember { Animatable(0f) }
-    val ball = remember { Animatable(0.4f) }
+    val reveal = remember { Animatable(0f) }
+    val lines = remember { Animatable(0f) }
     val text = remember { Animatable(0f) }
+    val done = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     val spin = remember { Animatable(0f) }
     val readyState = androidx.compose.runtime.rememberUpdatedState(ready)
@@ -382,13 +543,15 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> 
     LaunchedEffect(Unit) {
         // monoton saat: telefonun saati düzeltilirse (geri alınırsa) animasyon takılı kalmasın
         val start = android.os.SystemClock.uptimeMillis()
-        launch { ball.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
-        launch { ring.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
-        launch { kotlinx.coroutines.delay(250); text.animateTo(1f, tween(400)) }
+        // logo sistem açılış ekranındakiyle aynı yerde ve boyda: yalnızca zemin, çizgiler ve yazılar gelir
+        launch { reveal.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+        launch { kotlinx.coroutines.delay(120); lines.animateTo(1f, tween(750, easing = FastOutSlowInEasing)) }
+        launch { kotlinx.coroutines.delay(200); text.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
         // maçlar hazır olana kadar yörünge döner; hazır olunca turun bitmesi beklenmez
-        val spinning = launch { kotlinx.coroutines.delay(650); while (true) spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing)) }
+        val spinning = launch { while (true) spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing)) }
         androidx.compose.runtime.snapshotFlow { readyState.value }.first { it }
         phase[0] = 1
+        launch { done.animateTo(1f, tween(350, easing = FastOutSlowInEasing)) }
         // maçlar hazır; ilk canlı skorlar ve logolar da gelsin (ağ yavaşsa en fazla 1,5 sn daha beklenir)
         kotlinx.coroutines.withTimeoutOrNull(1500) { androidx.compose.runtime.snapshotFlow { settledState.value }.first { it } }
         phase[0] = 2
@@ -427,33 +590,14 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> 
                 alpha = fade.value
                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             }
-            .background(Brush.verticalGradient(listOf(BRAND_GREEN, BRAND_DARK)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
-        contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            AnimatedLogoMark(168.dp, ring = { ring.value }, spin = { spin.value }, ballScale = { ball.value })
-            Spacer(Modifier.height(20.dp))
-            Column(Modifier.graphicsLayer { alpha = text.value }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    if (readyState.value) " " else "Maçlar hazırlanıyor…",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.7f),
-                )
-            }
-        }
-        // en altta ortada uygulama sürümü
-        Text(
-            "v${com.mactahmin.app.BuildConfig.VERSION_NAME}",
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.7f),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .graphicsLayer { alpha = text.value }
-                .navigationBarsPadding()
-                .padding(bottom = 20.dp),
+        IntroScene(
+            reveal = { reveal.value },
+            lines = { lines.value },
+            text = { text.value },
+            spin = { spin.value },
+            done = { done.value },
         )
     }
 }

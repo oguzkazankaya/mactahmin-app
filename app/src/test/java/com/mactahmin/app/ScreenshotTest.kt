@@ -458,6 +458,17 @@ class ScreenshotTest {
     }
 
     @Test
+    fun intro() {
+        // açılış: tamamlanmış sahne, geçiş anı (sistem açılış ekranından sahaya) ve maçlar hazır (çubuk dolu); küçük ekran
+        shot("acilis") { com.mactahmin.app.ui.IntroScene(spin = { 40f }) }
+        shot("acilis_gecis") { com.mactahmin.app.ui.IntroScene(reveal = { 0.4f }, lines = { 0.3f }, text = { 0.3f }) }
+        shot("acilis_hazir") { com.mactahmin.app.ui.IntroScene(done = { 1f }) }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-xxhdpi")
+        shot("acilis_kucuk") { com.mactahmin.app.ui.IntroScene() }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+    }
+
+    @Test
     fun alertOverlay() {
         // kırmızı kart ve penaltı kararı: skor kartlarında büyük yazı (üstte) ve ardından yanıp sönen kart (altta)
         val ev = listOf(com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.RED, true, "71'", 0, "Davinson Sánchez"))

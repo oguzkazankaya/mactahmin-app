@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sistem açılış ekranının logosu: uygulamadaki açılış animasyonunun logosuyla aynı (168dp, ekranın ortasında);
+     ilk kareden sonra aynı yerde saha zemini ve yazılar belirir. tools/logo/icons.js ile üretilir. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="168dp" android:height="168dp" android:gravity="center" android:drawable="@drawable/splash_logo" />
+</layer-list>
