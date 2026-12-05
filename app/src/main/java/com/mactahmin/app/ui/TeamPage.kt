@@ -223,7 +223,7 @@ fun TeamPage(
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     if (followed == true) {
                         Text(
-                            "Maçları Favorilerim'e kendiliğinden eklenir; ilk 11, gol ve sonuç bildirimleri hep açık.",
+                            "Maçları Favorilerim'e kendiliğinden eklenir; ilk 11, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimleri hep açık.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp),

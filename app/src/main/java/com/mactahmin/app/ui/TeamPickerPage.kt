@@ -73,7 +73,7 @@ fun TeamPickerPage(
                 ) { Icon(Icons.Filled.Notifications, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "İstediğin kadar takım seç: lig, kupa ve Avrupa maçlarında ilk 11, gol, kırmızı kart ve sonuç bildirimleri gelir.",
+                    "İstediğin kadar takım seç: lig, kupa ve Avrupa maçlarında ilk 11, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimleri gelir.",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                 )

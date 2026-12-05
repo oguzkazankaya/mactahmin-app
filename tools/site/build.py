@@ -404,7 +404,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
     <li><b>Engellediğin kullanıcılar:</b> engel listen yalnızca sana gösterilir; engellenen kişiye bildirilmez.</li>
     <li><b>Favori takımlar:</b> hangi cihazdan girersen gir aynı listeyi görmen ve bu takımların maçlarının bildirimlerini alabilmen için saklanır; favori takımlarının yaklaşan maçları da bu amaçla kaydedilir. Favori ligler ve turnuvalar yalnızca telefonunda tutulur.</li>
-    <li><b>Bildirim jetonu:</b> favori takımlarının maçlarında ilk 11, maç başladı, gol, kırmızı kart ve sonuç bildirimi gönderebilmek için cihazına ait bildirim kimliği (Firebase Cloud Messaging) saklanır. Çıkış yaptığında sunucudan silinir.</li>
+    <li><b>Bildirim jetonu:</b> favori takımlarının maçlarında ilk 11, maç başladı, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimi gönderebilmek için cihazına ait bildirim kimliği (Firebase Cloud Messaging) saklanır. Çıkış yaptığında sunucudan silinir.</li>
     <li><b>Kullanım koşulları ve 18 yaş onayı:</b> kayıt sırasında verdiğin onay saklanır.</li>
   </ul>
 

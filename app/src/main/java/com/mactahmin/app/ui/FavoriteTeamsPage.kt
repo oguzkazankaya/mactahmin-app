@@ -122,7 +122,7 @@ private fun FavoriteTeamsTab(
                     ) { Icon(Icons.Filled.Notifications, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "Lig, kupa ve Avrupa maçlarında bildirimler hep açık: ilk 11, gol, kırmızı kart ve maç sonucu",
+                        "Lig, kupa ve Avrupa maçlarında bildirimler hep açık: ilk 11, gol, kırmızı kart, kaçan penaltı ve maç sonucu",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                     )
