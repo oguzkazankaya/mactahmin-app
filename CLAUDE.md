@@ -2,6 +2,18 @@
 
 Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santralive.com sitesi (`docs/`, GitHub Pages) ve Supabase arka ucu bu depoda; veriler `oguzkazankaya/mactahmin-data` deposunda.
 
+## Kullanıcı kuralları (her zaman geçerli, önce bunlar)
+- Kullanıcıya soru sorulmaz, her şey kendin halledilir ("Bana bir şey sorma her şeyi sen hallet"); belirsizlikte makul seçim yapılıp kısaca bildirilir.
+- Sürüm yalnızca kullanıcı "çıkart" deyince; öncesinde tam denetim (aşağıda). Ara işler `[yayınsız]`.
+- Sürümden sonra artık işe yaramayan her şey temizlenir (geçici dosyalar, eski ekran görüntüleri, kullanılmayan kod, eskimiş notlar); önemli kararlar bu dosyada kalır.
+- Öneriler yalnızca piyasa oranı **en az 1,50** olan seçeneklerden; altına hiç bakılmaz.
+- Canlı tahmin kapalı (`LiveSim.ENABLED = false`).
+- Maç başına en fazla bir altın, bir sürpriz, bir joker; kaç kart çıkacağı motorun seçimi (hiç / bir / iki / üç), kartlar birbiriyle çelişmez.
+- **Maçın olasılık yüzdeleri kullanıcıya hiç gösterilmez** (yalnızca motorda); kullanıcıyla açıkça paylaşılan, tahmin türlerinin isabeti. Kartta: halkada yalnızca yüzde, altında tek satır "1 Ocak 2026'dan itibaren %67 başarılı olmuştur." (nokta göstergesi, açıklama yazısı, oran, piyasa/model karşılaştırması yok).
+- Motorun adı: **Santra Live Tahmin Motoru**. Altın tahmin adı "Altın" ("Banko" çok iddialı bulundu). Sürpriz kartı platin, joker gece neonu (kullanıcı seçti).
+- Kullanıcıya oran (bahis oranı) gösterilmez. Gizli anahtarlar sohbete / depoya yazılmaz. Veri deposu `main`'e push ve bildirim / cron değişiklikleri her seferinde kullanıcı onayı ister.
+- Veri hattı (veri deposundaki `bulletin.sh`) uygulamanın **geliştirme dalındaki** kodu kullanır (`APP_REF`): motor / `Export.kt` değişikliği push'tan sonraki ilk veri güncellemesinde canlıya geçer, sürüm beklemez.
+
 ## Yayın akışı
 - Her push (docs/, supabase/, tools/ ve .md dışı) CI'da APK derler ve **sürüm yayınlar** (`.github/workflows/build.yml`).
 - Sürüm serisi `app/version.txt` (ör. `1.2`), yama numarası sırayla verilir (v1.2.0, v1.2.1 …).
