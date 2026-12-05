@@ -14,7 +14,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=39c14856">
+<link rel="stylesheet" href="/assets/style.css?v=be2d04c8">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -230,6 +230,46 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       et: x.state === 'post' && /^(AET|PEN)$/.test(st), ph: x.pen_home, pa: x.pen_away,
       endedAt: x.ended_at ? Date.parse(x.ended_at) : null };
   }
+  // gol tabelası: alttan çıkar, 1,5 sn sonra kapanır; aynı anda birden çok gol sırayla; dokununca maç açılır
+  var gq = [], gBusy = false;
+  function goalToast(m, home) { gq.push([m, home]); if (!gBusy) nextGoal(); }
+  function nextGoal() {
+    var it = gq.shift();
+    if (!it) { gBusy = false; return; }
+    gBusy = true;
+    var m = it[0], home = it[1], L = live[m.key] || {};
+    var evs = (L.evs || []).filter(function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; });
+    var sc = evs.length ? evs[evs.length - 1] : null;
+    if (sc && sc.k !== 'kk' && !!sc.h !== home) sc = null;
+    var c = m.comp, land = LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + esc(LAND[c][1]) + ' - ' : '';
+    var title = land + esc(String(TITLES[c] || m.compTitle || c).replace(/ \(.*\)$/, ''));
+    function side(name, logo, raw, on) {
+      return '<span class="gt-side' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
+    }
+    var hl = m.homeLogo || TLOGO[m.homeRaw], al = m.awayLogo || TLOGO[m.awayRaw];
+    var el = document.createElement('div');
+    el.className = 'goal-toast';
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<div class="gt-top"><span class="gt-gol">⚽ GOL!</span><span class="gt-comp">' + title + '</span><span class="gt-clk">' + esc(L.clock || '') + '</span></div>' +
+      '<div class="gt-mid">' + side(m.home, hl, m.homeRaw, home) +
+      '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(L.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(L.as) + '</i></span>' +
+      side(m.away, al, m.awayRaw, !home) + '</div>' +
+      (sc && sc.p ? '<div class="gt-who">⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') + '</div>' : '');
+    // konfeti: golü atan tarafın skorundan saçılır
+    var burst = '';
+    for (var i = 0; i < 22; i++) {
+      var a = (-90 + (Math.random() - 0.5) * 220) * Math.PI / 180, d = 70 + Math.random() * 90;
+      burst += '<i style="--x:' + (Math.cos(a) * d).toFixed(0) + 'px;--y:' + (Math.sin(a) * d).toFixed(0) + 'px;--r:' + (Math.random() * 720 - 360).toFixed(0) + 'deg;--c:' + ['#FFD54F', '#fff', '#B7F0CB', '#7BE0A5', '#FFB74D'][i % 5] + ';animation-delay:' + (Math.random() * 80).toFixed(0) + 'ms"></i>';
+    }
+    el.innerHTML += '<span class="gt-burst' + (home ? '' : ' away') + '" aria-hidden="true">' + burst + '</span>';
+    el.onclick = function () { open[m.key] = true; closed[m.comp] = false; scrollK = flashK = m.key; flashUntil = Date.now() + 2200; render(); };
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('in'); }); });
+    setTimeout(function () {
+      el.classList.remove('in'); el.classList.add('out');
+      setTimeout(function () { el.remove(); nextGoal(); }, 300);
+    }, 280 + 1500);
+  }
   // ad benzerliği (uygulamadaki LiveMatcher gibi): ortak kelimeler, 4 harflik ön ek yeter
   var STOP = { fc: 1, cf: 1, ac: 1, as: 1, sc: 1, afc: 1, cd: 1, ud: 1, ss: 1, us: 1, club: 1, de: 1, the: 1, sv: 1, vfb: 1, vfl: 1, tsg: 1, rc: 1, ogc: 1, stade: 1, olympique: 1, calcio: 1, sk: 1, fk: 1, '1': 1 };
   function toks(s) {
@@ -306,7 +346,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     ms.forEach(function (m) { comps[m.comp] = 1; var d = ymd(new Date(m.kickoff)); days[d] = days[dayShift(d, -1)] = days[dayShift(d, 1)] = 1; });
     var rows = await liveRows('&comp=in.(' + Object.keys(comps).sort().join(',') + ')&day=in.(' + Object.keys(days).sort().join(',') + ')');
     if (!rows) return;
-    ms.forEach(function (m) { var x = findRow(m, rows); if (x) setLive(m.key, x); });
+    ms.forEach(function (m) {
+      var x = findRow(m, rows); if (!x) return;
+      var o = live[m.key];
+      setLive(m.key, x);
+      // gol: skor bir önceki yoklamaya göre arttıysa alttan küçük skor tabelası (uygulamadaki gibi)
+      var n = live[m.key];
+      if (o && o.state === 'in' && n.state === 'in' && o.hs != null && n.hs != null) {
+        if (+n.hs > +o.hs) goalToast(m, true); else if (+n.as > +o.as) goalToast(m, false);
+      }
+    });
     if (gen === undefined || gen === G) lastLive = Date.now();
   }
 

@@ -1,5 +1,6 @@
 package com.mactahmin.app
 
+import com.mactahmin.app.ui.GoalBoard
 import com.mactahmin.app.ui.SideMenu
 import com.mactahmin.app.ui.revealStyle
 import androidx.compose.ui.graphics.graphicsLayer
@@ -326,6 +327,30 @@ class ScreenshotTest {
             shot("arsiv_olaylar" + if (dark) "_koyu" else "", dark) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
                     com.mactahmin.app.ui.EventsCard(row.getString(1), row.getString(2), null, info, null)
+                }
+            }
+        }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+    }
+
+    @Test
+    fun goalBoard() {
+        // maç listesinde gol tabelası: yerinde (efektin ortasında) ve büyük yazıyla
+        val ev = listOf(com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, false, "67'", 0, "Kerem Aktürkoğlu"))
+        val lv = com.mactahmin.app.core.LiveScore("in", 1, 2, "67'", ev)
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h300dp-xxhdpi")
+        for (dark in listOf(false, true)) for (fs in listOf(1f, 1.3f)) {
+            shot("gol_tabelasi" + (if (fs > 1f) "_buyuk" else "") + if (dark) "_koyu" else "", dark) {
+                val d = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fs),
+                ) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        GoalBoard(
+                            "Galatasaray", "Fenerbahce", com.mactahmin.app.core.Competition.T1, lv,
+                            com.mactahmin.app.ui.GoalEvent(0L, false), ev[0], slide = 0f, pop = 1f, burst = 0.35f, onClick = null,
+                        )
+                    }
                 }
             }
         }

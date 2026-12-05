@@ -703,3 +703,42 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 /* metin sayfalarında bölüm başlıkları uygulamadaki gibi: renkli çizgi + büyük harf (ThemedSection) */
 .prose h2 { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 40px 0 12px; }
 .prose h2::before { content: ""; flex: 0 0 4px; height: 20px; border-radius: 4px; background: linear-gradient(180deg, var(--g1), var(--accent)); }
+
+/* bülten: gol olunca alttan çıkan küçük skor tabelası (uygulamadaki gibi; 1,5 sn sonra kapanır) */
+.goal-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: min(calc(100% - 24px), 480px);
+  transform: translate(-50%, calc(100% + 40px)); opacity: .6; transition: transform .3s cubic-bezier(.3, 1.35, .5, 1), opacity .25s;
+  background: linear-gradient(180deg, #13804A, #0B4D2C); color: #fff; border-radius: 22px; padding: 10px 14px 10px;
+  box-shadow: 0 14px 40px rgba(11, 77, 44, .45); cursor: pointer; font-size: 14px; line-height: 1.3; }
+.goal-toast.in { transform: translate(-50%, 0); opacity: 1; }
+.goal-toast.out { transform: translate(-50%, calc(100% + 40px)); opacity: .6; transition: transform .26s ease-in, opacity .26s; }
+.gt-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gt-gol { background: #FFD54F; color: #0B3A21; font-weight: 800; font-size: 13px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; transform: scale(.4); opacity: 0; }
+.goal-toast.in .gt-gol { animation: gt-pop .5s .12s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+@keyframes gt-pop { to { transform: none; opacity: 1; } }
+.gt-comp { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gt-clk { color: #FFD54F; font-weight: 700; font-size: 12.5px; }
+.gt-mid { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.gt-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.gt-side img, .gt-side svg { width: 30px; height: 30px; object-fit: contain; }
+.gt-side b { font-weight: 600; font-size: 13.5px; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+.gt-side.on b { font-weight: 800; }
+.gt-sc { display: flex; align-items: center; gap: 8px; background: rgba(0, 0, 0, .22); border-radius: 12px; padding: 2px 12px; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gt-sc i { font-style: normal; }
+.gt-sc em { font-style: normal; opacity: .7; font-size: 20px; }
+.gt-sc i.on { color: #FFD54F; display: inline-block; }
+.goal-toast.in .gt-sc i.on { animation: gt-num .55s .12s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes gt-num { from { transform: scale(1.6); } to { transform: none; } }
+.gt-who { margin-top: 4px; text-align: center; font-size: 12.5px; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gt-burst { position: absolute; left: calc(50% - 20px); top: 62px; width: 0; height: 0; pointer-events: none; }
+.gt-burst.away { left: calc(50% + 20px); }
+.gt-burst i { position: absolute; width: 4px; height: 8px; border-radius: 1px; background: var(--c); opacity: 0; }
+.goal-toast.in .gt-burst i { animation: gt-confetti 1.1s ease-out forwards; }
+@keyframes gt-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 70px)) rotate(var(--r)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-toast, .goal-toast.out { transition: opacity .2s; transform: translate(-50%, 0); }
+  .gt-burst { display: none; }
+  .goal-toast.in .gt-gol, .goal-toast.in .gt-sc i.on { animation: none; transform: none; opacity: 1; }
+}

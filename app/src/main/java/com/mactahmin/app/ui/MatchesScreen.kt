@@ -189,6 +189,7 @@ fun MatchesScreen(
     val swipeLimit = with(density) { 72.dp.toPx() }
     val dimmed by androidx.compose.animation.core.animateFloatAsState(if (stale) 0.45f else 1f, androidx.compose.animation.core.tween(180), label = "soluk")
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         DateBar(engine, day, changeDay)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -298,6 +299,9 @@ fun MatchesScreen(
                 }
             }
         }
+    }
+    // herhangi bir canlı maçta gol: alttan küçük skor tabelası (1,5 sn) + gol efekti
+    GoalToast(engine, goals, live, carried + analyses.orEmpty(), onOpen)
     }
 }
 
