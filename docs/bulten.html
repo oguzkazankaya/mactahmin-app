@@ -14,7 +14,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=5e1fe997">
+<link rel="stylesheet" href="/assets/style.css?v=162fd990">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -243,6 +243,23 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var r = el.getBoundingClientRect();
     return r.height > 0 && r.bottom > 0 && r.top < (window.innerHeight || document.documentElement.clientHeight);
   }
+  // kırmızı kart / penaltı kararı: yalnızca ekrandaki satırda / tabelada efekt (alttan tabela çıkmaz)
+  function alertFx(m, home, kind, player) {
+    if (!onScreen(m.key)) return;
+    var at = Date.now();
+    gfx[m.key] = { at: at, home: home, kind: kind, player: player };
+    setTimeout(function () { if (gfx[m.key] && gfx[m.key].at === at) { delete gfx[m.key]; render(); } }, SantraGoal.MS + 100);
+  }
+  // VAR'ın verdiği, henüz kullanılmamış penaltı (uygulamadaki pendingPenalty gibi): true ev sahibi, false deplasman, null yok
+  function pendPen(evs) {
+    var p = null;
+    (evs || []).forEach(function (e) {
+      var d = String(e.d || '').toLowerCase();
+      if (e.k === 'var') { if (d.indexOf('penalty confirmed') >= 0) p = !!e.h; else if (d.indexOf('penalty cancelled') >= 0 && p === !!e.h) p = null; }
+      else if ((e.k === 'pen' || e.k === 'kp') && p === !!e.h) p = null;
+    });
+    return p;
+  }
   function goalToast(m, home) {
     if (onScreen(m.key)) {
       var at = Date.now();
@@ -265,7 +282,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   }
   // satırdaki / tabeladaki gol efekti (yeniden çizimde canlandırma kaldığı yerden sürer)
   function fxOf(k) { var g = gfx[k]; return g && Date.now() - g.at < SantraGoal.MS ? g : null; }
-  function goalCard(m, g, compact) { return SantraGoal.overlay(goalInfo(m, g.home), compact, Date.now() - g.at); }
+  function goalCard(m, g, compact) { return SantraGoal.overlay(goalInfo(m, g.home, { kind: g.kind, player: g.player }), compact, Date.now() - g.at); }
   // ad benzerliği (uygulamadaki LiveMatcher gibi): ortak kelimeler, 4 harflik ön ek yeter
   var STOP = { fc: 1, cf: 1, ac: 1, as: 1, sc: 1, afc: 1, cd: 1, ud: 1, ss: 1, us: 1, club: 1, de: 1, the: 1, sv: 1, vfb: 1, vfl: 1, tsg: 1, rc: 1, ogc: 1, stade: 1, olympique: 1, calcio: 1, sk: 1, fk: 1, '1': 1 };
   function toks(s) {
@@ -350,6 +367,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       var n = live[m.key];
       if (o && o.state === 'in' && n.state === 'in' && o.hs != null && n.hs != null) {
         if (+n.hs > +o.hs) goalToast(m, true); else if (+n.as > +o.as) goalToast(m, false);
+        else if (o.evs && n.evs) {
+          // yeni kırmızı kart ya da penaltı kararı: ekrandaysa satırda / tabelada "KIRMIZI KART!" / "PENALTI!"
+          var reds = function (l) { return l.filter(function (e) { return e.k === 'kirmizi'; }); };
+          var rb = reds(o.evs), ra = reds(n.evs), pb = pendPen(o.evs), pa = pendPen(n.evs);
+          if (ra.length > rb.length) { var r = ra[ra.length - 1]; alertFx(m, !!r.h, 'red', r.p); }
+          else if (pa !== null && pb === null) alertFx(m, pa, 'pen');
+        }
       }
     });
     if (gen === undefined || gen === G) lastLive = Date.now();
@@ -488,12 +512,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
           return '<div class="cmp-l"><span class="note">' + esc(x[1]) + '</span><span>' + esc(x[2]) + ' <span class="note">(' + (x[4] ? 'E' : 'D') + ')</span></span><b class="r' + esc(x[0]) + '">' + esc(x[3]) + '</b></div>';
         }).join('') + '</div>';
     };
-    var out = '<div class="note" style="margin:16px 0 6px">Son maçlar</div><div class="cmp">' + team(m.home, hf) + team(m.away, af) + '</div>';
+    // aralarındaki maçlar önce, sonra iki takımın son maçları (uygulamadaki sıra)
+    var out = '';
     if (hh.length) {
-      out += '<div class="note" style="margin:14px 0 4px">Aralarındaki son ' + hh.length + ' maç</div>' + hh.map(function (x) {
+      out += '<div class="note" style="margin:16px 0 4px">Aralarındaki son ' + hh.length + ' maç</div>' + hh.map(function (x) {
         return '<div class="cmp-l h2"><span class="note">' + esc(x[0]) + '</span><span style="text-align:right">' + esc(x[1]) + '</span><b>' + esc(x[2]) + '</b><span>' + esc(x[3]) + '</span></div>';
       }).join('');
     }
+    out += '<div class="note" style="margin:' + (hh.length ? 14 : 16) + 'px 0 6px">Son maçlar</div><div class="cmp">' + team(m.home, hf) + team(m.away, af) + '</div>';
     return out;
   }
 
@@ -893,11 +919,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // ekranda görünen maçın satırı / tabelası üstüne gol kartı (uygulamadaki GoalOverlay gibi): önce büyük "GOL!" yazısı
   // kartın tamamını kaplar, çekilince skor kartı 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre
   // (yeniden çizimde canlandırma kaldığı yerden sürer). Golcü yalnızca büyük tabelada
+  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı (yoksa gol): büyük yazı ve alt satır ona göre, konfeti yalnızca golde
   function overlay(o, compact, el) {
+    var kind = o.kind || '', isGoal = !kind;
     var home = o.homeScored, sc = o.scorer;
-    var who = sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
+    var who = !isGoal ? (kind === 'red' ? '🟥 Kırmızı kart · ' : 'Penaltı · ') + esc(o.player || (home ? o.home : o.away)) :
+      sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
+    var word = kind === 'red' ? 'KIRMIZI KART!' : kind === 'pen' ? 'PENALTI!' : 'GOL!';
     var clk = '<span class="gt-clk">' + esc(o.clock || '') + '</span>';
-    var bst = function (n, pos) { return '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>'; };
+    var bst = function (n, pos) { return isGoal ? '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>' : ''; };
+    var on = function (h) { return isGoal && h ? ' class="on"' : ''; };
     var body;
     if (compact) {
       var tm = function (name, logo, raw, on, right) {
@@ -909,23 +940,23 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       };
       // genişte tek satır; telefonda satırın kendi düzeni (solda dakika, takımlar alt alta, skor sağda)
       body = '<div class="go-w"><div class="go-row">' + tm(o.home, o.homeLogo, o.homeRaw, home, true) +
-        '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i>' +
+        '<span class="gt-sc"><i' + on(home) + '>' + esc(o.hs) + '</i><em>-</em><i' + on(!home) + '>' + esc(o.as) + '</i>' +
         bst(18, 'left:' + (home ? '28%' : '72%')) + '</span>' + tm(o.away, o.awayLogo, o.awayRaw, !home, false) + '</div>' + clk + '</div>' +
         '<div class="go-n"><span class="go-l">' + clk + '</span>' +
         '<span class="go-ts">' + nt(o.home, o.homeLogo, o.homeRaw, home) + nt(o.away, o.awayLogo, o.awayRaw, !home) + '</span>' +
-        '<span class="gt-sc go-v"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i>' +
+        '<span class="gt-sc go-v"><i' + on(home) + '>' + esc(o.hs) + '</i><i' + on(!home) + '>' + esc(o.as) + '</i>' +
         bst(18, 'top:' + (home ? '25%' : '75%')) + '</span></div>';
     } else {
       var side = function (name, logo, raw, on) {
         return '<span class="gt-side' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
       };
       body = '<div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) +
-        '<span class="go-scw"><span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i>' +
+        '<span class="go-scw"><span class="gt-sc"><i' + on(home) + '>' + esc(o.hs) + '</i><em>-</em><i' + on(!home) + '>' + esc(o.as) + '</i>' +
         bst(26, 'left:' + (home ? '28%' : '72%')) + '</span>' + clk + '</span>' + side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
         (who ? '<div class="gt-who">' + who + '</div>' : '');
     }
-    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + '" role="status" aria-live="polite" style="--d:-' + Math.max(0, el | 0) + 'ms">' + body +
-      '<span class="gt-splash" aria-hidden="true"><b>GOL!</b></span>' + '</div>';
+    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + (kind ? ' ' + kind : '') + '" role="status" aria-live="polite" style="--d:-' + Math.max(0, el | 0) + 'ms">' + body +
+      '<span class="gt-splash' + (kind ? ' ' + kind : '') + '" aria-hidden="true"><b>' + word + '</b></span>' + '</div>';
   }
   window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: 4400 };
   if (window.SANTRA_OWN_LIVE) return;

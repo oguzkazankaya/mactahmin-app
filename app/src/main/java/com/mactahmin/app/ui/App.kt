@@ -366,7 +366,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     }
     val openPlayer: (String, String?, String) -> Unit = remember(stack) { { id, teamId, name -> stack.add(Page.Player(id, teamId, name)) } }
     val openCoach: (String, String) -> Unit = remember(stack) { { name, team -> stack.add(Page.Coach(name, team)) } }
-    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach, LocalMatchAlerts provides vm.alerts) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {

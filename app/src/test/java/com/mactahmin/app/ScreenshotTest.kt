@@ -434,6 +434,42 @@ class ScreenshotTest {
     }
 
     @Test
+    fun alertOverlay() {
+        // kırmızı kart ve penaltı kararı: skor kartlarında büyük yazı (üstte) ve ardından yanıp sönen kart (altta)
+        val ev = listOf(com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.RED, true, "71'", 0, "Davinson Sánchez"))
+        val lv = com.mactahmin.app.core.LiveScore("in", 1, 1, "71'", ev)
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h760dp-xxhdpi")
+        for (dark in listOf(false, true)) for (kind in listOf(com.mactahmin.app.ui.FxKind.RED, com.mactahmin.app.ui.FxKind.PENALTY)) {
+            shot("uyari_" + kind.name.lowercase() + if (dark) "_koyu" else "", dark) {
+                val splashing = androidx.compose.runtime.remember {
+                    com.mactahmin.app.ui.GoalFx().apply { active = true; homeScored = true; seed = 7L; this.kind = kind }
+                }
+                val blinking = androidx.compose.runtime.remember {
+                    com.mactahmin.app.ui.GoalFx().apply { active = true; homeScored = true; seed = 7L; this.kind = kind }
+                }
+                androidx.compose.runtime.LaunchedEffect(Unit) { splashing.splash.snapTo(0.45f); blinking.blink.snapTo(0.8f) }
+                androidx.compose.foundation.layout.Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                ) {
+                    for (fx in listOf(splashing, blinking)) {
+                        com.mactahmin.app.ui.SoftCard(Modifier.fillMaxWidth()) {
+                            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(58.dp)) {
+                                com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = true, modifier = Modifier.matchParentSize(),
+                                    shape = androidx.compose.ui.graphics.RectangleShape)
+                            }
+                        }
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(200.dp)) {
+                            com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = false, modifier = Modifier.matchParentSize())
+                        }
+                    }
+                }
+            }
+        }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+    }
+
+    @Test
     fun lineups() {
         val e = engine
         // maç kadroları: kaydedilmiş gerçek canlı veri satırları (live_fx, SANTRA_LINEUPS klasörü), uzun ekranda

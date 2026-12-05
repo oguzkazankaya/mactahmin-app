@@ -50,6 +50,16 @@ import com.mactahmin.app.core.Lineups
 import com.mactahmin.app.core.MatchEvent
 import com.mactahmin.app.core.TeamLineup
 import kotlin.math.sqrt
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------------------------
 // Forma renkleri: takımın veri kaynağındaki forma renkleri; iki takım birbirine çok yakınsa deplasman ikinci rengine geçer.
@@ -117,6 +127,8 @@ fun LineupsSection(
     initialTeam: Int = 0,
     /** seçili takım dışarıdan verilirse seçici burada çizilmez (maç sayfasında listenin üstünde sabit duran [TeamSwitch]) */
     team: Int? = null,
+    /** kadro yana kaydırılınca takım değişir: [team] dışarıdan verildiyse bununla bildirilir */
+    onTeam: ((Int) -> Unit)? = null,
     /** eksikler (ev, deplasman; sakat / cezalı / şüpheli); maç bilgisi yoksa null */
     absences: Pair<List<com.mactahmin.app.data.Absence>, List<com.mactahmin.app.data.Absence>>? = null,
     /** API takım kimlikleri (ev, deplasman): eksik oyuncuya dokununca oyuncu sayfası için */
@@ -155,6 +167,8 @@ fun LineupsSection(
               androidx.compose.runtime.CompositionLocalProvider(LocalRatings provides ratings, LocalOpenPlayer provides open) {
                 // iki takımın kadrosu ve yedekleri seçiciyle ayrı ayrı
                 if (team == null) TeamSwitch(homeName, awayName, side) { ownSide = it }
+                val select: (Int) -> Unit = { if (team == null) ownSide = it else onTeam?.invoke(it) }
+                SwipeTeams(side, select) {
                 val home = side == 0
                 val name = if (home) homeName else awayName
                 val tl = if (home) lineups.home else lineups.away
@@ -169,6 +183,7 @@ fun LineupsSection(
                 }
                 absences?.let { (h, a) ->
                     TeamAbsencesCard(if (home) absenceTeams.first else absenceTeams.second, if (home) h else a, played)
+                }
                 }
               }
                 if (pstats.isNotEmpty()) {
@@ -235,6 +250,57 @@ fun TeamSwitch(homeName: String, awayName: String, selected: Int, onSelect: (Int
             }
         }
     }
+}
+
+/**
+ * Kadro yana kaydırılarak takım değiştirilir: sola kaydırınca deplasman, sağa kaydırınca ev sahibi. Kaydırma yalnızca
+ * gidilecek takım varsa yakalanır; yoksa (ör. deplasmandayken sola) sayfanın sekmeleri kayar.
+ */
+@Composable
+private fun SwipeTeams(side: Int, onSelect: (Int) -> Unit, content: @Composable () -> Unit) {
+    val shift = remember { Animatable(0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val sideNow by androidx.compose.runtime.rememberUpdatedState(side)
+    val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    var width by remember { mutableStateOf(1) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .onSizeChanged { width = it.width.coerceAtLeast(1) }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var dir = 0
+                    // kaydırma yalnızca gidilecek takım varsa yakalanır (yoksa sekmeler kayar)
+                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                        val d = if (over < 0) 1 else -1
+                        val target = sideNow + d
+                        if (target in 0..1) { dir = d; change.consume() }
+                    } ?: return@awaitEachGesture
+                    var x = 0f
+                    val ok = horizontalDrag(drag.id) { ch ->
+                        x += ch.positionChange().x
+                        ch.consume()
+                        // yalnızca seçilen yöne doğru izler (geri çekilince yerine döner)
+                        val v = if (dir == 1) x.coerceAtMost(0f) else x.coerceAtLeast(0f)
+                        scope.launch { shift.snapTo(v) }
+                    }
+                    scope.launch {
+                        if (ok && kotlin.math.abs(x) > width * 0.18f && (x < 0) == (dir == 1)) {
+                            // yeni takım karşı kenardan girer
+                            select(sideNow + dir)
+                            shift.snapTo(width * 0.35f * dir)
+                            shift.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f))
+                        } else shift.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f))
+                    }
+                }
+            }
+            .graphicsLayer {
+                translationX = shift.value
+                alpha = 1f - (kotlin.math.abs(shift.value) / width).coerceIn(0f, 1f) * 0.6f
+            },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) { content() }
 }
 
 /** Tek takımın sahası: kaleci altta, takım yukarı hücum eder; hatlar sahanın tamamına yayılır */

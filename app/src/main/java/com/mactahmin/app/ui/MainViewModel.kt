@@ -31,6 +31,12 @@ data class GoalEvent(val at: Long, val homeScored: Boolean)
 /** Canlı maçta yakalanan yeni kartlar: ne zaman ve her kart için kırmızı mı (true) sarı mı (false). */
 data class CardFlash(val at: Long, val reds: List<Boolean>)
 
+/** Skor kartlarındaki büyük yazılı efektin türü: gol, kırmızı kart, penaltı kararı */
+enum class FxKind { GOAL, RED, PENALTY }
+
+/** Canlı maçta kırmızı kart ya da penaltı kararı (skor kartlarında efekt; alttan çıkan tabela yalnızca gol için) */
+data class MatchAlert(val at: Long, val home: Boolean, val kind: FxKind)
+
 sealed interface UiState {
     data object Loading : UiState
     data class Error(val message: String) : UiState
@@ -248,6 +254,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Bekleyen penaltılar: true ev sahibi kullanacak, false deplasman (anahtar: Match.key) */
     var penalties by mutableStateOf<Map<String, Boolean>>(emptyMap())
+    /** maç başına son kırmızı kart / penaltı kararı (skor kartlarında efekt) */
+    var alerts by mutableStateOf<Map<String, MatchAlert>>(emptyMap())
         private set
 
     /** Canlı maçlarda yakalanan son goller (anahtar: Match.key) */
@@ -355,6 +363,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         // yeni kartlar
         val newCards = HashMap<String, CardFlash>()
+        val newAlerts = HashMap<String, MatchAlert>()
+        // uygulama açılırken zaten verilmiş penaltı efekt sayılmaz: maç bir önceki yoklamada da görülmüş olmalı
+        val seenBefore = live.keys.toSet()
         for ((k, v) in res) {
             val old = live[k] ?: continue
             fun cardsOf(x: LiveScore) = x.events.filter { it.kind == com.mactahmin.app.core.EventKind.YELLOW || it.kind == com.mactahmin.app.core.EventKind.RED }
@@ -364,6 +375,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val added = after.filter { e -> before.none { it.minute == e.minute && it.player == e.player && it.kind == e.kind } }
                     .ifEmpty { after.takeLast(after.size - before.size) }
                 newCards[k] = CardFlash(nowMs, added.map { it.kind == com.mactahmin.app.core.EventKind.RED })
+                added.lastOrNull { it.kind == com.mactahmin.app.core.EventKind.RED }?.let { newAlerts[k] = MatchAlert(nowMs, it.home, FxKind.RED) }
             }
         }
         live = live + res
@@ -371,10 +383,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         run {
             var next = penalties
             for ((k, v) in res) next = if (v.penalty != null && v.state == "in") next + (k to v.penalty) else next - k
+            // yeni penaltı kararı (bir önceki yoklamada yoktu): skor kartlarında "PENALTI!" efekti
+            for ((k, side) in next) if (k !in penalties && k in seenBefore && k !in newAlerts) newAlerts[k] = MatchAlert(nowMs, side, FxKind.PENALTY)
             if (next != penalties) penalties = next
         }
         if (newGoals.isNotEmpty()) goals = goals + newGoals
         if (newCards.isNotEmpty()) cards = cards + newCards
+        if (newAlerts.isNotEmpty()) alerts = alerts + newAlerts
         // canlı öneriler: devam eden her maç için kalan süre yeniden simüle edilir
         val running = res.filterValues { it.state == "in" }
         if (LiveSim.ENABLED && running.isNotEmpty()) {

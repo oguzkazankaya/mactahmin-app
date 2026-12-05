@@ -838,3 +838,18 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .goal-ov.full .go-scw .gt-clk { font-size: 14px; }
 .goal-ov.mini .go-w .gt-clk { font-size: 13px; }
 .goal-ov.mini .go-l .gt-clk { font-size: 14px; }
+
+/* gol kartı: büyük yazı çekilince kart kapanana kadar yanıp söner (alttan çıkan tabela ve satır / tabela üstündeki kart) */
+.goal-toast::after, .goal-ov::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; z-index: 3; }
+.goal-toast.in::after { animation: g-blink 1.04s .9s ease-in-out infinite; }
+.goal-ov::after { animation: g-blink 1.04s calc(var(--d, 0ms) + .9s) ease-in-out infinite; }
+@keyframes g-blink { 0%, 100% { opacity: 0; } 50% { opacity: .3; } }
+/* kırmızı kart ve penaltı kararı (yalnızca satır / tabela üstünde) */
+.goal-ov.red { background: linear-gradient(180deg, #C62828, #6E0F0F); }
+.gt-splash.red { background: #D32F2F; }
+.gt-splash.pen { background: #fff; }
+.gt-splash.red b { color: #fff; }
+.gt-splash.pen b { color: #16202B; }
+.gt-splash.red b { font-size: min(72cqh, 9.6cqw); }
+.gt-splash.pen b { font-size: min(72cqh, 15.5cqw); }
+@media (prefers-reduced-motion: reduce) { .goal-toast.in::after, .goal-ov::after { animation: none; } }

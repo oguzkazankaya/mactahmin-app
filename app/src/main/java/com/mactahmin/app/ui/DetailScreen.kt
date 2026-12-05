@@ -377,6 +377,7 @@ fun DetailScreen(
                                         absenceTeams = extra?.let { x -> x.homeApi.toString() to x.awayApi.toString() } ?: (null to null),
                                         played = ended,
                                         team = if (lineupsKnown) lineupTeam else null,
+                                        onTeam = { lineupTeam = it },
                                     )
                                     MatchInfoCard(
                                         summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
@@ -467,19 +468,19 @@ fun DetailScreen(
                     }
                     "Karşılaştırma" -> {
                         item {
-                            SectionCard("Son 5 maç") {
-                                TeamForm(Names.display(a.home), a.homeForm)
-                                HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                                TeamForm(Names.display(a.away), a.awayForm)
-                            }
-                        }
-                        item {
                             SectionCard("Aralarındaki son maçlar") {
                                 if (a.h2h.isEmpty()) {
                                     Text("Kayıtlı maç yok.", style = MaterialTheme.typography.bodyMedium)
                                 } else {
                                     a.h2h.forEach { ResultLine(it) }
                                 }
+                            }
+                        }
+                        item {
+                            SectionCard("Son 5 maç") {
+                                TeamForm(Names.display(a.home), a.homeForm)
+                                HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                                TeamForm(Names.display(a.away), a.awayForm)
                             }
                         }
                     }
@@ -527,7 +528,7 @@ private class HeaderCollapse {
 /** Küçülmüş başlık: armalar, kısa adlar ve skor (canlıda dakika) tek satırda */
 @Composable
 private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalDate, goal: GoalEvent? = null) {
-    val fx = rememberGoalFx(goal, "kucuk|" + a.key)
+    val fx = rememberGoalFx(goal, "kucuk|" + a.key, alert = LocalMatchAlerts.current[a.key])
     val m = a.match
     val played = m?.played == true
     val liveOn = !played && live != null && live.state != "pre" && live.home != null && live.away != null
@@ -596,7 +597,7 @@ private fun Header(
     a: Analysis, live: LiveScore?, goal: GoalEvent?, penalty: Boolean?, today: java.time.LocalDate, onTeam: (String) -> Unit,
     homeCoach: String? = null, awayCoach: String? = null,
 ) {
-    val fx = rememberGoalFx(goal, "buyuk|" + a.key)
+    val fx = rememberGoalFx(goal, "buyuk|" + a.key, alert = LocalMatchAlerts.current[a.key])
     val p = a.prediction
     val m = a.match
     val played = m?.played == true

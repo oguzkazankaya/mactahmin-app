@@ -525,7 +525,7 @@ fun MatchRow(
 
     // satır ekrana yerleşmeden (ör. listenin önceden hazırlanan kısmı) efekt "görüldü" sayılmasın
     var placed by remember { mutableStateOf(false) }
-    val rowFx = rememberGoalFx(goal, "satir|" + a.key, ready = placed)
+    val rowFx = rememberGoalFx(goal, "satir|" + a.key, ready = placed, alert = LocalMatchAlerts.current[a.key])
     // yeni kart: her kart için satır o kartın renginde yanıp söner
     val cardAnim = remember { Animatable(0f) }
     var cardColor by remember { mutableStateOf(CARD_YELLOW) }
