@@ -172,16 +172,12 @@ def shield(name, bg, fg):
 def league(title, count, rows, live=0, stage="", cup=False, flag=""):
     st = f' <small>({stage})</small>' if stage else ""
     cnt = (f'<em>{live} canlı</em> · ' if live else "") + f"{count} maç"
-    return f'<div class="lg{" cup" if cup else ""}"><div class="lg-h"><b>{flag}{title} <u>›</u>{st}</b><span>{cnt} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" fill="currentColor"/></svg></span></div>{rows}</div>'
+    return f'<div class="lg{" cup" if cup else ""}"><div class="lg-h"><b>{flag}{title} <u>›</u>{st}</b><span>{cnt}</span></div>{rows}</div>'
 
 GS, FB, BJK, TS = ("#C8102E", "#FDB913"), ("#13235B", "#FFED00"), ("#1B1B1B", "#fff"), ("#7A1D2E", "#8FD0F4")
 ARS, CHE, LIV, MCI, AVL, EVE = ("#DB0007", "#fff"), ("#034694", "#fff"), ("#C8102E", "#fff"), ("#6CABDD", "#fff"), ("#670E36", "#95BFE5"), ("#003399", "#fff")
+BVB, RBL, B04, VFB = ("#FDE100", "#000"), ("#DD0741", "#fff"), ("#E32221", "#000"), ("#E32219", "#fff")
 RMA, BAY, INT, BAR = ("#F3F3F3", "#7B5B0F"), ("#DC052D", "#fff"), ("#010E80", "#fff"), ("#A50044", "#FDB913")
-NAVI = [("Maçlar", '<path d="M12 3.2 3 10.4V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.6z" fill="currentColor"/>'),
-        ("Favoriler", '<path d="m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.2-.6L12 2 9.2 8.7 2 9.3l5.4 4.7-1.6 7z" fill="currentColor"/>'),
-        ("Puan Durumu", '<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z" fill="currentColor"/>'),
-        ("Karne", '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4 3.6 3.6 7.6-7.6L19 8z" fill="currentColor"/>')]
-
 phone = f"""
 <div class="phone" aria-label="Santra Live uygulamasının ana ekranı">
   <div class="screen app">
@@ -193,19 +189,18 @@ phone = f"""
       </span></div>
       <div class="scr-top"><img src="assets/logo.svg" alt=""><b>Santra Live</b>
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z" fill="currentColor"/></svg>
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" fill="currentColor"/></svg>
       </div>
     </div>
     <div class="days"><span class="arr">‹</span>
       <div class="day">Pzt<b>30</b></div><div class="day">Sal<b>1 Ara</b></div><div class="day on">Bugün<b>2 Ara</b></div><div class="day">Per<b>3 Ara</b></div><div class="day">Cum<b>4 Ara</b></div>
       <span class="arr">›</span></div>
     <div class="list">
-    <span class="chip">Tüm ligleri daralt</span>
-    {league("Süper Lig", 2, match("", "Fenerbahçe", "Trabzonspor", "2 - 1", ms=True, hc=FB, ac=TS) + match("20'", "Galatasaray", "Beşiktaş", "1 - 0", live=True, hc=GS, ac=BJK), live=1, stage="14. hafta", flag="🇹🇷 ")}
-    {league("Premier Lig", 3, match("İY", "Arsenal", "Chelsea", "1 - 1", live=True, hc=ARS, ac=CHE) + match("22:00", "Liverpool", "Man City", hc=LIV, ac=MCI) + match("22:00", "Aston Villa", "Everton", hc=AVL, ac=EVE), live=1, stage="13. hafta", flag="🏴󠁧󠁢󠁥󠁮󠁧󠁿 ")}
+    {league("Türkiye - Süper Lig", 2, match("", "Fenerbahçe", "Trabzonspor", "2 - 1", ms=True, hc=FB, ac=TS) + match("20'", "Galatasaray", "Beşiktaş", "1 - 0", live=True, hc=GS, ac=BJK), live=1, stage="14. hafta", flag="🇹🇷 ")}
+    {league("İngiltere - Premier Lig", 3, match("İY", "Arsenal", "Chelsea", "1 - 1", live=True, hc=ARS, ac=CHE) + match("22:00", "Liverpool", "Man City", hc=LIV, ac=MCI) + match("22:00", "Aston Villa", "Everton", hc=AVL, ac=EVE), live=1, stage="13. hafta", flag="🏴󠁧󠁢󠁥󠁮󠁧󠁿 ")}
+    {league("Almanya - Bundesliga", 2, match("FT", "Dortmund", "Leipzig", "3 - 2", ms=True, hc=BVB, ac=RBL) + match("21:30", "Leverkusen", "Stuttgart", hc=B04, ac=VFB), stage="13. hafta", flag="🇩🇪 ")}
     {league("Şampiyonlar Ligi", 2, match("23:00", "Real Madrid", "Bayern", hc=RMA, ac=BAY) + match("23:00", "Inter", "Barcelona", hc=INT, ac=BAR), cup=True)}
     </div>
-    <div class="navb">{"".join(f'<span{" class=on" if k == 0 else ""}><i><svg viewBox="0 0 24 24" aria-hidden="true">{svg}</svg></i>{t}</span>' for k, (t, svg) in enumerate(NAVI))}</div>
   </div>
 </div>"""
 
@@ -235,12 +230,12 @@ ART = {
 
 FEATURES = [
   ("live", "Canlı skor, gecikmesiz", "Skorlar 10 saniyede bir yenilenir. Gol olduğu an satır yanıp söner; kart ve penaltı anında işaretlenir. Sayfayı yenilemene gerek yok."),
-  ("bell", "Golü asla kaçırma", "Maçı yıldızla, gerisini bize bırak. Gol tribün sevinciyle, maç sonu bitiş düdüğüyle telefonuna gelir; kart, devre arası ve VAR iptali de."),
-  ("sim", "Maç oynanmadan önce", "Her maç, takımların gücü ve son istatistikleriyle önceden defalarca oynatılır. Sonuç, gol, korner ve kart olasılıkları içgüdüyle değil, hesapla çıkar."),
-  ("recs", "En güçlü 5 tahmin", "Yüzlerce olasılığın içinden en yüksek beşi önüne gelir. Maç başlayınca tahminler skora ve dakikaya göre canlı olarak yeniden hesaplanır."),
+  ("bell", "Golü asla kaçırma", "Favori takımlarını seç, gerisini bize bırak. Gol tribün sevinciyle, maç sonu bitiş düdüğüyle telefonuna gelir; ilk 11, kırmızı kart, kaçan penaltı, VAR iptali ve devre arası da."),
+  ("sim", "Maç oynanmadan önce", "Her maç, takımların gücü, son istatistikleri ve ilk 11'leriyle önceden 10.000 kez oynatılır. Sonuç, gol, korner ve kart olasılıkları içgüdüyle değil, hesapla çıkar."),
+  ("recs", "En güçlü 5 tahmin", "Herkesin bildiği, neredeyse kesin sonuçlar elenir; kalanların en güçlü beşi önüne gelir. Maç başlayınca tahminler skora, dakikaya ve sahadaki kadroya göre canlı olarak yeniden hesaplanır."),
   ("table", "Canlı puan durumu", "“Bu skorla biterse kaçıncı oluruz?” Tablo maç oynanırken değişir; sahadaki takımlar kırmızı, yer değiştirenler ▲▼ ile görünür."),
-  ("rating", "Kim formda, kim düşüşte?", "Lig ve Avrupa kupaları için ayrı tutulan takım reytingleri her maçtan sonra güncellenir. Formu tek bakışta gör."),
-  ("pitch", "Maç merkezi", "Olaylar, istatistikler, sahadaki dizilişiyle kadrolar ve son maçların formu. Bir maç hakkında bilmek istediğin her şey tek sayfada."),
+  ("rating", "Kim formda, kim düşüşte?", "Lig, Avrupa ve kupa için ayrı tutulan takım reytingleri her maçtan sonra güncellenir. Takım, oyuncu ve teknik direktör sayfalarında formu tek bakışta gör."),
+  ("pitch", "Maç merkezi", "Olaylar, istatistikler, oyuncu puanlarıyla sahadaki diziliş, muhtemel 11'ler ve eksikler, maç sonu manşeti. Bir maç hakkında bilmek istediğin her şey tek sayfada."),
   ("forum", "Maç forumu", "Golden sonra içini dökecek bir yer: her maçın kendi forumu var. Yorum yaz, beğen, tartış; kurallara uymayan yorumlar şikâyetle gizlenir."),
 ]
 feat = "".join(
@@ -259,7 +254,7 @@ f'''
   <div class="wrap">
     <div>
       <h1>Maçı başlamadan <span>oyna.</span></h1>
-      <p class="lead">Gollü mü geçer, kim daha çok korner kullanır, kart yağar mı? Santra Live her maçı oynanmadan önce simüle edip olasılıklarıyla önüne koyar, skoru 10 saniyede bir günceller ve favori maçında gol olduğu an telefonuna tribün sesiyle haber verir.</p>
+      <p class="lead">Gollü mü geçer, kim daha çok korner kullanır, kart yağar mı? Santra Live her maçı oynanmadan önce simüle edip olasılıklarıyla önüne koyar, skoru 10 saniyede bir günceller ve favori takımın gol attığı an telefonuna tribün sesiyle haber verir.</p>
       <div class="actions">
         <a class="btn primary" href="indir.html">{DL} Android için indir</a>
         <a class="btn ghost" href="nasil-calisir.html">Nasıl çalışır?</a>
@@ -285,9 +280,9 @@ f'''
     <h2>Veriden tahmine üç adım</h2>
     <p class="sub">Tahminler sezgiyle değil, binlerce maçın verisiyle üretilir. Hiçbir şey saklanmaz: geçmiş tahminlerin tutup tutmadığı ✓ / ✗ ile açıkça görünür.</p>
     <div class="steps">
-      <div class="step"><h3>Veri</h3><p>Son sezonların bütün sonuçları; şut, korner, kart ve beklenen gol (xG) verileri her gün güncellenir ve ikinci bir kaynakla doğrulanır.</p></div>
-      <div class="step"><h3>Model</h3><p>Her takımın hücum ve savunma gücü reytingiyle birleştirilir; ev sahipliği ve son form da hesaba katılarak beklenen gol sayıları çıkarılır.</p></div>
-      <div class="step"><h3>Simülasyon</h3><p>Maç defalarca oynatılır. Hangi sonucun, kaç golün, kaç kornerin ne sıklıkla geldiği sayılır; en güvenilir tahminler buradan çıkar.</p></div>
+      <div class="step"><h3>Veri</h3><p>Son sezonların bütün sonuçları; şut, korner, kart ve beklenen gol (xG) verileri günde birkaç kez güncellenir. Maç saati yaklaşınca ilk 11'ler, sakat ve cezalı oyuncular da eklenir.</p></div>
+      <div class="step"><h3>Model</h3><p>Her takımın hücum ve savunma gücü reytingiyle birleştirilir; ev sahipliği, son form ve sahaya çıkan kadro da hesaba katılır, sonuç piyasanın beklentisiyle harmanlanır.</p></div>
+      <div class="step"><h3>Simülasyon</h3><p>Maç 10.000 kez oynatılır. Hangi sonucun, kaç golün, kaç kornerin ne sıklıkla geldiği sayılır; neredeyse kesin olanlar elenir, en güçlü tahminler buradan çıkar.</p></div>
     </div>
     <p style="margin-top:22px"><a href="nasil-calisir.html">Ayrıntılı anlatım →</a></p>
   </div>
@@ -296,7 +291,7 @@ f'''
 <section style="padding-top:0">
   <div class="wrap">
     <div class="cta-band">
-      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forum ve gol bildirimleri için gerekir.</p></div>
+      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forum ve favori takım bildirimleri için gerekir.</p></div>
       <a class="btn primary" href="indir.html">{DL} İndir</a>
     </div>
   </div>
@@ -320,34 +315,41 @@ f'''
   <div class="box warn"><b>Güvenlik uyarısı mı çıktı?</b> Google Play dışından yüklenen uygulamalarda Android bu uyarıyı her zaman gösterir. Santra Live'ı yalnızca bu sayfadan indir.</div>
 
   <h2>Güncellemeler</h2>
-  <p>Yeni bir sürüm çıktığında uygulama açılışta haber verir; <b>Güncelle</b>'ye dokunman yeterli. Elle denetlemek için sağ üstteki <b>⋮</b> menüsünden <b>Güncellemeleri denetle</b>'yi seç. Sürümdeki yenilikleri aynı menüdeki sürüm numarasına dokunarak görebilirsin.</p>
+  <p>Yeni bir sürüm çıktığında uygulama açılışta haber verir; <b>Güncelle</b>'ye dokunman yeterli. Sürümlerdeki yenilikleri sağ üstteki <b>☰</b> menüsünden <b>Hakkında</b>'ya dokunarak görebilirsin.</p>
 
   <h2>iPhone</h2>
   <p>iPhone sürümü üzerinde çalışıyoruz. Şimdilik iPhone'dan yalnızca üyelik onayı ve şifre sıfırlama bağlantılarını kullanabilirsin.</p>
 </div>
 ''')
 
-page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live tahminlerinin arkasındaki yöntem: reyting, gol modeli ve 10.000 maç simülasyonu.",
+page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live tahminlerinin arkasındaki yöntem: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.",
 '''
 <div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Santra Live'ın tahminleri istatistiksel modellerden ve maç simülasyonlarından gelir. İşte adım adım yöntem.</p></div></div>
 <div class="prose">
   <h2>1. Veri</h2>
-  <p>Süper Lig, Avrupa'nın 5 büyük ligi ve bu ülkelerin ikinci liglerinin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının ve yerel kupaların (Türkiye Kupası, FA Cup, Lig Kupası, Kral Kupası, DFB Kupası, İtalya Kupası, Fransa Kupası) son dört sezonu tutulur. Kupa tahminleri son üç sezonla yapılır; daha eskisi geçmiş maçlarda ve ikili rekabette görünür. Veriler günde birkaç kez güncellenir ve ayrı bir kaynakla karşılaştırılarak doğrulanır; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
+  <p>Süper Lig, Avrupa'nın 5 büyük ligi ve bu ülkelerin ikinci liglerinin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının ve yerel kupaların (Türkiye Kupası, FA Cup, Lig Kupası, Kral Kupası, DFB Kupası, İtalya Kupası, Fransa Kupası) son dört sezonu tutulur. Kupa tahminleri son üç sezonla yapılır; daha eskisi geçmiş maçlarda ve ikili rekabette görünür. Veriler günde birkaç kez güncellenir. Maç saati yaklaşınca sakat ve cezalı oyuncular, açıklanan ilk 11'ler ve son piyasa beklentisi 15 dakikada bir eklenir; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
 
   <h2>2. Takım reytingleri</h2>
   <p>Her takımın bir <b>reytingi</b> vardır ve her maçtan sonra sonuca göre güncellenir: güçlü rakibi yenen daha çok puan kazanır. Lig maçları, Avrupa kupaları ve yerel kupalar için reytingler <b>tamamen ayrı</b> tutulur. Lige yeni çıkan takımlar daha düşük, üst ligden yeni düşen takımlar ise ikinci ligde daha yüksek bir başlangıç reytingiyle başlar. Yerel kupalarda takımın kupa reytingi ligine göre (üst lig, ikinci lig, alt lig) başlar; iki takımdan biri verisi olmayan bir alt ligdeyse o maç için tahmin yapılmaz.</p>
 
   <h2>3. Gol modeli</h2>
-  <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
+  <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. İlk 11'ler açıklanınca (açıklanmadıysa muhtemel 11'lerle) sahaya çıkan kadronun gücü de hesaba katılır: eksik bir yıldız oyuncu takımın beklentisini düşürür. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
 
-  <h2>4. 10.000 simülasyon</h2>
-  <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar. Canlı maçlarda simülasyon, mevcut skor, kalan süre, kırmızı kartlar ve isabetli şutlarla yeniden yapılır.</p>
+  <h2>4. Piyasa beklentisi</h2>
+  <p>Modelin beklentisi, maçın kendi piyasa olasılıklarıyla (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol beklentisi) <b>harmanlanır</b>: gollerde piyasanın payı %90, korner ve kart toplamında %70'tir. Böylece model, son dakika takım haberleri gibi verimize henüz girmemiş bilgileri de yakalar.</p>
 
-  <h2>5. Tahminler</h2>
+  <h2>5. 10.000 simülasyon</h2>
+  <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, takım golleri, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar.</p>
+
+  <h2>6. Tahminler</h2>
   <ul>
-    <li>En yüksek olasılıklı seçenekler öne çıkarılır; en fazla <b>5 tahmin</b> gösterilir.</li>
-    <li>Biten maçlarda tahminler yalnızca <b>maç öncesi verilerle</b> hesaplanır ve tutup tutmadığı ✓ / ✗ ile gösterilir.</li>
+    <li>Her bahis türünden en olası seçenek alınır, en güçlü <b>5 tahmin</b> gösterilir.</li>
+    <li>Herkesin bildiği, neredeyse kesin sonuçlar önerilmez: yalnızca piyasa oranı <b>en az 1,45</b> olan seçenekler (piyasanın %69'dan az olası gördükleri) değerlendirilir. Piyasa oranı olmayan maçta öneri yapılmaz.</li>
+    <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde.</li>
   </ul>
+
+  <h2>7. Canlı tahminler</h2>
+  <p>Maç başlayınca tahminler skor değiştikçe yeniden hesaplanır: kalan süre, sahadaki kadro ve oyuncu değişiklikleri, kırmızı kartlar ve isabetli şutlarla canlı motor maçı yeniden oynatır, sonuç maç öncesinin son tahminiyle harmanlanır. Canlıda da aynı kural geçerlidir: yalnızca <b>canlı piyasa oranı en az 1,45</b> olan seçenekler önerilir; canlı piyasası olmayan maçta olasılığı %69'u aşan seçenekler önerilmez.</p>
 
   <div class="box warn"><b>Önemli:</b> Futbolda sürpriz her zaman mümkündür. Santra Live'daki olasılıklar ve tahminler bilgi amaçlıdır; kesin sonuç garantisi vermez ve bahis tavsiyesi değildir. Bahis oynuyorsan yalnızca yasal kuruluşlarla ve kaybetmeyi göze alabileceğin miktarlarla oyna.</div>
 </div>
@@ -441,7 +443,7 @@ page("iletisim.html", "İletişim — Santra Live", "Santra Live ile iletişim: 
     <div class="card"><div class="ic">🗑️</div><h3>Hesap silme</h3><p><a href="hesap.html">Hesabım</a> sayfasından ya da uygulamada Hesabım bölümünden hesabını kendin silebilirsin.</p></div>
   </div>
   <h2 id="hata">İstek, Öneri ve Hata Bildir</h2>
-  <p class="muted">İsteğini, önerini ya da gördüğün hatayı yaz (hata ise hangi ekranda ve hangi maçta gördüğünü de ekle). Uygulamada da ⋮ menüsünden <b>İstek, Öneri ve Hata Bildir</b>'i kullanabilirsin.</p>
+  <p class="muted">İsteğini, önerini ya da gördüğün hatayı yaz (hata ise hangi ekranda ve hangi maçta gördüğünü de ekle). Uygulamada da ☰ menüsünden <b>Destek → Hata bildir</b>'i kullanabilirsin.</p>
   <div id="msg" class="msg hidden"></div>
   <form id="f-bug" class="form" style="max-width:none">
     <label>Mesajın<textarea id="b-body" maxlength="3000" required minlength="5"></textarea></label>
