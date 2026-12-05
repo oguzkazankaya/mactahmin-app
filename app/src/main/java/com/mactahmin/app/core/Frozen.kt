@@ -34,6 +34,10 @@ class FrozenPrediction(
     val joker: FrozenRec? = null,
     /** Kayıt altın / sürpriz / joker alanlarıyla mı yazıldı (Joker sütunlu dosya): isabet sayacı bunu kullanır */
     val tracked: Boolean = false,
+    /** İdeal tahmin ([Ideal]); 6 Aralık 2026'dan önceki kayıtlarda yok */
+    val ideal: FrozenRec? = null,
+    /** Kayıt ideal tahmin alanıyla yazıldı (Tracked "2"): ideal tahminin isabeti de kilitli kayıttan sayılır */
+    val idealTracked: Boolean = false,
 )
 
 /** Kilitli öneri: [key] seçeneğin kodu ([Simulator.testFor]); tutup tutmadığı maç sonucundan hesaplanır */
@@ -53,11 +57,12 @@ object Frozen {
     const val VERSION = 1
     private val HEADER = listOf(
         "Key", "V", "LH", "LA", "Corners", "Cards", "Method", "Runs", "GH", "GA", "Outcomes", "Recs",
-        "HomeRating", "AwayRating", "Limited", "Market", "Model", "Lineup", "Surprise", "Joker", "Tracked",
+        "HomeRating", "AwayRating", "Limited", "Market", "Model", "Lineup", "Surprise", "Joker", "Tracked", "Ideal",
     )
 
     fun of(a: Analysis): FrozenPrediction = FrozenPrediction(
-        tracked = true,
+        tracked = true, idealTracked = true,
+        ideal = a.sim.ideal?.let { FrozenRec(it.family, it.label, it.prob, it.kind, it.key ?: "", it.odds) },
         lambdaHome = a.prediction.lambdaHome, lambdaAway = a.prediction.lambdaAway,
         corners = a.corners?.let { Triple(it.home, it.away, it.dispersion) },
         cards = a.cards?.let { Triple(it.home, it.away, it.dispersion) },
@@ -89,7 +94,8 @@ object Frozen {
         p.lineupXi?.let { "${d(it.first)};${d(it.second)}" } ?: "",
         p.surprise?.let { recField(it) } ?: "",
         p.joker?.let { recField(it) } ?: "",
-        if (p.tracked) "1" else "",
+        if (p.idealTracked) "2" else if (p.tracked) "1" else "",
+        p.ideal?.let { recField(it) } ?: "",
     ).joinToString(",") { quote(it) }
 
     private fun recField(r: FrozenRec): String =
@@ -151,7 +157,9 @@ object Frozen {
                 surprise = r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob >= Surprise.MIN_PROB },
                 joker = r["Joker"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }
                     ?: r["Surprise"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) }?.takeIf { it.prob < Surprise.MIN_PROB && it.prob >= Surprise.FLOOR },
-                tracked = r["Tracked"]?.trim() == "1",
+                tracked = r["Tracked"]?.trim().let { it == "1" || it == "2" },
+                idealTracked = r["Tracked"]?.trim() == "2",
+                ideal = r["Ideal"]?.takeIf { it.isNotBlank() }?.let { parseRec(it) },
             )
         }
         return out

@@ -508,6 +508,12 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
     radial-gradient(circle at 105% 105%, rgba(138, 90, 0, .38), transparent 55%) padding-box,
     linear-gradient(135deg, #A0700F, #E3B03C 30%, #FAE39A 50%, #D9A12A 72%, #A8741A) padding-box,
     linear-gradient(135deg, #FFF3C4, #B8860B, #FFF3C4) border-box; }
+/* ideal: zümrüt → derin deniz yeşili, nane yeşili halka */
+.surecard.ideal { --a: #B6F5DA; --ink: #053B2C; --t: #FFFFFF; --r1: #B6F5DA; --r2: #FFFFFF; --r3: #4FE3B0; box-shadow: 0 14px 30px -16px #06363F;
+  background: radial-gradient(circle at 5% -5%, rgba(124, 255, 203, .32), transparent 50%) padding-box,
+    radial-gradient(circle at 105% 105%, rgba(0, 179, 164, .38), transparent 55%) padding-box,
+    linear-gradient(135deg, #053B2C, #0A6B4F 30%, #12906A 50%, #0B5E57 72%, #06363F) padding-box,
+    linear-gradient(135deg, #B6F5DA, #0A6B4F, #B6F5DA) border-box; }
 /* joker: gece neonu */
 .surecard.joker { --a: #C6FF3D; --ink: #0E0B1F; --t: #FFFFFF; --r1: #C6FF3D; --r2: #00E5FF; --r3: #FF2E93; box-shadow: 0 14px 30px -16px #0A4157;
   background: radial-gradient(circle at 105% 105%, rgba(255, 46, 147, .38), transparent 55%) padding-box,
@@ -518,6 +524,9 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .surecard::after { content: "⚡"; filter: grayscale(1) brightness(.4); opacity: .1; }
 .surecard.gold::after { content: "✓"; filter: none; opacity: 1; color: rgba(59, 38, 4, .08); }
 .surecard.joker::after { content: "✦"; filter: none; opacity: 1; color: rgba(255, 255, 255, .07); }
+.surecard.ideal::after { content: "◎"; filter: none; opacity: 1; color: rgba(255, 255, 255, .07); }
+/* uzun takım adı kartın dışına taşmasın */
+.surecard .rx b { overflow-wrap: anywhere; }
 .surecard > * { position: relative; z-index: 1; }
 .surecard .sc-head { display: flex; align-items: center; gap: 9px; color: var(--a); font-weight: 800; font-size: 13px; letter-spacing: .08em; }
 .surecard .sc-head .ic { width: 24px; height: 24px; border-radius: 50%; background: var(--a); color: var(--ink); display: grid; place-items: center; font-size: 13px; font-weight: 900; letter-spacing: 0; }
@@ -845,11 +854,17 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .goal-ov::after { animation: g-blink 1.04s calc(var(--d, 0ms) + .9s) ease-in-out infinite; }
 @keyframes g-blink { 0%, 100% { opacity: 0; } 50% { opacity: .3; } }
 /* kırmızı kart ve penaltı kararı (yalnızca satır / tabela üstünde) */
-.goal-ov.red { background: linear-gradient(180deg, #C62828, #6E0F0F); }
+.goal-ov.red { background: transparent; box-shadow: none; padding: 0; }
+.goal-ov.red::after { display: none; }
+/* canlı maçta kırmızı kart: takım adının yanında sabit simge, iki ve fazlasında içinde sayı */
+.rcd { display: inline-flex; align-items: center; justify-content: center; width: 10px; height: 14px; border-radius: 2px; background: #E53935;
+  color: #fff; font-weight: 800; font-size: 10px; line-height: 1; font-style: normal; vertical-align: middle; margin: 0 5px; flex: 0 0 auto; }
+.rcd.n { width: 12px; }
 .gt-splash.red { background: #D32F2F; }
-.gt-splash.pen { background: #fff; }
+.gt-splash.pen, .gt-splash.kp { background: #fff; }
 .gt-splash.red b { color: #fff; }
-.gt-splash.pen b { color: #16202B; }
+.gt-splash.pen b, .gt-splash.kp b { color: #16202B; }
 .gt-splash.red b { font-size: min(72cqh, 9.6cqw); }
 .gt-splash.pen b { font-size: min(72cqh, 15.5cqw); }
+.gt-splash.kp b { font-size: min(72cqh, 8.9cqw); }
 @media (prefers-reduced-motion: reduce) { .goal-toast.in::after, .goal-ov::after { animation: none; } }

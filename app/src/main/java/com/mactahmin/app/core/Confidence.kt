@@ -63,6 +63,15 @@ object Surprise {
     const val MIN_FIT = 0.5
 }
 
+/**
+ * İdeal tahmin: piyasa oranı en az [MIN_ODDS] olan seçenekler (bütün pazarlar) içinde simülasyonun tutması en olası
+ * gördüğü; altın, sürpriz ve jokerden farklı ve onlarla çelişmeyen ([Surprise.MIN_FIT]). Öteki önerilerin 1,50 oran
+ * kuralının tek istisnası (kullanıcı kararı). Ölçüm: [TrackRecord.IDEAL].
+ */
+object Ideal {
+    const val MIN_ODDS = 1.40
+}
+
 /** Bir tahmin türünün sonuçlanan tahmin sayısı ve tutanlar */
 data class TrackTally(val n: Int, val hit: Int) {
     val rate: Double? get() = if (n > 0) hit.toDouble() / n else null
@@ -73,7 +82,11 @@ data class TrackTally(val n: Int, val hit: Int) {
  * Veri güncellemesi (tools/bulletin/Export.kt TrackRecordExport) [since]'den bu yana biten bütün maçlardan sayar ve
  * data/bulletin/record.json'a yazar; uygulama ve site bu dosyayı okur.
  */
-data class TrackStats(val since: java.time.LocalDate, val gold: TrackTally, val surprise: TrackTally, val joker: TrackTally) {
+data class TrackStats(
+    val since: java.time.LocalDate, val gold: TrackTally, val surprise: TrackTally, val joker: TrackTally,
+    /** ideal tahmin; eski sayaç dosyasında yok */
+    val ideal: TrackTally? = null,
+) {
     companion object {
         /** record.json: {"since":"2026-01-01","gold":{"n":57,"hit":38},"surprise":{...},"joker":{...}} */
         fun parse(text: String): TrackStats? = runCatching {
@@ -83,7 +96,10 @@ data class TrackStats(val since: java.time.LocalDate, val gold: TrackTally, val 
             }
             fun tally(obj: String) = TrackTally(num(obj, "n"), num(obj, "hit"))
             val since = Regex("\"since\"\\s*:\\s*\"([0-9-]{10})\"").find(text)!!.groupValues[1]
-            TrackStats(java.time.LocalDate.parse(since), tally("gold"), tally("surprise"), tally("joker"))
+            TrackStats(
+                java.time.LocalDate.parse(since), tally("gold"), tally("surprise"), tally("joker"),
+                runCatching { tally("ideal") }.getOrNull(),
+            )
         }.getOrNull()
     }
 }
@@ -96,4 +112,6 @@ object TrackRecord {
     const val GOLD = 0.69
     const val SURPRISE = 0.39
     const val JOKER = 0.29
+    /** İdeal tahmin: backtest (2025-26 + 2026-27) 3476 maçta %53,7 (beklenen %52,7) */
+    const val IDEAL = 0.54
 }

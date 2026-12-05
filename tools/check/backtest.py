@@ -85,7 +85,8 @@ rp = sys.argv[1][:-4] + "_recs.csv"
 if os.path.exists(rp):
     RC = list(csv.DictReader(open(rp)))
     SR = [r for r in RC if r['rank'] == 'S']
-    RC = [r for r in RC if r['rank'] != 'S']
+    IR = [r for r in RC if r['rank'] == 'I']
+    RC = [r for r in RC if r['rank'] not in ('S', 'I')]
     print(f"\nÖneriler (oran ≥ 1,50): {len(RC)} öneri, {len({(r['comp'], r['date'], r['home']) for r in RC})} maçta;"
           f" oranı olan maçlar {sum(1 for r in ALL if r['oH'])} / {len(ALL)}")
     def summ(xs, name):
@@ -98,6 +99,9 @@ if os.path.exists(rp):
     summ([r for r in RC if r.get('sure') == '1'], "EMİN TAHMİN")
     summ([r for r in SR if float(r['prob']) >= 0.30], "SÜRPRİZ (≥%30)")
     summ([r for r in SR if float(r['prob']) < 0.30], "JOKER (<%30)")
+    summ(IR, "İDEAL (oran ≥1,40)")
+    for fam in sorted({r['family'] for r in IR}, key=lambda f: -sum(1 for r in IR if r['family'] == f))[:6]:
+        summ([r for r in IR if r['family'] == fam], "  ideal: " + fam)
     for lo, hi in ((0.10, 0.15), (0.15, 0.20), (0.20, 0.25), (0.25, 0.30)):
         summ([r for r in SR if lo <= float(r['prob']) < hi], f"  joker %{int(lo*100)}-{int(hi*100)}")
     for fam in sorted({r['family'] for r in SR}, key=lambda f: -sum(1 for r in SR if r['family'] == f))[:6]:

@@ -585,9 +585,9 @@ fun MatchRow(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 TeamLine(a.home, emphasis = homeWon || (isLive && hs != null && aws != null && hs > aws), dim = awayWon,
-                    penalty = isLive && penalty == true)
+                    penalty = isLive && penalty == true, reds = if (isLive || liveDone) redCards(live, true) else 0)
                 TeamLine(a.away, emphasis = awayWon || (isLive && hs != null && aws != null && aws > hs), dim = homeWon,
-                    penalty = isLive && penalty == false)
+                    penalty = isLive && penalty == false, reds = if (isLive || liveDone) redCards(live, false) else 0)
             }
             if (hs != null && aws != null) {
                 // skor: iki sayı alt alta, yumuşak bir hap içinde; canlıda kırmızımsı
@@ -641,7 +641,7 @@ fun MatchRow(
  * bekleyen penaltıda düdük (gol kutlaması satırın üstündeki gol kartında: [GoalOverlay]).
  */
 @Composable
-private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boolean) {
+private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boolean, reds: Int = 0) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TeamLogo(team, 18.dp)
         Spacer(Modifier.width(8.dp))
@@ -651,9 +651,39 @@ private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boo
             fontWeight = if (emphasis) TeamType.emphasis else null,
             color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
         )
+        if (reds > 0) {
+            Spacer(Modifier.width(6.dp))
+            RedCardsBadge(reds)
+        }
         if (penalty) {
             Spacer(Modifier.width(6.dp))
             PenaltyBadge()
+        }
+    }
+}
+
+/** Canlı maçta tarafın gördüğü kırmızı kart sayısı */
+fun redCards(live: LiveScore?, home: Boolean): Int =
+    live?.events?.count { it.kind == com.mactahmin.app.core.EventKind.RED && it.home == home } ?: 0
+
+/**
+ * Takım adının yanında sabit kırmızı kart simgesi: bir kartta düz kart, iki ve fazlasında kartın içinde sayı.
+ * Ölçü yazı boyutu ayarından bağımsız (kart simgesi gibi).
+ */
+@Composable
+fun RedCardsBadge(count: Int, height: Dp = 14.dp) {
+    if (count <= 0) return
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    Box(
+        Modifier
+            .size(width = height * (if (count > 1) 0.86f else 0.72f), height = height)
+            .background(CARD_RED, RoundedCornerShape(2.5.dp))
+            .semantics { contentDescription = if (count > 1) "$count kırmızı kart" else "Kırmızı kart" },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (count > 1) {
+            val fs = with(d) { (height * 0.72f).toSp() }
+            Text("$count", fontSize = fs, lineHeight = fs, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, softWrap = false)
         }
     }
 }

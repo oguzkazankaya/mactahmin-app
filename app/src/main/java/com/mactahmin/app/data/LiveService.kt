@@ -189,8 +189,10 @@ class LiveService {
         val events = o.optJSONArray("events")
         val list = ArrayList<MatchEvent>()
         val subs = ArrayList<MatchEvent>()
+        val missed = ArrayList<Boolean>()
         if (events != null) for (j in 0 until events.length()) {
             val e = events.optJSONObject(j) ?: continue
+            if (e.optString("k") == "kp") { missed += e.optBoolean("h"); continue }
             if (e.optString("k") == "deg") {
                 // oyuncu değişikliği: p çıkan, a giren oyuncu
                 val m = e.optString("m")
@@ -242,6 +244,7 @@ class LiveService {
             postponed = notPlayed,
             penalty = if (state == "in") pendingPenalty(events, homeId) else null,
             subs = subs,
+            missedPens = missed,
             odds = if (state == "in" && !o.isNull("odds")) MarketBook.parse(o.optString("odds")) else emptyMap(),
         )
     }

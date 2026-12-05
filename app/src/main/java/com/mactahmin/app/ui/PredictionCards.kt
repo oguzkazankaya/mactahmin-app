@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -55,6 +56,7 @@ object TrackRecordState {
  * kalır, kart türü renginden tanınır. Tek renk değil: çok duraklı degrade zemin, köşelerde başka renkte parıltılar,
  * degrade halka ve çerçeve, arkada türün soluk simgesi.
  *  - Altın tahmin (kodda "emin"): metalik altın zemin (parlama şeridiyle), koyu bronz yazı ve halka
+ *  - İdeal tahmin (oranı ≥1,40 seçeneklerin en olasısı): zümrüt → derin deniz yeşili, nane yeşili / beyaz halka, arkada hedef
  *  - Sürpriz tahmin (olasılık ≥ %30): metalik platin / gümüş (altının eşi), koyu antrasit yazı ve halka
  *  - Joker (olasılık %25-30, sürprizden ayrı): gece moru → petrol, neon yeşil / camgöbeği / pembe
  */
@@ -87,6 +89,14 @@ class PredictionStyle(
             ink = Color(0xFF3B2604),
             border = listOf(Color(0xFFFFF3C4), Color(0xFFB8860B), Color(0xFFFFF3C4)),
         )
+        val IDEAL = PredictionStyle(
+            background = listOf(Color(0xFF053B2C), Color(0xFF0A6B4F), Color(0xFF12906A), Color(0xFF0B5E57), Color(0xFF06363F)),
+            glows = listOf(Color(0xFF7CFFCB) to true, Color(0xFF00B3A4) to false),
+            accent = Color(0xFFB6F5DA),
+            ring = listOf(Color(0xFFB6F5DA), Color(0xFFFFFFFF), Color(0xFF4FE3B0), Color(0xFFB6F5DA)),
+            onAccent = Color(0xFF053B2C),
+            border = listOf(Color(0xFFB6F5DA), Color(0xFF0A6B4F), Color(0xFFB6F5DA)),
+        )
         val SURPRISE = PredictionStyle(
             background = listOf(Color(0xFF7D8A99), Color(0xFFC9D2DC), Color(0xFFF4F7FA), Color(0xFFB7C1CC), Color(0xFF7A8796)),
             glows = listOf(Color(0xFFFFFFFF) to true, Color(0xFF5A697D) to false),
@@ -114,6 +124,7 @@ fun PredictionCardFrame(
     style: PredictionStyle,
     modifier: Modifier = Modifier,
     watermark: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -121,6 +132,7 @@ fun PredictionCardFrame(
             .fillMaxWidth()
             .shadow(12.dp, CardShape, ambientColor = style.bottom, spotColor = style.bottom)
             .clip(CardShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .background(style.brush)
             .drawBehind {
                 val r = size.maxDimension * 0.55f
@@ -198,6 +210,42 @@ fun SureCard(r: Rec, modifier: Modifier = Modifier) {
             Record(s, r, TrackRecordState.stats?.gold, TrackRecord.GOLD)
         }
     }
+}
+
+/**
+ * İdeal tahmin kartı ([com.mactahmin.app.core.Ideal]): oranı en az 1,40 olan seçenekler içinde motorun tutması en olası
+ * gördüğü; altının altında, sürprizin üstünde.
+ */
+@Composable
+fun IdealCard(r: Rec, modifier: Modifier = Modifier) {
+    val s = PredictionStyle.IDEAL
+    PredictionCardFrame(s, modifier, watermark = { target(Color.White.copy(alpha = 0.07f)) }) {
+        Column(Modifier.padding(16.dp)) {
+            CardHeader(s, "İDEAL TAHMİN", r.hit) { TargetIcon(s.onAccent, 15.dp) }
+            Spacer(Modifier.height(12.dp))
+            Record(s, r, TrackRecordState.stats?.ideal, TrackRecord.IDEAL)
+        }
+    }
+}
+
+/** Hedef (ideal tahmin): iç içe halkalar ve ortada nokta */
+@Composable
+fun TargetIcon(color: Color, size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val r = this.size.minDimension / 2
+        drawCircle(color, r * 0.86f, style = Stroke(r * 0.22f))
+        drawCircle(color, r * 0.48f, style = Stroke(r * 0.22f))
+        drawCircle(color, r * 0.16f)
+    }
+}
+
+/** Kartın sağında büyük, soluk hedef */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.target(c: Color) {
+    val r = size.height * 0.62f
+    val center = Offset(size.width - r * 0.55f, size.height * 0.62f)
+    drawCircle(c, r, center, style = Stroke(r * 0.16f))
+    drawCircle(c, r * 0.6f, center, style = Stroke(r * 0.16f))
+    drawCircle(c, r * 0.2f, center)
 }
 
 /**

@@ -116,6 +116,8 @@ class SimResult(
     val surprise: Rec? = null,
     /** Joker ([Surprise]): oranı yüksek, olasılığı %20-30 seçeneklerin en olasısı (sürprizden ayrı) */
     val joker: Rec? = null,
+    /** İdeal tahmin ([Ideal]): oranı en az [Ideal.MIN_ODDS] olanlar içinde tutması en olası seçenek; maç öncesine özgü */
+    val ideal: Rec? = null,
 ) {
     val best: Rec? get() = recs.firstOrNull()
 }
@@ -327,10 +329,12 @@ object Simulator {
 
         val best = LinkedHashMap<String, Rec>()
         val longshots = ArrayList<Triple<Event, Double, Double>>()
+        val idealPool = ArrayList<Triple<Event, Double, Double>>()
         val chosen = ArrayList<Pair<Event, Double>>() // altın, sonra seçilen sürpriz: sonrakiler bunlarla çelişemez
         for (e in ev) {
             // maç öncesi: piyasa oranı eşiğin altında kalan (ya da oranı olmayan) seçenek hiç hesaplanmaz
-            val price = if (market != null) market.price(e.key)?.takeIf { it >= MarketBook.MIN_ODDS } ?: continue else null
+            // ideal tahmin ayrıca 1,40-1,50 oranlı seçeneklere de bakar ([Ideal.MIN_ODDS]); öteki öneriler 1,50 altına bakmaz
+            val anyPrice = if (market != null) market.price(e.key)?.takeIf { it >= Ideal.MIN_ODDS } ?: continue else null
             val (hist, size) = when (e.kind) {
                 Kind.GOALS -> goalHist to G
                 Kind.CORNERS -> cornerHist!! to C
@@ -343,6 +347,9 @@ object Simulator {
             }
             val p = cnt.toDouble() / N
             if (p.isNaN()) continue
+            if (anyPrice != null && p <= MAX_PROB) idealPool += Triple(e, p, anyPrice)
+            if (anyPrice != null && anyPrice < MarketBook.MIN_ODDS) continue
+            val price = anyPrice
             val actual = when (e.kind) {
                 Kind.GOALS -> actualGoals
                 Kind.CORNERS -> actualCorners
@@ -381,6 +388,12 @@ object Simulator {
         }
         val surprise = pick(Surprise.MIN_PROB, 2.0)
         val joker = pick(Surprise.FLOOR, Surprise.MIN_PROB)
+        // ideal: en son seçilir (altın / sürpriz / joker ondan etkilenmez); onlardan farklı ve onlarla çelişmeyen en olası seçenek
+        val ideal = idealPool.filter { (e, p, _) -> chosen.none { it.first.key == e.key } && fits(e, p) }
+            .maxByOrNull { it.second }?.let { (e, p, price) ->
+                val actual = when (e.kind) { Kind.GOALS -> actualGoals; Kind.CORNERS -> actualCorners; Kind.CARDS -> actualCards }
+                Rec(e.family, e.label, p, actual?.let { e.test(it.first, it.second) }, kind = e.kind.name, test = e.test, odds = price, key = e.key)
+            }
         // maç kartındaki oranlar da aynı simülasyondan (kart ile tahmin listesi birebir aynı sayıyı gösterir)
         var oh = 0; var od = 0; var oa = 0; var o15 = 0; var o25 = 0; var o35 = 0; var bt = 0
         for (i in 0 until G) for (j in 0 until G) {
@@ -402,6 +415,7 @@ object Simulator {
             Outcomes(oh / n, od / n, oa / n, o15 / n, o25 / n, o35 / n, bt / n),
             surprise = surprise,
             joker = joker,
+            ideal = ideal,
         )
     }
 

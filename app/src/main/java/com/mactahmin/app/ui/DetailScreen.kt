@@ -421,18 +421,22 @@ fun DetailScreen(
                             else x
                         val surprise = judged(shownA.sim.surprise)
                         val joker = judged(shownA.sim.joker)
-                        val rest = recs.filter { r -> !r.sure && r.label != surprise?.label && r.label != joker?.label }
+                        val ideal = judged(shownA.sim.ideal)
+                        val rest = recs.filter { r -> !r.sure && r.label != surprise?.label && r.label != joker?.label && r.label != ideal?.label }
                         sure.forEach { r ->
                             item(key = "sure_" + r.label) { SureCard(r, Modifier.animateItem()) }
                         }
-                        // sıra hep: altın, sürpriz, joker
+                        // sıra hep: altın, ideal, sürpriz, joker
+                        ideal?.let { r ->
+                            item(key = "ideal_" + r.label) { IdealCard(r, Modifier.animateItem()) }
+                        }
                         surprise?.let { r ->
                             item(key = "surprise_" + r.label) { SurpriseCard(r, Modifier.animateItem()) }
                         }
                         joker?.let { r ->
                             item(key = "joker_" + r.label) { JokerCard(r, Modifier.animateItem()) }
                         }
-                        if ((sure.isNotEmpty() || surprise != null || joker != null) && rest.isNotEmpty()) item(key = "rest") {
+                        if ((sure.isNotEmpty() || ideal != null || surprise != null || joker != null) && rest.isNotEmpty()) item(key = "rest") {
                             Text(
                                 "DİĞER TAHMİNLER",
                                 style = MaterialTheme.typography.labelMedium,
@@ -451,7 +455,7 @@ fun DetailScreen(
                         }
                         itemsIndexed(rest, key = { _, r -> r.label }) { i, r ->
                             // emin tahmin varsa büyük kart onundur; kalanlar küçük kart
-                            RecCard(r, i + 1, mode, Modifier.animateItem(), hero = i == 0 && sure.isEmpty() && surprise == null && joker == null)
+                            RecCard(r, i + 1, mode, Modifier.animateItem(), hero = i == 0 && sure.isEmpty() && ideal == null && surprise == null && joker == null)
                         }
                         item(key = "rf") {
                             Text(
@@ -554,10 +558,15 @@ private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalD
         ) {
             TeamLogo(a.home, 24.dp)
             Spacer(Modifier.width(8.dp))
-            Text(
-                Names.display(a.home), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            val redH = if (liveOn) redCards(live, true) else 0
+            val redA = if (liveOn) redCards(live, false) else 0
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    Names.display(a.home), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (redH > 0) { Spacer(Modifier.width(5.dp)); RedCardsBadge(redH) }
+            }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
                 val pill = when {
                     inPlay -> red
@@ -576,10 +585,13 @@ private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalD
                     color = if (inPlay) red else cs.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            Text(
-                Names.display(a.away), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
-            )
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (redA > 0) { RedCardsBadge(redA); Spacer(Modifier.width(5.dp)) }
+                Text(
+                    Names.display(a.away), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                )
+            }
             Spacer(Modifier.width(8.dp))
             TeamLogo(a.away, 24.dp)
         }
@@ -627,7 +639,8 @@ private fun Header(
             Spacer(Modifier.height(8.dp))
             // logolar aynı hizada kalsın (uzun ad iki satıra taşsa da); skor logoların hizasında
             Row(verticalAlignment = Alignment.Top) {
-                TeamHead(a.home, a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) }, penalty == true && live?.state == "in", a.homeElo, a.homeForm.map { it.result }, homeCoach)
+                TeamHead(a.home, a.homeRank, Modifier.weight(1f).clickable { onTeam(a.home) }, penalty == true && live?.state == "in", a.homeElo, a.homeForm.map { it.result }, homeCoach,
+                    reds = if (liveOn) redCards(live, true) else 0)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
                     when {
                         played -> {
@@ -668,7 +681,8 @@ private fun Header(
                         }
                     }
                 }
-                TeamHead(a.away, a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) }, penalty == false && live?.state == "in", a.awayElo, a.awayForm.map { it.result }, awayCoach)
+                TeamHead(a.away, a.awayRank, Modifier.weight(1f).clickable { onTeam(a.away) }, penalty == false && live?.state == "in", a.awayElo, a.awayForm.map { it.result }, awayCoach,
+                    reds = if (liveOn) redCards(live, false) else 0)
             }
             val notes = listOfNotNull(a.cupNote)
             if (notes.isNotEmpty()) {
@@ -693,6 +707,8 @@ private fun TeamHead(
     form: List<Char> = emptyList(),
     /** o maçtaki teknik direktör */
     coach: String? = null,
+    /** canlı maçta gördüğü kırmızı kartlar: adın yanında sabit simge */
+    reds: Int = 0,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         TeamLogo(team, 44.dp)
@@ -700,7 +716,11 @@ private fun TeamHead(
         // ad alanı her iki takımda iki satır yüksekliğinde: tek satırlık adda da form rozetleri karşı takımla aynı hizada
         val nameHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (TeamType.title.lineHeight * 2).toDp() }
         Box(Modifier.fillMaxWidth().heightIn(min = nameHeight), contentAlignment = Alignment.Center) {
-            TeamNameText(team, Modifier.fillMaxWidth(), style = TeamType.title, textAlign = TextAlign.Center, maxLines = 2, preferFull = true)
+            if (reds > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                TeamNameText(team, Modifier.weight(1f, fill = false), style = TeamType.title, textAlign = TextAlign.Center, maxLines = 2, preferFull = true)
+                Spacer(Modifier.width(5.dp))
+                RedCardsBadge(reds, 16.dp)
+            } else TeamNameText(team, Modifier.fillMaxWidth(), style = TeamType.title, textAlign = TextAlign.Center, maxLines = 2, preferFull = true)
         }
         if (form.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))

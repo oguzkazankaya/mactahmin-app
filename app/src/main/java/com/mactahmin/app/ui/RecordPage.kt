@@ -66,6 +66,8 @@ private class DayRecord(val day: LocalDate) {
     val surprise = Tally()
     /** jokerler (olasılık %25-30) */
     val joker = Tally()
+    /** ideal tahminler ([com.mactahmin.app.core.Ideal]) */
+    val ideal = Tally()
     val best = Tally()
     val result = Tally()
     val goals = Tally()
@@ -86,6 +88,7 @@ private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
         a.sim.recs.forEach { if (it.sure) r.sure.add(it.hit) }
         a.sim.surprise?.let { r.surprise.add(it.hit) }
         a.sim.joker?.let { r.joker.add(it.hit) }
+        a.sim.ideal?.let { r.ideal.add(it.hit) }
         val best = a.sim.best?.hit
         r.best.add(best)
         if (best != null) r.byComp.getOrPut(a.comp) { Tally() }.add(best)
@@ -110,7 +113,7 @@ private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
  * (en güçlü tahmin, maç sonucu, 2,5 gol), liglere ve günlere göre. Bir güne dokununca o günün maç listesi açılır.
  */
 @Composable
-fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
+fun RecordPage(engine: Engine, onKind: (TrackKind) -> Unit = {}, onDay: (LocalDate) -> Unit) {
     var span by rememberSaveable { mutableIntStateOf(7) }
     // hesabı biten dönem (yükleme çubuğu bunun için)
     var doneSpan by androidx.compose.runtime.remember { mutableIntStateOf(0) }
@@ -126,7 +129,7 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
             val day = d
             if (engine.calendar[day].orEmpty().any { it.played }) {
                 val rec = withContext(Dispatchers.Default) { recordOf(day, engine.dayAnalyses(day, cancelled)) }
-                if (rec.best.total + rec.result.total + rec.sure.total + rec.surprise.total + rec.joker.total > 0) {
+                if (rec.best.total + rec.result.total + rec.sure.total + rec.surprise.total + rec.joker.total + rec.ideal.total > 0) {
                     acc += rec
                     value = acc.toList()
                 }
@@ -138,10 +141,10 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
     }
     val list = days.orEmpty()
     val done = doneSpan == span && days != null
-    val best = Tally(); val result = Tally(); val goals = Tally(); val sure = Tally(); val surprise = Tally(); val joker = Tally()
+    val best = Tally(); val result = Tally(); val goals = Tally(); val sure = Tally(); val surprise = Tally(); val joker = Tally(); val ideal = Tally()
     val comps = LinkedHashMap<Competition, Tally>()
     list.forEach { r ->
-        best += r.best; result += r.result; goals += r.goals; sure += r.sure; surprise += r.surprise; joker += r.joker
+        best += r.best; result += r.result; goals += r.goals; sure += r.sure; surprise += r.surprise; joker += r.joker; ideal += r.ideal
         r.byComp.forEach { (c, t) -> comps.getOrPut(c) { Tally() } += t }
     }
     LazyColumn(
@@ -156,14 +159,9 @@ fun RecordPage(engine: Engine, onDay: (LocalDate) -> Unit) {
         }
         if (!done) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         // ana ölçü: motorun emin olduğu tahminler (yalnızca bunlar "öneri"; kalanlar olasılık)
-        item(key = "sure") {
-            TallyCard(PredictionStyle.GOLD, "ALTIN TAHMİNLER", sure) { SealIcon(PredictionStyle.GOLD.onAccent, 13.dp) }
-        }
-        item(key = "surprise") {
-            TallyCard(PredictionStyle.SURPRISE, "SÜRPRİZ TAHMİNLER", surprise) { BoltIcon(PredictionStyle.SURPRISE.onAccent, 13.dp) }
-        }
-        item(key = "joker") {
-            TallyCard(PredictionStyle.JOKER, "JOKERLER", joker) { SparkleIcon(PredictionStyle.JOKER.onAccent, 13.dp) }
+        // sıra: altın, ideal, sürpriz, joker; karta dokununca türün bütün öneri geçmişi
+        for ((kind, t) in listOf(TrackKind.GOLD to sure, TrackKind.IDEAL to ideal, TrackKind.SURPRISE to surprise, TrackKind.JOKER to joker)) {
+            item(key = kind.key) { TallyCard(kind, t) { onKind(kind) } }
         }
         item(key = "sum") {
             SoftCard(Modifier.fillMaxWidth()) {
@@ -321,16 +319,23 @@ private fun MiniTally(title: String, sub: String, t: Tally, modifier: Modifier =
     }
 }
 
-/** Emin / sürpriz tahminlerin karnesi: kendi kart renginde (temadan bağımsız) */
+/** Altın / ideal / sürpriz / joker karnesi: kendi kart renginde (temadan bağımsız); dokununca öneri geçmişi */
 @Composable
-private fun TallyCard(style: PredictionStyle, title: String, t: Tally, icon: @Composable () -> Unit) {
+private fun TallyCard(kind: TrackKind, t: Tally, onClick: () -> Unit) {
+    val style = kind.style
     val white = style.ink
-    PredictionCardFrame(style) {
+    PredictionCardFrame(style, onClick = onClick) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(22.dp).background(style.accent, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { icon() }
+                Box(Modifier.size(22.dp).background(style.accent, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { kind.Icon(13.dp) }
                 Spacer(Modifier.width(8.dp))
-                Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp), color = style.accent)
+                Text(
+                    kind.title.uppercase(Locale.forLanguageTag("tr")), Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp), color = style.accent,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text("Geçmiş ›", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = style.accent, maxLines = 1)
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(share(t), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = white)
@@ -343,7 +348,7 @@ private fun TallyCard(style: PredictionStyle, title: String, t: Tally, icon: @Co
                 )
             }
             Text(
-                "5 Aralık 2026'dan beri kaydediliyor.",
+                "Seçili dönemde. Son 7 günün ve bugünün önerileri için dokun.",
                 style = MaterialTheme.typography.labelSmall,
                 color = white.copy(alpha = 0.75f),
             )

@@ -439,7 +439,7 @@ class ScreenshotTest {
         val ev = listOf(com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.RED, true, "71'", 0, "Davinson Sánchez"))
         val lv = com.mactahmin.app.core.LiveScore("in", 1, 1, "71'", ev)
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h760dp-xxhdpi")
-        for (dark in listOf(false, true)) for (kind in listOf(com.mactahmin.app.ui.FxKind.RED, com.mactahmin.app.ui.FxKind.PENALTY)) {
+        for (dark in listOf(false, true)) for (kind in listOf(com.mactahmin.app.ui.FxKind.RED, com.mactahmin.app.ui.FxKind.PENALTY, com.mactahmin.app.ui.FxKind.MISSED)) {
             shot("uyari_" + kind.name.lowercase() + if (dark) "_koyu" else "", dark) {
                 val splashing = androidx.compose.runtime.remember {
                     com.mactahmin.app.ui.GoalFx().apply { active = true; homeScored = true; seed = 7L; this.kind = kind }
@@ -514,15 +514,29 @@ class ScreenshotTest {
         )
         val surprise = com.mactahmin.app.core.Rec("Kombine", "MS 1 & KG Var", 0.38, null, odds = 2.45, key = "1&BTTS")
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h1300dp-xxhdpi")
-        for (dark in listOf(false, true)) shot("emin_tahmin" + if (dark) "_koyu" else "", dark) {
+        for (dark in listOf(false, true)) for (fs in listOf(1f, 1.3f)) shot("emin_tahmin" + (if (fs > 1f) "_buyuk" else "") + if (dark) "_koyu" else "", dark) {
+            val d0 = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d0.density, fs)) {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                // bir maçın kartları: hep altın, sürpriz, joker sırasıyla
-                com.mactahmin.app.ui.SureCard(recs[0])
+                // bir maçın kartları: hep altın, ideal, sürpriz, joker sırasıyla (uzun takım adıyla)
+                com.mactahmin.app.ui.SureCard(recs[0].copy(label = "MS 1 · Borussia Mönchengladbach kazanır"))
+                com.mactahmin.app.ui.IdealCard(com.mactahmin.app.core.Rec("Toplam gol", "Gol 2,5 Üst", 0.58, null, odds = 1.45, key = "O2.5"))
                 com.mactahmin.app.ui.SurpriseCard(surprise)
                 com.mactahmin.app.ui.JokerCard(surprise.copy(label = "Kırmızı kart: Var", family = "Kart", prob = 0.24, hit = false))
                 androidx.compose.material3.Text("DİĞER TAHMİNLER")
                 com.mactahmin.app.ui.RecCard(recs[2], 1, com.mactahmin.app.ui.RecMode.UPCOMING, hero = false)
             }
+            }
+        }
+        // karnede bir türün son 7 günlük öneri geçmişi (bugünün maçları sonuç bekliyor)
+        val hist = listOf(
+            com.mactahmin.app.data.HistoryItem(java.time.LocalDate.of(2026, 12, 6), "SP1", "Atlético Madrid", "Real Betis", "Kart 3,5 Üst", null),
+            com.mactahmin.app.data.HistoryItem(java.time.LocalDate.of(2026, 12, 5), "D1", "RB Leipzig", "Mainz 05", "MS 1 · RB Leipzig kazanır", false),
+            com.mactahmin.app.data.HistoryItem(java.time.LocalDate.of(2026, 12, 5), "T1", "Galatasaray", "Fenerbahçe", "Gol 2,5 Üst", true),
+            com.mactahmin.app.data.HistoryItem(java.time.LocalDate.of(2026, 12, 1), "CIT", "Inter", "Genoa", "Korner 9,5 Üst", true),
+        )
+        for (dark in listOf(false, true)) shot("oneri_gecmisi" + if (dark) "_koyu" else "", dark) {
+            com.mactahmin.app.ui.RecordHistoryPage(com.mactahmin.app.ui.TrackKind.IDEAL, { mapOf("ideal" to hist) }) {}
         }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
     }

@@ -65,6 +65,8 @@ data class LiveScore(
      * eskiyen oran yok; boşsa bu maç için canlı oran yok.
      */
     val odds: Map<String, Double> = emptyMap(),
+    /** Kaçan penaltılar (canlı olay "kp"), maçtaki sırasıyla: true ev sahibi kaçırdı */
+    val missedPens: List<Boolean> = emptyList(),
 )
 
 /** Canlı veri kaynağındaki bir maç ([homeId] / [awayId]: kaynağın takım kimlikleri). */

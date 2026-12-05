@@ -56,8 +56,10 @@ fun main(args: Array<String>) {
     // tahmin türlerinin bugüne kadarki isabeti (kullanıcıyla açıkça paylaşılır): uygulama ve site aynı dosyayı okur
     try {
         val rec = TrackRecordExport.run(data, engine, dataDir, today)
-        File(outDir, "record.json").writeText(Json.write(rec))
-        println("İsabet sayacı: $rec")
+        File(outDir, "record.json").writeText(Json.write(rec.summary))
+        // türlerin öneri geçmişi (karnede açılır; ayrı dosya: sayaç küçük kalsın)
+        File(outDir, "record_list.json").writeText(Json.write(rec.history))
+        println("İsabet sayacı: ${rec.summary}")
     } catch (e: Exception) {
         System.err.println("UYARI isabet sayacı yazılamadı: $e")
     }
@@ -228,6 +230,10 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>): 
         },
         // joker: oranı yüksek, olasılığı %20-30 seçeneklerin en olasısı (sürprizin altında kendi kartında)
         "joker" to a.sim.joker?.let { r ->
+            linkedMapOf("family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit, "kind" to r.kind, "t" to testTable(r))
+        },
+        // ideal tahmin (Ideal): oranı ≥1,40 seçeneklerin tutması en olası olanı (altının altında kendi kartında)
+        "ideal" to a.sim.ideal?.let { r ->
             linkedMapOf("family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit, "kind" to r.kind, "t" to testTable(r))
         },
     )
@@ -441,7 +447,38 @@ internal object Prematch {
  * değerlendirir; bu sonuçlar bir kez hesaplanıp data/frozen/record_base.csv'de saklanır (her çalışmada yeniden değil).
  */
 internal object TrackRecordExport {
-    fun run(data: com.mactahmin.app.core.DataSet, engine: Engine, dataDir: File, today: LocalDate): Map<String, Any?> {
+    /** Türler (record.json ve record_list.json anahtarları), sayaç satırındaki sırasıyla */
+    val KINDS = listOf("gold", "surprise", "joker", "ideal")
+
+    /** Öneri geçmişinin kapsadığı gün sayısı (bugün dahil) */
+    const val HISTORY_DAYS = 7L
+
+    /** Bir maçın sayaç kaydı: türlere göre (tuttu mu, öneri) */
+    private class Row(val marks: List<String>, val labels: List<String>) {
+        /** record_base.csv değeri: "1,0,,1|altın|sürpriz|joker|ideal" */
+        fun encode() = marks.joinToString(",") + "|" + labels.joinToString("|") { it.replace('|', '/') }
+
+        companion object {
+            /** eski biçimdeki satır (ideal ve öneri adları yok) null: yeniden değerlendirilir */
+            fun decode(v: String): Row? {
+                val parts = v.split('|')
+                if (parts.size != 5) return null
+                val m = parts[0].split(',')
+                return if (m.size == 4) Row(m, parts.drop(1)) else null
+            }
+
+            fun of(a: Analysis): Row {
+                val recs = listOf(a.sim.recs.firstOrNull { it.sure }, a.sim.surprise, a.sim.joker, a.sim.ideal)
+                return Row(recs.map { r -> when (r?.hit) { true -> "1"; false -> "0"; null -> "" } }, recs.map { it?.label.orEmpty() })
+            }
+
+            val EMPTY = Row(listOf("", "", "", ""), listOf("", "", "", ""))
+        }
+    }
+
+    class Result(val summary: Map<String, Any?>, val history: Map<String, Any?>)
+
+    fun run(data: com.mactahmin.app.core.DataSet, engine: Engine, dataDir: File, today: LocalDate): Result {
         val baseFile = File(dataDir, "frozen/record_base.csv")
         val base = java.util.TreeMap<String, String>()
         if (baseFile.isFile) baseFile.readLines().drop(1).forEach { l -> l.indexOf(',').takeIf { it > 0 }?.let { base[l.substring(0, it)] = l.substring(it + 1) } }
@@ -449,37 +486,65 @@ internal object TrackRecordExport {
         val matches = (data.league.values.flatten() + data.fixtures + data.euro + data.cup)
             .filter { it.played && engine.predictable(it) }
             .groupBy { it.key }.values.map { it.first() }
-        val n = IntArray(3); val hit = IntArray(3)
-        fun mark(h: Boolean?): String = when (h) { true -> "1"; false -> "0"; null -> "" }
+            .sortedWith(compareByDescending<com.mactahmin.app.core.Match> { it.kickoff }.thenBy { it.key })
+        val n = IntArray(4); val hit = IntArray(4)
+        // öneri geçmişi (karnede türe dokununca): son 7 gün + bugünün henüz bitmemiş maçları;
+        // [tarih, yarışma, ev, deplasman, öneri, tuttu 1 / tutmadı 0 / bekliyor null], yeniden eskiye
+        val history = KINDS.map { ArrayList<List<Any?>>() }
+        val historyFrom = today.minusDays(HISTORY_DAYS - 1)
+        val pending = (data.league.values.flatten() + data.fixtures + data.euro + data.cup)
+            .filter { !it.played && it.kickoff.toLocalDate() == today && engine.predictable(it) }
+            .groupBy { it.key }.values.map { it.first() }
+            .sortedWith(compareByDescending<com.mactahmin.app.core.Match> { it.kickoff }.thenBy { it.key })
+        for (m in pending) try {
+            val a = engine.analyze(m)
+            if (a.limited) continue
+            Row.of(a).labels.forEachIndexed { i, l ->
+                if (l.isNotEmpty()) history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), l, null)
+            }
+        } catch (e: Exception) {
+            System.err.println("öneri geçmişi: ${m.key} atlandı: $e")
+        }
         var added = 0
         for (m in matches) {
             // Tek bir maçta hata olursa sayaç durmaz, o maç atlanır.
-            val row: String = try {
+            val row: Row = try {
                 val f = engine.frozenFor(m)
+                // yeniden değerlendirme (kilitli kaydı olmayan maç; ideal sütunu eklenmeden önce yazılmış satır da)
+                fun baseRow(): Row = base[m.key]?.let { Row.decode(it) } ?: run {
+                    val a = fresh.analyze(m)
+                    (if (a.limited) Row.EMPTY else Row.of(a)).also { base[m.key] = it.encode(); added++ }
+                }
                 if (f != null && f.tracked) {
                     val a = engine.analyze(m)
                     if (a.limited) continue
-                    listOf(a.sim.recs.firstOrNull { it.sure }?.hit, a.sim.surprise?.hit, a.sim.joker?.hit).joinToString(",") { mark(it) }
-                } else base[m.key] ?: run {
-                    val a = fresh.analyze(m)
-                    val r = if (a.limited) ",," else
-                        listOf(a.sim.recs.firstOrNull { it.sure }?.hit, a.sim.surprise?.hit, a.sim.joker?.hit).joinToString(",") { mark(it) }
-                    base[m.key] = r; added++
-                    r
-                }
+                    val locked = Row.of(a)
+                    if (f.idealTracked) locked else {
+                        // ideal tahmin alanı olmadan kilitlenen kayıt: ideal yeniden değerlendirmeden
+                        val b = baseRow()
+                        Row(locked.marks.take(3) + b.marks[3], locked.labels.take(3) + b.labels[3])
+                    }
+                } else baseRow()
             } catch (e: Exception) {
                 System.err.println("isabet sayacı: ${m.key} atlandı: $e"); continue
             }
-            row.split(',').forEachIndexed { i, v -> if (i < 3 && v.isNotEmpty()) { n[i]++; if (v == "1") hit[i]++ } }
+            row.marks.forEachIndexed { i, v ->
+                if (v.isEmpty()) return@forEachIndexed
+                n[i]++
+                if (v == "1") hit[i]++
+                if (!m.kickoff.toLocalDate().isBefore(historyFrom))
+                    history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), row.labels[i], if (v == "1") 1 else 0)
+            }
         }
         if (added > 0) {
             baseFile.parentFile.mkdirs()
-            baseFile.writeText("Key,Gold,Surprise,Joker\n" + base.entries.joinToString("") { "${it.key},${it.value}\n" })
+            baseFile.writeText("Key,Row\n" + base.entries.joinToString("") { "${it.key},${it.value}\n" })
         }
-        fun t(i: Int) = mapOf("n" to n[i], "hit" to hit[i])
-        return mapOf(
-            "since" to Engine.PREDICTIONS_SINCE.toLocalDate().toString(),
-            "gold" to t(0), "surprise" to t(1), "joker" to t(2),
-        )
+        val since = Engine.PREDICTIONS_SINCE.toLocalDate().toString()
+        val summary = linkedMapOf<String, Any?>("since" to since)
+        KINDS.forEachIndexed { i, k -> summary[k] = mapOf("n" to n[i], "hit" to hit[i]) }
+        val list = linkedMapOf<String, Any?>("since" to since)
+        KINDS.forEachIndexed { i, k -> list[k] = history[i] }
+        return Result(summary, list)
     }
 }

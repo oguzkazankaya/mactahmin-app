@@ -704,7 +704,7 @@ class Engine(
             markets = markets(prediction, m.odds),
             corners = corners, cards = cards,
             preMatch = pre,
-            sim = SimResult(f.runs, recs, f.goalHome, f.goalAway, f.outcomes, surprise = f.surprise?.let(::rec), joker = f.joker?.let(::rec)),
+            sim = SimResult(f.runs, recs, f.goalHome, f.goalAway, f.outcomes, surprise = f.surprise?.let(::rec), joker = f.joker?.let(::rec), ideal = f.ideal?.let(::rec)),
             limited = f.limited,
             market = f.market,
             model = f.model ?: ModelView(prediction.lambdaHome, prediction.lambdaAway, corners, cards),

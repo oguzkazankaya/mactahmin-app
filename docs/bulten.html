@@ -14,7 +14,7 @@
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=162fd990">
+<link rel="stylesheet" href="/assets/style.css?v=94d6c8c3">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -248,7 +248,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (!onScreen(m.key)) return;
     var at = Date.now();
     gfx[m.key] = { at: at, home: home, kind: kind, player: player };
-    setTimeout(function () { if (gfx[m.key] && gfx[m.key].at === at) { delete gfx[m.key]; render(); } }, SantraGoal.MS + 100);
+    setTimeout(function () { if (gfx[m.key] && gfx[m.key].at === at) { delete gfx[m.key]; render(); } }, fxMs(kind) + 100);
   }
   // VAR'ın verdiği, henüz kullanılmamış penaltı (uygulamadaki pendingPenalty gibi): true ev sahibi, false deplasman, null yok
   function pendPen(evs) {
@@ -281,7 +281,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     return o;
   }
   // satırdaki / tabeladaki gol efekti (yeniden çizimde canlandırma kaldığı yerden sürer)
-  function fxOf(k) { var g = gfx[k]; return g && Date.now() - g.at < SantraGoal.MS ? g : null; }
+  // kırmızı kart yalnızca büyük yazı kadar sürer
+  function fxMs(kind) { return kind === 'red' ? 1000 : SantraGoal.MS; }
+  function fxOf(k) { var g = gfx[k]; return g && Date.now() - g.at < fxMs(g.kind) ? g : null; }
+  // canlı maçta tarafın kırmızı kartları: adın yanında sabit simge (iki ve fazlasında içinde sayı)
+  function redBadge(m, home) {
+    var L = live[m.key];
+    var n = L && L.evs && (L.state === 'in' || L.state === 'post') ? L.evs.filter(function (e) { return e.k === 'kirmizi' && !!e.h === home; }).length : 0;
+    return n ? '<i class="rcd' + (n > 1 ? ' n' : '') + '" role="img" aria-label="' + (n > 1 ? n + ' kırmızı kart' : 'Kırmızı kart') + '">' + (n > 1 ? n : '') + '</i>' : '';
+  }
   function goalCard(m, g, compact) { return SantraGoal.overlay(goalInfo(m, g.home, { kind: g.kind, player: g.player }), compact, Date.now() - g.at); }
   // ad benzerliği (uygulamadaki LiveMatcher gibi): ortak kelimeler, 4 harflik ön ek yeter
   var STOP = { fc: 1, cf: 1, ac: 1, as: 1, sc: 1, afc: 1, cd: 1, ud: 1, ss: 1, us: 1, club: 1, de: 1, the: 1, sv: 1, vfb: 1, vfl: 1, tsg: 1, rc: 1, ogc: 1, stade: 1, olympique: 1, calcio: 1, sk: 1, fk: 1, '1': 1 };
@@ -368,10 +376,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       if (o && o.state === 'in' && n.state === 'in' && o.hs != null && n.hs != null) {
         if (+n.hs > +o.hs) goalToast(m, true); else if (+n.as > +o.as) goalToast(m, false);
         else if (o.evs && n.evs) {
-          // yeni kırmızı kart ya da penaltı kararı: ekrandaysa satırda / tabelada "KIRMIZI KART!" / "PENALTI!"
+          // yeni kırmızı kart, penaltı kararı ya da kaçan penaltı: ekrandaysa satırda / tabelada "KIRMIZI KART!" / "PENALTI!" / "PENALTI KAÇTI!"
           var reds = function (l) { return l.filter(function (e) { return e.k === 'kirmizi'; }); };
-          var rb = reds(o.evs), ra = reds(n.evs), pb = pendPen(o.evs), pa = pendPen(n.evs);
+          var kps = function (l) { return l.filter(function (e) { return e.k === 'kp'; }); };
+          var rb = reds(o.evs), ra = reds(n.evs), pb = pendPen(o.evs), pa = pendPen(n.evs), kb = kps(o.evs), ka = kps(n.evs);
           if (ra.length > rb.length) { var r = ra[ra.length - 1]; alertFx(m, !!r.h, 'red', r.p); }
+          else if (ka.length > kb.length) { var x = ka[ka.length - 1]; alertFx(m, !!x.h, 'kp', x.p); }
           else if (pa !== null && pb === null) alertFx(m, pa, 'pen');
         }
       }
@@ -420,8 +430,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     function team(name, logo, home, win, key) {
       // logo yoksa ya da yüklenemezse takımın arması (baş harfler, takıma özgü renk): hiçbir takım logosuz kalmaz
       var img = CREST.img(logo, name, key);
+      var rc = redBadge(m, home);
       var nm = '<span class="' + (win ? 'win' : '') + '">' + esc(name) + '</span>';
-      return home ? nm + img : img + nm;
+      return home ? rc + nm + img : img + nm + rc;
     }
     var pk = '';
     var fl = flashK === m.key && Date.now() < flashUntil ? ' flash' : '';
@@ -527,16 +538,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // ortada saat / dakika ve skor. Ad alanı iki satır yüksekliğinde: form rozetleri iki takımda aynı hizada.
   function boardBlock(m, t, hs, as, hl, al) {
     var f = m.form || {};
-    var side = function (name, logo, raw, l, r, e, win) {
+    var side = function (name, logo, raw, l, r, e, win, home) {
       var fm = (l || []).slice(0, 5).map(function (x) { return '<span class="' + esc(x[0]) + '">' + esc(x[0]) + '</span>'; }).join('');
-      return '<div class="bd-t">' + CREST.img(logo, name, raw) + '<b' + (win ? ' class="win"' : '') + '>' + esc(name) + '</b>' + (fm ? '<span class="fm">' + fm + '</span>' : '') +
+      return '<div class="bd-t">' + CREST.img(logo, name, raw) + '<b' + (win ? ' class="win"' : '') + '>' + esc(name) + redBadge(m, home) + '</b>' + (fm ? '<span class="fm">' + fm + '</span>' : '') +
         '<small>' + (r ? esc(r) + '. sırada<br>' : '') + esc(m.eloLabel.replace('reytingi', 'reyting')) + ' ' + esc(e) + '</small></div>';
     };
     var L = live[m.key], g = L && L.state === 'in' && !m.played ? fxOf(m.key) : null;
     var mid = '<div class="bd-c"><span class="bd-tm">' + esc(t) + '</span><span class="bd-sc">' +
       (hs != null ? '<b>' + esc(hs) + '</b><em>–</em><b>' + esc(as) + '</b>' : '<em>v</em>') + '</span></div>';
-    return '<div class="board' + (g ? ' gfx' : '') + '">' + side(m.home, hl, m.homeRaw, f.h, m.homeRank, m.homeElo, hs != null && hs > as) + mid +
-      side(m.away, al, m.awayRaw, f.a, m.awayRank, m.awayElo, hs != null && as > hs) + (g ? goalCard(m, g, false) : '') + '</div>';
+    return '<div class="board' + (g ? ' gfx' : '') + '">' + side(m.home, hl, m.homeRaw, f.h, m.homeRank, m.homeElo, hs != null && hs > as, true) + mid +
+      side(m.away, al, m.awayRaw, f.a, m.awayRank, m.awayElo, hs != null && as > hs, false) + (g ? goalCard(m, g, false) : '') + '</div>';
   }
 
   function detail(m, hs, as) {
@@ -558,9 +569,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var sp = m.surprise || null;
     var jk = m.joker || (sp && sp.p < 30 ? sp : null);
     if (sp && sp.p < 30) sp = null;
-    var rest = m.recs.filter(function (r) { return !r.sure && !(sp && r.label === sp.label) && !(jk && r.label === jk.label); });
+    var idl = m.ideal || null;
+    var rest = m.recs.filter(function (r) { return !r.sure && !(sp && r.label === sp.label) && !(jk && r.label === jk.label) && !(idl && r.label === idl.label); });
     function hitMark(h) { return h === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : h === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : ''; }
-    // tür: 'gold' / 'surprise' / 'joker'; fb: sayaç gelmezse ilk sayımdaki isabet (%)
+    // tür: 'gold' / 'ideal' / 'surprise' / 'joker'; fb: sayaç gelmezse ilk sayımdaki isabet (%)
     function specCard(cls, icon, title, r, kind, fb) {
       r = Object.assign({}, r, { hit: judgeRec(r, m) });
       var t = TREC && TREC[kind], rate = t && t.n > 0 ? Math.round(100 * t.hit / t.n) : fb;
@@ -570,22 +582,23 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         '<div class="ring" title="Bu tür tahminlerin bugüne kadarki isabeti"><i style="--v:' + rate + '"></i><span>%' + rate + '</span></div></div>' +
         '<div class="risk"><span>' + esc(txt) + '</span></div></div>';
     }
-    // sıra hep: altın, sürpriz, joker
-    if (sures.length || sp || jk) {
+    // sıra hep: altın, ideal, sürpriz, joker
+    if (sures.length || idl || sp || jk) {
       out += '<div class="recs" style="margin-top:14px">' + sures.map(function (r) {
         return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'gold', 69);
       }).join('') +
+        (idl ? specCard(' ideal', '◎', 'İDEAL TAHMİN', idl, 'ideal', 54) : '') +
         (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'surprise', 39) : '') +
         (jk ? specCard(' joker', '✦', 'JOKER', jk, 'joker', 29) : '') + '</div>';
     }
     if (rest.length) {
-      out += '<div class="note" style="margin:14px 0 8px">' + (sures.length || sp || jk ? 'Diğer tahminler' : 'Tahminler') + '</div><div class="recs">';
+      out += '<div class="note" style="margin:14px 0 8px">' + (sures.length || idl || sp || jk ? 'Diğer tahminler' : 'Tahminler') + '</div><div class="recs">';
       // uygulamadaki gibi: en güçlü tahmin vurgulu kart, ötekiler sıra numarasıyla (olasılık yüzdesi gösterilmez)
       out += rest.map(function (r, i) {
         r = Object.assign({}, r, { hit: judgeRec(r, m) });
         var hit = r.hit === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
         var meta = esc(r.family || '');
-        if (i === 0 && !sures.length && !sp && !jk) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + 'En güçlü tahmin' + '</small><b>' + esc(r.label) + '</b>' +
+        if (i === 0 && !sures.length && !idl && !sp && !jk) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + 'En güçlü tahmin' + '</small><b>' + esc(r.label) + '</b>' +
           (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div>' + hit + '</div>';
         return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') +
           '</div>' + hit + '</div>';
@@ -919,13 +932,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // ekranda görünen maçın satırı / tabelası üstüne gol kartı (uygulamadaki GoalOverlay gibi): önce büyük "GOL!" yazısı
   // kartın tamamını kaplar, çekilince skor kartı 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre
   // (yeniden çizimde canlandırma kaldığı yerden sürer). Golcü yalnızca büyük tabelada
-  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı (yoksa gol): büyük yazı ve alt satır ona göre, konfeti yalnızca golde
+  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı (yoksa gol): büyük yazı ve alt satır ona göre, konfeti yalnızca golde
   function overlay(o, compact, el) {
     var kind = o.kind || '', isGoal = !kind;
+    // kırmızı kart: tabela yok, yalnızca büyük yazı (simge takım adının yanında kalır)
+    if (kind === 'red') return '<div class="goal-ov' + (compact ? ' mini' : ' full') + ' red" role="status" aria-live="polite" aria-label="Kırmızı kart" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
+      '<span class="gt-splash red" aria-hidden="true"><b>KIRMIZI KART!</b></span></div>';
     var home = o.homeScored, sc = o.scorer;
-    var who = !isGoal ? (kind === 'red' ? '🟥 Kırmızı kart · ' : 'Penaltı · ') + esc(o.player || (home ? o.home : o.away)) :
+    var who = !isGoal ? (kind === 'kp' ? 'Penaltı kaçtı · ' : 'Penaltı · ') + esc(home ? o.home : o.away) :
       sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
-    var word = kind === 'red' ? 'KIRMIZI KART!' : kind === 'pen' ? 'PENALTI!' : 'GOL!';
+    var word = kind === 'pen' ? 'PENALTI!' : kind === 'kp' ? 'PENALTI KAÇTI!' : 'GOL!';
     var clk = '<span class="gt-clk">' + esc(o.clock || '') + '</span>';
     var bst = function (n, pos) { return isGoal ? '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>' : ''; };
     var on = function (h) { return isGoal && h ? ' class="on"' : ''; };

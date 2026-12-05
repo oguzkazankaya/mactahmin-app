@@ -32,7 +32,7 @@ data class GoalEvent(val at: Long, val homeScored: Boolean)
 data class CardFlash(val at: Long, val reds: List<Boolean>)
 
 /** Skor kartlarındaki büyük yazılı efektin türü: gol, kırmızı kart, penaltı kararı */
-enum class FxKind { GOAL, RED, PENALTY }
+enum class FxKind { GOAL, RED, PENALTY, MISSED }
 
 /** Canlı maçta kırmızı kart ya da penaltı kararı (skor kartlarında efekt; alttan çıkan tabela yalnızca gol için) */
 data class MatchAlert(val at: Long, val home: Boolean, val kind: FxKind)
@@ -377,6 +377,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 newCards[k] = CardFlash(nowMs, added.map { it.kind == com.mactahmin.app.core.EventKind.RED })
                 added.lastOrNull { it.kind == com.mactahmin.app.core.EventKind.RED }?.let { newAlerts[k] = MatchAlert(nowMs, it.home, FxKind.RED) }
             }
+            // kaçan penaltı: skor kartlarında "PENALTI KAÇTI!" efekti
+            if (v.missedPens.size > old.missedPens.size) newAlerts[k] = MatchAlert(nowMs, v.missedPens.last(), FxKind.MISSED)
         }
         live = live + res
         // bekleyen penaltılar (VAR kararı canlı veride; ek istek yok)
@@ -872,6 +874,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Logoları en son eşlenen motor (takım kütüphanesi değişti mi diye bakmak için) */
     private var lastLogoEngine: Engine? = null
+
+    /** Tahmin türlerinin öneri geçmişi (karnede türe dokununca açılan sayfa) */
+    suspend fun trackHistory(): Map<String, List<com.mactahmin.app.data.HistoryItem>>? =
+        runCatching { trackRecord.loadHistory() }.getOrNull()
 
     private fun loadLogos(engine: Engine) {
         lastLogoEngine = engine

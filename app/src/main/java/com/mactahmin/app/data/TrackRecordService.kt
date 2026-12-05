@@ -8,6 +8,25 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Öneri geçmişinin bir satırı: maç ve önerilen seçenek, tuttu mu (null: maç henüz bitmedi) */
+data class HistoryItem(
+    val date: java.time.LocalDate, val comp: String, val home: String, val away: String, val label: String, val hit: Boolean?,
+)
+
+/** record_list.json (son 7 gün + bugünün bitmemiş maçları): {"gold":[["2026-12-05","T1","Galatasaray","Fenerbahçe","MS 1 · ...",1|0|null], ...], ...} */
+fun parseHistory(text: String): Map<String, List<HistoryItem>>? = runCatching {
+    val o = org.json.JSONObject(text)
+    listOf("gold", "ideal", "surprise", "joker").associateWith { k ->
+        val arr = o.optJSONArray(k) ?: return@associateWith emptyList()
+        (0 until arr.length()).mapNotNull { i ->
+            val r = arr.optJSONArray(i) ?: return@mapNotNull null
+            runCatching {
+                HistoryItem(java.time.LocalDate.parse(r.getString(0)), r.getString(1), r.getString(2), r.getString(3), r.getString(4), if (r.isNull(5)) null else r.getInt(5) == 1)
+            }.getOrNull()
+        }
+    }
+}.getOrNull()
+
 /**
  * Tahmin türlerinin bugüne kadarki isabeti (data/bulletin/record.json, veri güncellemesi yazar; site de okur).
  * 3 saatte bir indirilir; internet yoksa son kopya.
@@ -22,6 +41,18 @@ class TrackRecordService(context: Context) {
             ?.also { t -> runCatching { cache.writeText(t) } }
             ?: runCatching { cache.readText() }.getOrNull()
         text?.let { TrackStats.parse(it) }
+    }
+
+    private val listCache = File(context.filesDir, "isabet_liste.json")
+
+    /** Türlerin öneri geçmişi (data/bulletin/record_list.json): karnede türe dokununca; bugünün sonuçları için 15 dakikada bir */
+    suspend fun loadHistory(): Map<String, List<HistoryItem>>? = withContext(Dispatchers.IO) {
+        val fresh = listCache.exists() && System.currentTimeMillis() - listCache.lastModified() < 15L * 60 * 1000
+        val text = (if (fresh) null else runCatching { download(DataRepository.BASE + "bulletin/record_list.json") }.getOrNull())
+            ?.takeIf { parseHistory(it) != null }
+            ?.also { t -> runCatching { listCache.writeText(t) } }
+            ?: runCatching { listCache.readText() }.getOrNull()
+        text?.let { parseHistory(it) }
     }
 
     private fun download(url: String): String? {

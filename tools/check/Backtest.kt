@@ -56,10 +56,10 @@ fun main(args: Array<String>) {
                 if (r.hit != null) recOut.write(listOf(m.comp.code, m.season, m.date, m.home.replace(",", " "), m.away.replace(",", " "),
                     k + 1, r.family, r.label.replace(",", "."), f(r.prob), f(r.odds), if (r.hit == true) 1 else 0, if (r.sure) 1 else 0).joinToString(",") + "\n")
             }
-            // sürpriz tahmin: sıra "S"
-            listOfNotNull(a.sim.surprise, a.sim.joker).forEach { r ->
+            // sürpriz tahmin / joker: sıra "S", ideal tahmin: sıra "I"
+            listOfNotNull(a.sim.surprise?.let { "S" to it }, a.sim.joker?.let { "S" to it }, a.sim.ideal?.let { "I" to it }).forEach { (tag, r) ->
                 if (r.hit != null) recOut.write(listOf(m.comp.code, m.season, m.date, m.home.replace(",", " "), m.away.replace(",", " "),
-                    "S", r.family, r.label.replace(",", "."), f(r.prob), f(r.odds), if (r.hit == true) 1 else 0, 0).joinToString(",") + "\n")
+                    tag, r.family, r.label.replace(",", "."), f(r.prob), f(r.odds), if (r.hit == true) 1 else 0, 0).joinToString(",") + "\n")
             }
             val o = m.odds
             out.write(listOf(m.comp.code, m.season, m.date, m.home.replace(",", " "), m.away.replace(",", " "), m.homeGoals, m.awayGoals,

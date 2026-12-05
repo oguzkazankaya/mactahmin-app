@@ -14,7 +14,7 @@
 <meta property="og:description" content="Canlı skor, gol anında bildirim ve maç simülasyonuyla tahminler. Süper Lig, Avrupa'nın 5 büyük ligi ve ikinci ligleri, UEFA kupaları ve yerel kupalar tek uygulamada. Ücretsiz ve reklamsız.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/style.css?v=162fd990">
+<link rel="stylesheet" href="/assets/style.css?v=94d6c8c3">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -288,13 +288,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // ekranda görünen maçın satırı / tabelası üstüne gol kartı (uygulamadaki GoalOverlay gibi): önce büyük "GOL!" yazısı
   // kartın tamamını kaplar, çekilince skor kartı 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre
   // (yeniden çizimde canlandırma kaldığı yerden sürer). Golcü yalnızca büyük tabelada
-  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı (yoksa gol): büyük yazı ve alt satır ona göre, konfeti yalnızca golde
+  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı (yoksa gol): büyük yazı ve alt satır ona göre, konfeti yalnızca golde
   function overlay(o, compact, el) {
     var kind = o.kind || '', isGoal = !kind;
+    // kırmızı kart: tabela yok, yalnızca büyük yazı (simge takım adının yanında kalır)
+    if (kind === 'red') return '<div class="goal-ov' + (compact ? ' mini' : ' full') + ' red" role="status" aria-live="polite" aria-label="Kırmızı kart" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
+      '<span class="gt-splash red" aria-hidden="true"><b>KIRMIZI KART!</b></span></div>';
     var home = o.homeScored, sc = o.scorer;
-    var who = !isGoal ? (kind === 'red' ? '🟥 Kırmızı kart · ' : 'Penaltı · ') + esc(o.player || (home ? o.home : o.away)) :
+    var who = !isGoal ? (kind === 'kp' ? 'Penaltı kaçtı · ' : 'Penaltı · ') + esc(home ? o.home : o.away) :
       sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
-    var word = kind === 'red' ? 'KIRMIZI KART!' : kind === 'pen' ? 'PENALTI!' : 'GOL!';
+    var word = kind === 'pen' ? 'PENALTI!' : kind === 'kp' ? 'PENALTI KAÇTI!' : 'GOL!';
     var clk = '<span class="gt-clk">' + esc(o.clock || '') + '</span>';
     var bst = function (n, pos) { return isGoal ? '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>' : ''; };
     var on = function (h) { return isGoal && h ? ' class="on"' : ''; };

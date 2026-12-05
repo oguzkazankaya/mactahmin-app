@@ -123,6 +123,8 @@ sealed interface Page {
     data class PickTeams(val onboarding: Boolean = false) : Page
     /** Tahmin karnesi (son günlerde tahminlerin isabeti) */
     data object Record : Page
+    /** Bir tahmin türünün öneri geçmişi (karnede türün kartına dokununca) */
+    data class RecordHistory(val kind: TrackKind) : Page
     /** Teknik direktör profili ([team]: açılırken yönettiği takım) */
     data class Coach(val name: String, val team: String) : Page
 }
@@ -426,6 +428,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.FavoriteTeams -> "Favorilerim"
                                 is Page.PickTeams -> "Favori takımlarını seç"
                                 is Page.Record -> "Tahmin karnesi"
+                                is Page.RecordHistory -> page.kind.title
                                 is Page.Coach -> page.name
                                 null -> APP_NAME
                             }
@@ -695,7 +698,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 appScope.launch { snackbar.showSnackbar("Favori takımların kaydedildi: maçları listenin başında, bildirimleri hep açık.") }
                             }
                         }
-                        is Page.Record -> RecordPage(engine) { d ->
+                        is Page.RecordHistory -> RecordHistoryPage(page.kind, { vm.trackHistory() }) { h ->
+                            // maç motorun verisindeyse sayfası açılır
+                            val m = engine.calendar[h.date].orEmpty().firstOrNull {
+                                com.mactahmin.app.core.Names.display(it.home) == h.home && com.mactahmin.app.core.Names.display(it.away) == h.away
+                            }
+                            if (m != null) openMatch(engine, m, null)
+                        }
+                        is Page.Record -> RecordPage(engine, onKind = { stack.add(Page.RecordHistory(it)) }) { d ->
                             // o günün maç listesi: ana sayfaya dönülür
                             onlyLive = false
                             matchDay = d.toString()

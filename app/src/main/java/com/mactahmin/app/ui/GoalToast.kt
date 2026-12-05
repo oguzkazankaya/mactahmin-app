@@ -69,7 +69,6 @@ private val SPARK = Color(0xFFFFD54F)
 private val RED_CARD = Color(0xFFD32F2F)
 private val PEN_WHITE = Color(0xFFFFFFFF)
 private val PEN_INK = Color(0xFF16202B)
-private val RED_GRADIENT = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF6E0F0F), Color(0xFFC62828)))
 
 /** Maç başına son kırmızı kart / penaltı kararı ([MainViewModel.alerts]); satırlar ve maç sayfası okur */
 val LocalMatchAlerts = androidx.compose.runtime.compositionLocalOf<Map<String, MatchAlert>> { emptyMap() }
@@ -289,6 +288,7 @@ fun GoalSplash(t: Float, modifier: Modifier = Modifier, kind: FxKind = FxKind.GO
         FxKind.GOAL -> Triple("GOL!", SPARK, Color(0xFF0B3A21))
         FxKind.RED -> Triple("KIRMIZI KART!", RED_CARD, Color.White)
         FxKind.PENALTY -> Triple("PENALTI!", PEN_WHITE, PEN_INK)
+        FxKind.MISSED -> Triple("PENALTI KAÇTI!", PEN_WHITE, PEN_INK)
     }
     val inP = (t / 0.22f).coerceIn(0f, 1f)
     val outP = ((t - 0.72f) / 0.28f).coerceIn(0f, 1f)
@@ -380,8 +380,11 @@ fun rememberGoalFx(goal: GoalEvent?, tag: String, ready: Boolean = true, alert: 
                         launch { delay(SPLASH_MS - 150); fx.pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 380f)) }
                         launch { delay(SPLASH_MS - 150); fx.burst.animateTo(1f, tween(1100, easing = LinearEasing)) }
                     }
-                    launch { delay(SPLASH_MS); fx.blink.blinkFor(SHOW_MS) }
-                    delay(SPLASH_MS + SHOW_MS)
+                    // kırmızı kart: yalnızca büyük yazı (ardından kırmızı tabela yok; simge takım adının yanında kalır)
+                    if (ev.kind == FxKind.RED) delay(SPLASH_MS) else {
+                        launch { delay(SPLASH_MS); fx.blink.blinkFor(SHOW_MS) }
+                        delay(SPLASH_MS + SHOW_MS)
+                    }
                 }
             } finally {
                 fx.active = false
@@ -450,7 +453,15 @@ fun GoalOverlay(
     val kind = fx.kind
     val goal = kind == FxKind.GOAL
     val pop = fx.pop.value
-    val word = when (kind) { FxKind.GOAL -> "Gol!"; FxKind.RED -> "Kırmızı kart!"; FxKind.PENALTY -> "Penaltı!" }
+    val word = when (kind) { FxKind.GOAL -> "Gol!"; FxKind.RED -> "Kırmızı kart!"; FxKind.PENALTY -> "Penaltı!"; FxKind.MISSED -> "Penaltı kaçtı!" }
+    if (kind == FxKind.RED) {
+        // kırmızı kart: tabela yok, yalnızca "KIRMIZI KART!" yazısı kartı kaplayıp kaybolur
+        Box(modifier.graphicsLayer { alpha = shown }.clip(shape).semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = "$word ${Names.display(if (home1) home else away)}"
+        }) { GoalSplash(fx.splash.value, Modifier.matchParentSize(), kind) }
+        return
+    }
     Box(
         modifier
             .graphicsLayer { alpha = shown }
@@ -464,7 +475,7 @@ fun GoalOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(if (kind == FxKind.RED) RED_GRADIENT else BrandGradient)
+                .background(BrandGradient)
                 .goalConfetti(fx, count = if (compact) 18 else 26, spread = if (compact) 0.55f else 0.9f) { sz ->
                     Offset(sz.width / 2 + (if (home1) -1 else 1) * (if (compact) 14 else 20).dp.toPx(), sz.height * 0.5f)
                 }
@@ -549,9 +560,8 @@ fun GoalOverlay(
                             )
                         } else {
                             // kırmızı kartta kartı gören oyuncu, penaltıda penaltı kazanan takım
-                            val who = if (kind == FxKind.RED) live?.events?.lastOrNull { it.kind == EventKind.RED && it.home == home1 }?.player else null
                             Text(
-                                (if (kind == FxKind.RED) "🟥 Kırmızı kart · " else "Penaltı · ") + (who ?: Names.display(if (home1) home else away)),
+                                (if (kind == FxKind.MISSED) "Penaltı kaçtı · " else "Penaltı · ") + Names.display(if (home1) home else away),
                                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                                 color = Color.White.copy(alpha = 0.95f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
@@ -568,8 +578,9 @@ fun GoalOverlay(
 
 private fun kindMark(k: FxKind) = when (k) {
     FxKind.GOAL -> ""
-    FxKind.RED -> "🟥 "
+    FxKind.RED -> ""
     FxKind.PENALTY -> "Penaltı · "
+    FxKind.MISSED -> "Penaltı kaçtı · "
 }
 
 private fun scorerTag(k: EventKind) = when (k) {
