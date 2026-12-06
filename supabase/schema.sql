@@ -1,4 +1,4 @@
--- Maç Tahmin: üyelik ve maç forumu
+-- Santra Live: üyelik ve maç forumu
 -- Supabase > SQL Editor > New query: bu dosyanın tamamını yapıştırıp "Run" deyin.
 
 -- Üye profilleri (kullanıcı adı benzersiz, büyük/küçük harf duyarsız)
