@@ -1243,9 +1243,8 @@
     function ended() { return m.played || (D.L && D.L.state === 'post'); }
     function info() { var lv = D.L && D.L.state !== 'pre' ? D.L : null; return m.played ? D.past || (D.pastLoading ? null : lv) : lv || D.past; }
     function tabList() {
-      // ilk sekme: maç olayları, maç sonu, maçın oyuncusu ve maç bilgisi (başlamamış maçta yalnızca maç bilgisi)
-      var t = ['Maç Detayları'];
-      if (started()) t.push('İstatistikler');
+      var t = [];
+      if (started()) { t.push('Maç olayları'); t.push('İstatistikler'); }
       t.push('Tahminler');
       if (current) t.push('Kadrolar');
       t.push('Karşılaştırma');
@@ -1308,7 +1307,8 @@
       var L = D.L, I = info();
       var mode = m.played || (I && I.state === 'post') ? 'PAST' : L && L.state === 'in' ? 'PAST' : 'UPCOMING';
       var xs = D.summary || {}, ex = D.extra || {};
-      var out = '';
+      // maç başlamadıysa (maç olayları sekmesi yok) maç bilgisi en üstte
+      var out = started() ? '' : infoHtml();
       if (m.limited) out += infoCard(LIMITED_TEXT);
       var LL = I && I.state === 'post' ? D.L || null : null;
       function judged(r) { return r ? Object.assign({}, r, { hit: judgeRec(r, m, LL) }) : null; }
@@ -1346,7 +1346,7 @@
         } catch (e) { console.error(e); }
       }
       // olaylar, maç sonu manşeti, maçın oyuncusu, en altta maç bilgisi (DetailScreen.kt ile aynı sıra)
-      return (started() ? eventsCard(m.homeRaw, m.awayRaw, m, I, D.L, D.pastLoading, sm ? sm.assists : {}, current ? sc : null) : '') + headlineCard(hl) +
+      return eventsCard(m.homeRaw, m.awayRaw, m, I, D.L, D.pastLoading, sm ? sm.assists : {}, current ? sc : null) + headlineCard(hl) +
         (fin && sm ? motmCard(m, sm.lineups, sm.ratings, sm.pstats, current ? sc : null) : '') + infoHtml();
     }
     function statsHtml() {
@@ -1402,7 +1402,7 @@
       var rows = D.others.map(function (o) { return { m: o, L: o === m ? D.L : liveOf(M.live && M.live.find ? M.live.find(o) : null) }; });
       return liveTableCard(m, D.tables, rows, elo) + footHtml();
     }
-    var BUILD = { 'Maç Detayları': eventsHtml, 'İstatistikler': statsHtml, Tahminler: recsHtml, Kadrolar: lineupsHtml, 'Karşılaştırma': compareHtml, 'Canlı puan durumu': tableHtml };
+    var BUILD = { 'Maç olayları': eventsHtml, 'İstatistikler': statsHtml, Tahminler: recsHtml, Kadrolar: lineupsHtml, 'Karşılaştırma': compareHtml, 'Canlı puan durumu': tableHtml };
 
     // ---- sekmeler ve sayfalar
     function ensureTabs() {
@@ -1410,8 +1410,7 @@
       var liveIdx = D.L && D.L.state === 'in' && !m.played ? [names.indexOf('Tahminler')] : [];
       var sig = names.join('|') + '#' + liveIdx.join(',');
       if (tabsEl && tabsEl._sig === sig) return;
-      // açılış sekmesi hep Maç Detayları (kullanıcı sekme seçene kadar)
-      var keep = S.tab || 'Maç Detayları';
+      var keep = tabNames[cur] || S.tab || null;
       tabNames = names;
       var i = keep ? names.indexOf(keep) : -1;
       cur = i >= 0 ? i : 0;
