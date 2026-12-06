@@ -603,7 +603,7 @@
   function penaltyBadge() { return '<div class="dt-pen">' + whistle() + '<span> Penaltı</span></div>'; }
   function coachLine(coach, raw) {
     if (!coach) return '';
-    return '<a class="dt-coach t-ls" href="' + M.href('td', coach, raw) + '"><span class="c-var">TD </span><b>' + esc(coach) + '</b></a>';
+    return '<a class="dt-coach t-ls" href="' + M.href('td', coach, raw) + '"><span class="c-var">TD&nbsp;</span><b>' + esc(coach) + '</b></a>';
   }
   function liveRed(L, home) { return L && L.state !== 'pre' ? L.events.filter(function (e) { return e.kind === 'RED' && e.home === home; }).length : 0; }
 
@@ -1416,6 +1416,8 @@
 
     // ---- başlığın küçülmesi (HeaderCollapse): tam başlık kayarken küçük skor şeridi belirir
     function onScroll() {
+      var ch = cmpEl.offsetHeight;
+      if (ch && ch !== D.cmpH) { D.cmpH = ch; root.style.setProperty('--cmph', ch + 'px'); }
       var cp = collapsePoint(), f = cp > 0 ? Math.max(0, Math.min(1, el.scrollTop / cp)) : 0;
       headEl.style.opacity = String(1 - f);
       cmpEl.style.opacity = String(f);
@@ -1599,11 +1601,9 @@
     function liveUpdate() {
       if (!D.alive || !M.live || !M.live.find) return;
       var row = null; try { row = M.live.find(m); } catch (e) {}
-      var prevRow = D.L && D.L.row, prevState = D.L && D.L.state;
-      D.prevRow = prevRow || null;
+      var prevRow = D.L && D.L.row;
       D.L = liveOf(row);
       if (m.played) loadPast();
-      if (D.L && prevState !== D.L.state && !m.played) { D.summaryLoaded = D.summaryLoaded && false || D.summaryLoaded; }
       if (row !== prevRow) repaint();
     }
     M.need('live').then(function () {
@@ -1735,7 +1735,10 @@
   M.page('mac', {
     title: function () { return 'Maç analizi'; },
     render: function (ctx) {
-      var a = ctx.p.args, day = /^\d{4}-\d{2}-\d{2}$/.test(a[0] || '') ? a[0] : null, key = day ? a.slice(1).join('/') : a.join('/');
+      var a = ctx.p.args.slice(), day = /^\d{4}-\d{2}-\d{2}$/.test(a[0] || '') ? a.shift() : null;
+      // isteğe bağlı son parça: forumda gösterilecek yorum (#/mac/<gün>/<anahtar>/<yorum kimliği>)
+      if (a.length > 1 && /^\d+$/.test(a[a.length - 1]) && a.slice(0, -1).join('/').split('|').length >= 4) { ctx.focus = +a.pop(); ctx.state.tab = 'Forum'; }
+      var key = a.join('/');
       ctx.el.innerHTML = '<div class="list">' + M.skeleton(3) + M.skeleton(4) + '</div>';
       return openKey(ctx, day || ((/\|(\d{4}-\d{2}-\d{2})\|/.exec(key) || [])[1]), key);
     },

@@ -1,0 +1,48 @@
+/* Teknik direktör profili (ui/CoachPage.kt) */
+.cpg { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.cpg > .info, .cpg > .skel { margin: 0; }
+.cload { padding: 24px; }
+
+/* başlık bandı */
+.cband { background: var(--brand); padding: 18px 16px; display: flex; align-items: center; color: #fff; }
+.cav { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; flex: none; margin-right: 14px;
+  font-size: 24px; line-height: 1; font-weight: 700; color: #fff; }
+.cov { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: rgba(255,255,255,.8); }
+.cnm { font-size: 24px; line-height: 32px; font-weight: 700; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cteam { display: flex; align-items: center; width: 100%; padding: 12px 16px; gap: 10px; text-align: left; }
+.cteam:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.cteam .l { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
+.cteam .v { font-size: 16px; line-height: 22px; font-weight: 500; }
+.cteam > b { font-size: 22px; line-height: 28px; font-weight: 400; color: var(--primary); }
+
+/* SectionCard */
+.csec { padding: 16px; }
+.cst { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: .1px; margin-bottom: 10px; }
+.cwin { display: flex; align-items: center; margin-top: 10px; }
+.cwin .l { width: 72px; flex: none; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; }
+.cwin .tr { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--primary) 15%, transparent); overflow: hidden; }
+.cwin .tr i { display: block; height: 8px; border-radius: 99px; background: var(--primary); }
+.cwin b { width: 48px; flex: none; text-align: right; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; }
+.cppg { margin-top: 6px; font-size: 12px; line-height: 16px; letter-spacing: .4px; color: var(--on-surface-variant); }
+.cfrm { display: flex; align-items: center; margin-top: 10px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; }
+.cfrm > span { white-space: pre; }
+
+/* kariyer */
+.csum { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; color: var(--primary); margin-bottom: 8px; }
+.crs > .crow + .crow { position: relative; }
+.crs > .crow + .crow::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: color-mix(in srgb, var(--outline-variant) 50%, transparent); }
+.crow { display: flex; align-items: center; width: 100%; padding: 8px 2px; border-radius: 10px; text-align: left; }
+.crow:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.cpill { flex: none; margin-right: 10px; border-radius: 99px; padding: 3px 8px; background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary);
+  font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .5px; white-space: nowrap; }
+.crow > .crest { margin-right: 8px; flex: none; }
+.crow .cn { font-size: 13px; line-height: 17px; font-weight: 600; }
+.crow .s { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
+.crow > b { flex: none; margin-left: 6px; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; }
+.cmore { margin-top: 8px; }
+.cmore .center { padding: 0; }
+
+/* son maçlar */
+.clast > .srow + .srow { position: relative; }
+.clast > .srow + .srow::before { content: ''; position: absolute; left: 6px; right: 6px; top: 0; height: 1px; background: color-mix(in srgb, var(--outline-variant) 50%, transparent); }
+.cnote { padding: 0 6px; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }

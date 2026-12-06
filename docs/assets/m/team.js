@@ -521,6 +521,15 @@
   // ---------------------------------------------------------------- reytingler (bülten dosyalarından; sitede motor yok)
   /** Takımın güncel lig / Avrupa / kupa reytingi: bültendeki en yakın maçının maç öncesi reytingi */
   MT.ratings = function (team) {
+    // önce bülten üreticisinin yazdığı reytingler (data/bulletin/ratings.json: TeamPage.kt ile aynı değerler);
+    // dosya yoksa (eski veri) bültendeki maçların reytinginden
+    return M.json('data/bulletin/ratings.json', { maxAge: 300e3 }).then(function (all) {
+      var r = all && all[team];
+      if (!r) return fromDays(team);
+      return [['Lig', r.l], ['Avrupa', r.e], ['Kupa', r.c]].filter(function (x) { return x[1] != null; });
+    }, function () { return fromDays(team); });
+  };
+  function fromDays(team) {
     return M.bulletin.index().then(function (ix) {
       return Promise.all((ix.days || []).map(function (d) { return M.bulletin.day(d.date).catch(function () { return null; }); }));
     }).then(function (days) {
@@ -539,7 +548,7 @@
       });
       return ['Lig', 'Avrupa', 'Kupa'].filter(function (k) { return best[k]; }).map(function (k) { return [k, Math.round(best[k].v)]; });
     }).catch(function () { return []; });
-  };
+  }
 
   // ---------------------------------------------------------------- canlı skor (Supabase live_fx_v; LiveService)
   /** Takımın şu an süren / yeni biten maçları: Match.key -> {state, hs, as, clock} */

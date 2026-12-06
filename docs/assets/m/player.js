@@ -157,7 +157,7 @@
   }
   function selRow(g) {
     var opp = teamOf(g.opp);
-    return (opp ? MT.crest(opp, 20) : '<i style="width:20px;flex:none"></i>') + '<span class="f1 col"><span class="m ell">' + M.esc((g.home ? '' : '@ ') + (opp ? MT.display(opp) : 'Rakip') + '  ' + g.gf + '-' + g.ga) + '</span>' +
+    return (opp ? MT.crest(opp, 20) : '<i style="width:20px;flex:none"></i>') + '<span class="f1 col"><span class="pm ell">' + M.esc((g.home ? '' : '@ ') + (opp ? MT.display(opp) : 'Rakip') + '  ' + g.gf + '-' + g.ga) + '</span>' +
       '<span class="s">' + MT.ddmm(g.date) + ' · ' + M.esc(MT.compShort(g.comp)) + ' · ' + (g.minutes != null ? g.minutes + ' dk' : '–') + '</span></span><b>' + fmt1(g.rating) + '</b>';
   }
 

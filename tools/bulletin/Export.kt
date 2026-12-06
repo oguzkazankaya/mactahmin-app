@@ -67,6 +67,21 @@ fun main(args: Array<String>) {
     }
     // puan durumları ve kupa eşleşmeleri (sitede lig başlığına dokununca açılan sayfa)
     File(outDir, "tables.json").writeText(Json.write(tablesJson(engine, logos)))
+    // takım reytingleri (takım sayfasındaki REYTİNG kutucukları: Lig / Avrupa / Kupa; TeamPage.kt ile aynı değerler)
+    try {
+        val teams = (Competition.entries.filter { it.domestic }.flatMap { engine.teams(it) } +
+            Competition.entries.filter { !it.domestic }.flatMap { c -> engine.cups[c]?.table.orEmpty().map { it.team } }).toSortedSet()
+        val ratings = teams.associateWith { t ->
+            listOfNotNull(
+                engine.leagueRating(t)?.let { "l" to Math.round(it).toInt() },
+                if (engine.euroElo.has(t)) "e" to Math.round(engine.euroElo[t]).toInt() else null,
+                if (engine.cupElo.has(t)) "c" to Math.round(engine.cupElo[t]).toInt() else null,
+            ).toMap()
+        }.filterValues { it.isNotEmpty() }
+        File(outDir, "ratings.json").writeText(Json.write(ratings))
+    } catch (e: Exception) {
+        System.err.println("UYARI reytingler yazılamadı: $e")
+    }
     // takım logoları tek kaynak: uygulama ve site aynı dosyayı okur (motorun takım adı -> logo adresi)
     File(outDir, "logos.json").writeText(Json.write(logos.toSortedMap()))
     // denetim: bültendeki ya da puan durumundaki bir takımın logosu yoksa veri güncellemesinin kaydında görünsün

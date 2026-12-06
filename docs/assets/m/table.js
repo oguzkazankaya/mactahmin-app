@@ -44,6 +44,15 @@
   // ---------------------------------------------------------------- reytingler (bültendeki maçların homeElo / awayElo)
   // Takımın sıradaki maçındaki reyting = güncel reyting (maç oynanmadan değişmez); sıradaki maçı yoksa son maçınınki.
   function ratings(code, euro) {
+    // önce bülten üreticisinin yazdığı reytingler (data/bulletin/ratings.json, uygulamayla aynı): lig tablosunda lig,
+    // Avrupa tablosunda Avrupa reytingi; dosya yoksa bültendeki maçlardan
+    return M.json('data/bulletin/ratings.json', { maxAge: 300e3 }).then(function (all) {
+      var out = {}, k = euro ? 'e' : 'l';
+      Object.keys(all || {}).forEach(function (t) { if (all[t][k] != null) out[t] = all[t][k]; });
+      return Object.keys(out).length ? out : ratingsFromDays(code, euro);
+    }, function () { return ratingsFromDays(code, euro); });
+  }
+  function ratingsFromDays(code, euro) {
     return M.bulletin.index().then(function (ix) {
       var days = (ix && ix.days || []).map(function (d) { return d.date; });
       return Promise.all(days.map(function (d) { return M.bulletin.day(d).catch(function () { return null; }); }));

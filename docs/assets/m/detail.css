@@ -1,0 +1,276 @@
+/* Santra Live mobil site: maç ayrıntısı (ui/DetailScreen.kt, MatchInfoScreen.kt, PredictionCards.kt, RecViews.kt,
+   LineupViews.kt, MatchExtras.kt, HeadlineCard.kt). Ölçüler uygulamadaki dp değerleriyle aynı (1dp = 1px). */
+.dt, .dt-info { --pa: 12%; --hero: 9%; --bal: 10%; }
+.dt { position: relative; }
+html.mapp[data-dark="1"] .dt, html.mapp[data-dark="1"] .dt-info { --pa: 22%; --hero: 16%; --bal: 18%; }
+
+/* ---------------------------------------------------------------- başlık ve küçülen skor şeridi */
+.dt-head { padding: 8px 12px 4px; will-change: opacity; }
+.dt-hd { position: relative; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--primary) var(--hero), var(--card)), var(--card)); }
+.dt-hd > .in { padding: 14px 12px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.dt-hd .top > span { white-space: pre-wrap; }
+.dt-hd .top { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.dt-hd .mrow { display: flex; align-items: flex-start; width: 100%; margin-top: 10px; }
+.dt-hd .tm { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0; }
+.dt-hd .th { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.dt-hd .th .crest { width: 44px; height: 44px; }
+.dt-hd .nmw { display: flex; align-items: flex-start; justify-content: center; gap: 4px; min-height: 44px; max-width: 100%; }
+.dt-hd .nm { font-size: 16px; line-height: 22px; font-weight: 600; color: var(--on-surface); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.dt-hd .fm { margin-top: 6px; } .dt-hd .fm .fbs { gap: 3px; }
+.dt-hd .sm { font-size: 10px; line-height: 13px; color: var(--on-surface-variant); }
+.dt-hd .fm + .sm { margin-top: 2px; }
+.dt-hd .mid { flex: none; min-width: 84px; padding: 4px 4px 0; display: flex; flex-direction: column; align-items: center; }
+.dt-hd .sc2 { font-size: 24px; line-height: 32px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dt-hd .sub { font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
+.dt-hd .mid .v { font-size: 16px; line-height: 24px; font-weight: 700; color: var(--on-surface-variant); padding-top: 4px; }
+.dt-hd .cn { margin-top: 8px; font-size: 11px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); }
+.dt-coach { display: inline-flex; gap: 0; margin-top: 6px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-coach b { font-weight: 600; color: var(--on-surface); overflow: hidden; text-overflow: ellipsis; }
+.dt-rc { display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; background: #E53935; flex: none; box-shadow: 0 0 0 .5px rgba(0,0,0,.15); }
+.dt-rc b { color: #fff; font-weight: 800; line-height: 1; }
+.dt-pen { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; padding: 2px 8px; border-radius: 99px; background: rgba(255,193,7,.18); font-size: 11px; line-height: 16px; font-weight: 700; color: var(--on-surface); animation: dt-blink 1s ease-in-out infinite alternate; }
+@keyframes dt-blink { to { opacity: .55; } }
+
+.dt-stick { position: sticky; top: 0; z-index: 5; margin-top: calc(-1 * var(--cmph, 64px)); }
+.dt-cmp { padding: 6px 12px 4px; background: var(--bg); opacity: 0; pointer-events: none; }
+.dt-ch { position: relative; overflow: hidden; }
+.dt-ch > .ci { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.dt-ch .crest { width: 24px; height: 24px; }
+.dt-ch .nm { font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dt-ch .nm.r { text-align: right; }
+.dt-ch .cc { display: flex; flex-direction: column; align-items: center; flex: none; padding: 0 2px; }
+.dt-ch .pl { border-radius: 99px; padding: 3px 12px; font-size: 16px; line-height: 22px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dt-ch .sb { font-size: 11px; line-height: 14px; font-weight: 700; color: var(--on-surface-variant); margin-top: 1px; }
+.dt-tabw { padding: 4px 0; background: var(--bg); }
+.dt-tabw .tabs { padding: 0 12px; }
+
+/* ---------------------------------------------------------------- yana kayan sayfalar */
+.dt-pager { overflow: clip; position: relative; touch-action: pan-y; }
+.dt-pages { display: flex; align-items: flex-start; will-change: transform; }
+.dt-pg { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); }
+.dt-pg > .center { padding: 32px 0; }
+.dt-in { animation: dt-rise .42s var(--ease-dec) both; }
+.dt-pg > .dt-in:nth-child(2) { animation-delay: .03s; } .dt-pg > .dt-in:nth-child(3) { animation-delay: .06s; }
+.dt-pg > .dt-in:nth-child(4) { animation-delay: .09s; } .dt-pg > .dt-in:nth-child(n+5) { animation-delay: .12s; }
+@keyframes dt-rise { from { opacity: 0; transform: translateY(12px); } }
+.dt-foot { text-align: center; font-size: 11px; line-height: 16px; font-weight: 500; color: color-mix(in srgb, var(--on-surface-variant) 80%, transparent); padding: 4px 8px; }
+.dt-note { font-size: 11px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); padding: 4px; }
+.dt-cap { font-size: 11px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); padding: 0 4px; }
+
+/* ---------------------------------------------------------------- Tahminler */
+.dt-mi { display: flex; flex-direction: column; gap: 10px; padding: 0 16px; }
+.dt-mi .r { display: flex; align-items: center; gap: 12px; }
+.dt-mi .ic { width: 34px; height: 34px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.dt-mi .ic svg { width: 19px; height: 19px; fill: var(--primary); }
+.dt-mi .v { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-surface); }
+.dt-rh { display: flex; align-items: center; gap: 2px; padding: 4px 4px 0; font-size: 14px; line-height: 20px; font-weight: 800; }
+.dt-rh .dt-hit { flex: none; }
+.dt-other { font-size: 12px; line-height: 16px; font-weight: 800; letter-spacing: .5px; color: var(--on-surface-variant); padding: 4px 0 0 4px; }
+
+.dt-pc { position: relative; overflow: hidden; border-radius: 24px; border: 1.2px solid transparent; padding: 16px 18px 16px; isolation: isolate; }
+.dt-pc .wm { position: absolute; z-index: -1; pointer-events: none; }
+.dt-pc .ch { display: flex; align-items: center; gap: 8px; }
+.dt-pc .bdg { width: 26px; height: 26px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; }
+.dt-pc .ti { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 800; letter-spacing: 1.2px; }
+.dt-pc .hc { width: 30px; height: 30px; border-radius: 50%; background: #fff; flex: none; display: flex; align-items: center; justify-content: center; }
+.dt-pc .cb { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.dt-pc .lb { font-size: 24px; line-height: 32px; font-weight: 800; overflow-wrap: anywhere; }
+.dt-pc .fam { display: inline-block; margin-top: 6px; border-radius: 99px; padding: 2px 9px; font-size: 11px; line-height: 16px; font-weight: 600; }
+.dt-ring { position: relative; width: 76px; height: 76px; flex: none; }
+.dt-ring svg { display: block; }
+.dt-ring .arc { animation: dt-arc .7s var(--ease) both; }
+@keyframes dt-arc { from { stroke-dasharray: 0 999; } }
+.dt-ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 28px; font-weight: 800; }
+.dt-pc .dv2 { height: 1px; margin: 14px 0 12px; }
+.dt-pc .rt { font-size: 12px; line-height: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+
+.dt-hero { display: flex; align-items: center; gap: 12px; border-radius: 22px; padding: 16px; color: #fff;
+  background: linear-gradient(110deg, #3F88C5, color-mix(in srgb, #3F88C5 65%, var(--bg))); box-shadow: 0 5px 14px rgba(63,136,197,.28); }
+html.mapp[data-dark="1"] .dt-hero { box-shadow: none; }
+.dt-hero .k { font-size: 11px; line-height: 16px; font-weight: 700; color: rgba(255,255,255,.85); }
+.dt-hero .lb { font-size: 22px; line-height: 28px; font-weight: 800; margin-top: 2px; overflow-wrap: anywhere; }
+.dt-hero .fam { display: inline-block; margin-top: 6px; border-radius: 99px; padding: 2px 8px; font-size: 11px; line-height: 16px; font-weight: 600; background: rgba(255,255,255,.22); }
+.dt-hero .hc { width: 34px; height: 34px; border-radius: 50%; background: #fff; flex: none; display: flex; align-items: center; justify-content: center; }
+.dt-rec { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.dt-rec.ok { background: color-mix(in srgb, #2E9D5B 16%, var(--card)); }
+.dt-rec.no { background: color-mix(in srgb, #D65151 16%, var(--card)); }
+.dt-rec .rk { width: 26px; height: 26px; border-radius: 50%; background: #3F88C5; color: #fff; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.dt-rec .lb { font-size: 14px; line-height: 20px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dt-hit { flex: none; display: block; }
+
+/* ---------------------------------------------------------------- manşet */
+.dt-hl { overflow: hidden; }
+.dt-hl .band { background: linear-gradient(180deg, #13804A, #0B4D2C); padding: 14px 16px 16px; color: #fff; }
+.dt-hl .k { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: rgba(255,255,255,.85); }
+.dt-hl .k i { width: 18px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.85); }
+.dt-hl .t { font-size: 16px; line-height: 24px; font-weight: 700; margin-top: 6px; }
+.dt-hl .ls { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+.dt-hl .l { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 20px; }
+.dt-hl .l i { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex: none; margin-top: 7px; }
+
+/* ---------------------------------------------------------------- olaylar */
+.dt-evh { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.dt-evh .crest { width: 22px; height: 22px; }
+.tn { font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tn.r { text-align: right; }
+.dt-evmsg { font-size: 14px; line-height: 20px; color: var(--on-surface-variant); padding: 12px 0 4px; }
+.dt-mk { display: flex; justify-content: center; position: relative; padding: 6px 0; }
+.dt-mk::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--outline-variant); }
+.dt-mk.first::before { top: 50%; } .dt-mk.last::before { bottom: 50%; }
+.dt-mk .p { position: relative; display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 4px 12px; background: var(--sc-high); border: 1px solid var(--outline-variant); font-size: 12px; line-height: 16px; font-weight: 700; white-space: pre; }
+html.mapp[data-dark="0"] .dt-mk .p { background: #EEF4F0; }
+html.mapp .dt-mk .p.strong { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.dt-mk .p.live { color: #E53935; }
+.dt-er { display: grid; grid-template-columns: 1fr 56px 1fr; align-items: center; min-height: 44px; }
+.dt-er .mid { align-self: stretch; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.dt-er .mid::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--outline-variant); }
+.dt-er .mn { position: relative; border-radius: 99px; padding: 3px 6px; font-size: 11px; line-height: 14px; font-weight: 700; background: var(--sc-high); border: 1px solid var(--outline-variant); white-space: nowrap; }
+html.mapp[data-dark="0"] .dt-er .mn { background: #EEF4F0; }
+html.mapp .dt-er .mn.g { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.dt-er .gs { position: relative; font-size: 12px; line-height: 16px; font-weight: 800; background: var(--card); padding: 0 2px; }
+.dt-er .sd { min-width: 0; padding: 4px 0; display: flex; }
+.dt-er .sd.l { justify-content: flex-end; } .dt-er .sd.r { justify-content: flex-start; }
+.dt-er .gl { display: flex; align-items: center; gap: 6px; border-radius: 12px; padding: 6px 10px; background: color-mix(in srgb, var(--primary) var(--bal), transparent); min-width: 0; max-width: 100%; }
+.dt-er .gl.end { text-align: right; }
+.dt-er .gl .ball { font-size: 14px; flex: none; }
+.dt-er .gt { min-width: 0; display: flex; flex-direction: column; }
+.dt-er .gl.end .gt { align-items: flex-end; }
+.dt-er .gt .nm { font-size: 14px; line-height: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.dt-er .gt .nt { font-size: 11px; line-height: 15px; font-weight: 500; color: var(--on-surface-variant); }
+.dt-er .crd { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 4px; }
+.dt-er .crd.end { text-align: right; }
+.dt-er .crd .cd { width: 10px; height: 14px; border-radius: 2px; flex: none; }
+.dt-er .cdt { min-width: 0; display: flex; flex-direction: column; }
+.dt-er .crd.end .cdt { align-items: flex-end; }
+.dt-er .cdt .nm { font-size: 12px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.dt-er .sub { display: flex; flex-direction: column; min-width: 0; padding: 0 4px; font-size: 12px; line-height: 16px; }
+.dt-er .sub.end { align-items: flex-end; text-align: right; }
+.dt-er .sub i { font-style: normal; font-size: 9px; }
+.dt-er .sub .up { color: #2E9D5B; } .dt-er .sub .dn { color: #D65151; }
+.dt-er .sub .in { font-weight: 600; } .dt-er .sub .out { color: var(--on-surface-variant); }
+.dt a.pl:active { opacity: .6; }
+
+/* ---------------------------------------------------------------- istatistikler */
+.dt-sth { display: flex; gap: 8px; margin-bottom: 6px; }
+.dt-st { padding: 6px 0; }
+.dt-st .v { width: 48px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.dt-st .v.r { text-align: right; } .dt-st .v.b { font-weight: 700; }
+.dt-st .lb { text-align: center; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
+.dt-st .bar { display: flex; gap: 2px; height: 5px; margin-top: 4px; }
+.dt-st .bar i { display: block; border-radius: 3px; min-width: 0; flex-basis: 0; }
+
+/* ---------------------------------------------------------------- kadrolar */
+.dt-tswrap { position: sticky; top: var(--dt-stick, 56px); z-index: 3; margin: -4px -12px 0; padding: 4px 12px 6px; background: var(--bg); }
+.dt-tsw { display: flex; gap: 4px; padding: 5px; }
+.dt-tsw .o { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 10px; border-radius: 99px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--on-surface-variant); transition: background .2s, color .2s; }
+.dt-tsw .o.on { background: color-mix(in srgb, var(--primary) 13%, transparent); color: var(--primary); font-weight: 700; }
+.dt-tsw .crest { width: 20px; height: 20px; }
+.dt-swipe { display: flex; flex-direction: column; gap: 10px; will-change: transform; }
+.dt-pitchc { padding: 12px 0 10px; }
+.dt-tbar { display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; }
+.dt-tbar .crest { width: 24px; height: 24px; }
+.dt-tbar .tt, .dt-tlc .tt, .dt-tab .tt { font-size: 16px; line-height: 22px; font-weight: 600; }
+.dt-tbar .fm { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 4px 10px; background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); font-size: 14px; line-height: 20px; font-weight: 600; flex: none; }
+html.mapp[data-dark="1"] .dt-tbar .fm { background: color-mix(in srgb, var(--primary) 20%, transparent); }
+.dt-tbar .fm i { width: 10px; height: 10px; border-radius: 50%; }
+.dt-pitch { position: relative; margin: 0 10px; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #1F8A4E, #16703F 50%, #1F8A4E); }
+.dt-grass { position: absolute; inset: 0; display: block; }
+.dt-pp { position: absolute; display: flex; flex-direction: column; align-items: center; }
+.dt-pp .box { position: relative; display: flex; align-items: center; justify-content: center; }
+.dt-pp .bg { position: absolute; border-radius: 99px; padding: 1px 4px; color: #fff; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.dt-pp .bg.tl { left: -4px; top: -2px; }
+.dt-pp .bg.br { right: -2px; bottom: 0; padding: 1px 3px; }
+.dt-pp .tr { position: absolute; top: -2px; right: -4px; display: flex; align-items: center; gap: 2px; }
+.dt-pp .tr .bg { position: static; }
+.dt-pp .tr .cd, .dt-lr .cd { display: block; width: 8px; height: 11px; border-radius: 1.5px; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.dt-pp .so { position: absolute; bottom: -2px; border-radius: 99px; padding: 0 3px; background: #fff; color: #D65151; font-weight: 800; white-space: nowrap; }
+.dt-pp .nm { display: flex; align-items: center; gap: 3px; max-width: 100%; margin-top: 1px; border-radius: 99px; padding: 1.5px 6px; background: rgba(255,255,255,.94); color: #14261B; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.dt-pp .nm .jn { display: none; color: #0B6B38; font-weight: 800; }
+.dt-pp.hp .nm .jn { display: inline; }
+.dt-exp { position: absolute; left: 10px; bottom: 8px; border-radius: 99px; padding: 2px 8px; background: rgba(0,0,0,.32); color: #fff; font-size: 11px; line-height: 16px; font-weight: 600; }
+.dt-av { position: relative; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; flex: none; box-sizing: border-box; }
+.dt-av b { font-weight: 800; line-height: 1; letter-spacing: 0; }
+.dt-av img { position: absolute; width: auto; height: auto; border-radius: 50%; object-fit: cover; background: #fff; opacity: 0; transition: opacity .2s; }
+.dt-av.ok img { opacity: 1; }
+.dt-av.ok b { visibility: hidden; }
+.dt-av.kit.ok { background: #fff !important; }
+.dt-tlc { padding: 12px 0 6px; }
+.dt-tlc .hd { display: flex; align-items: center; gap: 10px; padding: 0 16px 6px; }
+.dt-tlc .crest { width: 22px; height: 22px; }
+.dt-subh { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--primary); padding: 8px 16px 2px; }
+.dt-lr { display: flex; align-items: center; gap: 10px; padding: 6px 16px; min-height: 46px; }
+.dt-lr:active { background: color-mix(in srgb, var(--on-surface) 5%, transparent); }
+.dt-lr .n { font-size: 14px; line-height: 20px; }
+.dt-lr .n.dim { color: var(--on-surface-variant); }
+.dt-lr .chg { border-radius: 6px; padding: 2px 6px; font-size: 11px; line-height: 14px; font-weight: 700; white-space: nowrap; flex: none; }
+.dt-lr .rt { width: 34px; height: 22px; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
+.dt-hr { border: 0; height: 1px; background: var(--outline-variant); margin: 6px 16px; }
+.dt-hr0 { border: 0; height: 1px; background: var(--outline-variant); margin: 4px 0; }
+.dt-hr1 { border: 0; height: 1px; background: var(--outline-variant); margin: 10px 0; }
+.dt-tab { padding: 12px 0; }
+.dt-tab .hd { display: flex; align-items: center; gap: 8px; padding: 0 16px 6px; }
+.dt-abr { display: flex; align-items: center; gap: 10px; padding: 6px 16px; }
+.dt-absc .dt-abr { padding: 6px 0; }
+.dt-abr .n { font-size: 14px; line-height: 20px; }
+.dt-abr .rs { font-size: 11px; line-height: 16px; font-weight: 500; color: #D65151; }
+.dt-abc { border-radius: 99px; padding: 2px 8px; font-size: 11px; line-height: 16px; font-weight: 700; flex: none; }
+.dt-abh { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.dt-abh .crest { width: 18px; height: 18px; }
+.sp4 { height: 4px; }
+
+/* ---------------------------------------------------------------- oyuncunun maç kartı (alttan açılan katman) */
+.m-dlg-w.dt-sheet { align-items: flex-end; padding: 0; }
+.m-dlg-w.dt-sheet .m-dlg { max-width: 640px; border-radius: 28px 28px 0 0; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); max-height: 88vh; animation: dt-up .32s var(--ease-dec) both; transition: transform .25s var(--ease); background: var(--bg); }
+.m-dlg-w.dt-sheet .m-dlg .db { color: var(--on-surface); }
+.m-dlg-w.dt-sheet .m-dlg .da { display: none; }
+@keyframes dt-up { from { transform: translateY(100%); } }
+.dt-grab { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); opacity: .6; margin: 12px auto 14px; }
+.dt-shc { display: flex; flex-direction: column; gap: 10px; }
+.dt-pmh { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.dt-pmh .pill { border-radius: 99px; padding: 2px 8px; font-size: 11px; line-height: 16px; font-weight: 700; }
+.dt-pmh .rr { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.dt-pmh .ring { position: relative; width: 58px; height: 58px; }
+.dt-pmh .ring svg { display: block; }
+.dt-pmh .ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
+.dt-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.dt-tiles .tile { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 4px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-border); box-shadow: var(--shadow-sm); }
+.dt-tiles .tile.on { background: color-mix(in srgb, var(--primary) 14%, var(--card)); }
+.dt-tiles .tile b { font-size: 18px; line-height: 24px; font-weight: 800; }
+.dt-tiles .tile .h { font-size: 10px; line-height: 13px; }
+.dt-grp { padding: 14px 16px; }
+.dt-grp .gh { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+.dt-grp .gh i { width: 4px; height: 14px; border-radius: 2px; }
+.dt-grp .gr { padding: 5px 0; font-size: 14px; line-height: 20px; }
+.dt-grp .gr b { font-weight: 700; } .dt-grp .gr b.z { color: var(--on-surface-variant); font-weight: 500; }
+.dt-grp .gb { height: 4px; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.dt-grp .gb i { display: block; height: 100%; border-radius: 2px; }
+.btn.dt-tonal { background: var(--secondary-container); color: var(--on-secondary-container); width: 100%; margin-top: 4px; }
+
+/* ---------------------------------------------------------------- karşılaştırma */
+.dt-rl { display: flex; align-items: center; gap: 4px; padding: 5px 0; }
+.dt-rl .d { width: 64px; flex: none; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
+.dt-rl .tn { font-size: 12px; font-weight: 500; }
+.dt-rl b { font-size: 12px; line-height: 16px; font-weight: 700; white-space: pre; flex: none; }
+.dt-rl .c { width: 32px; flex: none; text-align: right; font-size: 11px; color: var(--on-surface-variant); }
+.dt-rl .c:empty { width: 0; }
+.dt-tfh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+
+/* ---------------------------------------------------------------- canlı puan durumu */
+.dt-lt .hd { display: flex; align-items: center; gap: 4px; padding: 0 4px 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); }
+.dt-lt .c1 { width: 30px; flex: none; display: flex; align-items: center; white-space: nowrap; }
+.dt-lt .c2 { width: 26px; flex: none; text-align: center; } .dt-lt .c3 { width: 36px; flex: none; text-align: center; } .dt-lt .c4 { width: 32px; flex: none; text-align: center; }
+.dt-lt .rw { display: flex; align-items: center; gap: 4px; padding: 5px 4px; border-radius: 6px; font-size: 12px; line-height: 16px; }
+.dt-lt .rw.on { background: color-mix(in srgb, var(--primary) 16%, transparent); font-weight: 600; }
+.dt-lt .rw .crest { width: 16px; height: 16px; margin-right: 2px; }
+.dt-lt .rw .c4 { font-weight: 700; }
+.dt-lt .c1 i { margin-right: 3px; display: inline-block; width: 3px; height: 16px; border-radius: 2px; flex: none; }
+.dt-lt .ar { font-size: 8px; margin-left: 1px; }
+.dt-lt .el { font-size: 10px; font-weight: 300; color: var(--on-surface-variant); }
+.dt-lt .ded { font-size: 10px; line-height: 13px; color: #D65151; }
+.dt-zl { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; line-height: 16px; color: var(--on-surface-variant); }
+.dt-zl span { display: inline-flex; align-items: center; gap: 5px; }
+.dt-zl i { width: 4px; height: 14px; border-radius: 2px; }
+
+/* ---------------------------------------------------------------- maç bilgisi sayfası */
+.dt-info { gap: 10px; padding: 12px; }
+.dt-ihd .mrow.ctr .tm { justify-content: flex-start; }

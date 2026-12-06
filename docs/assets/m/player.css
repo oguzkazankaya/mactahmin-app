@@ -64,7 +64,7 @@
 .pchart .dt { fill: var(--primary); }
 .psel { display: flex; align-items: center; width: 100%; margin-top: 6px; padding: 6px 4px; gap: 8px; border-radius: 10px; text-align: left; }
 .psel:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
-.psel .m { font-size: 14px; line-height: 20px; letter-spacing: .25px; white-space: pre; }
+.psel .pm { font-size: 14px; line-height: 20px; letter-spacing: .25px; white-space: pre; }
 .psel .s { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
 .psel > b { font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: .15px; }
 .pfoot { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
