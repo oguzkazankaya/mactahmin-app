@@ -164,7 +164,9 @@ fun RecordPage(
             found
         }.toSortedSet()
     }
-    val judged = karne?.second?.values?.flatten()?.filter { it.hit != null }?.map { histKey(it.comp, it.home, it.away) }?.toSet()
+    val judged = androidx.compose.runtime.remember(karne) {
+        karne?.second?.values?.flatten()?.filter { it.hit != null }?.map { histKey(it.comp, it.home, it.away) }?.toSet()
+    }
     // günler hesaplandıkça eklenir (bir günün hesabı maç sayısına göre birkaç yüz milisaniye sürebilir)
     val days by produceState<List<DayRecord>?>(null, engine, span, liveDone, judged) {
         val liveNow = live
