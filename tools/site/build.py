@@ -16,6 +16,26 @@ import sys as _sys0
 _sys0.dont_write_bytecode = True
 _sys0.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comps as _comps
+# Mobil site (uygulamanın birebir kopyası, docs/assets/m/): yarışma listesi, takım adları ve ekran dosyalarının sürümleri
+M_DIR = os.path.join(OUT, "assets", "m")
+def _m_meta():
+    import json as _j
+    comps = [{"code": c[0], "title": c[1], "apiId": c[2], "kind": c[3], "flag": c[4], "country": c[5]} for c in _comps.COMPS]
+    files = sorted(f[:-3] for f in os.listdir(M_DIR) if f.endswith(".js") and f not in ("meta.js",))
+    ver = {f: _v("m/" + f + ".js") for f in files}
+    js = ("// build.py üretir (elle düzenlenmez): yarışmalar (core/Models.kt Competition), takım adları (core/Names.kt), ekran sürümleri\n"
+          "window.MMETA = " + _j.dumps({"comps": comps, "names": _comps._team_names()}, ensure_ascii=True, separators=(",", ":")) + ";\n"
+          "window.MVER = " + _j.dumps(ver, separators=(",", ":")) + ";\n")
+    open(os.path.join(M_DIR, "meta.js"), "w", encoding="utf-8").write(js)
+_m_meta()
+# ana sayfa telefonda (ya da ana ekrandan açılınca) uygulama kabuğuyla açılır; masaüstü sayfası gizlenir
+M_HEAD = ("<script>(function(){var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);"
+          "var on=false;try{if(/[?&]mobil=1/.test(location.search))localStorage.setItem('santra-mobil','1');on=localStorage.getItem('santra-mobil')==='1';}catch(e){}if(on&&((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s)){document.documentElement.classList.add('mapp');"
+          "document.write('<link rel=\"stylesheet\" href=\"assets/m/app.css?v=" + _v("m/app.css") + "\">');}})();</script>")
+M_BOOT = ('<script>if(document.documentElement.classList.contains("mapp")){document.write(\'<script src="assets/m/meta.js?v=' + _v("m/meta.js") +
+          '"><\\/script><script src="assets/m/core.js?v=' + _v("m/core.js") + '"><\\/script>\');}</script>'
+          '<script>if(window.M&&M.start)M.start();</script>')
+
 PAGES = ["index", "bulten", "puan", "nasil-calisir", "indir", "kurulum", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
 # adres çubuğunda .html görünmesin (eski bağlantılar/e-postalar .html ile gelirse adres sessizce düzeltilir)
 STRIP = """<script>(function(){var p=location.pathname,n=p.replace(/\\/index\\.html$/,'/').replace(/\\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
@@ -268,6 +288,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 <script>try{{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
 <script>if(/Mac|iPhone|iPad|iPod/.test(navigator.platform||''))document.documentElement.classList.add('apple');</script>
 {INTRO_HEAD if fname not in INTRO_SKIP else ''}
+{M_HEAD if fname == 'index.html' else ''}
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
@@ -1195,6 +1216,8 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
 """, """
 <script>
 (function () {
+  // telefonda uygulama kabuğu (docs/assets/m) çalışır, bu masaüstü listesi değil
+  if (document.documentElement.classList.contains('mapp')) { window.SANTRA_OWN_LIVE = true; return; }
   // canlı yoklamayı bülten kendisi yapar: ortak gol betiği ayrıca yoklamaz
   window.SANTRA_OWN_LIVE = true;
   var BASE = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/bulletin/';
@@ -1966,7 +1989,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     });
   })();
 })();
-</script>""" + SB, head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + _comps.FLAG_FONT_URL + '" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif;font-weight:400}@supports (-webkit-touch-callout:none){.flag{font-family:"Apple Color Emoji",sans-serif}}html.apple .flag{font-family:"Apple Color Emoji",sans-serif}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap,.daystrip .wrap{zoom:1.25}}@media (min-width:1400px){.bwrap,.daystrip .wrap{zoom:1.35}}</style>\n')
+</script>""" + SB + M_BOOT, head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + _comps.FLAG_FONT_URL + '" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif;font-weight:400}@supports (-webkit-touch-callout:none){.flag{font-family:"Apple Color Emoji",sans-serif}}html.apple .flag{font-family:"Apple Color Emoji",sans-serif}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap,.daystrip .wrap{zoom:1.25}}@media (min-width:1400px){.bwrap,.daystrip .wrap{zoom:1.35}}</style>\n')
 
 # Puan durumu / turnuva ağacı (bülten lig başlığından açılır)
 import sys as _sys
