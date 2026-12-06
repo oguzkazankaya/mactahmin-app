@@ -266,6 +266,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="#13804A">
 <script>try{{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
+<script>if(/Mac|iPhone|iPad|iPod/.test(navigator.platform||''))document.documentElement.classList.add('apple');</script>
 {INTRO_HEAD if fname not in INTRO_SKIP else ''}
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
@@ -548,13 +549,8 @@ f'''
   <h2>{ANDROID} Android</h2>
   <p>Android 8.0 ve üzeri telefonlarda çalışır.</p>
   <p><a class="btn green" href="{APK}">{DL} APK'yı indir (son sürüm)</a></p>
-  <p class="muted">Dosya GitHub üzerinden indirilir. Uygulama henüz Google Play'de değil.</p>
-  <ol class="install">
-    <li>Yukarıdaki düğmeye dokun ve <b>SantraLive.apk</b> dosyasını indir.</li>
-    <li>İndirme bitince bildirime ya da <b>Dosyalar → İndirilenler</b> içindeki dosyaya dokun.</li>
-    <li>Telefon <i>“Bu kaynaktan uygulama yüklenmesine izin ver”</i> diye sorarsa <b>Ayarlar</b>'a gir ve izni aç, sonra geri dön.</li>
-    <li><b>Yükle</b>'ye dokun. Kurulum bitince <b>Aç</b>.</li>
-  </ol>
+  <p class="muted">Dosya GitHub üzerinden indirilir. Uygulama henüz Google Play'de değil. Menü ve düğme adları telefonun markasına göre biraz farklı olabilir.</p>
+  <div class="im-steps six"><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-url"><span>⌂</span><b>santralive.com/kurulum</b><span>⋮</span></div><div class="am-page"><div class="am-hd">Santra Live'ı kur</div><div class="am-l"></div><div class="am-l s"></div><div class="am-btn hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14v2H5z" fill="currentColor"/></svg> APK'yı indir</div><div class="am-l"></div><div class="am-l"></div><div class="am-l s"></div></div></div></div><figcaption><span class="im-n">1</span>Yukarıdaki <b>APK'yı indir</b> düğmesine dokun. <span class="muted">Chrome “zararlı olabilir” derse <b>Yine de indir</b>.</span></figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-url"><span>⌂</span><b>santralive.com/kurulum</b><span>⋮</span></div><div class="am-page"><div class="am-hd">Santra Live'ı kur</div><div class="am-l"></div><div class="am-l s"></div><div class="am-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14v2H5z" fill="currentColor"/></svg> APK'yı indir</div><div class="am-l"></div><div class="am-l"></div><div class="am-l s"></div></div><div class="am-snack"><div><b>SantraLive.apk</b><small>İndirme tamamlandı</small></div><span class="hot">Aç</span></div></div></div><figcaption><span class="im-n">2</span>İndirme bitince altta çıkan <b>Aç</b>'a dokun. <span class="muted">Kaçırdıysan: Dosyalar → İndirilenler → SantraLive.apk.</span></figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-dim"></div><div class="am-dlg"><b>Bilinmeyen uygulama</b><p>Güvenliğiniz için telefonunuzun bu kaynaktan bilinmeyen uygulamaları yüklemesine izin verilmiyor.</p><div class="am-acts"><span>İptal</span><span class="hot">Ayarlar</span></div></div></div></div><figcaption><span class="im-n">3</span>Telefon izin isterse <b>Ayarlar</b>'a dokun.</figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-set"><div class="am-set-hd">← Bilinmeyen uygulamaları yükle</div><div class="am-app"><i></i><b>Chrome</b></div><div class="am-sw hot"><span>Bu kaynağa izin ver</span><i></i></div><p>Telefonunuz ve kişisel verileriniz bilinmeyen uygulamaların saldırılarına karşı daha savunmasızdır.</p></div></div></div><figcaption><span class="im-n">4</span><b>Bu kaynağa izin ver</b>'i aç, sonra geri dön.</figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-dim"></div><div class="am-dlg"><div class="am-ic"><img src="assets/icon-192.png" alt=""><b>Santra Live</b></div><p>Bu uygulamayı yüklemek istiyor musunuz?</p><div class="am-acts"><span>İptal</span><span class="hot">Yükle</span></div></div></div></div><figcaption><span class="im-n">5</span><b>Yükle</b>'ye dokun.</figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="im-home and"><div class="im-grid"><i style="background:#EA4335"></i><i style="background:#34A853"></i><i style="background:#4285F4"></i><i style="background:#FBBC05"></i><i style="background:#9AA0A6"></i><i style="background:#A142F4"></i><i style="background:#24C1E0"></i><span class="hot"><img src="assets/icon-192.png" alt=""><small>Santra Live</small></span></div><div class="am-search">G <span>Ara</span></div></div></div></div><figcaption><span class="im-n">✓</span>Hepsi bu: Santra Live ana ekranında.</figcaption></figure></div>
   <div class="box warn"><b>Güvenlik uyarısı mı çıktı?</b> Google Play dışından yüklenen uygulamalarda Android bu uyarıyı her zaman gösterir. Santra Live'ı yalnızca bu sayfadan indir.</div>
   <h3>Güncellemeler</h3>
   <p>Yeni bir sürüm çıktığında uygulama açılışta haber verir; <b>Güncelle</b>'ye dokunman yeterli. Sürümlerdeki yenilikleri sağ üstteki <b>☰</b> menüsünden <b>Hakkında</b>'ya dokunarak görebilirsin.</p>
@@ -562,19 +558,19 @@ f'''
 
   <div id="iphone" class="os-sec">
   <h2>{APPLE} iPhone ve iPad</h2>
-  <p>App Store gerekmez: üç dokunuşla Santra Live'ı ana ekranına ekle, kendi simgesiyle tam ekran bir uygulama gibi açılsın.</p>
+  <p>App Store gerekmez: birkaç dokunuşla Santra Live'ı ana ekranına ekle, kendi simgesiyle tam ekran bir uygulama gibi açılsın.</p>
   <div class="box ios-done" hidden><b>Santra Live zaten ana ekranında.</b> Şu an onu kullanıyorsun; güncellemeler kendiliğinden gelir.</div>
   <p class="ios-away muted" hidden>Bu adımları iPhone'unda ya da iPad'inde <b>santralive.com/kurulum</b> sayfasını açarak yap.</p>
-  <div class="im-steps ios-steps"><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-page"><div class="im-hd"><img src="assets/logo.svg" alt=""><b>Santra Live</b></div>
-<div class="im-row"></div><div class="im-row"></div><div class="im-row"></div><div class="im-row s"></div><div class="im-row"></div></div><div class="im-bar"><div class="im-url">santralive.com</div>
-<div class="im-tools"><span>‹</span><span class="dim">›</span><span class="hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 7.8 6.7l1.4 1.4L11 6.3V15h2V6.3l1.8 1.8 1.4-1.4zM6 10h2v2H6v8h12v-8h-2v-2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="currentColor"/></svg></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm-1 11.2C9.3 16.9 7.2 16.6 5 16.8V7c2.4-.1 4.4.3 6 1.3zm8-.9c-2.2-.2-4.3.1-6 .9V8.3c1.6-1 3.6-1.4 6-1.3z" fill="currentColor"/></svg></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h11V9z" fill="currentColor"/></svg></span></div></div></div></div><figcaption><span class="im-n">1</span>Ekranın altındaki <b>Paylaş</b> düğmesine dokun. <span class="muted">Yeni iOS'ta önce sağ alttaki <b>•••</b>, sonra <b>Paylaş</b>.</span></figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-page"><div class="im-hd"><img src="assets/logo.svg" alt=""><b>Santra Live</b></div>
+  <div class="im-steps ios-steps"><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-page dark"><div class="im-hd"><img src="assets/logo.svg" alt=""><b>Santra Live</b></div>
+<div class="im-row"></div><div class="im-row"></div><div class="im-row"></div><div class="im-row s"></div><div class="im-row"></div></div><div class="im-bar26"><span class="im-circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" fill="currentColor"/></svg></span><span class="im-pill"><span class="hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" fill="currentColor"/></svg></span><b>santralive.com</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.7 6.3A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.3L13 11h7V4z" fill="currentColor"/></svg></span><span class="im-circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h11V9z" fill="currentColor"/></svg></span></div></div></div><figcaption><span class="im-n">1</span>Alttaki adres çubuğunun solundaki <b>≡</b> düğmesine dokun.</figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-page dark"><div class="im-hd"><img src="assets/logo.svg" alt=""><b>Santra Live</b></div>
+<div class="im-row"></div><div class="im-row"></div><div class="im-row"></div><div class="im-row s"></div><div class="im-row"></div></div><div class="im-menu"><div class="hot">Paylaş<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 7.8 6.7l1.4 1.4L11 6.3V15h2V6.3l1.8 1.8 1.4-1.4zM6 10h2v2H6v8h12v-8h-2v-2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="currentColor"/></svg></div><div>Yer İşareti Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm-1 11.2C9.3 16.9 7.2 16.6 5 16.8V7c2.4-.1 4.4.3 6 1.3zm8-.9c-2.2-.2-4.3.1-6 .9V8.3c1.6-1 3.6-1.4 6-1.3z" fill="currentColor"/></svg></div><div>Sık Kullanılanlara Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div><div>Sayfada Bul<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z" fill="currentColor"/></svg></div></div><div class="im-bar26"><span class="im-circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" fill="currentColor"/></svg></span><span class="im-pill"><span class=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" fill="currentColor"/></svg></span><b>santralive.com</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.7 6.3A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.3L13 11h7V4z" fill="currentColor"/></svg></span><span class="im-circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h11V9z" fill="currentColor"/></svg></span></div></div></div><figcaption><span class="im-n">2</span>Açılan menüde <b>Paylaş</b>'a dokun.</figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-page dark"><div class="im-hd"><img src="assets/logo.svg" alt=""><b>Santra Live</b></div>
 <div class="im-row"></div><div class="im-row"></div><div class="im-row"></div><div class="im-row s"></div><div class="im-row"></div></div><div class="im-sheet"><div class="im-sh-hd"><img src="assets/apple-touch-icon.png?v=2" alt=""><div><b>Santra Live</b><small>santralive.com</small></div></div>
 <div class="im-apps"><i style="background:#34C759"></i><i style="background:#0A84FF"></i><i style="background:#FF9F0A"></i><i style="background:#8E8E93"></i></div>
-<div class="im-list"><div>Kopyala<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9z" fill="currentColor"/></svg></div><div>Yer İşareti Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm-1 11.2C9.3 16.9 7.2 16.6 5 16.8V7c2.4-.1 4.4.3 6 1.3zm8-.9c-2.2-.2-4.3.1-6 .9V8.3c1.6-1 3.6-1.4 6-1.3z" fill="currentColor"/></svg></div><div>Favorilere Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div><div class="hot">Ana Ekrana Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zm5 3h2v3h3v2h-3v3h-2v-3H8v-2h3z" fill="currentColor"/></svg></div></div></div></div></div><figcaption><span class="im-n">2</span>Menüyü yukarı kaydır, <b>Ana Ekrana Ekle</b>'ye dokun.</figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-add"><div class="im-add-bar"><span>Vazgeç</span><b>Ana Ekrana Ekle</b><span class="hot">Ekle</span></div>
+<div class="im-list"><div>Kopyala<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9z" fill="currentColor"/></svg></div><div>Yer İşareti Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm-1 11.2C9.3 16.9 7.2 16.6 5 16.8V7c2.4-.1 4.4.3 6 1.3zm8-.9c-2.2-.2-4.3.1-6 .9V8.3c1.6-1 3.6-1.4 6-1.3z" fill="currentColor"/></svg></div><div class="hot">Ana Ekrana Ekle<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zm5 3h2v3h3v2h-3v3h-2v-3H8v-2h3z" fill="currentColor"/></svg></div></div></div></div></div><figcaption><span class="im-n">3</span>Listeyi yukarı kaydır, <b>Ana Ekrana Ekle</b>'ye dokun. <span class="muted">Görünmüyorsa <b>Daha Fazla</b>'ya dokun.</span></figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-add"><div class="im-add-bar"><span>Vazgeç</span><b>Ana Ekrana Ekle</b><span class="hot">Ekle</span></div>
 <div class="im-add-card"><img src="assets/apple-touch-icon.png?v=2" alt=""><div><b>Santra Live</b><small>santralive.com</small></div></div>
-<p>Ana ekranına bir simge eklenir; Santra Live'ı ona dokunarak hızla açabilirsin.</p></div></div></div><figcaption><span class="im-n">3</span>Sağ üstteki <b>Ekle</b>'ye dokun.</figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-home"><div class="im-grid"><i style="background:#FF9F0A"></i><i style="background:#34C759"></i><i style="background:#0A84FF"></i><i style="background:#FF375F"></i><i style="background:#5E5CE6"></i><i style="background:#8E8E93"></i><i style="background:#30B0C7"></i><span class="hot"><img src="assets/apple-touch-icon.png?v=2" alt=""><small>Santra Live</small></span></div>
-<div class="im-dock"><i style="background:#34C759"></i><i style="background:#0A84FF"></i><i style="background:#FF9F0A"></i><i style="background:#8E8E93"></i></div></div></div></div><figcaption><span class="im-n">✓</span>Hepsi bu: Santra Live ana ekranında, dokun ve aç.</figcaption></figure></div>
-  <p class="muted">Paylaş menüsünde <b>Ana Ekrana Ekle</b> yoksa sayfayı Safari'de aç. Chrome'da da aynı: adres çubuğundaki Paylaş simgesi → Ana Ekrana Ekle.</p>
+<div class="im-toggle"><span>Web Uygulaması Olarak Aç</span><i></i></div></div></div></div><figcaption><span class="im-n">4</span><b>Web Uygulaması Olarak Aç</b> açık kalsın, sağ üstteki <b>Ekle</b>'ye dokun.</figcaption></figure><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-home"><div class="im-grid"><i style="background:#FF9F0A"></i><i style="background:#34C759"></i><i style="background:#0A84FF"></i><i style="background:#FF375F"></i><i style="background:#5E5CE6"></i><i style="background:#8E8E93"></i><i style="background:#30B0C7"></i><span class="hot"><img src="assets/apple-touch-icon.png?v=2" alt=""><small>Santra Live</small></span></div>
+<div class="im-dock"><i style="background:#34C759"></i><i style="background:#0A84FF"></i><i style="background:#FF9F0A"></i><i style="background:#8E8E93"></i></div></div></div></div><figcaption><span class="im-n">✓</span>Hepsi bu: Santra Live ana ekranında.</figcaption></figure></div>
+  <p class="muted">Eski iOS sürümlerinde Paylaş düğmesi ekranın altında doğrudan görünür (<svg class="ios-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 7.8 6.7l1.4 1.4L11 6.3V15h2V6.3l1.8 1.8 1.4-1.4zM6 10h2v2H6v8h12v-8h-2v-2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="currentColor"/></svg>): ona dokunup 3. adımdan devam et. Chrome'da da aynı: adres çubuğundaki Paylaş simgesi → Ana Ekrana Ekle.</p>
   <div class="box"><b>Ana ekrandaki Santra Live'da</b> maçlar, canlı skorlar, tahminler ve puan durumları var. Hesabına girersen favori takımların, favori liglerin, engellediğin üyeler ve tema seçimin Android uygulamasıyla aynıdır. Gol bildirimleri şimdilik yalnızca Android uygulamasında.</div>
   </div>
 
@@ -1179,9 +1175,9 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
 
 # ---------------- Bülten (uygulamayla aynı veri: veri deposundaki bulletin/*.json + sunucudaki canlı skor) ----------------
 page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.", """
-<div class="page-head slim"><div class="wrap"><h1>Maçlar</h1><p>Canlı skorlar ve tahminler. Maça dokununca ayrıntılar açılır.</p></div></div>
-<div class="wrap bwrap" style="padding-top:20px;padding-bottom:56px;max-width:820px">
-  <div id="dates" class="datebar"></div>
+<h1 class="sr-only">Maçlar, canlı skorlar ve tahminler</h1>
+<div class="daystrip"><div class="wrap"><button type="button" class="dayarr" id="dprev" aria-label="Önceki gün">‹</button><div id="dates" class="datebar"></div><button type="button" class="dayarr" id="dnext" aria-label="Sonraki gün">›</button></div></div>
+<div class="wrap bwrap" style="padding-top:14px;padding-bottom:56px;max-width:820px">
   <div id="list"><p class="note">Yükleniyor…</p></div>
   <p id="foot" class="note"></p>
 </div>
@@ -1227,8 +1223,23 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
 
   async function getJson(u) { var r = await fetch(u + '?t=' + Math.floor(Date.now() / 60000)); if (!r.ok) throw new Error(r.status); return r.json(); }
 
+  // uygulamadaki gibi: gün şeridinin iki yanında önceki / sonraki gün okları
+  function goDay(step) {
+    if (!index) return;
+    var i = index.days.findIndex(function (d) { return d.date === sel; }), d = index.days[i + step];
+    if (!d) return;
+    sel = d.date; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay();
+  }
+  // gün şeridi üst çubuğun hemen altında sabit kalır (üst çubuğun yüksekliği ekrana göre değişir)
+  function topH() { var t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); }
+  topH(); window.addEventListener('resize', topH);
+  document.getElementById('dprev').onclick = function () { goDay(-1); };
+  document.getElementById('dnext').onclick = function () { goDay(1); };
   function dates() {
     var box = document.getElementById('dates'); box.innerHTML = '';
+    var di = index.days.findIndex(function (d) { return d.date === sel; });
+    document.getElementById('dprev').disabled = di <= 0;
+    document.getElementById('dnext').disabled = di < 0 || di >= index.days.length - 1;
     index.days.forEach(function (d) {
       var dt = new Date(d.date + 'T12:00:00Z');
       var b = document.createElement('button');
@@ -1445,7 +1456,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     return isNaN(nib) ? null : ((nib >> (3 - (idx & 3))) & 1) === 1;
   }
 
-  function row(m) {
+  function row(m, ctx) {
     var L = live[m.key];
     var isLive = L && L.state === 'in', done = m.played || (L && L.state === 'post');
     var hs = m.played ? m.hg : (L && (isLive || done) ? +L.hs : null), as = m.played ? m.ag : (L && (isLive || done) ? +L.as : null);
@@ -1470,9 +1481,11 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       return '<div class="fx fxb' + (isLive ? ' live' : '') + (animK === m.key ? ' anim' : '') + fl + '" data-k="' + esc(m.key) + '"' + attrs + '>' +
         boardBlock(m, t, hs, as, hl, al) + '</div>' + detail(m, hs, as);
     }
-    var html = '<div class="fx' + (isLive ? ' live' : '') + (g ? ' gfx' : '') + fl + '" data-k="' + esc(m.key) + '"' + attrs + '><span class="t">' + esc(t) + '</span>' +
+    var html = '<div class="fx' + (ctx ? ' ctx' : '') + (isLive ? ' live' : '') + (g ? ' gfx' : '') + fl + '" data-k="' + esc(m.key) + '"' + attrs + '><span class="t">' + esc(t) + '</span>' +
       '<span class="h">' + team(m.home, hl, true, hs != null && hs > as, m.homeRaw) + '</span><span class="s' + (hs != null ? ' sc' : '') + '">' + score + '</span>' +
-      '<span class="a">' + team(m.away, al, false, hs != null && as > hs, m.awayRaw) + '</span>' + pk + (g ? goalCard(m, g, true) : '') + '</div>';
+      '<span class="a">' + team(m.away, al, false, hs != null && as > hs, m.awayRaw) + '</span>' + pk +
+      (ctx ? '<small class="c">' + esc([String(TITLES[m.comp] || m.compTitle || '').replace(/ \\(.*\\)$/, ''), m.stage].filter(Boolean).join(' · ')) + '</small>' : '') +
+      (g ? goalCard(m, g, true) : '') + '</div>';
     if (open[m.key]) html += detail(m, hs, as);
     return html;
   }
@@ -1730,13 +1743,13 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
         : CUPLOGO[c] ? cupLogo(c) + ' ' : '';
       if (c === FAV) sub = (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
       var favC = SS && SS.isComp(c);
-      var title = c === FAV ? '<span class="lglink"><span class="favst" aria-hidden="true">★</span> Favori takımlar</span>'
+      var title = c === FAV ? '<span class="lglink"><span class="favst" aria-hidden="true">★</span> Favori takımlar</span><small class="favn">' + sub + '</small>'
         : '<a class="lglink" href="/puan#' + encodeURIComponent(c) + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a>';
       var star = c === FAV || !SS ? '' : '<button type="button" class="lgstar' + (favC ? ' on' : '') + '" data-star="' + esc(c) + '" aria-pressed="' + favC + '" title="' + (favC ? 'Favori liglerden çıkar' : 'Favori liglere ekle') + '">' + (favC ? '★' : '☆') + '</button>';
-      var rowsHtml = closed[c] ? '' : ms.map(row).join('');
+      var rowsHtml = closed[c] ? '' : ms.map(function (m) { return row(m, c === FAV); }).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
-      html += '<div class="league-card' + (c === FAV ? ' fav' : ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + esc(c) + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span>' + title + '<small class="lgsub">' + sub + '</small></span>' + star +
-        '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" fill="currentColor"/></svg></h3>' +
+      html += '<div class="league-card' + (c === FAV ? ' fav' : ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + esc(c) + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span>' + title + (c === FAV ? '' : '<small class="lgsub">' + sub + '</small>') + '</span>' + star +
+        (c === FAV ? '' : '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" fill="currentColor"/></svg>') + '</h3>' +
         rowsHtml + '</div>';
     });
     var list = document.getElementById('list');
@@ -1942,7 +1955,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     });
   })();
 })();
-</script>""" + SB, head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + _comps.FLAG_FONT_URL + '" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji",sans-serif;font-weight:400}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap{zoom:1.25}}@media (min-width:1400px){.bwrap{zoom:1.35}}</style>\n')
+</script>""" + SB, head='<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + _comps.FLAG_FONT_URL + '" rel="stylesheet"><style>.flag{font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif;font-weight:400}@supports (-webkit-touch-callout:none){.flag{font-family:"Apple Color Emoji",sans-serif}}html.apple .flag{font-family:"Apple Color Emoji",sans-serif}.league-card h3 a.lglink{color:inherit;text-decoration:none}.league-card h3 a.lglink:hover{text-decoration:underline}.league-card h3 .go{color:var(--muted);font-weight:600}.league-card h3 .lglink{display:inline-flex;align-items:center;gap:2px}@media (min-width:1000px){.bwrap,.daystrip .wrap{zoom:1.25}}@media (min-width:1400px){.bwrap,.daystrip .wrap{zoom:1.35}}</style>\n')
 
 # Puan durumu / turnuva ağacı (bülten lig başlığından açılır)
 import sys as _sys

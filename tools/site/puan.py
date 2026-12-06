@@ -61,7 +61,9 @@ BODY = """
 .leg-note { font-size: 15px; color: var(--muted); margin: 0 0 10px; }
 .leg-note.zones { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 4px; }
 .zk { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .zk i { width: 4px; height: 16px; border-radius: 2px; display: inline-block; }
-.flag { font-family: "Noto Color Emoji", sans-serif; font-weight: 400; }
+.flag { font-family: "Noto Color Emoji", "Apple Color Emoji", sans-serif; font-weight: 400; }
+@supports (-webkit-touch-callout: none) { .flag { font-family: "Apple Color Emoji", sans-serif; } }
+html.apple .flag { font-family: "Apple Color Emoji", sans-serif; }
 #comps { gap: 10px; padding-bottom: 16px; }
 #comps button { flex: 0 0 132px; width: 132px; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; border-radius: 16px; }
 #comps button b { font-size: 15px; line-height: 1.2; white-space: normal; text-align: center; }
