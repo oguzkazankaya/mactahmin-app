@@ -254,22 +254,38 @@ class LiveService {
     }
 
     /**
-     * VAR'ın verdiği ve henüz kullanılmamış penaltı: son "Penalty confirmed" kararından sonra aynı takımın
-     * penaltı golü / kaçan penaltısı ya da iptal kararı yoksa bekliyor demektir.
+     * VAR'ın verdiği ve henüz kullanılmamış penaltı. "Penalty confirmed" kararından sonra gelen ilk yeni olay (gol, kaçan
+     * penaltı, kart, değişiklik) penaltının kullanıldığını gösterir, yazı kalkar. Tek istisna: penaltıya sebep olan faul
+     * için rakibe aynı dakikada gösterilen kart. Aynı takımın aynı ya da sonraki dakikadaki golü listede karardan önce
+     * yazılmışsa da kullanılmış sayılır. Sitede aynı kural (m/live.js penalty, build.py pendPen).
      */
     private fun pendingPenalty(events: JSONArray?, homeId: Int?): Boolean? {
         if (events == null) return null
+        fun minute(e: JSONObject): Double {
+            val x = Regex("^(\\d+)(?:\\+(\\d+))?").find(e.optString("m")) ?: return -1.0
+            return x.groupValues[1].toDouble() + (x.groupValues[2].toDoubleOrNull() ?: 0.0) / 100
+        }
         var pending: Boolean? = null
+        var pm = -1.0
+        var pi = -1
         for (j in 0 until events.length()) {
             val e = events.optJSONObject(j) ?: continue
             val side = e.optBoolean("h")
-            when (e.optString("k")) {
-                "var" -> {
-                    val d = e.optString("d").lowercase()
-                    if ("penalty confirmed" in d) pending = side
-                    else if ("penalty cancelled" in d && pending == side) pending = null
-                }
-                "pen", "kp" -> if (pending == side) pending = null
+            val k = e.optString("k")
+            if (k == "var") {
+                val d = e.optString("d").lowercase()
+                if ("penalty confirmed" in d) { pending = side; pm = minute(e); pi = j }
+                else if ("penalty cancelled" in d && pending == side) pending = null
+                continue
+            }
+            if (pending == null) continue
+            if ((k == "sari" || k == "kirmizi") && side != pending && minute(e) <= pm) continue
+            pending = null
+        }
+        if (pending != null) {
+            for (j in 0 until pi) {
+                val e = events.optJSONObject(j) ?: continue
+                if (e.optBoolean("h") == pending && e.optString("k") in setOf("gol", "pen", "kp") && minute(e) >= pm) return null
             }
         }
         return pending

@@ -1145,7 +1145,7 @@
   var LIMITED_TEXT = 'Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor. Skor, maç olayları ve turnuva ağacı yine gösterilir.';
   var NOTES = {
     PAST: 'Maç öncesinde, yalnızca o güne kadarki verilerle yapılan tahminler ve sonuçları.',
-    UPCOMING: 'Santra Live Tahmin Motoru maçı 10.000 kez simüle etti. Altın tahmin: piyasa ve kendi modelimiz aynı sonuçta birleşti. İdeal: tutması en olası gördüğü seçenek. Sürpriz / Joker: oranı yüksek seçenekler arasında motorun en güçlü bulduğu. Kartlar birbiriyle çelişmez; uygun aday yoksa çıkmaz.',
+    UPCOMING: 'Tahmin motorumuz maçı 10.000 kez simüle etti. Altın tahmin: piyasa ve kendi modelimiz aynı sonuçta birleşti. İdeal: tutması en olası gördüğü seçenek. Sürpriz / Joker: oranı yüksek seçenekler arasında tahmin motorumuzun en güçlü bulduğu. Kartlar birbiriyle çelişmez; uygun aday yoksa çıkmaz.',
   };
   /** Bülteni gün gün arar: maç anahtarının günü, istenen gün ve komşuları */
   function findMatch(day, key) {
@@ -1188,7 +1188,20 @@
     var D = { L: null, summary: null, summaryLoaded: false, file: null, fileDone: false, extra: null, fileCoaches: null, past: null, pastLoading: !!m.played, names: null,
       cup: null, csv: null, record: null, tables: null, squad: null, others: [], alive: true };
     var timers = [];
-    ctx.setActions([{ icon: 'share', label: 'Paylaş', on: function () { shareMatch(m); } }]);
+    // maçı favorilere ekle (üyelik gerekmez; favori takımın maçında hep dolu) + paylaş
+    function favOn() { var S = window.SantraSync; return !!S && (S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw) || (S.isMatch && S.isMatch(m.key))); }
+    function acts(pop) {
+      var on = favOn();
+      ctx.setActions([{
+        html: '<button type="button" class="ib pt-star' + (on ? ' on' : '') + (pop ? ' pop' : '') + '" aria-label="' + (on ? 'Favorilerden çıkar' : 'Favorilerime ekle') + '">' + M.icon(on ? 'star' : 'starO') + '</button>',
+        on: function () {
+          if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+          M.toggleMatchFav(m).then(function () { if (ctx.alive()) acts(true); });
+        },
+      }, { icon: 'share', label: 'Paylaş', on: function () { shareMatch(m); } }]);
+    }
+    acts(false);
+    var offFav = M.sub('fav', function () { if (ctx.alive()) acts(false); else offFav(); });
 
     el.innerHTML = '<div class="dt"><div class="dt-head"><div class="sc dt-hd"><div class="in"></div></div></div><div class="dt-stick"><div class="dt-cmp"><div class="sc dt-ch"><div class="ci"></div></div></div><div class="dt-tabw"></div></div><div class="dt-pager"><div class="dt-pages"></div></div></div>';
     var root = el.firstChild, headEl = root.querySelector('.dt-head'), stick = root.querySelector('.dt-stick'), cmpEl = root.querySelector('.dt-cmp'), tabw = root.querySelector('.dt-tabw');

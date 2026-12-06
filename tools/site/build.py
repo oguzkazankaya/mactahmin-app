@@ -493,7 +493,7 @@ ART = {
 FEATURES = [
   ("live", "Canlı skor, gecikmesiz", "Skorlar 10 saniyede bir yenilenir. Gol olduğu an satır yanıp söner; kart ve penaltı anında işaretlenir. Sayfayı yenilemene gerek yok."),
   ("bell", "Golü asla kaçırma", "Favori takımlarını seç, gerisini bize bırak. Gol tribün sevinciyle, maç sonu bitiş düdüğüyle telefonuna gelir; ilk 11, kırmızı kart, kaçan penaltı, VAR iptali ve devre arası da."),
-  ("sim", "Maç oynanmadan önce", "Her maç, takımların gücü, son istatistikleri, ilk 11'leri ve piyasa beklentisiyle önceden 10.000 kez oynatılır. Santra Live Tahmin Motoru sonuç, gol, korner ve kart tahminlerini içgüdüyle değil, hesapla çıkarır."),
+  ("sim", "Maç oynanmadan önce", "Her maç, takımların gücü, son istatistikleri, ilk 11'leri ve piyasa beklentisiyle önceden 10.000 kez oynatılır. Tahmin motorumuz sonuç, gol, korner ve kart tahminlerini içgüdüyle değil, hesapla çıkarır."),
   ("recs", "Altın, İdeal, Sürpriz, Joker", "Neredeyse kesin, herkesin bildiği sonuçlar elenir. Kalanların en güçlüleri dört kartta önüne gelir; kartlar birbiriyle hiç çelişmez. Tahminler başlama düdüğüyle kilitlenir, tahmin karnesi her türün isabetini ve son günlerin önerilerini gösterir."),
   ("table", "Canlı puan durumu", "“Bu skorla biterse kaçıncı oluruz?” Tablo maç oynanırken değişir; sahadaki takımlar kırmızı, yer değiştirenler ▲▼ ile görünür."),
   ("rating", "Kim formda, kim düşüşte?", "Lig, Avrupa ve kupa için ayrı tutulan takım reytingleri her maçtan sonra güncellenir. Takım, oyuncu ve teknik direktör sayfalarında formu tek bakışta gör."),
@@ -558,7 +558,7 @@ f'''
 <section style="padding-top:0">
   <div class="wrap">
     <div class="cta-band">
-      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forum ve favori takım bildirimleri için gerekir; favorilerin uygulamada ve sitede aynı.</p></div>
+      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forum için gerekir; favoriler ve bildirimler üyeliksiz de çalışır, giriş yaparsan uygulamada ve sitede aynı.</p></div>
       <a class="btn primary" href="kurulum.html">{DL} Kur</a>
     </div>
   </div>
@@ -641,9 +641,9 @@ f'''
 </script>
 ''')
 
-page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live Tahmin Motoru'nun yöntemi: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.",
+page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Tahmin motorumuzun yöntemi: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.",
 '''
-<div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Tahminleri <b>Santra Live Tahmin Motoru</b> üretir: istatistiksel modeller, piyasa beklentisi ve maç simülasyonları. İşte adım adım yöntem.</p></div></div>
+<div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Tahminleri <b>tahmin motorumuz</b> üretir: istatistiksel modeller, piyasa beklentisi ve maç simülasyonları. İşte adım adım yöntem.</p></div></div>
 <div class="prose">
   <h2>1. Veri</h2>
   <p>Süper Lig, Avrupa'nın 5 büyük ligi ve bu ülkelerin ikinci liglerinin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının ve yerel kupaların (Türkiye Kupası, FA Cup, Lig Kupası, Kral Kupası, DFB Kupası, İtalya Kupası, Fransa Kupası) son dört sezonu tutulur. Kupa tahminleri son üç sezonla yapılır; daha eskisi geçmiş maçlarda ve ikili rekabette görünür. Veriler günde birkaç kez güncellenir. Maç saati yaklaşınca sakat ve cezalı oyuncular, açıklanan ilk 11'ler ve son piyasa beklentisi 15 dakikada bir eklenir; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
@@ -655,7 +655,7 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live Ta
   <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. İlk 11'ler açıklanınca (açıklanmadıysa muhtemel 11'lerle) sahaya çıkan kadronun gücü de hesaba katılır: eksik bir yıldız oyuncu takımın beklentisini düşürür. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
 
   <h2>4. Piyasa beklentisi</h2>
-  <p>Motorun hesapladığı olasılıklar maçın kendi piyasa oranlarına oturtulur (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol; korner toplamında piyasanın payı %70, kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan). Üç sezonluk ölçümde modelimize verilen her pay olasılıkları bozdu: piyasa, son dakika takım haberleri gibi verimize girmemiş bilgileri de taşıyor. Modelimiz ise <b>ikinci görüş</b> olarak çalışır (aşağıda: altın tahmin). Olasılıklar yalnızca motorda kalır, kullanıcıya gösterilmez.</p>
+  <p>Tahmin motorumuzun hesapladığı olasılıklar maçın kendi piyasa oranlarına oturtulur (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol; korner toplamında piyasanın payı %70, kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan). Üç sezonluk ölçümde modelimize verilen her pay olasılıkları bozdu: piyasa, son dakika takım haberleri gibi verimize girmemiş bilgileri de taşıyor. Modelimiz ise <b>ikinci görüş</b> olarak çalışır (aşağıda: altın tahmin). Olasılıklar yalnızca tahmin motorumuzda kalır, kullanıcıya gösterilmez.</p>
 
   <h2>5. 10.000 simülasyon</h2>
   <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, takım golleri, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar.</p>
@@ -668,8 +668,8 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Santra Live Ta
     <li><b>İdeal tahmin</b>: piyasa oranı <b>en az 1,40</b> olan seçenekler arasında tutması en olası olan. Altın, sürpriz ve joker kartlarından sonra seçilir; onlarla aynı ya da çelişen bir tahmin olamaz. Geçmiş maçlarda yarısından biraz fazlası tuttu.</li>
     <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan (en az %30). Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
     <li><b>Joker</b>: aynı seçeneklerden olasılığı %25-30 arasında olanların en olasısı; her 10 jokerden yaklaşık 3'ü tutar. Olasılıklar ölçümde gerçekleşenle örtüştü.</li>
-    <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç kart çıkmayabilir, birkaç kart da çıkabilir: seçim tamamen <b>Santra Live Tahmin Motoru</b>'nun. Bir maçta en fazla bir altın, bir ideal, bir sürpriz ve bir joker olur; sıra hep altın, ideal, sürpriz, joker.</li>
-    <li>Maçın kendi olasılığı motorda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
+    <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç kart çıkmayabilir, birkaç kart da çıkabilir: seçim tamamen <b>tahmin motorumuzun</b>. Bir maçta en fazla bir altın, bir ideal, bir sürpriz ve bir joker olur; sıra hep altın, ideal, sürpriz, joker.</li>
+    <li>Maçın kendi olasılığı tahmin motorumuzda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
     <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde. Karnede bir türe dokununca son 7 günün ve bugünün önerileri tek tek görünür.</li>
   </ul>
 
@@ -730,9 +730,9 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
     <li><b>Engellediğin kullanıcılar:</b> engel listen yalnızca sana gösterilir; engellenen kişiye bildirilmez.</li>
-    <li><b>Favori takımlar:</b> hangi cihazdan girersen gir aynı listeyi görmen ve bu takımların maçlarının bildirimlerini alabilmen için saklanır; favori takımlarının yaklaşan maçları da bu amaçla kaydedilir. </li>
+    <li><b>Favori takımlar ve favori maçlar:</b> favoriler için üyelik gerekmez; üye değilsen yalnızca cihazında / tarayıcında tutulur. Giriş yaparsan hangi cihazdan girersen gir aynı listeyi görmen ve bildirimlerini alabilmen için hesabında saklanır (cihazındaki favoriler girişte hesabına eklenir); favori takımlarının yaklaşan maçları da bu amaçla kaydedilir.</li>
     <li><b>Favori ligler, tema seçimi:</b> uygulamayla sitenin aynı kalması için hesabının ayarlarında (son değişiklik zamanıyla) saklanır; üye değilsen yalnızca cihazında / tarayıcında tutulur.</li>
-    <li><b>Bildirim jetonu:</b> favori takımlarının maçlarında ilk 11, maç başladı, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimi gönderebilmek için cihazına ait bildirim kimliği (Firebase Cloud Messaging) saklanır. Çıkış yaptığında sunucudan silinir.</li>
+    <li><b>Bildirim jetonu:</b> favori takımlarının ve favori maçlarının ilk 11, maç başladı, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimlerini gönderebilmek için üye cihazının bildirim kimliği (Firebase Cloud Messaging) saklanır; çıkış yaptığında sunucudan silinir. Üye değilsen bildirim kimliğin bizde saklanmaz: cihazın yalnızca izlediği maçın / takımın bildirim konusuna abone olur, sunucuda yalnızca konu adı (ör. maç numarası) ve süresi tutulur, kim olduğun bilinmez.</li>
     <li><b>Kullanım koşulları ve 18 yaş onayı:</b> kayıt sırasında verdiğin onay saklanır.</li>
   </ul>
 
@@ -746,7 +746,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>Google Workspace:</b> hesap e-postalarını gönderir.</li>
   </ul>
   <p>Maç verisi, takım logoları ve oyuncu fotoğrafları şu sunuculardan yüklenir; bu sırada cihazının IP adresi teknik olarak bu sunuculara ulaşır (kişisel veri gönderilmez): GitHub (<i>raw.githubusercontent.com</i>, maç verisi, logolar), API-Sports (<i>media.api-sports.io</i>, oyuncu fotoğrafları ve bazı logolar). Sitede yazı tipi için Google Fonts (<i>fonts.googleapis.com</i>) kullanılır.</p>
-  <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda, site tarayıcının yerel depolamasında saklar; çıkış yaptığında silinir. Site ayrıca tema seçimini ve favori liglerini tarayıcında tutar; açılış karşılamasının oturumda bir kez gösterilmesi için oturum depolamasına tek bir işaret yazar. Çerez kullanılmaz.</p>
+  <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda, site tarayıcının yerel depolamasında saklar; çıkış yaptığında silinir. Site ayrıca tema seçimini ve favorilerini (takımlar, maçlar, ligler) tarayıcında tutar; açılış karşılamasının oturumda bir kez gösterilmesi için oturum depolamasına tek bir işaret yazar. Çerez kullanılmaz.</p>
 
   <h2>Hesabını ve verilerini silme</h2>
   <p>Hesabını uygulamada <b>Hesabım → Hesabımı sil</b> düğmesinden ya da <a href="hesap-sil.html">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin ve bildirim jetonun kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
@@ -1329,12 +1329,23 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   }
   // VAR'ın verdiği, henüz kullanılmamış penaltı (uygulamadaki pendingPenalty gibi): true ev sahibi, false deplasman, null yok
   function pendPen(evs) {
-    var p = null;
-    (evs || []).forEach(function (e) {
-      var d = String(e.d || '').toLowerCase();
-      if (e.k === 'var') { if (d.indexOf('penalty confirmed') >= 0) p = !!e.h; else if (d.indexOf('penalty cancelled') >= 0 && p === !!e.h) p = null; }
-      else if ((e.k === 'pen' || e.k === 'kp') && p === !!e.h) p = null;
+    // Kural: "Penalty confirmed" kararından sonra gelen ilk yeni olay (gol, kaçan penaltı, kart, değişiklik) penaltının
+    // kullanıldığını gösterir; yazı kalkar. Tek istisna: penaltıya sebep olan faul için rakibe aynı dakikada gösterilen kart.
+    // Aynı takımın aynı ya da sonraki dakikadaki golü listede karardan önce yazılmışsa da penaltı kullanılmış sayılır.
+    var p = null, pm = -1, pi = -1, list = evs || [];
+    function mn(e) { var x = /^(\\d+)(?:\\+(\\d+))?/.exec(String(e.m || '')); return x ? +x[1] + (x[2] ? +x[2] / 100 : 0) : -1; }
+    list.forEach(function (e, i) {
+      var d = String(e.d || '').toLowerCase(), side = !!e.h;
+      if (e.k === 'var') {
+        if (d.indexOf('penalty confirmed') >= 0) { p = side; pm = mn(e); pi = i; }
+        else if (d.indexOf('penalty cancelled') >= 0 && p === side) p = null;
+        return;
+      }
+      if (p === null) return;
+      if ((e.k === 'sari' || e.k === 'kirmizi') && side !== p && mn(e) <= pm) return;
+      p = null;
     });
+    if (p !== null && list.some(function (e, i) { return i < pi && !!e.h === p && (e.k === 'gol' || e.k === 'pen' || e.k === 'kp') && mn(e) >= pm; })) p = null;
     return p;
   }
   function goalToast(m, home) {
@@ -1633,12 +1644,15 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
 
   // favori takım düğmeleri (uygulamayla aynı liste; maçları bültenin başına gelir, bildirimleri uygulamada açık)
   var FAV = '__fav', favMsg = null;
-  function isFavM(m) { var S = window.SantraSync; return !!S && (S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw)); }
+  function isFavM(m) { var S = window.SantraSync; return !!S && (S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw) || (S.isMatch && S.isMatch(m.key))); }
   function groupOf(m) { return isFavM(m) ? FAV : m.comp; }
   function teamId(u) { var i = (u || '').lastIndexOf('/logos/t/'); return i < 0 ? 0 : parseInt(u.slice(i + 9), 10) || 0; }
   function favBtns(m) {
     var S = window.SantraSync; if (!S || !m.homeRaw || !m.awayRaw) return '';
-    return [[m.home, m.homeRaw, m.homeLogo || TLOGO[m.homeRaw]], [m.away, m.awayRaw, m.awayLogo || TLOGO[m.awayRaw]]].map(function (t) {
+    // maçın kendisi (üyelik gerekmez); favori takımın maçı hep favori
+    var teamFav = S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw), mOn = teamFav || S.isMatch(m.key);
+    var mb = teamFav ? '' : '<button type="button" class="share-btn favt' + (mOn ? ' on' : '') + '" data-favm="' + esc(m.key) + '" aria-pressed="' + mOn + '" title="' + (mOn ? 'Favorilerden çıkar' : 'Favorilere ekle') + '">' + (mOn ? '★ ' : '☆ ') + 'Maç</button>';
+    return mb + [[m.home, m.homeRaw, m.homeLogo || TLOGO[m.homeRaw]], [m.away, m.awayRaw, m.awayLogo || TLOGO[m.awayRaw]]].map(function (t) {
       var on = S.isTeam(t[1]);
       return '<button type="button" class="share-btn favt' + (on ? ' on' : '') + '" data-fav="' + esc(t[1]) + '" data-tid="' + teamId(t[2]) + '" data-mk="' + esc(m.key) + '" aria-pressed="' + on + '" title="' + (on ? 'Favori takımlardan çıkar' : 'Favori takımlara ekle') + '">' + (on ? '★ ' : '☆ ') + esc(t[0]) + '</button>';
     }).join('');
@@ -1822,7 +1836,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
         : CUPLOGO[c] ? cupLogo(c) + ' ' : '';
       if (c === FAV) sub = (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
       var favC = SS && SS.isComp(c);
-      var title = c === FAV ? '<span class="lglink"><span class="favst" aria-hidden="true">★</span> Favori takımlar</span><small class="favn">' + sub + '</small>'
+      var title = c === FAV ? '<span class="lglink"><span class="favst" aria-hidden="true">★</span> Favoriler</span><small class="favn">' + sub + '</small>'
         : '<a class="lglink" href="/puan#' + encodeURIComponent(c) + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a>';
       var star = c === FAV || !SS ? '' : '<button type="button" class="lgstar' + (favC ? ' on' : '') + '" data-star="' + esc(c) + '" aria-pressed="' + favC + '" title="' + (favC ? 'Favori liglerden çıkar' : 'Favori liglere ekle') + '">' + (favC ? '★' : '☆') + '</button>';
       var rowsHtml = closed[c] ? '' : ms.map(function (m) { return row(m, c === FAV); }).join('');
@@ -1875,6 +1889,15 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
         if (!window.SantraSync) return;
         var k = b.getAttribute('data-mk'), r = await SantraSync.toggleTeam(b.getAttribute('data-fav'), +b.getAttribute('data-tid'));
         favMsg = r && (r.login || r.error) ? { k: k, login: !!r.login, text: r.error } : null;
+        render();
+      };
+    });
+    list.querySelectorAll('[data-favm]').forEach(function (b) {
+      b.onclick = async function (ev) {
+        ev.stopPropagation();
+        if (!window.SantraSync) return;
+        var k = b.getAttribute('data-favm'), r = await SantraSync.toggleMatch(k);
+        favMsg = r && r.error ? { k: k, text: r.error } : null;
         render();
       };
     });

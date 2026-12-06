@@ -253,7 +253,7 @@ fun RecordPage(engine: Engine, onKind: (TrackKind) -> Unit = {}, onDay: (LocalDa
         }
         item(key = "note") {
             Text(
-                "Santra Live Tahmin Motoru'nun yalnızca maç öncesi verilerle yaptığı tahminler. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.",
+                "Tahmin motorumuzun yalnızca maç öncesi verilerle yaptığı tahminler. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),

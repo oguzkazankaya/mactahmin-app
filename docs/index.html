@@ -12,7 +12,7 @@
 <script>try{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <script>(function(){var d=document.documentElement,n=navigator;if(/Mac|iPhone|iPad|iPod/.test(n.platform||''))d.classList.add('apple');if((/iPhone|iPad|iPod/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))&&(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))d.classList.add('ioshome');})();</script>
 <script>try{if(!sessionStorage.getItem('santra-intro')){sessionStorage.setItem('santra-intro','1');document.documentElement.classList.add('intro');}}catch(e){}</script><script src="/assets/intro.js?v=c9664965" defer></script>
-<script>(function(){var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);var on=true;try{var q=/[?&]mobil=([01])/.exec(location.search);if(q)localStorage.setItem('santra-mobil',q[1]);on=localStorage.getItem('santra-mobil')!=='0';}catch(e){}if(on&&((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s)){document.documentElement.classList.add('mapp');document.write('<link rel="stylesheet" href="/assets/m/app.css?v=a851532a">');}})();</script>
+<script>(function(){var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);var on=true;try{var q=/[?&]mobil=([01])/.exec(location.search);if(q)localStorage.setItem('santra-mobil',q[1]);on=localStorage.getItem('santra-mobil')!=='0';}catch(e){}if(on&&((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s)){document.documentElement.classList.add('mapp');document.write('<link rel="stylesheet" href="/assets/m/app.css?v=14067acf">');}})();</script>
 <meta property="og:title" content="Santra Live — Canlı Skor ve Tahminler">
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
@@ -284,12 +284,23 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   }
   // VAR'ın verdiği, henüz kullanılmamış penaltı (uygulamadaki pendingPenalty gibi): true ev sahibi, false deplasman, null yok
   function pendPen(evs) {
-    var p = null;
-    (evs || []).forEach(function (e) {
-      var d = String(e.d || '').toLowerCase();
-      if (e.k === 'var') { if (d.indexOf('penalty confirmed') >= 0) p = !!e.h; else if (d.indexOf('penalty cancelled') >= 0 && p === !!e.h) p = null; }
-      else if ((e.k === 'pen' || e.k === 'kp') && p === !!e.h) p = null;
+    // Kural: "Penalty confirmed" kararından sonra gelen ilk yeni olay (gol, kaçan penaltı, kart, değişiklik) penaltının
+    // kullanıldığını gösterir; yazı kalkar. Tek istisna: penaltıya sebep olan faul için rakibe aynı dakikada gösterilen kart.
+    // Aynı takımın aynı ya da sonraki dakikadaki golü listede karardan önce yazılmışsa da penaltı kullanılmış sayılır.
+    var p = null, pm = -1, pi = -1, list = evs || [];
+    function mn(e) { var x = /^(\d+)(?:\+(\d+))?/.exec(String(e.m || '')); return x ? +x[1] + (x[2] ? +x[2] / 100 : 0) : -1; }
+    list.forEach(function (e, i) {
+      var d = String(e.d || '').toLowerCase(), side = !!e.h;
+      if (e.k === 'var') {
+        if (d.indexOf('penalty confirmed') >= 0) { p = side; pm = mn(e); pi = i; }
+        else if (d.indexOf('penalty cancelled') >= 0 && p === side) p = null;
+        return;
+      }
+      if (p === null) return;
+      if ((e.k === 'sari' || e.k === 'kirmizi') && side !== p && mn(e) <= pm) return;
+      p = null;
     });
+    if (p !== null && list.some(function (e, i) { return i < pi && !!e.h === p && (e.k === 'gol' || e.k === 'pen' || e.k === 'kp') && mn(e) >= pm; })) p = null;
     return p;
   }
   function goalToast(m, home) {
@@ -588,12 +599,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
   // favori takım düğmeleri (uygulamayla aynı liste; maçları bültenin başına gelir, bildirimleri uygulamada açık)
   var FAV = '__fav', favMsg = null;
-  function isFavM(m) { var S = window.SantraSync; return !!S && (S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw)); }
+  function isFavM(m) { var S = window.SantraSync; return !!S && (S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw) || (S.isMatch && S.isMatch(m.key))); }
   function groupOf(m) { return isFavM(m) ? FAV : m.comp; }
   function teamId(u) { var i = (u || '').lastIndexOf('/logos/t/'); return i < 0 ? 0 : parseInt(u.slice(i + 9), 10) || 0; }
   function favBtns(m) {
     var S = window.SantraSync; if (!S || !m.homeRaw || !m.awayRaw) return '';
-    return [[m.home, m.homeRaw, m.homeLogo || TLOGO[m.homeRaw]], [m.away, m.awayRaw, m.awayLogo || TLOGO[m.awayRaw]]].map(function (t) {
+    // maçın kendisi (üyelik gerekmez); favori takımın maçı hep favori
+    var teamFav = S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw), mOn = teamFav || S.isMatch(m.key);
+    var mb = teamFav ? '' : '<button type="button" class="share-btn favt' + (mOn ? ' on' : '') + '" data-favm="' + esc(m.key) + '" aria-pressed="' + mOn + '" title="' + (mOn ? 'Favorilerden çıkar' : 'Favorilere ekle') + '">' + (mOn ? '★ ' : '☆ ') + 'Maç</button>';
+    return mb + [[m.home, m.homeRaw, m.homeLogo || TLOGO[m.homeRaw]], [m.away, m.awayRaw, m.awayLogo || TLOGO[m.awayRaw]]].map(function (t) {
       var on = S.isTeam(t[1]);
       return '<button type="button" class="share-btn favt' + (on ? ' on' : '') + '" data-fav="' + esc(t[1]) + '" data-tid="' + teamId(t[2]) + '" data-mk="' + esc(m.key) + '" aria-pressed="' + on + '" title="' + (on ? 'Favori takımlardan çıkar' : 'Favori takımlara ekle') + '">' + (on ? '★ ' : '☆ ') + esc(t[0]) + '</button>';
     }).join('');
@@ -777,7 +791,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         : CUPLOGO[c] ? cupLogo(c) + ' ' : '';
       if (c === FAV) sub = (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
       var favC = SS && SS.isComp(c);
-      var title = c === FAV ? '<span class="lglink"><span class="favst" aria-hidden="true">★</span> Favori takımlar</span><small class="favn">' + sub + '</small>'
+      var title = c === FAV ? '<span class="lglink"><span class="favst" aria-hidden="true">★</span> Favoriler</span><small class="favn">' + sub + '</small>'
         : '<a class="lglink" href="/puan#' + encodeURIComponent(c) + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \(.*\)$/, '')) + ' <span class="go">›</span></a>';
       var star = c === FAV || !SS ? '' : '<button type="button" class="lgstar' + (favC ? ' on' : '') + '" data-star="' + esc(c) + '" aria-pressed="' + favC + '" title="' + (favC ? 'Favori liglerden çıkar' : 'Favori liglere ekle') + '">' + (favC ? '★' : '☆') + '</button>';
       var rowsHtml = closed[c] ? '' : ms.map(function (m) { return row(m, c === FAV); }).join('');
@@ -830,6 +844,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         if (!window.SantraSync) return;
         var k = b.getAttribute('data-mk'), r = await SantraSync.toggleTeam(b.getAttribute('data-fav'), +b.getAttribute('data-tid'));
         favMsg = r && (r.login || r.error) ? { k: k, login: !!r.login, text: r.error } : null;
+        render();
+      };
+    });
+    list.querySelectorAll('[data-favm]').forEach(function (b) {
+      b.onclick = async function (ev) {
+        ev.stopPropagation();
+        if (!window.SantraSync) return;
+        var k = b.getAttribute('data-favm'), r = await SantraSync.toggleMatch(k);
+        favMsg = r && r.error ? { k: k, text: r.error } : null;
         render();
       };
     });
@@ -989,7 +1012,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     });
   })();
 })();
-</script><script src="/assets/supabase.min.js?v=2.45.4"></script><script src="/assets/sb.js?v=afcbf30b"></script><script src="/assets/sync.js?v=34c0d2d0"></script><script>if(document.documentElement.classList.contains("mapp")){document.write('<script src="/assets/m/meta.js?v=9032b412"><\/script><script src="/assets/m/core.js?v=9bb9b82e"><\/script>');}</script><script>if(window.M&&M.start)M.start();</script>
+</script><script src="/assets/supabase.min.js?v=2.45.4"></script><script src="/assets/sb.js?v=afcbf30b"></script><script src="/assets/sync.js?v=8ff02fa6"></script><script>if(document.documentElement.classList.contains("mapp")){document.write('<script src="/assets/m/meta.js?v=4a11f937"><\/script><script src="/assets/m/core.js?v=84d22326"><\/script>');}</script><script>if(window.M&&M.start)M.start();</script>
 <script>
 (function () {
   var NAMES = {"T1": "S\u00fcper Lig", "E0": "Premier Lig", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1", "T2": "1. Lig", "E1": "Championship", "SP2": "LaLiga 2", "D2": "2. Bundesliga", "I2": "Serie B", "F2": "Ligue 2", "UCL": "UEFA \u015eampiyonlar Ligi", "UEL": "UEFA Avrupa Ligi", "UECL": "UEFA Konferans Ligi", "TKF": "T\u00fcrkiye Kupas\u0131", "FAC": "FA Cup", "EFL": "Lig Kupas\u0131 (Carabao Cup)", "CDR": "Kral Kupas\u0131 (Copa del Rey)", "DFB": "Almanya Kupas\u0131 (DFB-Pokal)", "CIT": "\u0130talya Kupas\u0131 (Coppa Italia)", "CDF": "Fransa Kupas\u0131 (Coupe de France)"}, LANDS = {"T1": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E0": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP1": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D1": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I1": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F1": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "T2": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E1": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP2": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D2": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I2": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F2": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "TKF": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "FAC": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "EFL": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "CDR": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "DFB": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "CIT": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "CDF": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"]};

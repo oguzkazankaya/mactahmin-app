@@ -169,6 +169,15 @@ object Forum {
         call("POST", "/rest/v1/rpc/set_push_topics", JSONObject().put("t", t).put("enabled", enabled).toString(), token())
     }
 
+    /**
+     * Üyesiz cihazın izlediği bildirim konuları (m_<maç>, t_<takım>; push_v42): sunucu bu konulara üye favorisi
+     * olmasa da gönderir. Cihaz ya da kişi bilgisi gönderilmez, yalnızca konu adları.
+     */
+    suspend fun watchTopics(topics: Collection<String>) {
+        if (topics.isEmpty()) return
+        call("POST", "/rest/v1/rpc/watch_topics", JSONObject().put("topics", org.json.JSONArray(topics.take(120))).toString())
+    }
+
     /** Cihaz anahtarını siler (oturum gerekmez: anahtarı bilen cihazdır) */
     suspend fun dropPushToken(t: String) {
         call("POST", "/rest/v1/rpc/drop_push_token", JSONObject().put("t", t).toString())

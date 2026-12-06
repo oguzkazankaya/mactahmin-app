@@ -1,7 +1,7 @@
 // Santra Live mobil site: Favorilerim (ui/FavoriteTeamsPage.kt: Takımlar / Ligler ve turnuvalar), favori takımların
 // maçları (ui/FavoritesPage.kt) ve favori takım seçme (ui/TeamPickerPage.kt).
-// Favori takımlar hesabın favorite_teams tablosunda, favori ligler hesabın user_metadata.fav_ligler alanında
-// (giriş yoksa bu tarayıcıda): ikisi de docs/assets/sync.js (window.SantraSync) üzerinden, uygulamayla aynı anahtarlar.
+// Üyelik gerekmez: favoriler bu tarayıcıda, girişliyken hesapta (favori takımlar favorite_teams, favori maçlar favorites,
+// favori ligler user_metadata.fav_ligler): ikisi de docs/assets/sync.js (window.SantraSync) üzerinden, uygulamayla aynı anahtarlar.
 (function () {
   'use strict';
   var D = document;
@@ -27,11 +27,10 @@
   /** Favori takım ekle / çıkar (MainViewModel.toggleFollow). quiet: bildirim yazısı yok (takım seçme ekranı) */
   function toggleTeam(raw, quiet) {
     var s = SS();
-    if (!s || !M.user()) { M.toast('Favori takım eklemek için giriş yapmalısın (maçları favorilerine eklenir, bildirimleri gelir).'); return Promise.resolve(null); }
+    if (!s) return Promise.resolve(null);
     var on = !s.isTeam(raw);
     return (on ? teamId(raw) : Promise.resolve(0)).then(function (id) { return s.toggleTeam(raw, id); }).then(function (r) {
       if (!r) return null;
-      if (r.login) { M.toast('Favori takım eklemek için giriş yapmalısın (maçları favorilerine eklenir, bildirimleri gelir).'); return null; }
       if (r.error) { M.toast(r.error); return null; }
       var name = M.team(raw);
       if (!quiet) M.toast(r.on ? name + ' favori takımlarına eklendi: maçlarının bildirimleri hep açık, ilk 11 açıklanınca da haber verilir.' : name + ' favori takımlarından çıkarıldı.');
@@ -50,7 +49,25 @@
     M.emit('fav');
     return on;
   }
-  M.favorites = { teams: teams, isComp: isComp, toggleTeam: toggleTeam, toggleComp: toggleComp };
+  /**
+   * Maçı favorilere ekle / çıkar (MainViewModel.toggleMatchFavorite; üyelik gerekmez). Favori takımın maçı hep favoridir.
+   * m: bülten maçı (key, homeRaw, awayRaw)
+   */
+  function toggleMatch(m) {
+    var s = SS();
+    if (!s || !s.toggleMatch) return Promise.resolve(null);
+    if (s.isTeam(m.homeRaw) || s.isTeam(m.awayRaw)) { M.toast('Favori takımının maçı: hep favorilerinde, bildirimleri açık.'); return Promise.resolve(null); }
+    var fx = M.live && M.live.find ? M.live.find(m) : null;
+    return s.toggleMatch(m.key, fx && fx.id ? 'a' + fx.id : null).then(function (r) {
+      if (!r) return null;
+      if (r.error) { M.toast(r.error); return null; }
+      M.toast(r.on ? 'Maç favorilere eklendi: listenin başında görünür.' : 'Maç favorilerden çıkarıldı.');
+      M.emit('fav');
+      return r;
+    });
+  }
+  M.toggleMatchFav = toggleMatch;
+  M.favorites = { teams: teams, isComp: isComp, toggleTeam: toggleTeam, toggleComp: toggleComp, toggleMatch: toggleMatch };
   /** hesap / favori değişince sayfa yeniden çizilir (sayfa kapanınca abonelik bırakılır) */
   function watch(ctx, fn) {
     var offs = [];
@@ -194,7 +211,6 @@
       }
       function teamsTab() {
         var s = SS();
-        if (!M.user()) return M.empty('star', 'Favori takımlar için giriş yap', 'Favori takımlarının maçları otomatik olarak favorilerine eklenir; ilk 11, gol ve sonuç bildirimleri telefonuna gelir.', ['Giriş yap', 'login']);
         var list = teams();
         if (!list.length) return s && !s.state.ready ? M.spinner() : M.empty('star', 'Henüz favori takımın yok', 'İstediğin kadar takım seç: maçları listenin başında görünür; lig, kupa ve Avrupa maçlarında ilk 11 açıklanınca, gollerde ve maç sonunda bildirim gelir.', ['Takım seç', 'pick']);
         list.sort(function (a, b) { var x = M.team(a), y = M.team(b); return x < y ? -1 : x > y ? 1 : 0; });

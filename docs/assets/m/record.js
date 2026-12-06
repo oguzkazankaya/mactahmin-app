@@ -216,7 +216,7 @@
         body.innerHTML = h;
         fillBars(body);
       }
-      function note() { return '<div class="t-ls c-var rk-note">Santra Live Tahmin Motoru\'nun yalnızca maç öncesi verilerle yaptığı tahminler. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.</div>'; }
+      function note() { return '<div class="t-ls c-var rk-note">Tahmin motorumuzun yalnızca maç öncesi verilerle yaptığı tahminler. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.</div>'; }
       function mini(title, sub, t) {
         return M.card('<div class="rk-mini"><div class="t-ts w6 ell">' + M.esc(title) + '</div><div class="t-ls c-var ell">' + M.esc(sub) + '</div><div class="sp8"></div>' +
           '<div class="t-hs w7 c-pri">' + share(t) + '</div><div class="t-ls c-var">' + t.hit + '/' + t.total + ' tuttu</div><div class="sp8"></div>' + hitBar(t, 6) + '</div>');

@@ -100,3 +100,5 @@
 .ml-ptr circle { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; transform-origin: 20px 20px; }
 .ml-ptr.spin svg { animation: m-rot 1s linear infinite; }
 .ml-ptr.spin circle { stroke-dasharray: 30 60 !important; }
+/* maç satırındaki favori yıldızı (RowStar: 34dp dokunma alanı, 20dp simge; satır yüksekliğini büyütmez) */
+.mr-fs { width: 34px; height: 34px; margin-left: 4px; color: color-mix(in srgb, var(--on-surface-variant) 55%, transparent); }

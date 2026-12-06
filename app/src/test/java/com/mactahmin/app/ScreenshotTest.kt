@@ -84,9 +84,11 @@ class ScreenshotTest {
         run {
             val dayMatches = e.calendar[day].orEmpty()
             val ft = dayMatches.firstOrNull { it.comp.code == "T1" }?.let { setOf(it.home) }.orEmpty()
+            // tek tek favorilenmiş bir maç (başka ligden) da Favoriler bölümünde; satırlarda yıldız
+            val fm = dayMatches.firstOrNull { it.comp.code != "T1" && it.comp.code != "E0" }?.let { setOf(it.key) }.orEmpty()
             for (dark in listOf(false, true)) shot("maclar_favori" + if (dark) "_koyu" else "", dark) {
                 androidx.compose.runtime.CompositionLocalProvider(
-                    com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(ft, setOf("E0")) {},
+                    com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(ft, setOf("E0"), fm, toggleMatch = {}) {},
                 ) {
                     MatchesScreen(
                         engine = e, day = day, onDay = {}, collapsed = emptySet(), onToggle = {},
@@ -99,7 +101,7 @@ class ScreenshotTest {
             }
             for (dark in listOf(false, true)) shot("favori_ligler" + if (dark) "_koyu" else "", dark) {
                 com.mactahmin.app.ui.FavoriteTeamsPage(
-                    e, setOf("Galatasaray"), loggedIn = true, onTeam = {}, onRemove = {}, onAdd = {}, onLogin = {},
+                    e, setOf("Galatasaray"), onTeam = {}, onRemove = {}, onAdd = {},
                     comps = setOf("T1", "UCL"), initialTab = 1,
                 )
             }
@@ -144,9 +146,9 @@ class ScreenshotTest {
         }
         val favTeams = listOf("Fenerbahce", "Galatasaray", "Liverpool").filter { it in e.knownTeams }.toSet()
         for (dark in listOf(false, true)) shot("favori_takimlar" + if (dark) "_koyu" else "", dark) {
-            com.mactahmin.app.ui.FavoriteTeamsPage(e, favTeams, loggedIn = true, onTeam = {}, onRemove = {}, onAdd = {}, onLogin = {})
+            com.mactahmin.app.ui.FavoriteTeamsPage(e, favTeams, onTeam = {}, onRemove = {}, onAdd = {})
         }
-        shot("favori_takimlar_bos") { com.mactahmin.app.ui.FavoriteTeamsPage(e, emptySet(), loggedIn = true, onTeam = {}, onRemove = {}, onAdd = {}, onLogin = {}) }
+        shot("favori_takimlar_bos") { com.mactahmin.app.ui.FavoriteTeamsPage(e, emptySet(), onTeam = {}, onRemove = {}, onAdd = {}) }
         shot("detay_koyu", dark = true) { DetailScreen(e, a) }
         java.io.File(System.getenv("SANTRA_DATA") ?: "", "players/${e.currentSeason}/leaders.csv").takeIf { it.isFile }
             ?.let { com.mactahmin.app.data.Players.primeLeaders(e.currentSeason, it.readText()) }
@@ -319,7 +321,25 @@ class ScreenshotTest {
     @Test
     fun tutorial() {
         // ilk kurulum öğreticisi: ilk ve tahmin kartları sayfası, açık ve koyu
-        for (dark in listOf(false, true)) shot("ogretici" + if (dark) "_koyu" else "", dark) { com.mactahmin.app.ui.TutorialOverlay {} }
+        // uygulamanın kendi ekranı üzerinde: maç listesi karartılır, anlatılan öğe açılır (her adım ayrı görüntü)
+        val e = engine
+        val day = e.calendar.keys.filter { !it.isBefore(today) }.firstOrNull { e.calendar[it].orEmpty().size >= 6 } ?: today
+        for (step in 0..4) for (dark in listOf(false, true)) {
+            if (dark && step != 3) continue
+            shot("ogretici_$step" + if (dark) "_koyu" else "", dark) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(emptySet(), toggleMatch = {}),
+                ) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        MatchesScreen(
+                            engine = e, day = day, onDay = {}, collapsed = emptySet(), onToggle = {},
+                            listState = rememberLazyListState(), onOpen = {}, live = emptyMap(), goals = emptyMap(), onTable = {},
+                        )
+                        com.mactahmin.app.ui.TutorialOverlay(start = step) {}
+                    }
+                }
+            }
+        }
     }
 
     @Test

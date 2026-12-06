@@ -726,60 +726,85 @@
 
   // ---------------------------------------------------------------- başlat
 
-  // ---------------------------------------------------------------- ilk açılış öğreticisi (Tutorial.kt ile aynı sayfalar ve metinler)
+  // ---------------------------------------------------------------- ilk açılış (Tutorial.kt ile aynı sıra, adımlar ve metinler)
+  // Önce favori takım seçimi (takim-sec, "Şimdi değil" ile geçilir), ardından öğretici: çizim yok, sitenin kendi ekranı
+  // karartılır, anlatılan gerçek öğe (gün şeridi, maç satırı, yıldız, menü) aydınlık bir pencereyle açılır, yanında balon.
+  // Ekranda olmayan öğenin adımı atlanır.
   var TUT = [
-    ['Santra Live\'a hoş geldin', 'Canlı skorlar, maç analizleri ve Santra Live Tahmin Motoru\'nun tahminleri tek yerde. Birkaç adımda nelerin nerede olduğunu gösterelim.', 'logo'],
-    ['Maçlar', 'Üstteki gün şeridinden tarihi seç. Bir maça dokununca analizi açılır: skor, maç olayları, istatistikler, kadrolar ve tahminler.', 'date'],
-    ['Tahmin kartları', 'Motor her maç için en fazla dört özel tahmin seçer: Altın, İdeal, Sürpriz ve Joker. Kartın halkasındaki yüzde, o türün bugüne kadarki başarısıdır.', 'cards'],
-    ['Favoriler ve bildirimler', 'Takımlarını favorilerine ekle: maçları listenin en başında görünür; gol, kırmızı kart, ilk 11 ve maç sonu bildirimleri Android uygulamasında telefonuna gelir. Ligleri de favorileyebilirsin.', 'fav'],
-    ['Menü ve kısayollar', 'Sağ üstteki menüden puan durumları, tahmin karnesi, favorilerin ve ayarlar açılır. Bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.', 'menu'],
+    [null, 'Santra Live\'a hoş geldin', 'Canlı skorlar, maç analizleri ve tahmin motorumuzun tahminleri tek yerde. Birkaç adımda nelerin nerede olduğunu gösterelim.'],
+    ['.ml-bar', 'Gün şeridi', 'Buradan tarihi seç; liste o günün maçlarıyla açılır. Yanlardaki oklarla bir gün ileri, bir gün geri gidebilirsin.'],
+    ['.ml-list .mr', 'Maçlar', 'Bir maça dokununca analizi açılır: skor, maç olayları, istatistikler, kadrolar ve tahmin motorumuzun Altın, İdeal, Sürpriz ve Joker tahminleri.'],
+    ['.ml-list .mr-fs', 'Favoriler', 'Yıldıza dokunarak maçı favorilerine ekle: listenin en başında görünür; gol, kırmızı kart ve maç sonu bildirimleri Android uygulamasında telefonuna gelir. Üyelik gerekmez.'],
+    ['[data-top="menu"]', 'Menü', 'Puan durumları, tahmin karnesi, favori takımların ve ligler, ayarlar burada. Bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.'],
   ];
-  function tutArt(k) {
-    function ic(name, color) { return '<span class="tu-ic"' + (color ? ' style="color:' + color + '"' : '') + '>' + M.icon(name, 48) + '</span>'; }
-    if (k === 'logo') return '<img class="tu-logo" src="assets/logo.svg" alt="">';
-    if (k === 'cards') return '<div class="tu-cards">' + [
-      ['Altın', 'linear-gradient(130deg,#A0700F,#E3B03C,#FAE39A,#D9A12A,#A8741A)', '#3B2604'],
-      ['İdeal', 'linear-gradient(130deg,#053B2C,#0A6B4F,#12906A,#0B5E57,#06363F)', '#fff'],
-      ['Sürpriz', 'linear-gradient(130deg,#7D8A99,#C9D2DC,#F4F7FA,#B7C1CC,#7A8796)', '#1F2A37'],
-      ['Joker', 'linear-gradient(130deg,#0E0B1F,#22124A,#0A4157)', '#fff'],
-    ].map(function (c) { return '<span style="background:' + c[1] + ';color:' + c[2] + '">' + c[0] + '</span>'; }).join('') + '</div>';
-    if (k === 'fav') return '<div class="tu-row">' + ic('star', '#FFC83D') + ic('bell') + '</div>';
-    return ic(k);
+  /** Öğenin ekranda tamamen görünen ilki (TutorialTargets.best) */
+  function tutTarget(sel) {
+    var els = M.$$(sel), vh = window.innerHeight;
+    for (var i = 0; i < els.length; i++) {
+      var r = els[i].getBoundingClientRect();
+      if (r.height > 0 && r.width > 0 && r.top >= 0 && r.bottom <= vh) return r;
+    }
+    return null;
   }
+  function tutSeen() { try { return !!localStorage.getItem('santra-ogretici'); } catch (e) { return true; } }
   /** İlk ziyarette bir kez (bu cihazda); açılış karşılaması kapandıktan sonra */
   function tutorial() {
-    try { if (localStorage.getItem('santra-ogretici')) return; } catch (e) { return; }
+    if (tutSeen()) return;
     if (H.classList.contains('intro')) { setTimeout(tutorial, 250); return; }
-    var w = M.h('<div class="m-tut" role="dialog" aria-label="Santra Live öğretici"><div class="tu-pages">' + TUT.map(function (t) {
-      return '<section class="tu-pg"><div class="tu-band">' + tutArt(t[2]) + '</div><div class="tu-txt"><h2>' + M.esc(t[0]) + '</h2><p>' + M.esc(t[1]) + '</p></div></section>';
-    }).join('') + '</div><div class="tu-dots">' + TUT.map(function () { return '<i></i>'; }).join('') + '</div>' +
-      '<div class="tu-bt"><button type="button" class="tu-skip">Geç</button><span class="sp"></span><button type="button" class="tu-next">İleri</button></div></div>');
+    // önce favori takımlar (bir kez sorulur)
+    var asked = true;
+    try { asked = !!localStorage.getItem('santra-takim-soruldu'); if (!asked) localStorage.setItem('santra-takim-soruldu', '1'); } catch (e) {}
+    if (!asked) M.go('takim-sec', 'ilk');
+    // takım seçimi kapanıp ana liste yerleşince (maç yoksa en geç 6 sn sonra); seçim sayfası geç açılırsa yeniden beklenir
+    var waited = 0;
+    function home() { return stack.length === 1 && !(menuEl && menuEl.classList.contains('open')); }
+    (function wait() {
+      if (tutSeen()) return;
+      if (!home() || (!M.$('.ml-list .mr') && waited < 6000)) { if (home()) waited += 300; setTimeout(wait, 300); return; }
+      setTimeout(function () { if (home()) coach(); else wait(); }, 350);
+    })();
+  }
+  function coach() {
+    if (tutSeen()) return;
+    var avail = TUT.filter(function (t) { return !t[0] || tutTarget(t[0]); });
+    var w = M.h('<div class="m-tut" role="dialog" aria-label="Santra Live öğretici"><div class="tu-hole none"></div><div class="tu-bub"><div class="tu-bar"></div><h2></h2><p></p>' +
+      '<div class="tu-bt"><span class="tu-dots">' + avail.map(function () { return '<i></i>'; }).join('') + '</span>' +
+      '<button type="button" class="tu-skip">Geç</button><button type="button" class="tu-next">İleri</button></div></div></div>');
     D.body.appendChild(w);
-    var pages = w.querySelector('.tu-pages'), dots = M.$$('.tu-dots i', w), next = w.querySelector('.tu-next'), skip = w.querySelector('.tu-skip'), cur = -1;
-    function at() { return Math.round(pages.scrollLeft / Math.max(1, pages.clientWidth)); }
-    function sync() {
-      var i = Math.max(0, Math.min(TUT.length - 1, at()));
-      if (i === cur) return;
+    var hole = w.querySelector('.tu-hole'), bub = w.querySelector('.tu-bub'), dots = M.$$('.tu-dots i', w), next = w.querySelector('.tu-next'), skip = w.querySelector('.tu-skip'), cur = 0;
+    function show(i) {
       cur = i;
+      var t = avail[i], r = t[0] ? tutTarget(t[0]) : null, pad = 6, vw = window.innerWidth, vh = window.innerHeight;
+      bub.querySelector('h2').textContent = t[1];
+      bub.querySelector('p').textContent = t[2];
       dots.forEach(function (d, j) { d.classList.toggle('on', j === i); });
-      var last = i === TUT.length - 1;
+      var last = i === avail.length - 1;
       next.textContent = last ? 'Başla' : 'İleri';
-      skip.style.visibility = last ? 'hidden' : '';
+      skip.style.display = last ? 'none' : '';
+      hole.classList.toggle('none', !r);
+      var hr = r ? { l: r.left - pad, t: r.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad } : { l: vw / 2, t: vh / 2, w: 0, h: 0 };
+      hole.style.left = hr.l + 'px'; hole.style.top = hr.t + 'px'; hole.style.width = hr.w + 'px'; hole.style.height = hr.h + 'px';
+      // balon: pencere ekranın üst yarısındaysa altında, değilse üstünde; karşılama adımında ortada
+      bub.classList.toggle('mid', !r);
+      bub.style.top = bub.style.bottom = '';
+      if (r && hr.t + hr.h / 2 < vh / 2) bub.style.top = (hr.t + hr.h + 14) + 'px';
+      else if (r) bub.style.bottom = (vh - hr.t + 14) + 'px';
     }
-    function go(i) { pages.scrollTo({ left: i * pages.clientWidth, behavior: 'smooth' }); }
     function close() {
       try { localStorage.setItem('santra-ogretici', '1'); } catch (e) {}
       var k = popHandlers.indexOf(back); if (k >= 0) popHandlers.splice(k, 1);
       w.classList.add('out');
-      setTimeout(function () { w.remove(); }, 220);
+      setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 220);
     }
-    pages.addEventListener('scroll', sync, { passive: true });
-    next.addEventListener('click', function () { if (cur === TUT.length - 1) close(); else go(cur + 1); });
+    // alttaki sayfaya dokunuş geçmez
+    w.addEventListener('click', function (e) { e.stopPropagation(); });
+    next.addEventListener('click', function () { if (cur === avail.length - 1) close(); else show(cur + 1); });
     skip.addEventListener('click', close);
-    // geri: önceki sayfa, ilk sayfada kapatır (uygulamadaki geri tuşu gibi)
-    function back() { if (cur > 0) go(cur - 1); else close(); }
+    // geri: önceki adım, ilk adımda kapatır (uygulamadaki geri tuşu gibi)
+    function back() { if (cur > 0) show(cur - 1); else close(); }
     popHandlers.push(back);
-    sync();
+    window.addEventListener('resize', function () { if (w.isConnected) show(cur); });
+    show(0);
   }
   M.tutorial = tutorial;
   function start() {

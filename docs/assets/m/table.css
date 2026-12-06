@@ -102,10 +102,6 @@ html.mapp .m-pop.pt-menu .pi.ghd:active { background: none; }
 html.mapp .m-pop.pt-menu .gh { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: var(--primary); }
 
 /* üst çubukta favori lig yıldızı (FavStar: beyaz, seçiliyken sarı, değişince yay ile zıplar) */
-.m-top .pt-star { color: #fff; }
-.m-top .pt-star.on { color: #FFD54F; }
-.m-top .pt-star.pop svg { animation: pt-bounce .5s cubic-bezier(.3, 1.8, .5, 1); }
-@keyframes pt-bounce { from { transform: scale(.6); } to { transform: none; } }
 
 /* masaüstü style.css'teki .tabs / .btn kuralları kabukla çakışıyor: bu ekranda sıfırlanır (kabuğa taşınabilir) */
 .pt .tabs { gap: 0; margin-bottom: 0; border-bottom: 0; }

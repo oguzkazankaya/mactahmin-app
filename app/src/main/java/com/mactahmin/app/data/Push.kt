@@ -31,7 +31,7 @@ import kotlin.coroutines.resume
 
 /**
  * Favori maç bildirimleri (Firebase Cloud Messaging). Sunucu (Supabase) favorilenen maçlarda gol, kart,
- * ilk yarı ve maç sonunu algılayıp bu cihaza gönderir. Firebase yapılandırması herkese açık değerlerdir.
+ * ilk yarı ve maç sonunu algılayıp bu cihaza gönderir. Üyelik gerekmez: üyesiz cihaz konulara abone olur. Firebase yapılandırması herkese açık değerlerdir.
  */
 object Push {
     private const val API_KEY = "AIzaSyAY-fZNVSN-SO5JY_qpe_D6-JEFTNaVr28"
@@ -150,22 +150,32 @@ object Push {
     fun syncTopics(matchIds: Collection<String>, teamIds: Collection<Int> = lastTeams.orEmpty()) {
         lastIds = matchIds.toList()
         lastTeams = teamIds.toList()
-        if (Forum.session == null || !ready) return
+        if (!ready) return
+        // üyesiz cihaz (favoriler üyelik gerektirmez): konulara abone olur, izlediği konuları sunucuya bildirir (push_v42)
+        val anon = Forum.session == null
         // t_<takım kimliği>: favori takımların "İlk 11'ler açıklandı" bildirimleri (push_v36)
         val want = (teamIds.filter { it > 0 }.take(100).map { "t_$it" } +
             matchIds.filter { TOPIC_ID.matches(it) }.take(MAX_TOPICS).map { "m_$it" }).toSet()
         scope.launch {
             topicLock.withLock {
-                val t = prefs?.getString("token", null) ?: return@withLock
+                val t = (if (anon) currentToken() else prefs?.getString("token", null)) ?: return@withLock
                 // anahtar değiştiyse abonelikler yenilenir (eski anahtarın abonelikleri yeni anahtara geçmeyebilir)
                 val sameToken = prefs?.getString("topics_token", null) == t
-                val have = if (sameToken) prefs?.getStringSet("topics", null).orEmpty() else emptySet()
+                // abone olunan konular hangi anahtara ait (üyesizken de tutulur; girişte fazlası bırakılır)
+                val owner = prefs?.getString("topics_fcm", null) ?: prefs?.getString("topics_token", null)
+                val have = if (owner == t) prefs?.getStringSet("topics", null).orEmpty() else emptySet()
                 val fm = runCatching { FirebaseMessaging.getInstance() }.getOrNull() ?: return@withLock
                 var ok = true
                 val now = have.toMutableSet()
                 for (x in want - have) if (fm.subscribeToTopic(x).ok()) now += x else ok = false
                 for (x in have - want) if (fm.unsubscribeFromTopic(x).ok()) now -= x
-                prefs?.edit()?.putStringSet("topics", now)?.apply()
+                prefs?.edit()?.putStringSet("topics", now)?.putString("topics_fcm", t)?.apply()
+                if (anon) {
+                    // sunucuda tek tek gönderim yok: konular izleniyor diye işaretlenir (uygulama açıldıkça yenilenir)
+                    runCatching { Forum.watchTopics(now) }
+                    prefs?.edit()?.remove("topics_token")?.apply()
+                    return@withLock
+                }
                 runCatching {
                     if (ok && !sameToken) {
                         Forum.setPushTopics(t, true)
@@ -177,18 +187,6 @@ object Push {
                     }
                 }
             }
-        }
-    }
-
-    private fun leaveTopics() {
-        val have = prefs?.getStringSet("topics", null).orEmpty()
-        lastIds = null
-        lastTeams = null
-        prefs?.edit()?.remove("topics")?.remove("topics_token")?.apply()
-        if (have.isEmpty() || !ready) return
-        scope.launch {
-            val fm = runCatching { FirebaseMessaging.getInstance() }.getOrNull() ?: return@launch
-            for (x in have) fm.unsubscribeFromTopic(x).ok()
         }
     }
 
@@ -222,10 +220,12 @@ object Push {
         if (Forum.session == null) unregister()
     }
 
-    /** Çıkış yapılınca bu cihaz bildirim almaz. */
+    /**
+     * Çıkış yapılınca bu cihazın üye kaydı silinir. Konu abonelikleri kalır: favoriler üyeliksiz de çalışır, çıkıştan
+     * sonra telefondaki favorilere göre yeniden eşitlenir (MainViewModel.loadFavorites).
+     */
     fun unregister() {
-        // çıkış yapan cihaz favori maç konularından da çıkar (yoksa konu mesajları gelmeye devam ederdi)
-        leaveTopics()
+        prefs?.edit()?.remove("topics_token")?.apply()
         val t = prefs?.getString("token", null) ?: return
         // kayıt ancak sunucudan silinince unutulur; çevrimdışıysa sonraki açılışta yeniden denenir
         scope.launch { runCatching { Forum.dropPushToken(t) }.onSuccess { prefs?.edit()?.remove("token")?.apply() } }

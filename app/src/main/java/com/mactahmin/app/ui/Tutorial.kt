@@ -3,9 +3,14 @@ package com.mactahmin.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,70 +19,72 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 /**
- * İlk kurulumda bir kez açılan öğretici (site: docs/assets/m/tutorial.js aynı sayfalar ve metinler).
- * Kaydırılan sayfalar: üstte yeşil bantta çizim, altta başlık ve kısa açıklama, en altta nokta göstergesi ve düğmeler.
- * Olasılık yüzdesi gösterilmez (kullanıcı kuralı); tahmin kartlarında yalnızca türlerin adı ve renkleri.
+ * İlk kurulumda bir kez açılan öğretici (site: docs/assets/m/core.js `tutorial`, aynı adımlar ve metinler).
+ * Çizim yok: uygulamanın kendi ekranı karartılır, anlatılan gerçek öğe (gün şeridi, maç satırı, yıldız, menü)
+ * aydınlık bir pencereyle açılır, yanında açıklama balonu durur. Öğeler kendilerini [tutorialTarget] ile bildirir;
+ * ekranda olmayan öğenin adımı atlanır. Olasılık yüzdesi gösterilmez (kullanıcı kuralı).
  */
 object Tutorial {
-    class Step(val title: String, val text: String, val art: @Composable () -> Unit)
+    /** [target] null: ortada karşılama balonu */
+    class Step(val target: String?, val title: String, val text: String)
 
     val steps: List<Step> = listOf(
         Step(
-            "Santra Live'a hoş geldin",
-            "Canlı skorlar, maç analizleri ve Santra Live Tahmin Motoru'nun tahminleri tek yerde. Birkaç adımda nelerin nerede olduğunu gösterelim.",
-        ) { LogoMark(120.dp) },
+            null, "Santra Live'a hoş geldin",
+            "Canlı skorlar, maç analizleri ve tahmin motorumuzun tahminleri tek yerde. Birkaç adımda nelerin nerede olduğunu gösterelim.",
+        ),
+        Step("days", "Gün şeridi", "Buradan tarihi seç; liste o günün maçlarıyla açılır. Yanlardaki oklarla bir gün ileri, bir gün geri gidebilirsin."),
         Step(
-            "Maçlar",
-            "Üstteki gün şeridinden tarihi seç. Bir maça dokununca analizi açılır: skor, maç olayları, istatistikler, kadrolar ve tahminler.",
-        ) { ArtIcon(Icons.Filled.DateRange) },
+            "match", "Maçlar",
+            "Bir maça dokununca analizi açılır: skor, maç olayları, istatistikler, kadrolar ve tahmin motorumuzun Altın, İdeal, Sürpriz ve Joker tahminleri.",
+        ),
         Step(
-            "Tahmin kartları",
-            "Motor her maç için en fazla dört özel tahmin seçer: Altın, İdeal, Sürpriz ve Joker. Kartın halkasındaki yüzde, o türün bugüne kadarki başarısıdır.",
-        ) { CardsArt() },
+            "star", "Favoriler",
+            "Yıldıza dokunarak maçı favorilerine ekle: listenin en başında görünür; gol, kırmızı kart ve maç sonu bildirimleri telefonuna gelir. Üyelik gerekmez.",
+        ),
         Step(
-            "Favoriler ve bildirimler",
-            "Takımlarını favorilerine ekle: maçları listenin en başında görünür; gol, kırmızı kart, ilk 11 ve maç sonu bildirimleri telefonuna gelir. Ligleri de favorileyebilirsin.",
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                ArtIcon(Icons.Filled.Star, Color(0xFFFFC83D))
-                ArtIcon(Icons.Filled.Notifications)
-            }
-        },
-        Step(
-            "Menü ve kısayollar",
-            "Sağ üstteki menüden puan durumları, tahmin karnesi, favorilerin ve ayarlar açılır. Bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.",
-        ) { ArtIcon(Icons.Filled.Menu) },
+            "menu", "Menü",
+            "Puan durumları, tahmin karnesi, favori takımların ve ligler, ayarlar burada. Bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.",
+        ),
     )
 
     /** Gösterildi mi (ayarlar): ilk kurulumda bir kez; güncellemeyle gelen eski kullanıcılara açılmaz */
@@ -97,89 +104,130 @@ object Tutorial {
     }
 }
 
-@Composable
-private fun ArtIcon(icon: ImageVector, tint: Color = Color.White) {
-    Box(
-        Modifier.size(96.dp).background(Color.White.copy(alpha = 0.16f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, Modifier.size(48.dp), tint = tint) }
+/** Öğreticinin gösterdiği öğelerin ekrandaki yerleri (yalnızca öğretici açıkken tutulur) */
+object TutorialTargets {
+    var active by mutableStateOf(false)
+    private val rects = mutableStateMapOf<String, Rect>()
+
+    fun put(key: String, r: Rect) { rects[key] = r }
+    fun remove(key: String) { rects.remove(key) }
+
+    /** Aynı adlı öğelerden ekranda en üstte duranı (ör. listenin ilk maçı); yarısı görünmeyen öğe sayılmaz */
+    fun best(id: String, screenH: Float): Rect? =
+        rects.entries.filter { it.key.substringBefore('|') == id && it.value.height > 0f && it.value.top >= 0f && it.value.bottom <= screenH }
+            .minByOrNull { it.value.top }?.value
 }
 
-/** Dört tahmin türünün küçük kartları (gerçek kart renkleriyle, yüzde yok) */
+/** Öğreticide gösterilecek öğe: [id] adım adı, [instance] aynı adlı öğeleri ayırır (ör. maç anahtarı) */
+fun Modifier.tutorialTarget(id: String, instance: String = ""): Modifier = composed {
+    if (!TutorialTargets.active) return@composed this
+    val key = "$id|$instance"
+    DisposableEffect(key) { onDispose { TutorialTargets.remove(key) } }
+    onGloballyPositioned { if (it.isAttached) TutorialTargets.put(key, it.boundsInWindow()) }
+}
+
 @Composable
-private fun CardsArt() {
-    val kinds = listOf("Altın" to PredictionStyle.GOLD, "İdeal" to PredictionStyle.IDEAL, "Sürpriz" to PredictionStyle.SURPRISE, "Joker" to PredictionStyle.JOKER)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        kinds.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (name, st) ->
-                    Box(
-                        Modifier.width(112.dp).height(44.dp).background(st.brush, RoundedCornerShape(14.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(name, color = st.ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall) }
-                }
+fun TutorialOverlay(start: Int = 0, onDone: () -> Unit) {
+    DisposableEffect(Unit) {
+        TutorialTargets.active = true
+        onDispose { TutorialTargets.active = false }
+    }
+    val cs = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { origin = it.positionInWindow() }
+            // alttaki uygulamaya dokunuş geçmez
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        val screenH = with(density) { maxHeight.toPx() }
+        val screenW = with(density) { maxWidth.toPx() }
+        var index by remember { mutableIntStateOf(start) }
+        // öğeler yerleşsin diye kısa bir bekleme; ekranda olmayan öğenin adımı atlanır
+        var settled by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(350); settled = true }
+        val avail = Tutorial.steps.indices.filter { i ->
+            val t = Tutorial.steps[i].target
+            t == null || !settled || TutorialTargets.best(t, origin.y + screenH) != null
+        }
+        val pos = avail.indexOf(index).coerceAtLeast(0)
+        val step = Tutorial.steps[avail.getOrElse(pos) { 0 }]
+        val last = pos >= avail.lastIndex
+        fun next() { if (last) onDone() else index = avail[pos + 1] }
+        fun back() { if (pos > 0) index = avail[pos - 1] else onDone() }
+        BackHandler { back() }
+
+        // pencere: öğenin çevresi 6dp genişletilir; ilk adımda pencere yok (ekranın ortasında sıfır boyut)
+        val pad = with(density) { 6.dp.toPx() }
+        val target = step.target?.let { TutorialTargets.best(it, origin.y + screenH) }?.translate(-origin)
+        val hole = target?.let { Rect(it.left - pad, it.top - pad, it.right + pad, it.bottom + pad) }
+            ?: Rect(screenW / 2, screenH / 2, screenW / 2, screenH / 2)
+        val spec = tween<Float>(320)
+        val l by animateFloatAsState(hole.left, spec, label = "ogr-l")
+        val t by animateFloatAsState(hole.top, spec, label = "ogr-t")
+        val r by animateFloatAsState(hole.right, spec, label = "ogr-r")
+        val b by animateFloatAsState(hole.bottom, spec, label = "ogr-b")
+        val ring = cs.primary
+        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            drawRect(Color.Black.copy(alpha = 0.72f))
+            if (r - l > 1f) {
+                val cr = CornerRadius(14.dp.toPx())
+                drawRoundRect(Color.Black, Offset(l, t), Size(r - l, b - t), cr, blendMode = BlendMode.Clear)
+                drawRoundRect(ring, Offset(l, t), Size(r - l, b - t), cr, style = Stroke(2.dp.toPx()))
             }
         }
-    }
-}
 
-@Composable
-fun TutorialOverlay(onDone: () -> Unit) {
-    val steps = Tutorial.steps
-    val pager = rememberPagerState { steps.size }
-    val scope = rememberCoroutineScope()
-    val cs = MaterialTheme.colorScheme
-    val last = pager.currentPage == steps.lastIndex
-    // geri tuşu: önceki sayfa, ilk sayfada öğreticiyi kapatır
-    BackHandler { if (pager.currentPage > 0) scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } else onDone() }
-    Surface(Modifier.fillMaxSize(), color = cs.background) {
-        Column(Modifier.fillMaxSize()) {
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
-                val s = steps[i]
-                Column(Modifier.fillMaxSize()) {
-                    // üst: yeşil bant ve çizim
-                    Box(
-                        Modifier.fillMaxWidth().weight(1f).background(BrandGradient, RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)).statusBarsPadding(),
-                        contentAlignment = Alignment.Center,
-                    ) { s.art() }
-                    // alt: başlık ve açıklama
-                    Column(
-                        Modifier.fillMaxWidth().weight(0.8f).padding(horizontal = 28.dp, vertical = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(s.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = cs.onBackground, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(14.dp))
-                        Text(s.text, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
-                    }
-                }
-            }
-            // nokta göstergesi
-            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Center) {
-                steps.indices.forEach { i ->
-                    val on = i == pager.currentPage
-                    val w by animateDpAsState(if (on) 22.dp else 8.dp, label = "nokta")
-                    val c by animateColorAsState(if (on) cs.primary else cs.outlineVariant, label = "nokta-renk")
-                    Box(Modifier.padding(horizontal = 4.dp).width(w).height(8.dp).background(c, CircleShape))
-                }
-            }
-            // düğmeler: Geç (son sayfada yok) ve İleri / Başla
-            Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 20.dp, bottom = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // balon: pencere ekranın üst yarısındaysa altında, değilse üstünde; karşılama adımında ortada
+        val gap = 14.dp
+        val below = target == null || hole.center.y < screenH / 2
+        // pencerenin yeri katmana göre (sistem çubukları dahil): yalnızca ortadaki balon çubuklardan kaçınır
+        val bubbleMod = when {
+            target == null -> Modifier.align(Alignment.Center).statusBarsPadding().navigationBarsPadding()
+            below -> Modifier.align(Alignment.TopCenter).padding(top = with(density) { hole.bottom.toDp() } + gap)
+            else -> Modifier.align(Alignment.BottomCenter).padding(bottom = with(density) { (screenH - hole.top).toDp() } + gap)
+        }
+        Box(bubbleMod.padding(horizontal = 16.dp)) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = cs.surface,
+                contentColor = cs.onSurface,
+                shadowElevation = 8.dp,
+                modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
             ) {
-                if (!last) TextButton(onClick = onDone) { Text("Geç", color = cs.onSurfaceVariant) }
-                Spacer(Modifier.weight(1f))
-                Surface(
-                    onClick = { if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
-                    shape = RoundedCornerShape(50),
-                    color = cs.primary,
-                    contentColor = cs.onPrimary,
-                ) {
-                    Text(
-                        if (last) "Başla" else "İleri",
-                        Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    )
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp)) {
+                    // üstte ince marka bandı
+                    Box(Modifier.width(36.dp).height(4.dp).background(BrandGradient, CircleShape))
+                    Spacer(Modifier.height(12.dp))
+                    Text(step.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                    Spacer(Modifier.height(8.dp))
+                    Text(step.text, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // nokta göstergesi
+                        Row(Modifier.weight(1f)) {
+                            avail.indices.forEach { i ->
+                                val on = i == pos
+                                val w by animateDpAsState(if (on) 18.dp else 7.dp, label = "nokta")
+                                val c by animateColorAsState(if (on) cs.primary else cs.outlineVariant, label = "nokta-renk")
+                                Box(Modifier.padding(end = 5.dp).width(w).height(7.dp).background(c, CircleShape))
+                            }
+                        }
+                        if (!last) TextButton(onClick = onDone) { Text("Geç", color = cs.onSurfaceVariant) }
+                        Surface(
+                            onClick = { next() },
+                            shape = RoundedCornerShape(50),
+                            color = cs.primary,
+                            contentColor = cs.onPrimary,
+                        ) {
+                            Text(
+                                if (last) "Başla" else "İleri",
+                                Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
+                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
             }
         }

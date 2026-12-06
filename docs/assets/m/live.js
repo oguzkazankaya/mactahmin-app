@@ -57,13 +57,27 @@
   // VAR'ın verdiği, henüz kullanılmamış penaltı (LiveService.pendingPenalty)
   function penalty(x) {
     if (!x || state(x) !== 'in') return null;
-    var p = null;
-    evs(x).forEach(function (e) {
+    var evs0 = evs(x);
+    return (function (evs) {
+    // Kural: "Penalty confirmed" kararından sonra gelen ilk yeni olay (gol, kaçan penaltı, kart, değişiklik) penaltının
+    // kullanıldığını gösterir; yazı kalkar. Tek istisna: penaltıya sebep olan faul için rakibe aynı dakikada gösterilen kart.
+    // Aynı takımın aynı ya da sonraki dakikadaki golü listede karardan önce yazılmışsa da penaltı kullanılmış sayılır.
+    var p = null, pm = -1, pi = -1, list = evs || [];
+    function mn(e) { var x = /^(\d+)(?:\+(\d+))?/.exec(String(e.m || '')); return x ? +x[1] + (x[2] ? +x[2] / 100 : 0) : -1; }
+    list.forEach(function (e, i) {
       var d = String(e.d || '').toLowerCase(), side = !!e.h;
-      if (e.k === 'var') { if (d.indexOf('penalty confirmed') >= 0) p = side; else if (d.indexOf('penalty cancelled') >= 0 && p === side) p = null; }
-      else if ((e.k === 'pen' || e.k === 'kp') && p === side) p = null;
+      if (e.k === 'var') {
+        if (d.indexOf('penalty confirmed') >= 0) { p = side; pm = mn(e); pi = i; }
+        else if (d.indexOf('penalty cancelled') >= 0 && p === side) p = null;
+        return;
+      }
+      if (p === null) return;
+      if ((e.k === 'sari' || e.k === 'kirmizi') && side !== p && mn(e) <= pm) return;
+      p = null;
     });
+    if (p !== null && list.some(function (e, i) { return i < pi && !!e.h === p && (e.k === 'gol' || e.k === 'pen' || e.k === 'kp') && mn(e) >= pm; })) p = null;
     return p;
+    })(evs0);
   }
   function cardList(x) { return evs(x).filter(function (e) { return e.k === 'sari' || e.k === 'kirmizi'; }); }
   function kps(x) { return evs(x).filter(function (e) { return e.k === 'kp'; }); }

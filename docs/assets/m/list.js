@@ -1,5 +1,6 @@
 // Santra Live mobil site: ana sayfa maç listesi (uygulamada ui/MatchesScreen.kt + App.kt'deki liste kısmı).
-// Üstte tek satırlık gün şeridi (‹ günler ›), altında: "Canlı (n)" süzgeci, Favori takımlar bölümü, lig bölümleri
+// Üstte tek satırlık gün şeridi (‹ günler ›), altında: "Canlı (n)" süzgeci, Favoriler bölümü (favori takımların maçları ve
+// favori maçlar), lig bölümleri
 // (favori ligler başta; başlıkta "bayrak Ülke - Lig" ›, hafta · canlı · maç sayısı, yıldız, aç / kapa oku), maç satırları
 // (saat / MS / canlı dakika, iki takım alt alta, skor hapı). Liste yana kaydırılınca önceki / sonraki maç günü; aşağı
 // çekince yenilenir. Canlı skorlar ve efektler: live.js (M.live).
@@ -14,6 +15,11 @@
 
   // ---------------------------------------------------------------- favoriler (assets/sync.js SantraSync; yoksa bu tarayıcı)
   function favTeams() { var S = window.SantraSync; if (S) return S.state.teams || {}; var t = readJson('santra-fav-takim', null); return (t && t.t) || {}; }
+  /** tek tek favorilenmiş maç (üyelik gerekmez; SantraSync, yoksa bu tarayıcıdaki liste) */
+  function favMatch(k) { var S = window.SantraSync; if (S && S.isMatch) return S.isMatch(k); var l = readJson('santra-fav-mac', []); return Array.isArray(l) && l.indexOf(k) >= 0; }
+  function teamFav(m) { var fav = favTeams(); return (m.homeRaw in fav) || (m.awayRaw in fav); }
+  /** Favoriler bölümünde mi (FavState.isFav): favori takımın maçı ya da favori maç */
+  function isFav(m) { return teamFav(m) || favMatch(m.key); }
   function favComps() { var S = window.SantraSync; if (S) return S.state.comps || []; var l = readJson('santra-fav-ligler', null); return (l && l.c) || []; }
   function toggleComp(code) {
     var S = window.SantraSync;
@@ -62,7 +68,7 @@
     return { x: x, played: played, isLive: isLive, liveDone: liveDone, hs: hs, as: as, postponed: !played && !isLive && s === 'off',
       clock: isLive ? L().clock(x) : '', reds: [isLive || liveDone ? L().reds(x, true) : 0, isLive || liveDone ? L().reds(x, false) : 0], pen: pen };
   }
-  function rowSig(m) { var r = rowInfo(m); return [r.isLive, r.liveDone, r.postponed, r.clock, r.hs, r.as, r.reds[0], r.reds[1], r.pen].join('|'); }
+  function rowSig(m) { var r = rowInfo(m); return [r.isLive, r.liveDone, r.postponed, r.clock, r.hs, r.as, r.reds[0], r.reds[1], r.pen, isFav(m)].join('|'); }
   function teamLine(raw, name, logo, em, dim, pen, reds) {
     return '<span class="mr-tl' + (em ? ' em' : '') + (dim ? ' dim' : '') + '">' + M.crest(raw, 18, logo) + '<span class="nm">' + M.esc(name) + '</span>' +
       (reds ? redBadge(reds) : '') + (pen ? '<span class="pnb">' + whistle(15) + ' Penaltı</span>' : '') + '</span>';
@@ -87,6 +93,8 @@
       };
       h += '<span class="mr-s' + (r.isLive ? ' live' : '') + '">' + dig(hs, hs > as) + dig(as, as > hs) + '</span>';
     }
+    // favori yıldızı (MatchRow RowStar; üyelik gerekmez, favori takımın maçında hep dolu)
+    h += M.star(isFav(m), 20, ' data-fm="' + M.esc(m.key) + '"').replace('class="star', 'class="star mr-fs');
     h += '</div>';
     var sub = [opt.comp ? String(M.comp(m.comp).title || m.compTitle || '').split(' (')[0] : null, opt.stage ? m.stage : null].filter(Boolean).join(' · ');
     if (sub) h += '<div class="mr-st">' + M.esc(sub) + '</div>';
@@ -136,7 +144,7 @@
     return '<div class="sc lgc" data-c="' + M.esc(code) + '">' + head + '<div class="lgc-b' + (closed ? ' closed' : '') + '"' + (closed ? ' style="height:0"' : '') + '>' + rows + '</div></div>';
   }
   function favHtml(list) {
-    return '<div class="sc lgc fav"><div class="fv-h">' + M.icon('star', 18, 'st') + '<span class="tt">Favori takımlar</span>' +
+    return '<div class="sc lgc fav"><div class="fv-h">' + M.icon('star', 18, 'st') + '<span class="tt">Favoriler</span>' +
       '<span class="n" data-sub="__fav">' + M.esc(favSub(list)) + '</span><button type="button" class="all" data-all aria-label="Bütün favori maçları göster">Tümü ›</button></div>' +
       list.map(function (m, i) { return (i ? '<hr class="mr-dv fv">' : '') + rowHtml(m, { stage: true, comp: true }); }).join('') + '</div>';
   }
@@ -262,8 +270,8 @@
 
       // ---------------------------------------------------------- liste
       function view() {
-        var fav = favTeams(), fc = favComps();
-        var isTeam = function (m) { return (m.homeRaw in fav) || (m.awayRaw in fav); };
+        var fc = favComps();
+        var isTeam = isFav;
         var carried = data.carry.filter(function (m) { return stateOf(m) === 'in'; });
         var all = carried.concat(data.matches);
         var liveTotal = all.filter(isLiveNow).length;
@@ -376,6 +384,14 @@
         b.setAttribute('aria-expanded', String(!closing));
         var body = b.closest('.lgc').querySelector('.lgc-b');
         toggleBody(body, closing);
+      });
+      // maç yıldızı: satırın açılmasından önce (aynı dinleyicide sonraki işleyici çalışmaz)
+      M.on(listEl, 'click', '[data-fm]', function (e, b) {
+        e.stopImmediatePropagation();
+        var k = b.getAttribute('data-fm'), m = null;
+        data.matches.concat(data.carry).some(function (x) { if (x.key === k) { m = x; return true; } return false; });
+        if (!m) return;
+        M.toggleMatchFav(m).then(function () { render(true); var nb = M.$('.fav [data-fm="' + k + '"]', listEl) || M.$('[data-fm="' + k + '"]', listEl); if (nb) M.setStar(nb, isFav(m)); });
       });
       M.on(listEl, 'click', '.mr', function (e, r) {
         var k = r.getAttribute('data-k'), m = null;

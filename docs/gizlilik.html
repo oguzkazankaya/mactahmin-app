@@ -170,9 +170,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
     <li><b>Engellediğin kullanıcılar:</b> engel listen yalnızca sana gösterilir; engellenen kişiye bildirilmez.</li>
-    <li><b>Favori takımlar:</b> hangi cihazdan girersen gir aynı listeyi görmen ve bu takımların maçlarının bildirimlerini alabilmen için saklanır; favori takımlarının yaklaşan maçları da bu amaçla kaydedilir. </li>
+    <li><b>Favori takımlar ve favori maçlar:</b> favoriler için üyelik gerekmez; üye değilsen yalnızca cihazında / tarayıcında tutulur. Giriş yaparsan hangi cihazdan girersen gir aynı listeyi görmen ve bildirimlerini alabilmen için hesabında saklanır (cihazındaki favoriler girişte hesabına eklenir); favori takımlarının yaklaşan maçları da bu amaçla kaydedilir.</li>
     <li><b>Favori ligler, tema seçimi:</b> uygulamayla sitenin aynı kalması için hesabının ayarlarında (son değişiklik zamanıyla) saklanır; üye değilsen yalnızca cihazında / tarayıcında tutulur.</li>
-    <li><b>Bildirim jetonu:</b> favori takımlarının maçlarında ilk 11, maç başladı, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimi gönderebilmek için cihazına ait bildirim kimliği (Firebase Cloud Messaging) saklanır. Çıkış yaptığında sunucudan silinir.</li>
+    <li><b>Bildirim jetonu:</b> favori takımlarının ve favori maçlarının ilk 11, maç başladı, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimlerini gönderebilmek için üye cihazının bildirim kimliği (Firebase Cloud Messaging) saklanır; çıkış yaptığında sunucudan silinir. Üye değilsen bildirim kimliğin bizde saklanmaz: cihazın yalnızca izlediği maçın / takımın bildirim konusuna abone olur, sunucuda yalnızca konu adı (ör. maç numarası) ve süresi tutulur, kim olduğun bilinmez.</li>
     <li><b>Kullanım koşulları ve 18 yaş onayı:</b> kayıt sırasında verdiğin onay saklanır.</li>
   </ul>
 
@@ -186,7 +186,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     <li><b>Google Workspace:</b> hesap e-postalarını gönderir.</li>
   </ul>
   <p>Maç verisi, takım logoları ve oyuncu fotoğrafları şu sunuculardan yüklenir; bu sırada cihazının IP adresi teknik olarak bu sunuculara ulaşır (kişisel veri gönderilmez): GitHub (<i>raw.githubusercontent.com</i>, maç verisi, logolar), API-Sports (<i>media.api-sports.io</i>, oyuncu fotoğrafları ve bazı logolar). Sitede yazı tipi için Google Fonts (<i>fonts.googleapis.com</i>) kullanılır.</p>
-  <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda, site tarayıcının yerel depolamasında saklar; çıkış yaptığında silinir. Site ayrıca tema seçimini ve favori liglerini tarayıcında tutar; açılış karşılamasının oturumda bir kez gösterilmesi için oturum depolamasına tek bir işaret yazar. Çerez kullanılmaz.</p>
+  <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda, site tarayıcının yerel depolamasında saklar; çıkış yaptığında silinir. Site ayrıca tema seçimini ve favorilerini (takımlar, maçlar, ligler) tarayıcında tutar; açılış karşılamasının oturumda bir kez gösterilmesi için oturum depolamasına tek bir işaret yazar. Çerez kullanılmaz.</p>
 
   <h2>Hesabını ve verilerini silme</h2>
   <p>Hesabını uygulamada <b>Hesabım → Hesabımı sil</b> düğmesinden ya da <a href="/hesap-sil">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin ve bildirim jetonun kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>

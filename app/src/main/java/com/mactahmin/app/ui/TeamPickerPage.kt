@@ -52,7 +52,7 @@ import com.mactahmin.app.core.Kind
 fun TeamPickerPage(
     engine: Engine,
     selected: Set<String>,
-    /** üye olunca açıldı: "Şimdi değil" ile geçilebilir */
+    /** ilk kurulumda ya da üye olunca açıldı: "Şimdi değil" ile geçilebilir */
     onboarding: Boolean,
     onToggle: (String) -> Unit,
     onDone: () -> Unit,

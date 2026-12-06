@@ -103,8 +103,8 @@ fun RecsHeader(mode: RecMode, recs: List<Rec>, liveText: String?) {
 fun recsNote(mode: RecMode): String = when (mode) {
     RecMode.LIVE -> "Mevcut skor, dakika, kartlar, isabetli şutlar ve reytingler ile kalan süre 10.000 kez simüle ediliyor; her 10 saniyede güncellenir."
     RecMode.PAST -> "Maç öncesinde, yalnızca o güne kadarki verilerle yapılan tahminler ve sonuçları."
-    RecMode.UPCOMING -> "Santra Live Tahmin Motoru maçı 10.000 kez simüle etti. Altın tahmin: piyasa ve kendi modelimiz aynı " +
-        "sonuçta birleşti. İdeal: tutması en olası gördüğü seçenek. Sürpriz / Joker: oranı yüksek seçenekler arasında motorun en güçlü bulduğu. Kartlar birbiriyle " +
+    RecMode.UPCOMING -> "Tahmin motorumuz maçı 10.000 kez simüle etti. Altın tahmin: piyasa ve kendi modelimiz aynı " +
+        "sonuçta birleşti. İdeal: tutması en olası gördüğü seçenek. Sürpriz / Joker: oranı yüksek seçenekler arasında tahmin motorumuzun en güçlü bulduğu. Kartlar birbiriyle " +
         "çelişmez; uygun aday yoksa çıkmaz."
 }
 

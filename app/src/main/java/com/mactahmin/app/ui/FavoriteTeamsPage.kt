@@ -51,11 +51,9 @@ private val NEXT_FMT = DateTimeFormatter.ofPattern("d MMM EEE HH:mm", Locale.for
 fun FavoriteTeamsPage(
     engine: Engine,
     teams: Set<String>,
-    loggedIn: Boolean,
     onTeam: (String) -> Unit,
     onRemove: (String) -> Unit,
     onAdd: () -> Unit,
-    onLogin: () -> Unit,
     comps: Set<String> = emptySet(),
     onToggleComp: (com.mactahmin.app.core.Competition) -> Unit = {},
     onComp: (com.mactahmin.app.core.Competition) -> Unit = {},
@@ -67,7 +65,7 @@ fun FavoriteTeamsPage(
             PillTabRow(tab, listOf("Takımlar", "Ligler ve turnuvalar"), { tab = it }, scrollable = false)
         }
         Box(Modifier.weight(1f)) {
-            if (tab == 0) FavoriteTeamsTab(engine, teams, loggedIn, onTeam, onRemove, onAdd, onLogin)
+            if (tab == 0) FavoriteTeamsTab(engine, teams, onTeam, onRemove, onAdd)
             else FavoriteCompsTab(comps, onToggleComp, onComp)
         }
     }
@@ -77,21 +75,10 @@ fun FavoriteTeamsPage(
 private fun FavoriteTeamsTab(
     engine: Engine,
     teams: Set<String>,
-    loggedIn: Boolean,
     onTeam: (String) -> Unit,
     onRemove: (String) -> Unit,
     onAdd: () -> Unit,
-    onLogin: () -> Unit,
 ) {
-    if (!loggedIn) {
-        EmptyState(
-            Icons.Filled.Star,
-            "Favori takımlar için giriş yap",
-            "Favori takımlarının maçları otomatik olarak favorilerine eklenir; ilk 11, gol ve sonuç bildirimleri telefonuna gelir.",
-            action = "Giriş yap" to onLogin,
-        )
-        return
-    }
     if (teams.isEmpty()) {
         EmptyState(
             Icons.Filled.Star,

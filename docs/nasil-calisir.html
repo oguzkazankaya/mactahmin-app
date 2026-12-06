@@ -7,14 +7,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://media.api-sports.io https://raw.githubusercontent.com https://pvthsrzrurautohnwhnn.supabase.co; connect-src 'self' https://pvthsrzrurautohnwhnn.supabase.co wss://pvthsrzrurautohnwhnn.supabase.co https://raw.githubusercontent.com https://api.github.com https://media.api-sports.io https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Nasıl çalışır — Santra Live</title>
-<meta name="description" content="Santra Live Tahmin Motoru'nun yöntemi: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.">
+<meta name="description" content="Tahmin motorumuzun yöntemi: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.">
 <meta name="theme-color" content="#13804A">
 <script>try{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <script>(function(){var d=document.documentElement,n=navigator;if(/Mac|iPhone|iPad|iPod/.test(n.platform||''))d.classList.add('apple');if((/iPhone|iPad|iPod/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))&&(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))d.classList.add('ioshome');})();</script>
 <script>try{if(!sessionStorage.getItem('santra-intro')){sessionStorage.setItem('santra-intro','1');document.documentElement.classList.add('intro');}}catch(e){}</script><script src="/assets/intro.js?v=c9664965" defer></script>
 
 <meta property="og:title" content="Nasıl çalışır — Santra Live">
-<meta property="og:description" content="Santra Live Tahmin Motoru'nun yöntemi: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.">
+<meta property="og:description" content="Tahmin motorumuzun yöntemi: reyting, gol modeli, kadro gücü, piyasa beklentisi ve 10.000 maç simülasyonu.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -156,7 +156,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 </script>
 
-<div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Tahminleri <b>Santra Live Tahmin Motoru</b> üretir: istatistiksel modeller, piyasa beklentisi ve maç simülasyonları. İşte adım adım yöntem.</p></div></div>
+<div class="page-head"><div class="wrap"><h1>Nasıl çalışır?</h1><p>Tahminleri <b>tahmin motorumuz</b> üretir: istatistiksel modeller, piyasa beklentisi ve maç simülasyonları. İşte adım adım yöntem.</p></div></div>
 <div class="prose">
   <h2>1. Veri</h2>
   <p>Süper Lig, Avrupa'nın 5 büyük ligi ve bu ülkelerin ikinci liglerinin son dört sezonuna ait bütün maçlar (skor, şut, isabetli şut, korner, kart, beklenen gol) ile UEFA kupalarının ve yerel kupaların (Türkiye Kupası, FA Cup, Lig Kupası, Kral Kupası, DFB Kupası, İtalya Kupası, Fransa Kupası) son dört sezonu tutulur. Kupa tahminleri son üç sezonla yapılır; daha eskisi geçmiş maçlarda ve ikili rekabette görünür. Veriler günde birkaç kez güncellenir. Maç saati yaklaşınca sakat ve cezalı oyuncular, açıklanan ilk 11'ler ve son piyasa beklentisi 15 dakikada bir eklenir; hata bulunursa uygulama güncellemesi beklemeden düzeltilir.</p>
@@ -168,7 +168,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   <p>Her takımın hücum ve savunma gücü, son maçlara daha çok ağırlık verilerek hesaplanır. Bu güçler ile reyting farkı birleştirilir ve iki takımın <b>beklenen gol</b> sayısı bulunur. İlk 11'ler açıklanınca (açıklanmadıysa muhtemel 11'lerle) sahaya çıkan kadronun gücü de hesaba katılır: eksik bir yıldız oyuncu takımın beklentisini düşürür. Skor olasılıkları, futbolda beraberliklerin biraz daha sık görülmesini de hesaba katan bir Poisson modeliyle hesaplanır.</p>
 
   <h2>4. Piyasa beklentisi</h2>
-  <p>Motorun hesapladığı olasılıklar maçın kendi piyasa oranlarına oturtulur (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol; korner toplamında piyasanın payı %70, kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan). Üç sezonluk ölçümde modelimize verilen her pay olasılıkları bozdu: piyasa, son dakika takım haberleri gibi verimize girmemiş bilgileri de taşıyor. Modelimiz ise <b>ikinci görüş</b> olarak çalışır (aşağıda: altın tahmin). Olasılıklar yalnızca motorda kalır, kullanıcıya gösterilmez.</p>
+  <p>Tahmin motorumuzun hesapladığı olasılıklar maçın kendi piyasa oranlarına oturtulur (kâr payı çıkarılmış maç sonucu, 2,5 gol ve karşılıklı gol; korner toplamında piyasanın payı %70, kart toplamı bütün kart Alt/Üst çizgilerine tamamen piyasadan). Üç sezonluk ölçümde modelimize verilen her pay olasılıkları bozdu: piyasa, son dakika takım haberleri gibi verimize girmemiş bilgileri de taşıyor. Modelimiz ise <b>ikinci görüş</b> olarak çalışır (aşağıda: altın tahmin). Olasılıklar yalnızca tahmin motorumuzda kalır, kullanıcıya gösterilmez.</p>
 
   <h2>5. 10.000 simülasyon</h2>
   <p>Maç, bu olasılıklarla <b>10.000 kez</b> oynatılır. Maç sonucu, toplam gol, takım golleri, karşılıklı gol, korner ve kart olasılıkları bu simülasyonların sonuçlarından çıkar.</p>
@@ -181,8 +181,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     <li><b>İdeal tahmin</b>: piyasa oranı <b>en az 1,40</b> olan seçenekler arasında tutması en olası olan. Altın, sürpriz ve joker kartlarından sonra seçilir; onlarla aynı ya da çelişen bir tahmin olamaz. Geçmiş maçlarda yarısından biraz fazlası tuttu.</li>
     <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan (en az %30). Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
     <li><b>Joker</b>: aynı seçeneklerden olasılığı %25-30 arasında olanların en olasısı; her 10 jokerden yaklaşık 3'ü tutar. Olasılıklar ölçümde gerçekleşenle örtüştü.</li>
-    <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç kart çıkmayabilir, birkaç kart da çıkabilir: seçim tamamen <b>Santra Live Tahmin Motoru</b>'nun. Bir maçta en fazla bir altın, bir ideal, bir sürpriz ve bir joker olur; sıra hep altın, ideal, sürpriz, joker.</li>
-    <li>Maçın kendi olasılığı motorda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
+    <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç kart çıkmayabilir, birkaç kart da çıkabilir: seçim tamamen <b>tahmin motorumuzun</b>. Bir maçta en fazla bir altın, bir ideal, bir sürpriz ve bir joker olur; sıra hep altın, ideal, sürpriz, joker.</li>
+    <li>Maçın kendi olasılığı tahmin motorumuzda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
     <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde. Karnede bir türe dokununca son 7 günün ve bugünün önerileri tek tek görünür.</li>
   </ul>
 

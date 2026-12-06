@@ -350,9 +350,28 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
 
     UpdateDialog(vm)
 
-    // favoriler (takımlar, ligler ve turnuvalar) bütün sayfalarda; her canlı skor turunda yeni nesne olmasın
-    val favState = remember(vm.followedTeams, vm.favoriteComps) {
-        FavState(vm.followedTeams, vm.favoriteComps) { c -> vm.toggleFavoriteComp(c) }
+    // favori eklenince (üyelik gerekmez) Android 13+ bildirim izni istenir; giriş varsa cihaz üyeye de kaydedilir
+    val askNotif: () -> Unit = {
+        if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
+            notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        com.mactahmin.app.data.Push.register()
+    }
+    // favoriler (takımlar, maçlar, ligler ve turnuvalar) bütün sayfalarda; her canlı skor turunda yeni nesne olmasın
+    val favState = remember(vm.followedTeams, vm.favoriteComps, vm.favorites, vm.state) {
+        val eng = (vm.state as? UiState.Ready)?.engine
+        FavState(
+            vm.followedTeams, vm.favoriteComps, vm.favorites,
+            toggleMatch = eng?.let { e ->
+                { a: com.mactahmin.app.core.Analysis ->
+                    a.match?.let { m ->
+                        if (m.key !in vm.favorites && !favStateTeam(vm.followedTeams, m)) askNotif()
+                        vm.toggleMatchFavorite(e, m)
+                    }
+                    Unit
+                }
+            },
+        ) { c -> vm.toggleFavoriteComp(c) }
     }
     val page = stack.lastOrNull()
     val sub = page != null
@@ -361,6 +380,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     var intro by rememberSaveable { mutableStateOf(true) }
     // ilk kurulumda bir kez: açılış karşılamasından sonra öğretici (Tutorial.kt)
     var tutorial by rememberSaveable { mutableStateOf(Tutorial.shouldShow(ctx)) }
+    // ilk kurulum sırası: karşılama → favori takım seçimi → öğretici (0: seçim açılacak, 1: seçim açık, 2: öğretici)
+    var onboard by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(intro, tutorial, vm.state is UiState.Ready, stack.size) {
+        if (intro || !tutorial || vm.state !is UiState.Ready) return@LaunchedEffect
+        if (onboard == 0) { stack.add(Page.PickTeams(onboarding = true)); onboard = 1 }
+        else if (onboard == 1 && stack.none { it is Page.PickTeams }) onboard = 2
+    }
     ProvideLogos(vm.logos) {
     // menü kısayolu: sayfa yığında zaten açıksa ona dönülür (her dokunuşta yığın büyümesin), değilse açılır
     fun openSection(match: (Page) -> Boolean, make: () -> Page) {
@@ -426,7 +452,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.Info -> "Maç bilgisi"
                                 is Page.Search -> "Ara"
                                 is Page.Player -> page.name
-                                is Page.Favorites -> "Favori takımların maçları"
+                                is Page.Favorites -> "Favori maçlar"
                                 is Page.FavoriteTeams -> "Favorilerim"
                                 is Page.PickTeams -> "Favori takımlarını seç"
                                 is Page.Record -> "Tahmin karnesi"
@@ -469,6 +495,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     }
                     if (page is Page.Detail) {
                         val a = page.analysis
+                        // maçı favorilere ekle (üyelik gerekmez; favori takımın maçında hep dolu)
+                        favState.toggleMatch?.let { toggle ->
+                            key(a.key) { FavStar(favState.isFav(a), Modifier, 24.dp, Color.White, onColor = Color(0xFFFFD54F)) { toggle(a) } }
+                        }
                         IconButton(onClick = { shareMatch(ctx, a) }) {
                             Icon(Icons.Filled.Share, contentDescription = "Paylaş")
                         }
@@ -529,7 +559,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         }
                     }
                     // menü: sağdan açılan panel (SideMenu, sayfanın önünde)
-                    IconButton(onClick = { menu = true }) {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.tutorialTarget("menu")) {
                         Icon(Icons.Filled.Menu, contentDescription = "Menü")
                     }
                 },
@@ -671,11 +701,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         is Page.FavoriteTeams -> FavoriteTeamsPage(
                             engine = engine,
                             teams = vm.followedTeams,
-                            loggedIn = com.mactahmin.app.data.Forum.session != null,
                             onTeam = { stack.add(Page.Team(it)) },
                             onRemove = { vm.toggleFollow(engine, it) },
                             onAdd = { stack.add(Page.PickTeams()) },
-                            onLogin = { stack.add(Page.Auth) },
                             comps = vm.favoriteComps,
                             onToggleComp = { vm.toggleFavoriteComp(it) },
                             onComp = { stack.add(Page.Table(it)) },
@@ -686,12 +714,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onboarding = page.onboarding,
                             onToggle = { team ->
                                 // ilk seçimde bildirim izni istenir (takımın maç bildirimleri gelsin)
-                                if (team !in vm.followedTeams && vm.followedTeams.isEmpty()) {
-                                    if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
-                                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                    com.mactahmin.app.data.Push.register()
-                                }
+                                if (team !in vm.followedTeams && vm.followedTeams.isEmpty()) askNotif()
                                 vm.toggleFollow(engine, team, quiet = true)
                             },
                         ) {
@@ -737,12 +760,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             followed = page.name in vm.followedTeams,
                             onFollow = {
                                 // favori takım eklenirken bildirim izni de istenir (maçlar favoriye eklenir, bildirimleri gelsin)
-                                if (page.name !in vm.followedTeams && com.mactahmin.app.data.Forum.session != null) {
-                                    if (!com.mactahmin.app.data.Push.permitted(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
-                                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                    com.mactahmin.app.data.Push.register()
-                                }
+                                if (page.name !in vm.followedTeams) askNotif()
                                 vm.toggleFollow(engine, page.name)
                             },
                             onPlayer = { p, teamId ->
@@ -974,7 +992,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         settled = vm.state is UiState.Error || (vm.liveSettled && vm.logosSettled),
         onStats = { vm.introStats = it },
     ) { intro = false }
-    if (!intro && tutorial) TutorialOverlay { Tutorial.markSeen(ctx); tutorial = false }
+    // öğretici ana listenin üstünde (takım seçimi kapandıktan sonra)
+    if (!intro && tutorial && onboard == 2 && stack.isEmpty() && !menu) TutorialOverlay { Tutorial.markSeen(ctx); tutorial = false }
     // animasyon bitti (ya da ekran yeniden kurulurken zaten bitmişti): ertelenen ağır ekran değişiklikleri uygulanabilir
     LaunchedEffect(intro) { if (!intro) vm.introFinished() }
     }
@@ -1226,3 +1245,6 @@ internal fun androidx.compose.ui.graphics.GraphicsLayerScope.revealStyle(p: Floa
         renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp)
     }
 }
+
+/** Maç favori takımın maçı mı (yıldızı kaldırılamaz) */
+private fun favStateTeam(teams: Set<String>, m: com.mactahmin.app.core.Match) = m.home in teams || m.away in teams

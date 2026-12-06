@@ -818,11 +818,10 @@
       });
       function toggleFav() {
         var S = window.SantraSync, name = MT.display(team);
-        if (!S || !M.user()) { M.toast('Favori takım eklemek için giriş yapmalısın (maçları favorilerine eklenir, bildirimleri gelir).'); return; }
+        if (!S) return;
         var on = !S.isTeam(team);
         S.toggleTeam(team, MT.apiId(team)).then(function (r) {
-          if (r && r.login) M.toast('Favori takım eklemek için giriş yapmalısın (maçları favorilerine eklenir, bildirimleri gelir).');
-          else if (r && r.error) M.toast(r.error);
+          if (r && r.error) M.toast(r.error);
           else M.toast(on ? name + ' favori takımlarına eklendi: maçlarının bildirimleri hep açık, ilk 11 açıklanınca da haber verilir.' : name + ' favori takımlarından çıkarıldı.');
           if (ctx.alive()) drawStar();
         });
