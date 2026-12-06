@@ -1431,7 +1431,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       var n = live[m.key];
       if (!quiet && o && o.state === 'in' && n.state === 'in' && o.hs != null && n.hs != null) {
         var gis = function (l) { return l.filter(function (e) { return e.k === 'var' && String(e.d || '').toLowerCase().indexOf('goal cancelled') >= 0; }); };
-        var gside = o.evs && n.evs && gis(n.evs).length > gis(o.evs).length ? !!gis(n.evs).slice(-1)[0].h
+        var gside = o.evs && o.evs.length && n.evs && gis(n.evs).length > gis(o.evs).length ? !!gis(n.evs).slice(-1)[0].h
           : +n.hs < +o.hs ? true : +n.as < +o.as ? false : null;
         if (+n.hs > +o.hs) goalToast(m, true); else if (+n.as > +o.as) goalToast(m, false);
         // VAR golü iptal etti ("GOL İPTAL!"): olay listesindeki karar ya da skorun düşmesi; aynı maçta 3 dakikada bir kez

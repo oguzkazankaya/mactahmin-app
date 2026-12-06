@@ -106,7 +106,7 @@
     // VAR golü iptal etti: olay listesinde karar ya da skorun düşmesi
     if (state(row) === 'in') {
       var ga = gis(row), gb = gis(prev), gside = null;
-      if (Array.isArray(row.events) && Array.isArray(prev.events) && ga.length > gb.length) gside = !!ga[ga.length - 1].h;
+      if (Array.isArray(row.events) && Array.isArray(prev.events) && prev.events.length && ga.length > gb.length) gside = !!ga[ga.length - 1].h;
       else if (o && n && (n[0] < o[0] || n[1] < o[1])) gside = n[0] < o[0];
       var gk = row.id != null ? row.id : (row.home + '|' + row.away), now = Date.now();
       if (gside !== null && now - (giAt[gk] || 0) > 180000) { giAt[gk] = now; return { kind: 'gi', home: gside }; }

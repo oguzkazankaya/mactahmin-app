@@ -458,7 +458,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val dropHome = v.home != null && old.home != null && v.home < old.home
             val dropAway = v.away != null && old.away != null && v.away < old.away
             // (iki işaret farklı yoklamalarda gelebilir: aynı maçta 3 dakika içinde bir kez)
-            val side = if (v.cancelledGoals.size > old.cancelledGoals.size) v.cancelledGoals.last() else if (dropHome || dropAway) dropHome else null
+            // olay listesi bir yoklamada eksik / boş gelip sonra dolarsa eski kararlar yeni sayılmasın
+            val side = if (old.events.isNotEmpty() && v.cancelledGoals.size > old.cancelledGoals.size) v.cancelledGoals.last() else if (dropHome || dropAway) dropHome else null
             if (side != null && nowMs - (goalCancelFx[k] ?: 0L) > 180_000) {
                 goalCancelFx[k] = nowMs
                 newAlerts[k] = MatchAlert(nowMs, side, FxKind.GOAL_CANCELLED)
