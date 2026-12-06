@@ -496,6 +496,12 @@
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     return '/kurulum-' + (ios ? 'iphone' : 'android');
   }
+  /** iPhone / iPad'de ana ekrana eklenmiş (web uygulaması olarak açık): "Uygulamayı indir" gösterilmez, zaten kurulu */
+  function iosHome() {
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return ios && (navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+  }
+  M.iosHome = iosHome;
   function renderTop() {
     var e = stack[stack.length - 1];
     if (!e) return;
@@ -513,7 +519,7 @@
       else h += '<button type="button" class="ib" data-ai="' + i + '" aria-label="' + M.esc(a.label || '') + '"' + (a.color ? ' style="color:' + a.color + '"' : '') + '>' + M.icon(a.icon) + '</button>';
     });
     // tek fark (kullanıcı kuralı): ana sayfada arama düğmesinin solunda "Uygulamayı indir"
-    if (home) h += '<a class="dl" href="' + installHref() + '">' + M.icon('download') + 'Uygulamayı indir</a>' +
+    if (home) h += (iosHome() ? '' : '<a class="dl" href="' + installHref() + '">' + M.icon('download') + 'Uygulamayı indir</a>') +
       '<button type="button" class="ib" data-top="search" aria-label="Takım ara">' + M.icon('search') + '</button>';
     h += '<button type="button" class="ib" data-top="theme" aria-label="' + (dark ? 'Koyu tema (açığa geç)' : 'Açık tema (koyuya geç)') + '">' + M.icon(dark ? 'moon' : 'sun') + '</button>' +
       '<button type="button" class="ib" data-top="menu" aria-label="Menü">' + M.icon('menu') + '</button></div>';
@@ -560,7 +566,7 @@
         item(M.theme.dark() ? 'moon' : 'sun', 'Tema', 'theme', { val: M.theme.label() }) +
         item('palette', 'Renk paleti', 'palette', { dis: true, badge: 'Yakında', sw: true }) + (M.isAdmin ? item('settings', 'Yönetim paneli', 'admin') : '')) +
       sec('KVKK ve hakkında', item('lock', 'KVKK, gizlilik ve koşullar', 'legal') + item('info', 'Hakkında', 'about')) +
-      sec('Destek', item('email', 'Hata bildir', 'bug') + item('share', 'Uygulamayı paylaş', 'shareapp') + item('download', 'Uygulamayı indir', 'install')) +
+      sec('Destek', item('email', 'Hata bildir', 'bug') + item('share', 'Uygulamayı paylaş', 'shareapp') + (iosHome() ? '' : item('download', 'Uygulamayı indir', 'install'))) +
       '</div><div class="ver">Santra Live' + (appVer() ? ' ' + M.esc(appVer()) : '') + '</div>';
     return head + body;
   }
@@ -626,7 +632,7 @@
       case 'table': return openSection('puan');
       case 'record': return openSection('karne');
       case 'comments': return openSection('yorumlarim');
-      case 'notif': return M.dialog({ title: 'Bildirimler', body: 'Favori takımlarının gol, kırmızı kart, ilk 11 ve maç sonu bildirimleri Android uygulamasında gelir.', buttons: [{ text: 'Uygulamayı indir', on: function () { location.href = installHref(); } }, { text: 'Kapat' }] });
+      case 'notif': return M.dialog({ title: 'Bildirimler', body: 'Favori takımlarının gol, kırmızı kart, ilk 11 ve maç sonu bildirimleri Android uygulamasında gelir.', buttons: (iosHome() ? [] : [{ text: 'Uygulamayı indir', on: function () { location.href = installHref(); } }]).concat([{ text: 'Kapat' }]) });
       case 'theme': return themeDialog();
       case 'admin': location.href = '/admin'; return;
       case 'legal': return legal();

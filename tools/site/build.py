@@ -294,7 +294,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="#13804A">
 <script>try{{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
-<script>if(/Mac|iPhone|iPad|iPod/.test(navigator.platform||''))document.documentElement.classList.add('apple');</script>
+<script>(function(){{var d=document.documentElement,n=navigator;if(/Mac|iPhone|iPad|iPod/.test(n.platform||''))d.classList.add('apple');if((/iPhone|iPad|iPod/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))&&(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))d.classList.add('ioshome');}})();</script>
 {INTRO_HEAD if fname not in INTRO_SKIP else ''}
 {M_HEAD if fname == 'index.html' else M_GO('puan') if fname == 'puan.html' else M_GO('yorumlarim') if fname == 'yorumlarim.html' else ''}
 <meta property="og:title" content="{title}">

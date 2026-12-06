@@ -259,6 +259,8 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .top .center .dl-top { display: none; }
 @media (max-width: 760px) { .top .center .dl-top { display: inline-flex; margin-left: 10px; } }
 @media (max-width: 370px) { .top .center .dl-top { margin-left: 8px; } }
+/* iPhone / iPad ana ekranından açıkken zaten kurulu: indir düğmesi yok */
+html.ioshome .top .center .dl-top { display: none; }
 .auth { grid-column: 3; justify-self: end; display: flex; gap: 8px; align-items: center; }
 .auth a { color: var(--text); text-decoration: none; padding: 8px 14px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
 .auth a:hover, .auth a.on { background: var(--surface2); }
