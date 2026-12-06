@@ -90,7 +90,7 @@ private fun histKey(comp: String, home: String, away: String) = "$comp|$home|$aw
  * Veride henüz oynanmamış ama canlı skorda biten maç ([live]) canlı sonuca göre değerlendirilir; öneri geçmişinde
  * sonucu zaten olan maçın ([judged]) türleri yeniden sayılmaz.
  */
-private fun recordOf(day: LocalDate, list: List<Analysis>, live: Map<String, LiveScore>, judged: Set<String>): DayRecord {
+private fun recordOf(day: LocalDate, list: List<Analysis>, live: Map<String, LiveScore>, judged: Set<String>, pending: Set<String>): DayRecord {
     val r = DayRecord(day)
     for (a in list) {
         val m = a.match ?: continue
@@ -100,12 +100,20 @@ private fun recordOf(day: LocalDate, list: List<Analysis>, live: Map<String, Liv
             else LiveSim.regulationScore(l)
         fun hit(rec: Rec?): Boolean? = if (rec == null) null else if (l == null) rec.hit else LiveSim.judge(listOf(rec), l).first().hit
         val gold = a.sim.recs.firstOrNull { it.sure }
+        val hk = histKey(m.comp.code, Names.display(m.home), Names.display(m.away))
         if (l == null) {
             a.sim.recs.forEach { if (it.sure) r.sure.add(it.hit) }
             a.sim.surprise?.let { r.surprise.add(it.hit) }
             a.sim.joker?.let { r.joker.add(it.hit) }
             a.sim.ideal?.let { r.ideal.add(it.hit) }
-        } else if (histKey(m.comp.code, Names.display(m.home), Names.display(m.away)) !in judged) {
+            // telefondaki veri öneri geçmişinden yeni: oynanmış maç geçmişte hâlâ bekliyorsa gün sayımında yok, buradan eklenir
+            if (hk in pending) {
+                r.liveKinds.getValue("gold").add(gold?.hit)
+                r.liveKinds.getValue("surprise").add(a.sim.surprise?.hit)
+                r.liveKinds.getValue("joker").add(a.sim.joker?.hit)
+                r.liveKinds.getValue("ideal").add(a.sim.ideal?.hit)
+            }
+        } else if (hk !in judged) {
             r.liveKinds.getValue("gold").add(hit(gold))
             r.liveKinds.getValue("surprise").add(hit(a.sim.surprise))
             r.liveKinds.getValue("joker").add(hit(a.sim.joker))
@@ -167,10 +175,16 @@ fun RecordPage(
     val judged = androidx.compose.runtime.remember(karne) {
         karne?.second?.values?.flatten()?.filter { it.hit != null }?.map { histKey(it.comp, it.home, it.away) }?.toSet()
     }
+    // öneri geçmişinde sonucu beklenen maçlar (oynanmış görünüyorsa türleri gün sayımına eklenir)
+    val pendingHist = androidx.compose.runtime.remember(karne) {
+        karne?.second?.values?.flatten()?.filter { it.hit == null }?.map { histKey(it.comp, it.home, it.away) }?.toSet()
+    }
     // günler hesaplandıkça eklenir (bir günün hesabı maç sayısına göre birkaç yüz milisaniye sürebilir)
-    val days by produceState<List<DayRecord>?>(null, engine, span, liveDone, judged) {
+    val days by produceState<List<DayRecord>?>(null, engine, span, liveDone, judged, pendingHist) {
         val liveNow = live
         val judgedNow = judged.orEmpty()
+        // öneri geçmişinin gün sayımı yoksa (eski dosya) motorun kaydı zaten sayılır: ek yok
+        val pendingNow = if (karne?.first == null) emptySet() else pendingHist.orEmpty()
         val job = coroutineContext[kotlinx.coroutines.Job]
         val cancelled = { job?.isActive == false }
         val acc = ArrayList<DayRecord>()
@@ -182,7 +196,7 @@ fun RecordPage(
         while (!d.isBefore(from)) {
             val day = d
             if (engine.calendar[day].orEmpty().any { it.played || it.key in liveDone }) {
-                val rec = withContext(Dispatchers.Default) { recordOf(day, engine.dayAnalyses(day, cancelled), liveNow, judgedNow) }
+                val rec = withContext(Dispatchers.Default) { recordOf(day, engine.dayAnalyses(day, cancelled), liveNow, judgedNow, pendingNow) }
                 if (rec.best.total + rec.result.total + rec.sure.total + rec.surprise.total + rec.joker.total + rec.ideal.total +
                     rec.liveKinds.values.sumOf { it.total } > 0) {
                     acc += rec

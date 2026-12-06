@@ -726,20 +726,25 @@ internal object TrackRecordExport {
         // öneri geçmişi (karnede türe dokununca): son 7 gün + bitmemiş maçlar (dünden bültenin son gününe);
         // [tarih, yarışma, ev, deplasman, öneri, tuttu 1 / tutmadı 0 / bekliyor null, başlama "2026-12-07T20:00"]
         val history = KINDS.map { ArrayList<List<Any?>>() }
+        val next = KINDS.map { ArrayList<List<Any?>>() }
         val historyFrom = today.minusDays(HISTORY_DAYS - 1)
         // karne: türlerin gün gün isabeti (sayaçla aynı kayıttan; kilitli kayıtta tür işareti olmayan günler de)
         val karneFrom = today.minusDays(KARNE_DAYS - 1)
         val perDay = java.util.TreeMap<LocalDate, Array<IntArray>>(compareByDescending { it })
         // bitmemiş maçlar: dünden (gece süren / sonucu henüz gelmemiş) bültenin son gününe kadar (karnede "Sıradaki tahminler")
+        // sonucu olan maçın eski fikstür satırı bekleyen sayılmaz (aynı maç iki bölümde görünmesin)
+        val playedKeys = matches.mapTo(HashSet()) { it.key }
         val pending = (data.league.values.flatten() + data.fixtures + data.euro + data.cup)
-            .filter { !it.played && !it.timeTbd && it.kickoff.toLocalDate() in today.minusDays(1)..today.plusDays(UPCOMING_DAYS) && engine.predictable(it) }
+            .filter { !it.played && it.key !in playedKeys && !it.timeTbd && it.kickoff.toLocalDate() in today.minusDays(1)..today.plusDays(UPCOMING_DAYS) && engine.predictable(it) }
             .groupBy { it.key }.values.map { it.first() }
             .sortedWith(compareByDescending<com.mactahmin.app.core.Match> { it.kickoff }.thenBy { it.key })
         for (m in pending) try {
             val a = engine.analyze(m)
             if (a.limited) continue
             Row.of(a).labels.forEachIndexed { i, l ->
-                if (l.isNotEmpty()) history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), l, null, KICK.format(m.kickoff))
+                // yarından sonrası ayrı alanda ("next"): eski sürümler yalnızca dünü ve bugünü görür (listeleri uzamaz)
+                if (l.isNotEmpty()) (if (m.kickoff.toLocalDate().isAfter(today)) next[i] else history[i]) +=
+                    listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), l, null, KICK.format(m.kickoff))
             }
         } catch (e: Exception) {
             System.err.println("öneri geçmişi: ${m.key} atlandı: $e")
@@ -785,7 +790,12 @@ internal object TrackRecordExport {
         val summary = linkedMapOf<String, Any?>("since" to since)
         KINDS.forEachIndexed { i, k -> summary[k] = mapOf("n" to n[i], "hit" to hit[i]) }
         val list = linkedMapOf<String, Any?>("since" to since)
+        // yeniden eskiye başlama saatine göre (eski sürümler ardışık günleri gruplar: aynı gün başlığı iki kez çıkmasın)
+        history.forEach { h -> h.sortWith(compareByDescending<List<Any?>> { it[6] as String }.thenBy { it[1] as String }.thenBy { it[2] as String }) }
+        next.forEach { h -> h.sortWith(compareBy<List<Any?>> { it[6] as String }.thenBy { it[1] as String }.thenBy { it[2] as String }) }
         KINDS.forEachIndexed { i, k -> list[k] = history[i] }
+        // önümüzdeki günlerin (yarından bültenin son gününe) önerileri: karnede "Sıradaki tahminler"
+        list["next"] = linkedMapOf<String, Any?>().also { o -> KINDS.forEachIndexed { i, k -> o[k] = next[i] } }
         // gün gün tür sayımı (karne: uygulama bu listeden, site karne.json'dan okur): [{date, gold: [tutan, sayılan], ...}]
         val days = perDay.map { (d, c) ->
             linkedMapOf<String, Any?>("date" to d.toString()).also { o -> KINDS.forEachIndexed { i, k -> if (c[i][1] > 0) o[k] = listOf(c[i][0], c[i][1]) } }

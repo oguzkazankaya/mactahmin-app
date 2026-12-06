@@ -71,16 +71,17 @@ private val HISTORY_TIME = DateTimeFormatter.ofPattern("HH:mm")
 private const val SECTION_FIRST = 5
 
 /**
- * Bitmemiş öneri canlı skorda bittiyse canlı sonuca göre tuttu mu (veri güncellenmeden); bitmediyse ya da maç
- * bulunamadıysa null. Önerinin adı motorun kaydıyla aynı olmalı (kilitli tahmin).
+ * Öneri geçmişinde sonucu olmayan öneri tuttu mu: maç canlı skorda bittiyse canlı sonuca göre, telefondaki veri öneri
+ * geçmişinden yeniyse (maç oynanmış) motorun kaydından; bitmediyse ya da maç bulunamadıysa null. Önerinin adı motorun
+ * kaydıyla aynı olmalı (kilitli tahmin).
  */
 suspend fun judgeHistoryLive(engine: com.mactahmin.app.core.Engine, live: Map<String, com.mactahmin.app.core.LiveScore>, kind: TrackKind, h: HistoryItem): Boolean? =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val m = engine.calendar[h.date].orEmpty().firstOrNull {
             it.comp.code == h.comp && com.mactahmin.app.core.Names.display(it.home) == h.home && com.mactahmin.app.core.Names.display(it.away) == h.away
         } ?: return@withContext null
-        if (m.played) return@withContext null
-        val l = live[m.key]?.takeIf { it.state == "post" && !it.postponed } ?: return@withContext null
+        // veri öneri geçmişinden yeniyse (maç oynanmış görünüyor) sonuç motorun kaydından, değilse canlı skordan
+        val l = if (m.played) null else live[m.key]?.takeIf { it.state == "post" && !it.postponed } ?: return@withContext null
         val a = runCatching { engine.analyze(m) }.getOrNull() ?: return@withContext null
         val rec = when (kind) {
             TrackKind.GOLD -> a.sim.recs.firstOrNull { it.sure }
@@ -88,7 +89,7 @@ suspend fun judgeHistoryLive(engine: com.mactahmin.app.core.Engine, live: Map<St
             TrackKind.SURPRISE -> a.sim.surprise
             TrackKind.JOKER -> a.sim.joker
         }?.takeIf { it.label == h.label } ?: return@withContext null
-        com.mactahmin.app.core.LiveSim.judge(listOf(rec), l).first().hit
+        if (l == null) rec.hit else com.mactahmin.app.core.LiveSim.judge(listOf(rec), l).first().hit
     }
 
 /**

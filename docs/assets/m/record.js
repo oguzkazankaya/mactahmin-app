@@ -75,7 +75,9 @@
       if (!o || typeof o !== 'object') return null;
       var out = {};
       KINDS.forEach(function (k) {
-        out[k.key] = (Array.isArray(o[k.key]) ? o[k.key] : []).filter(function (r) { return Array.isArray(r) && r.length >= 5; }).map(function (r) {
+        // tür listesi + önümüzdeki günler ("next": eski sürümler görmesin diye ayrı alanda)
+        var nx = o.next && Array.isArray(o.next[k.key]) ? o.next[k.key] : [];
+        out[k.key] = (Array.isArray(o[k.key]) ? o[k.key] : []).concat(nx).filter(function (r) { return Array.isArray(r) && r.length >= 5; }).map(function (r) {
           return { date: String(r[0]), comp: String(r[1]), home: String(r[2]), away: String(r[3]), label: String(r[4]), hit: r[5] == null ? null : r[5] === 1 || r[5] === true, kick: r[6] ? String(r[6]).slice(0, 16) : null };
         });
       });
@@ -155,29 +157,35 @@
    * Veride henüz oynanmamış ama canlı skorda biten maçlar (RecordPage.kt recordOf, canlı kısım): bugün ve önceki iki gün,
    * gün gün karne. Öneri geçmişinde sonucu zaten olan maçın türleri yeniden sayılmaz ([judged]). Dönüş: {gün: kayıt}, imza
    */
-  function liveRecords(days, history, today) {
+  function liveRecords(days, history, today, karne) {
     var J = M.liveJudge, out = {}, sig = [];
     if (!J) return { days: out, sig: '' };
-    var judged = {};
-    if (history) KINDS.forEach(function (k) { history[k.key].forEach(function (h) { if (h.hit != null) judged[h.comp + '|' + h.home + '|' + h.away] = 1; }); });
+    var judged = {}, pend = {};
+    if (history) KINDS.forEach(function (k) { history[k.key].forEach(function (h) { (h.hit != null ? judged : pend)[h.comp + '|' + h.home + '|' + h.away] = 1; }); });
     var from = M.date.shift(today, -2);
     days.forEach(function (d) {
       if (d.date < from || d.date > today) return;
       d.matches.forEach(function (m) {
-        if (m.played || m.limited || m.predictable === false) return;
-        var L = J.of(m);
-        if (!L) return;
+        if (m.limited || m.predictable === false) return;
+        var hk = m.comp + '|' + m.home + '|' + m.away;
+        // bülten karneden yeni: oynanmış maç karnede henüz yok (geçmişte hâlâ bekliyor), bültendeki sonuçla eklenir
+        var fresh = m.played && karne && pend[hk] && !judged[hk] && m.hg != null && m.ag != null;
+        if (m.played && !fresh) return;
+        // karne.json öneri geçmişiyle aynı çalışmadan: geçmişte sonucu olan maç orada bütün sayılarıyla zaten var
+        if (karne && judged[hk]) return;
+        var L = fresh ? null : J.of(m);
+        if (!fresh && !L) return;
         sig.push(m.key);
         var r = out[d.date] || (out[d.date] = { day: d.date, gold: tally(), ideal: tally(), surprise: tally(), joker: tally(), best: tally(), result: tally(), goals: tally(), byComp: {} });
-        var hit = function (x) { return x ? J.rec(x, m, L) : null; };
-        if (!judged[m.comp + '|' + m.home + '|' + m.away]) {
+        var hit = function (x) { return !x ? null : fresh ? (x.hit == null ? null : !!x.hit) : J.rec(x, m, L); };
+        if (!judged[hk]) {
           var rk = kindRecs(m);
           KINDS.forEach(function (k) { if (rk[k.key]) add(r[k.key], hit(rk[k.key])); });
         }
         var best = m.recs && m.recs[0] ? hit(m.recs[0]) : null;
         add(r.best, best);
         if (best != null) { r.byComp[m.comp] = r.byComp[m.comp] || tally(); add(r.byComp[m.comp], best); }
-        var sc = J.score(L), p = m.pred || {};
+        var sc = fresh ? [m.hg, m.ag] : J.score(L), p = m.pred || {};
         if (!sc) return;
         if (p.h != null && p.d != null && p.a != null) {
           var pick = p.h >= p.d && p.h >= p.a ? 1 : p.a > p.d ? 2 : 0;
@@ -222,7 +230,7 @@
           if (r.best.total + r.result.total + r.gold.total + r.surprise.total + r.joker.total + r.ideal.total > 0) list.push(r);
         });
         // canlı skorda biten maçlar (veri güncellenmeden): o günün kaydına eklenir
-        var lv = liveRecords(data.days, data.history, today);
+        var lv = liveRecords(data.days, data.history, today, data.karne);
         liveSig = lv.sig;
         Object.keys(lv.days).forEach(function (d) {
           if (d < from) return;
@@ -275,14 +283,16 @@
       M.on(body, 'click', '[data-kind]', function (e, b) { M.go('gecmis', b.getAttribute('data-kind')); });
       M.on(body, 'click', '[data-day]', function (e, b) { openDay(b.getAttribute('data-day')); });
       draw();
-      // maç bittikçe karne kendini yeniler (canlı skor; biten maçların kümesi değişince)
-      if (M.live && M.live.on) {
+      // maç bittikçe karne kendini yeniler (canlı skor; biten maçların kümesi değişince); sayfa doğrudan açılsa da yüklenir
+      M.need('live').then(function () {
+        if (!M.live || !M.live.on || !ctx.alive()) return;
         M.live.start();
         var off = M.live.on(function () {
           if (!ctx.alive()) { off(); return; }
-          if (data && liveRecords(data.days, data.history, today).sig !== liveSig) draw();
+          if (data && liveRecords(data.days, data.history, today, data.karne).sig !== liveSig) draw();
         });
-      }
+        if (data) draw();
+      }).catch(function () {});
       return Promise.all([loadDays(today), loadHistory(), loadKarne(), M.need('detail').catch(function () {})]).then(function (r) {
         if (!ctx.alive()) return;
         data = { days: r[0], history: r[1], karne: r[2] };
@@ -341,10 +351,13 @@
           if (h.hit != null || kickOf(h) > now) return;
           var m = null;
           days.forEach(function (d) { if (d.date === h.date) d.matches.forEach(function (y) { if (!m && y.comp === h.comp && y.home === h.home && y.away === h.away) m = y; }); });
-          if (!m || m.played) return;
-          var L = J.of(m), r = kindRecs(m)[k.key];
-          if (!L || !r || r.label !== h.label) return;
-          var v = J.rec(r, m, L);
+          if (!m) return;
+          var r = kindRecs(m)[k.key];
+          if (!r || r.label !== h.label) return;
+          // bülten öneri geçmişinden yeniyse (maç oynanmış) sonuç bültenden, değilse canlı skordan
+          var L = m.played ? null : J.of(m);
+          if (!m.played && !L) return;
+          var v = m.played ? (r.hit == null ? null : !!r.hit) : J.rec(r, m, L);
           if (v == null) return;
           out[i] = v; sig.push(i + ':' + v);
         });
@@ -384,13 +397,15 @@
         });
       }
       // maç bittikçe bitmemiş öneriler canlı sonuca göre sonuçlanır (canlı skor güncellemesinde imza değişince)
-      if (M.live && M.live.on) {
+      M.need('live').then(function () {
+        if (!M.live || !M.live.on || !ctx.alive()) return;
         M.live.start();
         var off = M.live.on(function () {
           if (!ctx.alive()) { off(); return; }
           if (raw && liveHits().sig !== liveSig) draw();
         });
-      }
+        if (raw) draw();
+      }).catch(function () {});
       return Promise.all([loadHistory(), loadDays(today).catch(function () { return []; }), M.need('detail').catch(function () {})]).then(function (r) {
         if (!ctx.alive()) return;
         var hist = r[0], days = r[1];

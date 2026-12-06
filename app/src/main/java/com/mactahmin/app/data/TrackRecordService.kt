@@ -18,18 +18,19 @@ data class HistoryItem(
 /** record_list.json (son 7 gün + bitmemiş maçlar): {"gold":[["2026-12-05","T1","Galatasaray","Fenerbahçe","MS 1 · ...",1|0|null,"2026-12-05T20:00"], ...], ...} */
 fun parseHistory(text: String): Map<String, List<HistoryItem>>? = runCatching {
     val o = org.json.JSONObject(text)
+    // tür listesi (son 7 gün, dün ve bugünün bitmemişleri) + "next" alanındaki önümüzdeki günler
+    val next = o.optJSONObject("next")
     listOf("gold", "ideal", "surprise", "joker").associateWith { k ->
-        val arr = o.optJSONArray(k) ?: return@associateWith emptyList()
-        (0 until arr.length()).mapNotNull { i ->
+        listOfNotNull(o.optJSONArray(k), next?.optJSONArray(k)).flatMap { arr -> (0 until arr.length()).mapNotNull { i ->
             val r = arr.optJSONArray(i) ?: return@mapNotNull null
             runCatching {
                 HistoryItem(
                     java.time.LocalDate.parse(r.getString(0)), r.getString(1), r.getString(2), r.getString(3), r.getString(4),
                     if (r.isNull(5)) null else r.getInt(5) == 1,
-                    r.optString(6).takeIf { it.isNotEmpty() }?.let { k -> runCatching { java.time.LocalDateTime.parse(k) }.getOrNull() },
+                    r.optString(6).takeIf { it.isNotEmpty() }?.let { ks -> runCatching { java.time.LocalDateTime.parse(ks) }.getOrNull() },
                 )
             }.getOrNull()
-        }
+        } }
     }
 }.getOrNull()
 
@@ -67,11 +68,12 @@ class TrackRecordService(context: Context) {
     private val listCache = File(context.filesDir, "isabet_liste.json")
 
     /** Türlerin öneri geçmişi (data/bulletin/record_list.json): karnede türe dokununca; bugünün sonuçları için 15 dakikada bir */
-    suspend fun loadHistory(): Map<String, List<HistoryItem>>? = listText()?.let { parseHistory(it) }
+    suspend fun loadHistory(): Map<String, List<HistoryItem>>? =
+        listText()?.let { t -> withContext(Dispatchers.Default) { parseHistory(t) } }
 
     /** Karne: türlerin gün gün isabeti ve öneri geçmişi (aynı dosya, record_list.json) */
     suspend fun loadKarne(): Pair<Map<java.time.LocalDate, Map<String, IntArray>>?, Map<String, List<HistoryItem>>?> =
-        listText().let { t -> t?.let { parseKindDays(it) } to t?.let { parseHistory(it) } }
+        listText().let { t -> withContext(Dispatchers.Default) { t?.let { parseKindDays(it) } to t?.let { parseHistory(it) } } }
 
     private suspend fun listText(): String? = withContext(Dispatchers.IO) {
         val fresh = listCache.exists() && System.currentTimeMillis() - listCache.lastModified() < 15L * 60 * 1000
