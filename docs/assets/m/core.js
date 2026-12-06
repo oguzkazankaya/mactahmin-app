@@ -501,7 +501,7 @@
     var h = '<div class="bar">';
     if (home) {
       h += '<button type="button" class="home" data-top="today" aria-label="Bugünün maçlarına dön"><span class="logo"><img src="assets/logo.svg" alt=""></span><span class="homett">Santra Live</span></button>' +
-        '<a class="dl" href="' + installHref() + '">' + M.icon('download') + 'İndir</a><span class="sp"></span>';
+        '<a class="dl" href="' + installHref() + '">' + M.icon('download') + 'Uygulamayı indir</a><span class="sp"></span>';
     } else {
       h += '<button type="button" class="ib bk" data-top="back" aria-label="Geri">' + M.icon('back') + '</button><div class="ttl">' + M.esc(e.title || '') + '</div>';
     }

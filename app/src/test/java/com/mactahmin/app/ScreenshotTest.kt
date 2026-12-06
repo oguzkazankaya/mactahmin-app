@@ -612,7 +612,7 @@ class ScreenshotTest {
         shot("mac_dosyasi") {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats)
-                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, "TRT 1 · TRT Spor · tabii")
+                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, "tabii")
             }
         }
         // takım seçicide deplasman seçili: kadro ve yedekler yalnızca deplasmanınki

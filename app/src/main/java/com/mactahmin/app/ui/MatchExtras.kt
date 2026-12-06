@@ -448,11 +448,6 @@ fun MatchInfoCard(
                     }
                 }
             }
-            if (channel != null) Text(
-                com.mactahmin.app.core.Broadcast.NOTE,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

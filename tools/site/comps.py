@@ -74,7 +74,6 @@ def broadcast():
          for k in ("from", "until")}
     i = text.index("private val TR = mapOf(")
     d["tv"] = dict(re.findall(r'"(\w+)" to "([^"]+)"', text[i:text.index("\n    )", i)]))
-    d["note"] = re.search(r'const val NOTE = "([^"]+)"', text).group(1)
     return d
 
 

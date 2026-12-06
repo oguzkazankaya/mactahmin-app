@@ -308,7 +308,7 @@ def page(fname, title, desc, body, scripts="", head=""):
   <div class="wrap">
     <div class="center">
       <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
-      <a class="dl-top" href="kurulum.html" aria-label="Uygulamayı indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>İndir</a>
+      <a class="dl-top" href="kurulum.html" aria-label="Uygulamayı indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>Uygulamayı indir</a>
       <input type="checkbox" id="menu" aria-hidden="true">
       <nav class="nav">{links}</nav>
     </div>
@@ -1668,7 +1668,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     return '<div class="minfo"><div class="mi-h">Maç bilgisi</div>' + rows.map(function (r) {
       return '<div class="mi-r"><span class="mi-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + INFO_IC[r[0]] + '"/></svg></span>' +
         '<div><small>' + r[1] + '</small><b>' + esc(r[2]) + '</b></div></div>';
-    }).join('') + (tv ? '<p class="mi-n">' + esc(TV.note) + '</p>' : '') + '</div>';
+    }).join('') + '</div>';
   }
   function detail(m, hs, as) {
     var p = m.pred, out = '<div class="det' + (animK === m.key ? ' anim' : '') + '">';

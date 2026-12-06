@@ -44,10 +44,12 @@ img { max-width: 100%; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 800; font-size: 19px; }
 .brand img { width: 36px; height: 36px; }
 /* logonun yanında uygulamayı indir (kurulum sayfası telefona göre Android / iPhone'a yönlendirir) */
-.dl-top { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--g1); color: #fff; font-weight: 700; font-size: 13.5px; text-decoration: none; white-space: nowrap; flex: none; box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--g1) 80%, transparent); }
+.dl-top { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 6px 12px 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--g1) 14%, var(--surface)); color: var(--accent); border: 1px solid color-mix(in srgb, var(--g1) 28%, transparent); font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; flex: none; transition: background .2s, transform .2s; }
 .dl-top svg { width: 15px; height: 15px; fill: currentColor; }
-.dl-top:hover { filter: brightness(1.08); }
-@media (max-width: 370px) { .dl-top { margin-left: 6px; padding: 5px 9px 5px 8px; font-size: 12.5px; } }
+.dl-top:hover { background: color-mix(in srgb, var(--g1) 22%, var(--surface)); }
+.dl-top:active { transform: scale(.97); }
+@media (max-width: 370px) { .dl-top { margin-left: 6px; padding: 5px 10px; font-size: 12px; } .dl-top svg { display: none; } }
+@media (max-width: 335px) { .top .brand { font-size: 0; gap: 0; } }
 .nav { margin-left: auto; display: flex; gap: 4px; align-items: center; }
 .nav a { color: var(--text); text-decoration: none; padding: 8px 12px; border-radius: 10px; font-size: 15px; opacity: .85; white-space: nowrap; }
 .nav a:hover, .nav a.on { background: var(--surface2); opacity: 1; }
@@ -253,9 +255,10 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .top .wrap { max-width: none; padding: 0 28px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .top .center { grid-column: 2; display: flex; align-items: center; gap: 28px; }
 .top .center .nav { margin-left: 0; }
-.top .center .dl-top { margin-left: -18px; }
-@media (max-width: 760px) { .top .center .dl-top { margin-left: 10px; } }
-@media (max-width: 370px) { .top .center .dl-top { margin-left: 6px; } }
+/* masaüstü sürümü yok: uygulamayı indir yalnızca telefonda */
+.top .center .dl-top { display: none; }
+@media (max-width: 760px) { .top .center .dl-top { display: inline-flex; margin-left: 10px; } }
+@media (max-width: 370px) { .top .center .dl-top { margin-left: 8px; } }
 .auth { grid-column: 3; justify-self: end; display: flex; gap: 8px; align-items: center; }
 .auth a { color: var(--text); text-decoration: none; padding: 8px 14px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
 .auth a:hover, .auth a.on { background: var(--surface2); }
@@ -488,7 +491,6 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .mi-ic svg { width: 19px; height: 19px; fill: currentColor; }
 .mi-r small { display: block; font-size: 11.5px; color: var(--muted); }
 .mi-r b { font-size: 14.5px; font-weight: 600; }
-.mi-n { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); }
 .det.anim { animation: det-in .42s var(--ease-dec) both; }
 @keyframes det-in { from { opacity: 0; transform: translateY(-8px); } }
 .share-btn { border-color: var(--soft-line); box-shadow: var(--shadow-sm); background: var(--surface); padding: 5px 14px; }
