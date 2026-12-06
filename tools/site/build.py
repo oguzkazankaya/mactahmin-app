@@ -494,7 +494,7 @@ f'''
       <p class="lead">Santra Live her maçı oynanmadan önce 10.000 kez simüle eder ve en güçlü tahminleri <b>Altın</b>, <b>İdeal</b>, <b>Sürpriz</b> ve <b>Joker</b> kartlarıyla önüne koyar; her türün bugüne kadarki isabeti de açıkça yazar. Skor 10 saniyede bir yenilenir, favori takımın gol attığı an telefonuna tribün sesiyle haber gelir.</p>
       <div class="actions">
         <a class="btn primary" href="kurulum.html#android">{ANDROID} Android için indir</a>
-        <a class="btn ghost" href="kurulum.html#iphone">{APPLE} iPhone'a ekle</a>
+        <a class="btn ghost" href="kurulum.html#iphone" data-iosadd>{APPLE} iPhone'a ekle</a>
       </div>
       <div class="note">Ücretsiz · Reklamsız · Android 8.0 ve üzeri · iPhone ve iPad'de Safari'den ana ekrana eklenir</div>
     </div>
@@ -533,6 +533,7 @@ f'''
     </div>
   </div>
 </section>
+<script src="assets/iosadd.js?v={_v("iosadd.js")}" defer></script>
 ''')
 
 # Kurulum: Android (APK) ve iPhone / iPad (Safari'den ana ekrana ekle, PWA)
@@ -559,6 +560,7 @@ f'''
   <div id="iphone" class="os-sec">
   <h2>{APPLE} iPhone ve iPad</h2>
   <p>App Store gerekmez: birkaç dokunuşla Santra Live'ı ana ekranına ekle, kendi simgesiyle tam ekran bir uygulama gibi açılsın.</p>
+  <p class="ios-here" hidden><button type="button" class="btn green" data-iosadd>{APPLE} Bana göster</button></p>
   <div class="box ios-done" hidden><b>Santra Live zaten ana ekranında.</b> Şu an onu kullanıyorsun; güncellemeler kendiliğinden gelir.</div>
   <p class="ios-away muted" hidden>Bu adımları iPhone'unda ya da iPad'inde <b>santralive.com/kurulum</b> sayfasını açarak yap.</p>
   <div class="im-steps ios-steps"><figure class="im-step"><div class="im-phone"><div class="im-scr"><div class="im-page dark"><div class="im-hd"><img src="assets/logo.svg" alt=""><b>Santra Live</b></div>
@@ -577,6 +579,7 @@ f'''
   <h2>Bilgisayarda</h2>
   <p>Bilgisayarda kurulum gerekmez: <a href="index.html">santralive.com</a> maçları, canlı skorları ve tahminleri tarayıcıda gösterir.</p>
 </div>
+<script src="assets/iosadd.js?v={_v("iosadd.js")}" defer></script>
 <script>
 // telefona uygun bölüm öne çıkar (iPhone / iPad'de iPhone, diğerlerinde Android); adresteki #android / #iphone seçilir
 (function () {{

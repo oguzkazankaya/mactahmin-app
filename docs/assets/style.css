@@ -1056,3 +1056,21 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
   .fx.ctx { grid-template-areas: "t h s" "t a s" "t c s"; }
   .fx.ctx .c { grid-area: c; grid-column: auto; text-align: left; padding-left: 30px; }
 }
+
+/* iPhone: "ana ekrana ekle" yol göstericisi (dokunulacak Safari düğmesinin üstünde zıplayan ok) */
+.iosx { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(64px + env(safe-area-inset-bottom)); animation: iosx-in .2s ease-out; }
+.iosx.top { align-items: flex-start; padding-top: 70px; }
+.iosx-card { width: 100%; max-width: 380px; background: var(--surface); color: var(--text); border-radius: 22px; padding: 18px 18px 16px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.6); text-align: center; }
+.iosx-card img { width: 56px; height: 56px; border-radius: 13px; display: block; margin: 0 auto 8px; }
+.iosx-card b { font-size: 17px; }
+.iosx-card ol { text-align: left; margin: 12px 0 14px; padding-left: 22px; line-height: 1.5; }
+.iosx-card li { margin-bottom: 6px; }
+.iosx-card li svg { width: 18px; height: 18px; vertical-align: -3px; color: #0A84FF; }
+.iosx-card .btn { width: 100%; justify-content: center; padding: 11px; }
+.iosx-arrow { position: fixed; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 44px; line-height: 1; color: #FFD54F; text-shadow: 0 2px 8px rgba(0,0,0,.6); animation: iosx-bob 1s ease-in-out infinite; pointer-events: none; }
+.iosx.top .iosx-arrow { bottom: auto; top: 8px; }
+@keyframes iosx-bob { 50% { transform: translate(-50%, 10px); } }
+.iosx.top .iosx-arrow { animation-name: iosx-bob-up; }
+@keyframes iosx-bob-up { 50% { transform: translate(-50%, -8px); } }
+@keyframes iosx-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .iosx-arrow { animation: none; } }
