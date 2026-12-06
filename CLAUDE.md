@@ -103,4 +103,4 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 - Motor değişikliğinden sonra: `check.sh` + `backtest.sh ../mactahmin-data/data 2627 [oran defteri]` (3. argüman prematch.csv biçiminde tam oran defteri: bütün pazarlarla ölçüm).
 
 ## Sezonluk güncelleme
-- Ulusal liglerde Avrupa kupası / küme düşme bölgeleri `core/Zones.kt` içinde (uygulama ve site aynı yerden okur). Sezon sonuna doğru (Mayıs) UEFA katsayı sıralamasına ve lig kurallarına göre gözden geçirilir; `SEASON` / `NEXT` güncellenir.
+- Ulusal liglerde Avrupa kupası / yükselme / küme düşme bölgeleri **resmi veriden** (kullanıcı kuralı: elle kural yok): API-Football puan durumunun sıra açıklaması (`description`) → veri hattı `apif_write.zone_code` → `data/standings/<sezon>/<LİG>.csv` `Zone` sütunu → `Parser.zones` / `Engine.zone` (uygulama, `Export.kt` ile site aynı). Kodlar `core/Zones.kt` `Zone` (API yalnızca "Qualifying" / "Play-offs" diyorsa `eurq` "Avrupa kupası ön eleme"); açıklaması olmayan sıra renksiz. Sezonluk elle güncelleme gerekmez.

@@ -131,12 +131,12 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
                     "p" to r.played, "w" to r.won, "d" to r.drawn, "l" to r.lost,
                     "gf" to r.goalsFor, "ga" to r.goalsAgainst, "pts" to r.points,
                     "ded" to r.deduction.takeIf { it != 0 }, "form" to form[r.team],
-                    "zone" to com.mactahmin.app.core.Zones.of(c, i + 1, all.size)?.code,
+                    "zone" to engine.zone(c, i + 1)?.code,
                 )
             }
             if (rows.isNotEmpty()) comps[c.code] = linkedMapOf(
                 "title" to c.title, "country" to c.country, "kind" to "league", "rows" to rows,
-                "zones" to com.mactahmin.app.core.Zones.legend(c).map {
+                "zones" to engine.zoneLegend(c).map {
                     linkedMapOf("code" to it.code, "label" to it.label, "color" to "#%06X".format(it.color and 0xFFFFFF))
                 },
                 "zoneNote" to com.mactahmin.app.core.Zones.note(c),

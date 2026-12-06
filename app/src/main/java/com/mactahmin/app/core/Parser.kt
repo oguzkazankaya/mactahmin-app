@@ -202,6 +202,10 @@ object Parser {
         }.toMap()
 
     /** Resmi puan tablosundaki sıra: takım -> sıra (1'den) */
+    /** Sıranın anlamı (Avrupa kupası, yükselme, küme düşme): "Zone" sütunu, API-Football açıklamasından; sıra → bölge */
+    fun zones(text: String): Map<Int, Zone> =
+        Csv.parse(text).mapIndexedNotNull { i, r -> Zone.of(r["Zone"])?.let { i + 1 to it } }.toMap()
+
     fun officialRanks(text: String, knownDomestic: Set<String>): Map<String, Int> =
         Csv.parse(text).mapIndexedNotNull { i, r ->
             r["Team"]?.takeIf { it.isNotBlank() }?.let { Names.canonical(it, knownDomestic) to i + 1 }

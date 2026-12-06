@@ -17,6 +17,8 @@ class DataSet(
     val deductions: Map<Competition, Map<String, Int>> = emptyMap(),
     /** Resmi puan tablosundaki sıralar (puan eşitliğinde ikili averaj vb. için): lig -> (takım -> sıra) */
     val officialRanks: Map<Competition, Map<String, Int>> = emptyMap(),
+    /** Puan durumunda sıranın anlamı (resmi: API-Football açıklaması); sıra → bölge */
+    val zones: Map<Competition, Map<Int, Zone>> = emptyMap(),
     /** Son veri doğrulamasının özeti (ör. veri kaynağı ve son güncelleme) */
     val verifySummary: String? = null,
     /** Doğrulamada düzeltilen maç sayısı */
@@ -271,6 +273,12 @@ class Engine(
     }
 
     // ayrı kilit: tablo ekranı (ana iş parçacığı), arka planda süren gün analizini (motor kilidi) beklemesin
+    /** Puan durumunda [rank]. sıranın bölgesi (resmi açıklaması yoksa null: renk çizilmez) */
+    fun zone(comp: Competition, rank: Int): Zone? = data.zones[comp]?.get(rank)
+
+    /** Bu ligin tablosunda kullanılan bölgeler (açıklama satırı) */
+    fun zoneLegend(comp: Competition): List<Zone> = Zones.legend(data.zones[comp].orEmpty())
+
     fun standings(comp: Competition): List<StandingRow> = synchronized(standingsCache) { standingsCache.getOrPut(comp) {
         // oynanmamış fikstür maçları da verilir: henüz maç yapmamış takım (açılış haftası, ertelenen ilk maç) tabloda 0 puanla görünür
         val rows = Stats.standings(

@@ -465,7 +465,7 @@ fun LeagueTable(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val zone = if (comp.domestic) {
-                    Zones.of(comp, rank, lines.size)?.let { Color(it.color) } ?: Color.Transparent
+                    engine.zone(comp, rank)?.let { Color(it.color) } ?: Color.Transparent
                 } else when {
                     rank <= 8 -> ResultColors.win
                     rank <= 24 -> Color(0xFF3F88C5)
@@ -501,7 +501,7 @@ fun LeagueTable(
         }
         Spacer(Modifier.height(6.dp))
         // sıranın anlamı (Avrupa kupaları, küme düşme): tablonun hemen altında
-        val zones = if (comp.domestic) Zones.legend(comp) else emptyList()
+        val zones = if (comp.domestic) engine.zoneLegend(comp) else emptyList()
         if (zones.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 zones.forEach { z ->
