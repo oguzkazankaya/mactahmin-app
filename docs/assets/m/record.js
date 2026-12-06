@@ -1,0 +1,296 @@
+// Santra Live mobil site: Tahmin karnesi (ui/RecordPage.kt) ve tahmin türünün öneri geçmişi (ui/RecordHistoryPage.kt).
+// Sitede motor çalışmaz: karnenin sayıları bültenin oynanmış günlerinden (data/bulletin/<gün>.json: maçın öneri
+// listesi, altın / ideal / sürpriz / joker ve tutup tutmadıkları) ve öneri geçmişinden (data/bulletin/record_list.json,
+// son 7 gün + bugün) hesaplanır. Maçın olasılık yüzdesi ve oran hiç gösterilmez; yalnızca isabet (kaçı tuttu).
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- tahmin türleri (RecordHistoryPage.kt TrackKind)
+  // adres parçası (M.href('gecmis', 'altin')) -> record_list.json anahtarı, başlık, kart görünümü
+  var KINDS = [
+    { slug: 'altin', key: 'gold', title: 'Altın tahminler', cls: 'gold', icon: 'seal' },
+    { slug: 'ideal', key: 'ideal', title: 'İdeal tahminler', cls: 'ideal', icon: 'target' },
+    { slug: 'surpriz', key: 'surprise', title: 'Sürpriz tahminler', cls: 'surprise', icon: 'bolt' },
+    { slug: 'joker', key: 'joker', title: 'Jokerler', cls: 'joker', icon: 'sparkle' },
+  ];
+  function kindOf(slug) {
+    for (var i = 0; i < KINDS.length; i++) if (KINDS[i].slug === slug || KINDS[i].key === slug) return KINDS[i];
+    return KINDS[0];
+  }
+  // PredictionCards.kt SealIcon / TargetIcon / BoltIcon / SparkleIcon (100 birimlik çizim)
+  var KIND_SVG = {
+    seal: '<path d="M14 53 40 78 88 24" fill="none" stroke="currentColor" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>',
+    target: '<circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" stroke-width="11"/><circle cx="50" cy="50" r="24" fill="none" stroke="currentColor" stroke-width="11"/><circle cx="50" cy="50" r="8" fill="currentColor"/>',
+    bolt: '<path d="M62 0 12 58h34l-10 42 52-60H54z" fill="currentColor"/>',
+    sparkle: '<path d="M50 0Q58 42 100 50 58 58 50 100 42 58 0 50 42 42 50 0z" fill="currentColor"/>',
+  };
+  function kindIcon(k, size) {
+    return '<span class="rk-badge"><svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" aria-hidden="true">' + KIND_SVG[k.icon] + '</svg></span>';
+  }
+  M.recordKinds = KINDS;
+
+  // ---------------------------------------------------------------- yardımcılar
+  function share(t) { return t.total === 0 ? '–' : '%' + Math.round(100 * t.hit / t.total); }
+  function tally() { return { hit: 0, total: 0 }; }
+  function add(t, h) { if (h == null) return; t.total++; if (h) t.hit++; }
+  function plus(a, b) { a.hit += b.hit; a.total += b.total; }
+  /** "77'si" / "64'ü" + bulunma eki: RecordPage.kt suffix ("74 maçın 53'ünde tuttu") */
+  function suffix(n) {
+    var last;
+    if (n === 0) last = 'sıfır';
+    else if (n % 10 !== 0) last = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'][n % 10];
+    else if (n % 100 !== 0) last = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'][Math.floor(n / 10) % 10];
+    else if (n % 1000 !== 0) last = 'yüz';
+    else last = 'bin';
+    var vow = 'aeıioöuü', v = '';
+    for (var i = last.length - 1; i >= 0; i--) if (vow.indexOf(last[i]) >= 0) { v = last[i]; break; }
+    var x = v === 'a' || v === 'ı' ? 'ı' : v === 'e' || v === 'i' ? 'i' : v === 'o' || v === 'u' ? 'u' : 'ü';
+    return (vow.indexOf(last.charAt(last.length - 1)) >= 0 ? 's' : '') + x + (x === 'ı' || x === 'u' ? 'nda' : 'nde');
+  }
+  function cap(s) { return s ? M.upper(s.charAt(0)) + s.slice(1) : s; }
+  function dayTitle(d, today) {
+    if (d === today) return 'Bugün';
+    if (d === M.date.shift(today, -1)) return 'Dün';
+    return cap(M.date.long(M.date.noon(d)));
+  }
+  /** Tutma çubuğu (HitBar): ilk çizimde boş, sonra 420 ms'de dolar */
+  function hitBar(t, h) {
+    var f = t.total === 0 ? 0 : t.hit / t.total;
+    return '<div class="rk-bar" style="height:' + h + 'px"><i data-f="' + f + '"></i></div>';
+  }
+  function fillBars(el) {
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      M.$$('.rk-bar > i[data-f]', el).forEach(function (b) { b.style.width = (100 * +b.getAttribute('data-f')) + '%'; b.removeAttribute('data-f'); });
+    }); });
+  }
+  function progress() { return '<div class="rk-prog" role="progressbar" aria-label="Yükleniyor"><i></i></div>'; }
+  function hitIcon(hit, size) {
+    return '<span class="rk-hit ' + (hit ? 'y' : 'n') + '" aria-label="' + (hit ? 'Tuttu' : 'Tutmadı') + '">' + M.icon(hit ? 'check' : 'close', size) + '</span>';
+  }
+
+  // ---------------------------------------------------------------- veri
+  /** Öneri geçmişi (record_list.json): {gold: [[tarih, yarışma, ev, dep, öneri, 1|0|null], ...], ...}; yoksa null */
+  function loadHistory() {
+    return M.json('data/bulletin/record_list.json', { maxAge: 900e3 }).then(function (o) {
+      if (!o || typeof o !== 'object') return null;
+      var out = {};
+      KINDS.forEach(function (k) {
+        out[k.key] = (Array.isArray(o[k.key]) ? o[k.key] : []).filter(function (r) { return Array.isArray(r) && r.length >= 5; }).map(function (r) {
+          return { date: String(r[0]), comp: String(r[1]), home: String(r[2]), away: String(r[3]), label: String(r[4]), hit: r[5] == null ? null : r[5] === 1 || r[5] === true };
+        });
+      });
+      return out;
+    }).catch(function () { return null; });
+  }
+  /** Bültenin bugüne kadarki günleri (en yeniden eskiye): [{date, matches}] */
+  function loadDays(today) {
+    return M.bulletin.index().then(function (idx) {
+      var days = (idx && idx.days || []).map(function (d) { return d.date; }).filter(function (d) { return d <= today; }).sort().reverse();
+      return Promise.all(days.map(function (d) {
+        return M.bulletin.day(d).then(function (x) { return { date: d, matches: (x && x.matches) || [] }; }).catch(function () { return { date: d, matches: [] }; });
+      }));
+    });
+  }
+  /** Bir maçın türlere göre önerisi: [altın, ideal, sürpriz, joker] (yoksa null) */
+  function kindRecs(m) {
+    var gold = null;
+    (m.recs || []).some(function (r) { if (r.sure) { gold = r; return true; } return false; });
+    return { gold: gold, ideal: m.ideal || null, surprise: m.surprise || null, joker: m.joker || null };
+  }
+  /** Bültendeki günlerden öneri geçmişi (record_list.json henüz yoksa): bitmiş maçlar + bugünün bitmemişleri */
+  function historyFromDays(days, today) {
+    var from = M.date.shift(today, -6), out = {};
+    KINDS.forEach(function (k) { out[k.key] = []; });
+    days.forEach(function (d) {
+      if (d.date < from) return;
+      d.matches.slice().sort(function (a, b) { return a.kickoff < b.kickoff ? 1 : a.kickoff > b.kickoff ? -1 : a.key < b.key ? -1 : 1; }).forEach(function (m) {
+        if (m.limited || m.predictable === false) return;
+        var day = m.kickoff ? M.date.ymd(m.kickoff) : d.date;
+        if (!m.played && day !== today) return;
+        var rk = kindRecs(m);
+        KINDS.forEach(function (k) {
+          var r = rk[k.key]; if (!r) return;
+          out[k.key].push({ date: day, comp: m.comp, home: m.home, away: m.away, label: r.label, hit: m.played ? (r.hit == null ? null : !!r.hit) : null, key: m.key });
+        });
+      });
+    });
+    KINDS.forEach(function (k) { out[k.key].sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); });
+    return out;
+  }
+  /** Bir günün karnesi (RecordPage.kt recordOf): en güçlü tahmin, maç sonucu, 2,5 gol, türler, liglere göre */
+  function dayRecord(d) {
+    var r = { day: d.date, gold: tally(), ideal: tally(), surprise: tally(), joker: tally(), best: tally(), result: tally(), goals: tally(), byComp: {} };
+    d.matches.forEach(function (m) {
+      if (!m.played || m.limited || m.predictable === false || m.hg == null || m.ag == null) return;
+      var rk = kindRecs(m);
+      KINDS.forEach(function (k) { if (rk[k.key]) add(r[k.key], rk[k.key].hit); });
+      var best = m.recs && m.recs[0] ? m.recs[0].hit : null;
+      add(r.best, best);
+      if (best != null) { r.byComp[m.comp] = r.byComp[m.comp] || tally(); add(r.byComp[m.comp], best); }
+      // maç sonucu (en olası 1 / X / 2) ve 2,5 gol: olasılıklar yalnızca burada, isabeti bulmak için okunur (gösterilmez)
+      var p = m.pred || {};
+      if (p.h != null && p.d != null && p.a != null) {
+        var pick = p.h >= p.d && p.h >= p.a ? 1 : p.a > p.d ? 2 : 0;
+        var actual = m.hg > m.ag ? 1 : m.hg < m.ag ? 2 : 0;
+        add(r.result, pick === actual);
+      }
+      if (p.over25 != null) add(r.goals, (p.over25 >= 50) === (m.hg + m.ag >= 3));
+    });
+    return r;
+  }
+
+  // ---------------------------------------------------------------- Tahmin karnesi
+  M.page('karne', {
+    title: function () { return 'Tahmin karnesi'; },
+    render: function (ctx) {
+      var st = ctx.state, el = ctx.el, today = M.date.today();
+      if (st.span == null) st.span = 7;
+      el.innerHTML = '<div class="list rk-list"><div class="rk-tabs"></div><div class="rk-body"></div></div>';
+      var spans = [7, 14];
+      var tabs = M.tabs(spans.map(function (n) { return 'Son ' + n + ' gün'; }), spans.indexOf(st.span), function (i) { st.span = spans[i]; draw(); }, { fixed: true });
+      el.querySelector('.rk-tabs').appendChild(tabs);
+      var body = el.querySelector('.rk-body');
+      var data = null;
+
+      function draw() {
+        if (!data) {
+          body.innerHTML = progress() + KINDS.map(function (k) { return tallyCard(k, tally()); }).join('') + note();
+          return;
+        }
+        var from = M.date.shift(today, -(st.span - 1));
+        var have = {};
+        var list = [];
+        data.days.forEach(function (d) {
+          if (d.date < from || d.date > today) return;
+          var r = dayRecord(d);
+          have[d.date] = 1;
+          if (r.best.total + r.result.total + r.gold.total + r.surprise.total + r.joker.total + r.ideal.total > 0) list.push(r);
+        });
+        var sum = { gold: tally(), ideal: tally(), surprise: tally(), joker: tally(), best: tally(), result: tally(), goals: tally() }, comps = {};
+        list.forEach(function (r) {
+          ['gold', 'ideal', 'surprise', 'joker', 'best', 'result', 'goals'].forEach(function (k) { plus(sum[k], r[k]); });
+          Object.keys(r.byComp).forEach(function (c) { comps[c] = comps[c] || tally(); plus(comps[c], r.byComp[c]); });
+        });
+        // bültende olmayan günler (bülten yalnızca son 2 günü tutar): türlerin isabeti öneri geçmişinden
+        if (data.history) KINDS.forEach(function (k) {
+          data.history[k.key].forEach(function (h) { if (h.date >= from && h.date <= today && !have[h.date]) add(sum[k.key], h.hit); });
+        });
+        var h = '';
+        h += KINDS.map(function (k) { return tallyCard(k, sum[k.key]); }).join('');
+        // en güçlü tahmin
+        var skipped = sum.result.total - sum.best.total;
+        h += M.card('<div class="rk-sum"><div class="t-ts w6">En güçlü tahmin</div><div class="rk-big"><span class="v c-pri">' + share(sum.best) + '</span>' +
+          '<span class="s t-bm c-var">' + (sum.best.total === 0 ? 'Henüz sonuç yok' : sum.best.total + ' maçın ' + sum.best.hit + "'" + suffix(sum.best.hit) + ' tuttu') + '</span></div>' +
+          '<div class="sp8"></div>' + hitBar(sum.best, 10) +
+          (skipped > 0 ? '<div class="sp8"></div><div class="t-ls c-var">' + skipped + ' maç sayılmadı: korner / kart verisi henüz gelmedi ya da yeterince güçlü tahmin çıkmadı.</div>' : '') + '</div>');
+        h += '<div class="rk-pair">' + mini('Maç sonucu', 'En olası 1 / X / 2', sum.result) + mini('2,5 gol', 'Üst mü alt mı', sum.goals) + '</div>';
+        var cs = Object.keys(comps).sort(function (a, b) { return comps[b].total - comps[a].total; });
+        if (cs.length) h += M.sectionCard('Liglere göre en güçlü tahmin', cs.map(function (c, i) {
+          var t = comps[c];
+          return (i > 0 ? '<hr class="dv rk-dv">' : '') + '<div class="rk-crow"><span class="f1 ell t-bm">' + M.compTitle(c) + '</span><span class="t-bm c-var rk-ht">' + t.hit + '/' + t.total + '</span><span class="t-bm w7 rk-sh">' + share(t) + '</span></div>';
+        }).join(''));
+        if (list.length) h += '<div class="t-ts w6 rk-dt">Günlere göre</div>';
+        h += list.map(function (r) {
+          return M.card('<div class="rk-day"><div class="f1"><div class="t-bm w6">' + M.esc(dayTitle(r.day, today)) + '</div><div class="t-ls c-var">' + r.result.total + ' maç</div></div>' +
+            '<div class="rk-dr"><div class="t-tm w7 c-pri">' + share(r.best) + '</div><div class="t-ls c-var">' + r.best.hit + '/' + r.best.total + ' tuttu</div></div></div>', { tap: true, attrs: ' data-day="' + r.day + '" role="button"' });
+        }).join('');
+        if (!list.length) h += M.empty('checkCircle', 'Henüz sonuç yok', 'Bu dönemde sonucu belli olan maç yok. Maçlar oynandıkça tahminlerin tutup tutmadığı burada görünür.');
+        h += note();
+        body.innerHTML = h;
+        fillBars(body);
+      }
+      function note() { return '<div class="t-ls c-var rk-note">Santra Live Tahmin Motoru\'nun yalnızca maç öncesi verilerle yaptığı tahminler. Tahmin yapılmayan kupa maçları (alt lig takımları) dahil değildir.</div>'; }
+      function mini(title, sub, t) {
+        return M.card('<div class="rk-mini"><div class="t-ts w6 ell">' + M.esc(title) + '</div><div class="t-ls c-var ell">' + M.esc(sub) + '</div><div class="sp8"></div>' +
+          '<div class="t-hs w7 c-pri">' + share(t) + '</div><div class="t-ls c-var">' + t.hit + '/' + t.total + ' tuttu</div><div class="sp8"></div>' + hitBar(t, 6) + '</div>');
+      }
+
+      M.on(body, 'click', '[data-kind]', function (e, b) { M.go('gecmis', b.getAttribute('data-kind')); });
+      M.on(body, 'click', '[data-day]', function (e, b) { openDay(b.getAttribute('data-day')); });
+      draw();
+      return Promise.all([loadDays(today), loadHistory()]).then(function (r) {
+        if (!ctx.alive()) return;
+        data = { days: r[0], history: r[1] };
+        draw();
+      });
+    },
+  });
+
+  /** Altın / ideal / sürpriz / joker karnesi (RecordPage.kt TallyCard): dokununca öneri geçmişi */
+  function tallyCard(k, t) {
+    return '<div class="rk-card ' + k.cls + ' tap" role="button" data-kind="' + k.slug + '"><div class="rk-in">' +
+      '<div class="rk-hd">' + kindIcon(k, 13) + '<span class="tt f1 ell">' + M.esc(M.upper(k.title)) + '</span><span class="gm">Geçmiş ›</span></div>' +
+      '<div class="rk-big"><span class="v">' + share(t) + '</span><span class="s">' + (t.total === 0 ? 'Henüz sonuç yok' : t.total + ' tahminin ' + t.hit + "'" + suffix(t.hit) + ' tuttu') + '</span></div>' +
+      '<div class="rk-ft">Seçili dönemde. Son 7 günün ve bugünün önerileri için dokun.</div></div></div>';
+  }
+
+  /** Bir güne dokununca o günün maç listesi: ana sayfaya dönülür ve gün seçilir (App.kt onDay) */
+  function openDay(d) {
+    var n = M.stack.length - 1;
+    M.initialDay = d;
+    if (n <= 0) { M.emit('day', d); return; }
+    var once = function () { window.removeEventListener('hashchange', once); setTimeout(function () { M.emit('day', d); }, 0); };
+    window.addEventListener('hashchange', once);
+    history.go(-n);
+  }
+
+  // ---------------------------------------------------------------- Öneri geçmişi
+  M.page('gecmis', {
+    title: function (p) { return kindOf(p.args[0]).title; },
+    render: function (ctx) {
+      var k = kindOf(ctx.p.args[0]), el = ctx.el, today = M.date.today();
+      el.innerHTML = '<div class="list rk-hl">' + head(null) + progress() + '</div>';
+      function head(list) {
+        var judged = 0, hits = 0;
+        (list || []).forEach(function (h) { if (h.hit != null) { judged++; if (h.hit) hits++; } });
+        return '<div class="rk-card ' + k.cls + '"><div class="rk-in"><div class="rk-hd">' + kindIcon(k, 13) + '<span class="tt">' + M.esc(M.upper(k.title)) + '</span></div>' +
+          '<div class="sp4" style="height:6px"></div><div class="rk-hv">' + (judged === 0 ? '–' : '%' + Math.round(100 * hits / judged)) + '</div>' +
+          '<div class="rk-hs">' + (judged === 0 ? 'Son 7 günde henüz sonuç yok' : 'Son 7 günde ' + judged + ' tahminin ' + hits + ' tanesi tuttu.') + '</div></div></div>';
+      }
+      function draw(list, failed) {
+        var h = head(list);
+        if (!list.length) h += M.infoCard(failed ? 'Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin.' : 'Son 7 günde bu türde öneri yok.');
+        list.forEach(function (x, i) {
+          var first = i === 0 || list[i - 1].date !== x.date;
+          h += '<div class="rk-item">' + (first ? '<div class="rk-date' + (i === 0 ? ' first' : '') + '">' + M.esc(histDay(x.date)) + '</div>' : '') +
+            M.card('<div class="rk-row"><div class="f1"><div class="t-ls c-var ell">' + M.compTitle(x.comp) + '</div>' +
+              '<div class="t-bm w6 rk-teams">' + M.esc(x.home + ' - ' + x.away) + '</div><div class="sp4"></div><span class="rk-lbl">' + M.esc(x.label) + '</span></div>' +
+              (x.hit != null ? hitIcon(x.hit, 22) : '<span class="t-ls w7 c-var">Bekliyor</span>') + '</div>', { tap: true, attrs: ' role="button" data-i="' + i + '"' }) + '</div>';
+        });
+        el.innerHTML = '<div class="list rk-hl">' + h + '</div>';
+        M.on(el.firstChild, 'click', '[data-i]', function (e, b) { openMatch(list[+b.getAttribute('data-i')]); });
+      }
+      return Promise.all([loadHistory(), loadDays(today).catch(function () { return []; })]).then(function (r) {
+        if (!ctx.alive()) return;
+        var hist = r[0], days = r[1];
+        ctx.state.days = days;
+        var all = hist || (days.length ? historyFromDays(days, today) : null);
+        draw(all ? all[k.key] : [], !all);
+      });
+      // maça dokununca: bültende varsa maç sayfası (App.kt: motorun verisindeyse açılır)
+      function openMatch(x) {
+        var days = ctx.state.days || [], m = null;
+        days.forEach(function (d) { d.matches.forEach(function (y) { if (!m && y.comp === x.comp && y.home === x.home && y.away === x.away && (!y.kickoff || M.date.ymd(y.kickoff) === x.date)) m = { d: d.date, k: y.key }; }); });
+        if (m) return M.go('mac', m.d, m.k);
+        // bültende yok (daha eski gün): maç anahtarı ham adlarla kurulur
+        var raw = rawNames();
+        M.go('mac', x.date, x.comp + '|' + x.date + '|' + (raw[x.home] || x.home) + '|' + (raw[x.away] || x.away));
+      }
+    },
+  });
+  var HIST_FMT = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric' });
+  /** "6 Aralık 2026, Pazar" */
+  function histDay(d) {
+    var t = M.date.noon(d);
+    return HIST_FMT.format(t) + ', ' + cap(new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'long' }).format(t));
+  }
+  var RAW = null;
+  /** gösterilen ad -> veri adı (core/Names.kt DISPLAY tersi) */
+  function rawNames() {
+    if (RAW) return RAW;
+    RAW = {};
+    var n = (M.meta && M.meta.names) || {};
+    Object.keys(n).forEach(function (r) { if (!(n[r] in RAW)) RAW[n[r]] = r; });
+    return RAW;
+  }
+})();

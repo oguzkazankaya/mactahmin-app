@@ -1,0 +1,122 @@
+/* Takım sayfası (ui/TeamPage.kt) + kadro (PlayerPage.kt squadItems) + ortak parçalar (takım / oyuncu / teknik direktör) */
+.tpg { padding: 12px; }
+.tpg > .skel { margin-bottom: 10px; }
+
+/* takım adı: tek satır, sığmazsa kısa ad (MT.fit), o da sığmazsa "…" */
+.tn { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* açılır bölüm oku (ExpandChevron): kapanınca yayla döner */
+.chev { display: inline-flex; flex: none; transition: transform .42s cubic-bezier(.34, 1.25, .64, 1); }
+.chev svg { fill: currentColor; }
+.chev.cl { transform: rotate(180deg); }
+
+/* üst çubuktaki sezon seçici (App.kt SeasonPill) */
+.seapill { display: inline-flex; align-items: center; margin: 0 4px; padding: 6px 6px 6px 12px; border-radius: 99px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.55); color: #fff; flex: none; }
+.seapill > svg { width: 16px; height: 16px; fill: currentColor; margin-right: 6px; }
+.seapill b { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; white-space: nowrap; }
+
+/* özet kartı: yeşil bant */
+.tsum { margin-bottom: 10px; }
+.tsum .band { background: var(--brand); padding: 16px; color: #fff; }
+.tsum .band .tr1 { align-items: center; }
+.tsum .lgc { width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.94); display: flex; align-items: center; justify-content: center; flex: none; margin-right: 14px; overflow: hidden; }
+.tsum .over { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: rgba(255,255,255,.8); }
+.tsum .tname { font-size: 20px; line-height: 26px; font-weight: 700; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tsum .coach { display: block; text-align: left; padding-top: 2px; font-size: 12px; line-height: 16px; letter-spacing: .4px; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tsum .coach span { color: rgba(255,255,255,.72); white-space: pre; }
+.tsum .coach b { font-weight: 600; }
+.tstar { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; flex: none; margin-left: 8px; color: rgba(255,255,255,.85); transition: background .26s; }
+.tstar svg { width: 24px; height: 24px; fill: currentColor; }
+.tstar.on { background: rgba(255,255,255,.24); color: #FFC107; }
+.tstar.pop svg { animation: m-star .45s cubic-bezier(.3, 1.8, .5, 1); }
+.tstar:active { transform: scale(.94); }
+.tsum .rhd { margin-top: 12px; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: rgba(255,255,255,.72); }
+.tsum .rts { display: flex; gap: 6px; margin-top: 4px; }
+.tsum .rt { display: flex; flex-direction: column; align-items: center; border-radius: 10px; background: rgba(255,255,255,.14); padding: 4px 10px; }
+.tsum .rt b { font-size: 14px; line-height: 20px; font-weight: 700; color: #fff; }
+.tsum .rt span { font-size: 10px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: rgba(255,255,255,.75); }
+.tsum > .bd { padding: 12px 14px; }
+.tsum .fnote { padding-bottom: 4px; }
+.thd2 { display: flex; align-items: center; gap: 8px; padding: 12px 0 8px; }
+.thd2 i, .thd i { width: 18px; height: 3px; border-radius: 2px; background: var(--primary); flex: none; }
+.thd2 span { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: var(--primary); }
+.tstats { display: flex; gap: 6px; }
+.tstat { min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 8px; background: var(--sc-high); padding: 6px 0; }
+.tstat .l { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
+.tstat .v { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; white-space: nowrap; }
+.son5 { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
+
+/* sekme çipleri, başlık, süzgeç */
+.tchips { display: flex; gap: 8px; padding: 0 0 8px 2px; }
+.tpg .ttl { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: .15px; padding: 0 0 6px 4px; }
+.tfilt { padding: 4px 0; }
+.tbody > .info { margin-bottom: 4px; }
+
+/* turnuva bölümleri */
+.cgrp { margin-top: 8px; }
+.chd { display: flex; align-items: center; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px 12px 0 0; background: var(--secondary-container); color: var(--on-secondary-container); }
+.chd.eu { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.cgrp.closed .chd { border-radius: 12px; }
+.chd .ct { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; display: block; }
+.chd .cn { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; }
+.chd .chev { margin-left: 6px; }
+.crows { background: var(--sc); border-radius: 0 0 12px 12px; overflow: hidden; }
+.cgrp.closed .crows { display: none; }
+.cin > .srow + .srow { position: relative; }
+.cin > .srow + .srow::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; height: 1px; background: var(--outline-variant); }
+
+/* maç satırı (SeasonRow) */
+.srow { display: flex; align-items: center; width: 100%; padding: 5px 10px; text-align: left; min-height: 32px; }
+.srow:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.srow .dt { width: 40px; padding-right: 4px; flex: none; display: flex; flex-direction: column; }
+.srow .dt .d { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .5px; }
+.srow .dt .stg { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; }
+.srow .dt .tcmp { display: flex; align-items: center; gap: 2px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .5px; color: var(--tertiary); white-space: nowrap; }
+.srow .tn { flex: 1 1 0; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .4px; }
+.srow .tn.h { text-align: right; }
+.srow .tn.own { font-weight: 600; }
+.srow .tlg { display: flex; flex: none; }
+.srow .tn.h + .tlg { margin-left: 4px; }
+.srow .tlg + .tn.a { margin-left: 4px; }
+.srow .scr { width: 50px; flex: none; display: flex; flex-direction: column; align-items: center; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: .1px; white-space: nowrap; }
+.srow .scr.b { font-weight: 700; }
+.srow .scr.t { font-weight: 400; color: var(--on-surface-variant); }
+.srow .scr.lv { color: #E53935; }
+.srow .scr .clk { font-size: 11px; line-height: 16px; font-weight: 700; color: #E53935; }
+.srow .rb { width: 22px; height: 17px; flex: none; display: flex; justify-content: flex-end; align-items: center; }
+
+/* kadro */
+.sqtop { display: flex; gap: 8px; margin-bottom: 10px; }
+.sqtop .tile { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 12px 8px; transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.sqtop .tile:active { transform: scale(.98); }
+.sqtop .tile .l { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); white-space: nowrap; margin-bottom: 8px; }
+.sqtop .tile .n { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .4px; margin-top: 6px; max-width: 100%; text-align: center; }
+.sqtop .tile .v { font-size: 16px; line-height: 24px; font-weight: 700; color: var(--primary); }
+.sqg { margin-bottom: 10px; padding: 10px 0; }
+.sqg .gh { display: flex; align-items: center; padding: 2px 16px; }
+.sqg .gh .f1 { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: .1px; }
+.sqg .gh .c { width: 40px; text-align: right; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); flex: none; }
+.sqr { display: flex; align-items: center; width: 100%; text-align: left; padding: 7px 16px; position: relative; }
+.sqr:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.sqr.ab { background: color-mix(in srgb, var(--ab) 7%, transparent); }
+.sqr.ab::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ab); }
+.sqr .av { position: relative; flex: none; margin-right: 12px; display: flex; }
+.sqr .mk { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--bg); color: #fff; font-size: 7px; line-height: 9px; font-weight: 700; font-style: normal; display: flex; align-items: center; justify-content: center; }
+.sqr .nm { font-size: 14px; line-height: 20px; letter-spacing: .25px; flex: 0 1 auto; }
+.sqr .abchip { margin-left: 6px; }
+.sqr .rs { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: #D65151; }
+.sqr .psub { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
+.sqr > .c { width: 40px; flex: none; text-align: right; font-size: 14px; line-height: 20px; letter-spacing: .25px; color: color-mix(in srgb, var(--on-surface-variant) 60%, transparent); }
+.sqr > .c.on { font-weight: 600; color: var(--on-surface); }
+.abchip { display: inline-block; flex: none; border-radius: 99px; padding: 3px 9px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .5px; white-space: nowrap; }
+
+/* oyuncu yuvarlağı (PlayerAvatar) */
+.pav { display: inline-flex; border-radius: 50%; flex: none; box-sizing: border-box; }
+.pav .in { position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 700; line-height: 1; white-space: nowrap; background: var(--secondary-container); color: var(--on-secondary-container); letter-spacing: 0; }
+.pav .in img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; opacity: 0; }
+.pav .in.ok { color: transparent !important; }
+.pav .in.ok img { opacity: 1; }
+
+/* bölüm başlığı (renkli çizgi + büyük harf) */
+.thd { display: flex; align-items: center; gap: 8px; }
+.thd span { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: var(--primary); }

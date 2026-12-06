@@ -1,0 +1,102 @@
+/* Ana sayfa maç listesi (ui/MatchesScreen.kt): ölçüler uygulamadaki dp / sp değerleriyle aynı (1dp = 1px). */
+.ml-page { overscroll-behavior-y: contain; }
+/* gün şeridi (DateBar): sayfanın üstünde sabit, altında ince çizgi */
+.ml-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; padding: 4px 0; background: var(--bg);
+  border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 60%, transparent); }
+.ml-ar { width: 32px; height: 48px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--on-surface); position: relative; }
+.ml-ar svg { width: 24px; height: 24px; fill: currentColor; }
+.ml-ar:disabled { opacity: .38; cursor: default; }
+.ml-ar:not(:disabled):active::after { content: ''; position: absolute; inset: 8px 0; border-radius: 50%; background: currentColor; opacity: .12; }
+.ml-strip { flex: 1 1 0; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ml-strip::-webkit-scrollbar { display: none; }
+.dc { flex: none; width: 46px; padding: 2px 4px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; background: var(--sc-high); color: var(--on-surface);
+  letter-spacing: .5px; transition: background-color .26s var(--ease), color .26s var(--ease); position: relative; overflow: hidden; }
+.dc.td:not(.on) { box-shadow: inset 0 0 0 1px var(--primary); }
+.dc.on { background: var(--primary); color: var(--on-primary); }
+.dc .w { font-size: 10px; line-height: 12px; white-space: nowrap; }
+.dc .d { font-size: 12px; line-height: 14px; font-weight: 600; white-space: nowrap; }
+.dc:active::after { content: ''; position: absolute; inset: 0; background: currentColor; opacity: .1; }
+
+/* liste: gün değişirken eski liste soluk; sürüklerken parmağı izler */
+.ml-dim { transition: opacity .18s linear; }
+.ml-dim.stale { opacity: .45; }
+.ml-drag { will-change: transform; }
+.ml-list { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.ml-list > .empty { padding-top: 20px; }
+.ml-tools { display: flex; gap: 8px; }
+.ml-tools .ldot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); display: inline-block; flex: none; }
+.ml-note { padding: 0 4px; }
+
+/* lig bölümü (LeagueSection): renkli başlık, satırlar */
+.lgc { padding: 0; }
+.lgc-h { display: flex; align-items: center; background: var(--secondary-container); color: var(--on-secondary-container); }
+.lgc-h.cup { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.lgc-t { flex: 1 1 0; min-width: 0; display: flex; align-items: center; padding: 6px 0 6px 12px; text-align: left; position: relative; color: inherit; }
+.lgc-t:active::after { content: ''; position: absolute; inset: 0; background: currentColor; opacity: .08; }
+.lgc-l { display: flex; margin-right: 6px; flex: none; }
+.lgc-c { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.lgc-n { display: flex; align-items: center; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; min-width: 0; }
+.lgc-n .ell { flex: 0 1 auto; }
+.lgc-n .go { width: 18px; height: 18px; fill: currentColor; opacity: .7; flex: none; }
+.lgc-s { font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 500; opacity: .8; }
+.lgc-h .star { color: inherit; }
+.lgc-x { color: inherit; }
+.lgc-x svg { transition: transform .4s cubic-bezier(.3, 1.15, .55, 1); }
+.lgc-x.closed svg { transform: rotate(180deg); }
+.lgc-b { overflow: hidden; }
+.lgc-b.closed { height: 0; }
+
+/* favori takımlar bölümü (FavoritesSection) */
+.fv-h { display: flex; align-items: center; padding: 10px 12px; background: #5A4A12; color: #FFE08A; }
+.fv-h .st { width: 18px; height: 18px; fill: #FFC107; flex: none; margin-right: 6px; }
+.fv-h .tt { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv-h .n { font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 500; white-space: nowrap; }
+.fv-h .all { margin-left: 10px; padding: 4px 6px; border-radius: 6px; font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 700; color: inherit; white-space: nowrap; }
+.fv-h .all:active { background: rgba(255, 224, 138, .14); }
+
+/* maç satırı (MatchRow) */
+.mr { position: relative; padding: 6px 10px; cursor: pointer; outline: none; }
+.mr:active { background: color-mix(in srgb, var(--on-surface) 7%, transparent); }
+.mr:focus-visible { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.mr > .cf { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.mr-c { position: relative; z-index: 1; }
+.mr-r { display: flex; align-items: center; }
+.mr-t { width: 44px; flex: none; font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.mr-t .ms { font-weight: 700; color: var(--on-surface-variant); }
+.mr-t .ert { color: var(--error); }
+.mr-t .lc { color: var(--live); font-weight: 700; }
+.mr-t .lc i { font-style: normal; animation: ml-tick .8s cubic-bezier(.4, 0, .2, 1) infinite alternate; }
+@keyframes ml-tick { from { opacity: 1; } to { opacity: .15; } }
+.mr-tm { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mr-tl { display: flex; align-items: center; min-width: 0; }
+.mr-tl > .crest { margin-right: 8px; }
+.mr-tl .nm { flex: 0 1 auto; min-width: 0; font-size: 13px; line-height: 17px; letter-spacing: .5px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-tl.em .nm { font-weight: 600; }
+.mr-tl.dim .nm { color: var(--on-surface-variant); }
+/* kırmızı kart (RedCardsBadge): iki ve fazlasında içinde sayı */
+.rcb { flex: none; margin-left: 6px; width: 10px; height: 14px; border-radius: 2.5px; background: #E53935; color: #fff; font-style: normal; font-size: 10px; line-height: 10px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; letter-spacing: 0; }
+.rcb.n { width: 12px; }
+/* bekleyen penaltı (PenaltyBadge): düdük + yazı, yavaşça yanıp söner */
+.pnb { flex: none; margin-left: 6px; display: inline-flex; align-items: center; color: #FFC107; font-size: 11px; line-height: 16px; font-weight: 800; letter-spacing: .5px; white-space: pre;
+  animation: ml-pen .6s linear infinite alternate; }
+.pnb .wh { flex: none; }
+@keyframes ml-pen { from { opacity: .35; } to { opacity: 1; } }
+/* skor hapı: iki sayı alt alta; canlıda kırmızımsı */
+.mr-s { flex: none; margin-left: 8px; width: 26px; padding: 3px 0; border-radius: 9px; background: var(--surface-variant); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.mr-s b { font-size: 13px; line-height: 17px; letter-spacing: .5px; font-weight: 600; color: var(--on-surface); white-space: nowrap; }
+.mr-s b.xb { font-weight: 800; }
+.mr-s b.lo { color: var(--on-surface-variant); }
+.mr-s.live { background: rgba(229, 57, 53, .12); }
+.mr-s.live b { color: var(--live); }
+.mr-st { padding: 3px 0 0 70px; font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-dv { height: 1px; border: 0; margin: 0 12px; background: color-mix(in srgb, var(--outline-variant) 60%, transparent); }
+.mr-dv.fv { background: var(--outline-variant); }
+
+/* aşağı çekip yenileme (PullToRefreshDefaults.Indicator) */
+.ml-ptr { position: absolute; top: 0; left: 50%; z-index: 4; width: 40px; height: 40px; border-radius: 50%; background: var(--sc-high); opacity: 0; pointer-events: none;
+  transform: translate(-50%, -40px); box-shadow: 0 1px 3px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .12); display: flex; align-items: center; justify-content: center; }
+.ml-ptr svg { width: 40px; height: 40px; }
+.ml-ptr circle { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; transform-origin: 20px 20px; }
+.ml-ptr.spin svg { animation: m-rot 1s linear infinite; }
+.ml-ptr.spin circle { stroke-dasharray: 30 60 !important; }

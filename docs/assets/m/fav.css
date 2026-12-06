@@ -1,0 +1,68 @@
+/* Favorilerim (ui/FavoriteTeamsPage.kt), favori takımların maçları (ui/FavoritesPage.kt), takım seçme (ui/TeamPickerPage.kt) */
+.fv-tabs { padding: 12px 12px 2px; }
+.fv-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.fv-fade { animation: m-fade .26s .06s both; }
+/* bilgi kartı: yeşil kutuda simge + yazı */
+.fv-info { display: flex; align-items: center; padding: 12px 14px; gap: 12px; }
+.fv-info .ic { width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); display: flex; align-items: center; justify-content: center; flex: none; }
+.fv-info .ic svg { fill: currentColor; }
+/* takım satırı */
+.fv-team { display: flex; align-items: center; padding: 10px 4px 10px 14px; gap: 12px; }
+.fv-tn { font-weight: 400; }
+.fv-rm { color: #FFB300; }
+.fv-add { display: flex; justify-content: center; padding-top: 4px; }
+/* ligler */
+.fv-gh { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: var(--primary); padding: 6px 0 0 6px; }
+.fv-comp { display: flex; align-items: center; padding: 4px 4px 4px 14px; cursor: pointer; }
+.fv-comp:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.fv-cl { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; flex: none; margin-right: 12px; font-size: 16px; line-height: 24px; }
+.fv-comp .star { width: 44px; height: 44px; }
+.fv-comp .star svg { width: 22px; height: 22px; }
+.fv-dv { margin: 0 12px; }
+
+/* favori takımların maçları */
+.fv-fl { padding: 12px 0 0 16px; }
+.fv-chips { padding: 6px 12px; gap: 6px; }
+.fv-chips .crest { width: 18px; height: 18px; }
+.fv-hr { opacity: 1; }
+.fv-days { gap: 12px; }
+.fv-dh { padding: 10px 12px; }
+/* maç satırı (MatchRow) */
+.fv-row { padding: 6px 10px; cursor: pointer; position: relative; }
+.fv-row:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.fv-r1 { display: flex; align-items: center; }
+.fv-time { width: 44px; flex: none; display: flex; align-items: center; }
+.fv-clk { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .5px; color: var(--live); white-space: nowrap; }
+.fv-clk i { font-style: normal; animation: fv-tick 1.6s cubic-bezier(.4, 0, .2, 1) infinite alternate; }
+@keyframes fv-tick { from { opacity: 1; } to { opacity: .15; } }
+.fv-teams { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.fv-tl { display: flex; align-items: center; min-width: 0; font-size: 13px; line-height: 17px; letter-spacing: 0; }
+.fv-tl .crest { margin-right: 8px; }
+.fv-rc { margin-left: 6px; height: 14px; min-width: 10px; padding: 0 2px; border-radius: 2.5px; background: #E53935; color: #fff; font-size: 10px; line-height: 14px; font-weight: 800; text-align: center; flex: none; }
+.fv-pen { margin-left: 6px; font-size: 10px; font-weight: 800; color: var(--live); flex: none; }
+.fv-sc { margin-left: 8px; width: 26px; padding: 3px 0; border-radius: 9px; background: var(--surface-variant); display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; line-height: 17px; flex: none; }
+.fv-sc.live { background: color-mix(in srgb, var(--live) 12%, transparent); color: var(--live); }
+.fv-sub { padding: 3px 0 0 70px; }
+
+/* takım seçme: altta sabit çubuk */
+.m-page.fv-pickpage { overflow: hidden; }
+.fv-pick { height: 100%; display: flex; flex-direction: column; }
+.fv-ptop { padding: 12px 12px 0; flex: none; }
+.fv-ptabs { padding: 10px 0; flex: none; }
+.fv-plist { flex: 1 1 0; overflow-y: auto; padding: 0 12px 12px; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+.fv-prow { display: flex; align-items: center; padding: 10px 10px 10px 14px; gap: 12px; cursor: pointer; }
+.fv-prow:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.fv-ps { display: inline-flex; color: color-mix(in srgb, var(--on-surface-variant) 60%, transparent); flex: none; }
+.fv-ps svg { fill: currentColor; }
+.fv-ps.on { color: #FFB300; }
+.fv-ps.on svg { animation: m-star .45s cubic-bezier(.3, 1.8, .5, 1); }
+.fv-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--sc); }
+.fv-bar .btn.txt { flex: none; height: 48px; }
+.fv-done { flex: 1 1 0; height: 48px; white-space: nowrap; }
+
+/* masaüstü style.css'teki .tabs / .tabs button kuralları kabuktaki sekmelere de uyuyor (çizgi, boşluk, kalın yazı,
+   seçili sekmede ikinci zemin): sıfırlanır. Kabuğa (app.css) taşınabilir. */
+#mroot .tabs { gap: 0; margin: 0; border: 0; flex-wrap: nowrap; }
+#mroot .tabs .tab { border: 0; border-radius: 0; background: none; padding: 0 16px; font-weight: 400; color: var(--on-surface-variant); transform: none; }
+#mroot .tabs.fixed .tab { padding: 0 8px; }
+#mroot .tabs .tab.on { color: var(--primary); font-weight: 600; }
