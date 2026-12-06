@@ -64,19 +64,6 @@ def _team_names():
     return {a: b for a, b in re.findall(r'"([^"]+)" to "([^"]+)"', text[i:j]) if a != b}
 
 
-def broadcast():
-    """Türkiye yayıncıları (core/Broadcast.kt): {"from", "until", "tv": {kod: yayıncı}} — uygulamayla tek kaynak."""
-    import os
-    import re
-    p = os.path.join(os.path.dirname(__file__), "..", "..", "app", "src", "main", "java", "com", "mactahmin", "app", "core", "Broadcast.kt")
-    text = open(p, encoding="utf-8").read()
-    d = {k: "%04d-%02d-%02d" % tuple(int(x) for x in re.search(k.upper() + r": LocalDate = LocalDate\.of\((\d+), (\d+), (\d+)\)", text).groups())
-         for k in ("from", "until")}
-    i = text.index("private val TR = mapOf(")
-    d["tv"] = dict(re.findall(r'"(\w+)" to "([^"]+)"', text[i:text.index("\n    )", i)]))
-    return d
-
-
 VALUES = {
     "__COMP_ORDER__": _js([c[0] for c in COMPS]),
     "__COMP_NAMES__": _js({c[0]: c[1] for c in COMPS}),
@@ -87,7 +74,6 @@ VALUES = {
     # bütün yarışmaların logosu (bülten başlığında "bayrak Ülke - logo Lig")
     "__COMP_KIND__": _js({c[0]: c[3] for c in COMPS}),
     "__TEAM_NAMES__": _js(_team_names()),
-    "__BROADCAST__": _js(broadcast()),
 }
 
 

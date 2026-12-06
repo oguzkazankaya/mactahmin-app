@@ -44,7 +44,6 @@
     ref: 'M11.23 6c-1.66 0-3.22.66-4.36 1.73C6.54 6.73 5.61 6 4.5 6 3.12 6 2 7.12 2 8.5S3.12 11 4.5 11c.21 0 .41-.03.61-.08-.05.25-.09.51-.1.78-.18 3.68 2.95 6.68 6.68 6.27 2.55-.28 4.68-2.26 5.19-4.77.15-.71.15-1.4.06-2.06-.09-.6.38-1.13.99-1.13H22V6H11.23zM4.5 9c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zm6.5 6c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z',
     date: 'M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z',
     cup: 'M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z',
-    tv: 'M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3c-1.1 0-2 .89-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.11-.9-2-2-2zm0 14H3V8h18v12zM9 10v8l7-4z',
   };
   function hitIcon(hit, size) {
     return '<svg class="dt-hit" viewBox="0 0 24 24" width="' + size + '" height="' + size + '" style="fill:' + (hit ? WIN : LOSS) + '" role="img" aria-label="' + (hit ? 'Tuttu' : 'Tutmadı') + '"><path d="' + (hit ? IC.check : IC.close) + '"/></svg>';
@@ -373,24 +372,9 @@
     return isNaN(nib) ? null : ((nib >> (3 - (idx & 3))) & 1) === 1;
   }
 
-  // ------------------------------------------------------------------------------------------------ maç sonu manşeti (core/Headline.kt)
+  // ------------------------------------------------------------------------------------------------ sayının ayrılma eki ("2026'dan", "2027'den")
   var H = (function () {
     var VOWELS = 'aeıioöuü', VOICELESS = 'fstkçşhp';
-    var FOLD = { 'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'å': 'a', 'ā': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'ä': 'e', 'ę': 'e', 'ė': 'e', 'ē': 'e', 'æ': 'e',
-      'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ī': 'i', 'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ō': 'o', 'ø': 'ö', 'œ': 'ö', 'ú': 'u', 'ù': 'u', 'û': 'u', 'ū': 'u', 'ć': 'ç', 'č': 'ç', 'š': 'ş', 'ś': 'ş' };
-    function sound(word) {
-      var w = Array.prototype.map.call(String(word).toLocaleLowerCase('tr'), function (c) { return FOLD[c] || c; }).filter(function (c) { return /\p{L}/u.test(c); });
-      if (!w.length) return null;
-      var foreignY = w.length >= 2 && w[w.length - 1] === 'y' && (VOWELS.indexOf(w[w.length - 2]) < 0 || w[w.length - 2] === 'e');
-      if (foreignY) return mk('i', true, false);
-      var v = null; for (var i = w.length - 1; i >= 0; i--) if (VOWELS.indexOf(w[i]) >= 0) { v = w[i]; break; }
-      if (!v) return null;
-      return mk(v, VOWELS.indexOf(w[w.length - 1]) >= 0, VOICELESS.indexOf(w[w.length - 1]) >= 0);
-    }
-    function mk(v, endsVowel, hard) {
-      var back = 'aıou'.indexOf(v) >= 0;
-      return { endsVowel: endsVowel, hard: hard, a2: back ? 'a' : 'e', i4: v === 'a' || v === 'ı' ? 'ı' : v === 'e' || v === 'i' ? 'i' : v === 'o' || v === 'u' ? 'u' : 'ü' };
-    }
     function numberWord(n) {
       var u = ['sıfır', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'], t = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
       if (n % 10 !== 0) return u[n % 10];
@@ -398,189 +382,12 @@
       if (Math.floor(n / 10) % 10 !== 0) return t[Math.floor(n / 10) % 10];
       return n % 1000 !== 0 ? 'yüz' : 'bin';
     }
-    function numberSound(text) { var all = String(text).match(/\d+/g); return sound(numberWord(all ? parseInt(all[all.length - 1], 10) : 0)); }
-    function locative(t) { var s = numberSound(t); return "'" + (s.hard ? 't' : 'd') + s.a2; }
-    function numAblative(t) { var s = numberSound(t); return "'" + (s.hard ? 't' : 'd') + s.a2 + 'n'; }
-    function numLik(t) { return "'l" + numberSound(t).i4 + 'k'; }
-    function lastWord(w) { var p = w.split(' '); return p[p.length - 1]; }
-    function genitive(name) { var w = name.trim(), s = sound(lastWord(w)); if (!s) return w + "'in"; return w + "'" + (s.endsVowel ? 'n' : '') + s.i4 + 'n'; }
-    function ablative(name) { var w = name.trim(), s = sound(lastWord(w)); if (!s) return w + "'den"; return w + "'" + (s.hard ? 't' : 'd') + s.a2 + 'n'; }
-    function minuteText(m) {
-      m = String(m || '');
-      var base = m.split("'")[0].split('+')[0].trim().replace(/\D/g, '');
-      var i = m.indexOf('+'), plus = i >= 0 ? m.slice(i + 1).replace(/\D/g, '') : '';
-      return plus ? base + '+' + plus : base;
+    function numAblative(text) {
+      var all = String(text).match(/\d+/g), w = numberWord(all ? parseInt(all[all.length - 1], 10) : 0), v = 'a';
+      for (var i = w.length - 1; i >= 0; i--) if (VOWELS.indexOf(w[i]) >= 0) { v = w[i]; break; }
+      return "'" + (VOICELESS.indexOf(w[w.length - 1]) >= 0 ? 't' : 'd') + ('aıou'.indexOf(v) >= 0 ? 'a' : 'e') + 'n';
     }
-    function isLate(m, et) { var b = parseInt(String(m).split("'")[0].split('+')[0].trim(), 10); if (isNaN(b)) return false; return (b >= 85 && b <= 90) || (et && b >= 115); }
-    function pretty(full, short) {
-      var f = full && full.trim() || null, s = short && short.trim() || null;
-      return f && s && f.split(' ').length > 2 && !/[ğışçöüİĞŞÇÖÜ]/.test(f) ? s : (f || s);
-    }
-    function dec(x) { return x.toFixed(2).replace('.', ','); }
-    function build(o) {
-      var h = M.team(o.home), a = M.team(o.away), hg = o.hg, ag = o.ag, seed = o.seed, cup = o.cup, et = !!o.extraTime, neutral = !!o.neutral, points = !!o.points;
-      var names = o.names || {};
-      function pick(salt) { var opts = Array.prototype.slice.call(arguments, 1); var v = (Math.imul(seed, 31) + salt * 7919) | 0; return opts[((v % opts.length) + opts.length) % opts.length]; }
-      var events = o.events || [];
-      var goals = events.filter(function (e) { return e.kind === 'GOAL' || e.kind === 'PENALTY' || e.kind === 'OWN_GOAL'; }).sort(function (x, y) { return x.s - y.s; });
-      var consistent = goals.filter(function (g) { return g.home; }).length === hg && goals.filter(function (g) { return !g.home; }).length === ag;
-      var lines = [];
-      var pens = cup && cup.advance && hg === ag && (cup.aggHome == null || cup.aggAway == null || cup.aggHome === cup.aggAway);
-      var diff = hg - ag;
-      var byId = {};
-      if (o.lineups) o.lineups.home.players.concat(o.lineups.away.players).forEach(function (p) { if (p.id) byId[p.id] = p; });
-      function nameOf(e) { return pretty(e.pid ? (names[e.pid] || (byId[e.pid] && byId[e.pid].name)) : null, e.player); }
-      function goalBy(e, salt) {
-        if (e.kind === 'OWN_GOAL') return null;
-        var n = nameOf(e); if (!n) return null;
-        var mt = minuteText(e.minute);
-        return e.kind === 'PENALTY' ? pick(salt, genitive(n) + ' ' + mt + '. dakikadaki penaltı golüyle', genitive(n) + ' ' + mt + '. dakikada penaltıdan attığı golle', mt + '. dakikada ' + ablative(n) + ' gelen penaltı golüyle')
-          : pick(salt, genitive(n) + ' ' + mt + '. dakikadaki golüyle', mt + '. dakikada ' + ablative(n) + ' gelen golle', genitive(n) + ' ' + mt + '. dakikada attığı golle', genitive(n) + ' ' + mt + '. dakikada gelen golüyle');
-      }
-      // golcüler (kendi kalesine gol sayılmaz): ad|taraf -> gol
-      var scorers = {}, order = [];
-      if (consistent) goals.forEach(function (g) { if (g.kind === 'OWN_GOAL') return; var n = nameOf(g); if (!n) return; var k = n + '|' + (g.home ? 1 : 0); if (!(k in scorers)) { scorers[k] = 0; order.push(k); } scorers[k]++; });
-      var hatTrick = null;
-      order.forEach(function (k) { if (scorers[k] >= 3 && (!hatTrick || scorers[k] > hatTrick.n)) hatTrick = { k: k, name: k.slice(0, k.lastIndexOf('|')), home: k.slice(-1) === '1', n: scorers[k] }; });
-      var hatTrickInTitle = false, winnerInTitle = false, title;
-      if (diff === 0) {
-        var score = hg + '-' + ag, last = goals[goals.length - 1];
-        var lateLeveller = consistent && last && hg > 0 && isLate(last.minute, et);
-        if (pens) {
-          var homeAdv = cup.advance === 'H', w = homeAdv ? h : a, l = homeAdv ? a : h, where = homeAdv || neutral ? l + ' karşısında' : l + ' deplasmanında';
-          title = cup.stage === 'final' ? pick(1, w + ', ' + where + ' penaltılarla kupayı kazandı', w + ', penaltı atışlarında güldü ve kupayı kaldırdı')
-            : pick(1, w + ', ' + where + ' penaltılarla tur atladı', w + ', penaltı atışlarında güldü: ' + l + ' elendi', 'Tur penaltılarda belirlendi: ' + w + ' kazandı, ' + l + ' elendi');
-        } else if (hg === 0) {
-          title = pick(2, h + ' ile ' + a + ' golsüz berabere kaldı', h + ' ile ' + a + ' arasında gol sesi çıkmadı: 0-0', h + ' ile ' + a + ' yenişemedi: 0-0', h + ' ile ' + a + ' puanları golsüz paylaştı');
-        } else if (lateLeveller) {
-          var who = last.home ? h : a, other = last.home ? a : h, wh = last.home || neutral ? other + ' karşısında' : other + ' deplasmanında';
-          var by = goalBy(last, 3), mt = minuteText(last.minute);
-          if (by && points) title = pick(4, who + ' 1 puanı ' + by + ' kurtardı', who + ', ' + wh + ' ' + by + ' 1 puana uzandı: ' + score, who + ', ' + wh + ' ' + by + ' beraberliği yakaladı: ' + score, who + ', ' + wh + ' ' + by + ' yenilgiden kurtuldu: ' + score);
-          else if (by) title = pick(4, who + ', ' + wh + ' ' + by + ' beraberliği yakaladı: ' + score, who + ', ' + wh + ' ' + by + ' yenilgiden kurtuldu: ' + score);
-          else title = pick(4, who + ', ' + wh + ' ' + mt + locative(mt) + ' beraberliği yakaladı: ' + score, who + ', ' + wh + ' son dakikalarda eşitliği buldu: ' + score);
-        } else if (hg >= 3) {
-          title = pick(5, h + ' ile ' + a + ' arasında gol düellosu: ' + score, h + ' ile ' + a + ' ' + score + ' berabere kaldı', 'Gollü maçta kazanan çıkmadı: ' + h + ' ' + score + ' ' + a);
-        } else {
-          title = pick(5, h + ' ile ' + a + ' ' + score + ' berabere kaldı', h + ' ile ' + a + ' puanları paylaştı: ' + score, h + ' ile ' + a + ' yenişemedi: ' + score, h + ' ile ' + a + ' arasında kazanan çıkmadı: ' + score);
-        }
-        if (pens) lines.push(et ? 'Maç uzatmalarla birlikte ' + score + ' bitti' : 'Maç ' + score + ' bitti');
-      } else {
-        var homeWon = diff > 0, W = homeWon ? h : a, L = homeWon ? a : h, wg = Math.max(hg, ag), lg = Math.min(hg, ag), sc = wg + '-' + lg;
-        var whr = homeWon || neutral ? L + ' karşısında' : L + ' deplasmanında';
-        var worst = 0, worstScore = '0-0', wRun = 0, lRun = 0;
-        goals.forEach(function (g) { if (g.home === homeWon) wRun++; else lRun++; var run = wRun - lRun; if (run < worst) { worst = run; worstScore = wRun + '-' + lRun; } });
-        var lst = goals[goals.length - 1];
-        var lateWinner = consistent && lst && lst.home === homeWon && wg - lg === 1 && isLate(lst.minute, et);
-        var etx = et ? 'uzatmalarda ' : '';
-        var lastBy = lateWinner ? goalBy(lst, 10) : null;
-        var onlyGoal = goals.length === 1 && consistent && wg === 1 && lg === 0 ? goals[0] : null;
-        var onlyBy = onlyGoal ? goalBy(onlyGoal, 11) : null, onlyName = onlyGoal ? nameOf(onlyGoal) : null;
-        var advanced = cup && cup.advance && (cup.advance === 'H') === homeWon && cup.leg !== 1;
-        var advText = cup && cup.stage === 'final' ? 'kupayı kazandı' : 'tur atladı';
-        var awayWin = !homeWon && !neutral;
-        if (consistent && hatTrick && hatTrick.home === homeWon) {
-          hatTrickInTitle = true;
-          var n = hatTrick.name;
-          title = hatTrick.n === 3 ? pick(12, n + ' hat-trick yaptı: ' + W + ', ' + whr + ' ' + etx + sc + ' kazandı', W + ', ' + whr + ' ' + genitive(n) + " hat-trick'iyle " + etx + sc + ' kazandı', n + ' sahneye çıktı, hat-trick yaptı: ' + W + ' ' + sc + ' kazandı')
-            : pick(12, n + ' ' + hatTrick.n + ' gol attı: ' + W + ', ' + whr + ' ' + etx + sc + ' kazandı', W + ', ' + whr + ' ' + genitive(n) + ' ' + hatTrick.n + ' golüyle ' + etx + sc + ' kazandı');
-        } else if (lastBy) {
-          winnerInTitle = true;
-          if (points) title = pick(13, W + ' 3 puanı ' + lastBy + ' kurtardı', W + ', ' + whr + ' ' + lastBy + ' 3 puanı aldı: ' + sc, W + ', ' + whr + ' ' + lastBy + ' son nefeste kazandı: ' + sc, W + ', ' + whr + ' ' + lastBy + ' güldü: ' + sc);
-          else if (advanced) title = pick(13, W + ', ' + whr + ' ' + lastBy + ' ' + advText, W + ', ' + lastBy + ' ' + advText + ': ' + sc);
-          else title = pick(13, W + ', ' + whr + ' ' + lastBy + ' ' + sc + ' kazandı', W + ', ' + whr + ' ' + lastBy + ' son nefeste kazandı: ' + sc);
-        } else if (lateWinner) {
-          var mt2 = minuteText(lst.minute);
-          title = pick(14, W + ', ' + whr + ' ' + mt2 + locative(mt2) + ' gelen golle ' + sc + ' kazandı', W + ', ' + whr + ' son dakikalarda güldü: ' + sc);
-        } else if (consistent && worst <= -2) {
-          title = pick(15, W + ', ' + whr + ' ' + (-worst) + ' gol geriden gelip ' + etx + sc + ' kazandı', W + ', ' + whr + ' ' + worstScore + numAblative(worstScore) + ' döndü: ' + sc, W + ', ' + whr + ' müthiş bir geri dönüşle ' + etx + sc + ' kazandı');
-        } else if (consistent && worst < 0) {
-          title = pick(15, W + ', ' + whr + ' geriden gelip ' + etx + sc + ' kazandı', W + ', ' + whr + ' ' + worstScore + numAblative(worstScore) + ' döndü: ' + sc, W + ', ' + whr + ' geri dönüşe imza attı: ' + sc);
-        } else if (wg - lg >= 3) {
-          title = pick(16, W + ', ' + whr + ' farka koştu: ' + sc, W + ', ' + whr + ' rahat kazandı: ' + sc, wg >= 4 ? W + ', ' + whr + ' gol yağdırdı: ' + sc : W + ', ' + whr + ' fark attı: ' + sc, W + ', ' + whr + ' ' + sc + numLik(sc) + ' farklı galibiyet aldı');
-        } else if (onlyBy && points) {
-          title = pick(17, W + ' 3 puanı ' + onlyBy + ' aldı', W + ', ' + whr + ' ' + onlyBy + ' 1-0 kazandı', W + ', ' + whr + ' tek golle kazandı: golü ' + onlyName + ' attı',
-            awayWin ? W + ', ' + L + ' deplasmanından ' + onlyBy + ' 3 puanla döndü' : W + ', ' + whr + ' ' + onlyBy + ' 3 puanı aldı');
-        } else if (onlyBy && advanced) {
-          title = W + ', ' + whr + ' ' + onlyBy + ' ' + advText;
-        } else if (onlyBy) {
-          title = pick(17, W + ', ' + whr + ' ' + onlyBy + ' 1-0 kazandı', W + ', ' + whr + ' tek golle kazandı: golü ' + onlyName + ' attı');
-        } else if (advanced) {
-          title = pick(18, W + ', ' + whr + ' ' + etx + sc + ' kazanıp ' + advText, W + ', ' + whr + ' ' + etx + sc + ' kazandı ve ' + advText);
-        } else if (points && awayWin) {
-          title = pick(18, W + ', ' + whr + ' ' + sc + ' kazandı', W + ', ' + L + ' deplasmanından 3 puanla döndü: ' + sc, W + ', ' + whr + ' ' + sc + ' galip geldi', W + ', ' + whr + ' ' + sc + numLik(sc) + ' galibiyet aldı');
-        } else if (points) {
-          title = pick(18, W + ', ' + whr + ' ' + sc + ' kazandı', W + ', sahasında ' + L + ' karşısında 3 puanı aldı: ' + sc, W + ', ' + whr + ' ' + sc + ' galip geldi', W + ', ' + whr + ' ' + sc + numLik(sc) + ' galibiyet aldı');
-        } else {
-          title = pick(18, W + ', ' + whr + ' ' + etx + sc + ' kazandı', W + ', ' + whr + ' ' + etx + sc + ' galip geldi');
-        }
-        title = title.replace(/  /g, ' ');
-        if (lateWinner && !winnerInTitle) { var wn = nameOf(lst); if (wn) lines.push('Galibiyet golü: ' + wn + ' (' + minuteText(lst.minute) + "')"); }
-      }
-      if (cup && cup.advance && !pens && title.indexOf('tur atladı') < 0 && title.indexOf('kupayı kazandı') < 0) {
-        var aw = cup.advance === 'H' ? h : a;
-        var agg = cup.aggHome != null && cup.aggAway != null && cup.leg === 2 ? ' (toplam ' + cup.aggHome + '-' + cup.aggAway + ')' : '';
-        lines.push(cup.stage === 'final' ? aw + ' kupayı kazandı' + agg : pick(20, aw + ' tur atladı' + agg, 'Turu geçen ' + aw + agg));
-      }
-      if (consistent) {
-        var inTitle = hatTrick && hatTrickInTitle ? hatTrick.k : null;
-        var two = order.filter(function (k) { return scorers[k] >= 2 && k !== inTitle; }).sort(function (x, y) { return scorers[y] - scorers[x]; })[0];
-        if (two) {
-          var nn = two.slice(0, two.lastIndexOf('|')), c = scorers[two];
-          lines.push(c === 3 ? pick(21, nn + ' hat-trick yaptı', nn + ' üç golle hat-trick yaptı') : c > 3 ? nn + ' ' + c + ' gol attı' : pick(21, nn + ' 2 gol attı', nn + ' iki golle öne çıktı', nn + ' maçı iki golle tamamladı'));
-        }
-      }
-      [true, false].forEach(function (side) {
-        var reds = events.filter(function (e) { return e.kind === 'RED' && e.home === side; }).sort(function (x, y) { return x.s - y.s; });
-        if (!reds.length) return;
-        var team = side ? h : a, mt = minuteText(reds[0].minute), left = Math.max(7, 11 - reds.length);
-        lines.push(reds.length === 1 ? pick(22 + (side ? 0 : 1), team + ' ' + mt + '. dakikada 10 kişi kaldı', team + ' ' + mt + '. dakikada gördüğü kırmızı kartla 10 kişi kaldı', team + ' ' + mt + '. dakikadan itibaren eksik oynadı')
-          : team + ' ' + mt + '. dakikadan sonra ' + reds.length + ' kırmızı kart gördü, ' + left + ' kişi kaldı');
-      });
-      var ratings = o.ratings || {};
-      if (Object.keys(byId).length) {
-        var bestId = null;
-        Object.keys(ratings).forEach(function (id) { var r = ratings[id]; if (byId[id] && r >= 1 && r <= 10 && (bestId == null || r > ratings[bestId])) bestId = id; });
-        if (bestId != null) { var pn = pretty(names[bestId], byId[bestId].name); if (pn && ratings[bestId] >= 7) lines.push('Maçın oyuncusu: ' + pn + ' (' + fmt1(ratings[bestId]) + ')'); }
-      }
-      var sl = statLine(o.stats || [], hg, ag, h, a, pick); if (sl) lines.push(sl);
-      var uniq = []; lines.forEach(function (x) { if (uniq.indexOf(x) < 0) uniq.push(x); });
-      return { title: title, lines: uniq.slice(0, 4) };
-    }
-    function statLine(stats, hg, ag, h, a, pick) {
-      function pair() {
-        var names = Array.prototype.slice.call(arguments), r = stats.filter(function (s) { return names.indexOf(s[0]) >= 0; })[0];
-        if (!r) return null;
-        var x = parseFloat(String(r[1]).replace(',', '.')), y = parseFloat(String(r[2]).replace(',', '.'));
-        return isNaN(x) || isNaN(y) ? null : [x, y];
-      }
-      var shots = pair('Toplam şut', 'Şut');
-      if (shots) {
-        var sides = [[h, shots[0], shots[1], hg < ag, hg === ag], [a, shots[1], shots[0], ag < hg, ag === hg]];
-        for (var i = 0; i < 2; i++) {
-          var t = sides[i];
-          if ((t[3] || t[4]) && t[1] >= 15 && t[1] >= 2 * t[2]) {
-            var n = Math.trunc(t[1]);
-            return t[3] ? pick(30, t[0] + ' ' + n + ' şuta rağmen kaybetti', t[0] + ' ' + n + ' şut çekti ama kaybetti', t[0] + ' ' + n + ' şutla bastırdı, sonuç alamadı')
-              : pick(30, t[0] + ' ' + n + ' şuta rağmen kazanamadı', t[0] + ' ' + n + ' şut çekti ama kazanamadı', t[0] + ' ' + n + ' şutla bastırdı, galibiyeti bulamadı');
-          }
-        }
-      }
-      var xg = pair('Gol beklentisi (xG)');
-      if (xg && hg !== ag) {
-        var loserX = hg < ag ? xg[0] : xg[1], winX = hg < ag ? xg[1] : xg[0];
-        if (loserX - winX >= 1.0) return 'Gol beklentisinde ' + (hg < ag ? h : a) + ' öndeydi (' + dec(xg[0]) + ' - ' + dec(xg[1]) + ')';
-      }
-      var pos = pair('Topa sahip olma %');
-      if (pos) {
-        var ps = [[h, pos[0]], [a, pos[1]]];
-        for (var j = 0; j < 2; j++) if (ps[j][1] >= 65) {
-          var p = Math.trunc(ps[j][1]);
-          return pick(31, ps[j][0] + ' topa %' + p + ' sahip oldu', ps[j][0] + ' topu %' + p + ' oranında elinde tuttu', 'Topa sahip olmada ' + ps[j][0] + ' baskındı: %' + p);
-        }
-      }
-      return null;
-    }
-    return { build: build, numAblative: numAblative };
+    return { numAblative: numAblative };
   })();
 
   var nameMaps = {};
@@ -614,7 +421,7 @@
   /** Oyuncu yuvarlağı (PlayerPhoto.kt PlayerAvatar): fotoğraf, yoksa numara / baş harfler */
   function initials(name) {
     var w = String(name || '').split(/[ -]/).filter(function (x) { return x && /\p{L}/u.test(x[0]); });
-    return M.upper(w.length === 0 ? '–' : w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[w.length - 1][0]);
+    return M.upper(w.length === 0 ? '' : w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[w.length - 1][0]);
   }
   function photoOf(id) { return id ? 'https://media.api-sports.io/football/players/' + id + '.png' : null; }
   function avatar(id, label, size, bg, fg, ring, extra) {
@@ -715,55 +522,20 @@
     Russia: 'Rusya', Finland: 'Finlandiya', Azerbaijan: 'Azerbaycan', Kazakhstan: 'Kazakistan', Armenia: 'Ermenistan', Iceland: 'İzlanda', Albania: 'Arnavutluk', Montenegro: 'Karadağ',
     Bosnia: 'Bosna-Hersek', 'Bosnia and Herzegovina': 'Bosna-Hersek', Moldova: 'Moldova', Belarus: 'Belarus', Malta: 'Malta', Luxembourg: 'Lüksemburg' };
   function refName(s) { var i = s.indexOf(','), n = (i < 0 ? s : s.slice(0, i)).trim(), c = i < 0 ? '' : s.slice(i + 1).trim(); return c ? n + ' (' + (NATION[c] || c) + ')' : n; }
-  function channelOf(m) {
-    if (m.tv) return m.tv;
-    var T = M.meta.tv, d = M.date.ymd(m.kickoff || m.date + 'T12:00:00Z');
-    return T && d >= T.from && d <= T.until ? T.tv[m.comp] || null : null;
-  }
   /** competition: "Türkiye - Süper Lig", kickoff: "6 Aralık 2026 Pazar, 20:00" (Maç bilgisi sekmesi hiç boş kalmaz) */
-  function matchInfoCard(venue, city, referee, channel, competition, kickoff) {
+  function matchInfoCard(venue, city, referee, competition, kickoff) {
     var rows = [];
     if (competition) rows.push(['cup', 'Turnuva', competition]);
     if (kickoff) rows.push(['date', 'Tarih', kickoff]);
     if (venue) rows.push(['venue', 'Stadyum', venue + (city && M.lower(venue).indexOf(M.lower(city)) < 0 ? ', ' + city : '')]);
-    if (referee) rows.push(['ref', 'Hakem', refName(referee)]);
-    if (channel) rows.push(['tv', 'Yayın', channel]);
+    // hakem yalnızca belliyse; dokununca hakem profili
+    if (referee) rows.push(['ref', 'Hakem', refName(referee), M.href('hakem', referee)]);
     if (!rows.length) return '';
     return M.section(M.upper('Maç bilgisi'), '<div class="dt-mi">' + rows.map(function (r) {
-      return '<div class="r"><span class="ic"><svg viewBox="0 0 24 24"><path d="' + IC[r[0]] + '"/></svg></span><div class="f1"><div class="t-ls c-var w4">' + r[1] + '</div><div class="v">' + esc(r[2]) + '</div></div></div>';
+      var tag = r[3] ? 'a' : 'div';
+      return '<' + tag + ' class="r' + (r[3] ? ' lk' : '') + '"' + (r[3] ? ' href="' + r[3] + '"' : '') + '><span class="ic"><svg viewBox="0 0 24 24"><path d="' + IC[r[0]] + '"/></svg></span><div class="f1"><div class="t-ls c-var w4">' + r[1] + '</div><div class="v">' + esc(r[2]) + '</div></div>' +
+        (r[3] ? '<b class="go">›</b>' : '') + '</' + tag + '>';
     }).join('') + '</div>', { pad: 14, cls: 'dt-in', flush: true });
-  }
-
-  // ------------------------------------------------------------------------------------------------ manşet kartı (HeadlineCard.kt HeadlineView)
-  function headlineCard(hl) {
-    if (!hl) return '';
-    return '<div class="sc dt-hl dt-in"><div class="band"><div class="k"><i></i>MAÇ SONU</div><div class="t">' + esc(hl.title) + '</div></div>' +
-      (hl.lines.length ? '<div class="ls">' + hl.lines.map(function (l) { return '<div class="l"><i></i><span>' + esc(l) + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
-  }
-
-  // ------------------------------------------------------------------------------------------------ maçın oyuncusu (MatchExtras.kt ManOfTheMatchCard)
-  /** En yüksek puanlı oyuncu (biten maçta, olayların altında), fotoğrafıyla; kadro ya da puan yoksa boş */
-  function motmCard(m, lineups, ratings, pstats, sc) {
-    if (!lineups || !ratings) return '';
-    var best = null;
-    [[lineups.home, true], [lineups.away, false]].forEach(function (t) {
-      ((t[0] && t[0].players) || []).forEach(function (p) {
-        var r = p.id ? ratings[p.id] : null;
-        if (r != null && isFinite(r) && r > 0 && (!best || r > best.r)) best = { p: p, home: t[1], r: r, tid: t[0].teamId };
-      });
-    });
-    if (!best) return '';
-    var p = best.p, raw = best.home ? m.homeRaw : m.awayRaw, logo = best.home ? m.homeLogo : m.awayLogo, st = (pstats || {})[p.id], r = best.r;
-    var gk = M.upper((st && st.position) || p.position || '').charAt(0) === 'G';
-    var line = [st && st.goals > 0 ? st.goals + ' gol' : null, st && st.assists > 0 ? st.assists + ' asist' : null, st && gk && st.saves > 0 ? st.saves + ' kurtarış' : null,
-      st && st.keyPasses > 0 ? st.keyPasses + ' kilit pas' : null, st && st.minutes != null ? st.minutes + ' dk' : null].filter(Boolean).slice(0, 3);
-    var c = ratingColor(r), circ = 2 * Math.PI * 26.5, href = sc ? playerHref(p.id, sc) : null, tag = href ? 'a' : 'div';
-    var body = '<' + tag + ' class="dt-motm"' + (href ? ' href="' + href + '"' : '') + '>' + avatar(p.id, p.jersey || initials(p.name), 68, 'var(--secondary-container)', 'var(--on-secondary-container)', 'var(--primary)') +
-      '<div class="f1 col" style="gap:4px;min-width:0"><div class="t-tm w7 ell2">' + esc(p.name) + '</div><div class="row" style="gap:6px">' + crest(raw, 16, logo) +
-      '<span class="t-lm c-var ell">' + esc(M.team(raw)) + '</span></div>' + (line.length ? '<div class="ln">' + esc(line.join(' · ')) + '</div>' : '') + '</div>' +
-      '<div class="rr"><span class="ring"><svg viewBox="0 0 58 58" width="58" height="58"><circle cx="29" cy="29" r="26.5" fill="none" stroke="color-mix(in srgb,var(--outline-variant) 50%,transparent)" stroke-width="5"/>' +
-      '<circle cx="29" cy="29" r="26.5" fill="none" stroke="' + c + '" stroke-width="5" stroke-linecap="round" transform="rotate(-90 29 29)" stroke-dasharray="' + (circ * Math.min(1, r / 10)).toFixed(1) + ' ' + circ.toFixed(1) + '"/></svg><b style="color:' + c + '">' + fmt1(r) + '</b></span><span class="t-ls c-var w4">maç puanı</span></div></' + tag + '>';
-    return M.section(M.upper('Maçın oyuncusu'), body, { pad: 14, cls: 'dt-in', flush: true });
   }
 
   // ------------------------------------------------------------------------------------------------ olaylar (DetailScreen.kt EventsCard)
@@ -771,23 +543,41 @@
     var href = id && sc && !own ? playerHref(id, sc) : null;
     return href ? '<a class="' + (cls || '') + ' pl" href="' + href + '">' + text + '</a>' : '<span class="' + (cls || '') + '">' + text + '</span>';
   }
+  /** Maç olaylarında oyuncunun kısa adı (DetailScreen.kt eventShortNamer): kadrodaki kısa ad, yoksa baş harf + soyad */
+  var PARTICLES = { van: 1, von: 1, de: 1, da: 1, di: 1, del: 1, der: 1, den: 1, dos: 1, das: 1, du: 1, la: 1, le: 1, ter: 1, ten: 1, al: 1, el: 1, bin: 1, ben: 1 };
+  function abbreviateName(name) {
+    var p = String(name).trim().split(/\s+/).filter(Boolean);
+    if (p.length < 2 || /\.$/.test(p[0])) return String(name).trim();
+    var start = p.length >= 3 && PARTICLES[p[p.length - 2].toLowerCase()] ? p.length - 2 : p.length - 1;
+    return p[0].charAt(0) + '. ' + p.slice(start).join(' ');
+  }
+  var SN = function (n) { return n; };
+  function shortNamer(lineups) {
+    var byId = {}, byName = {};
+    [lineups && lineups.home, lineups && lineups.away].forEach(function (t) { ((t && t.players) || []).forEach(function (p) { if (p.id) byId[p.id] = p; byName[p.name] = p; }); });
+    return function (name, id) {
+      if (!name) return name;
+      var p = (id && byId[id]) || byName[name];
+      return p && p.short && p.short !== p.name ? p.short : abbreviateName(name);
+    };
+  }
   function eventLabel(e, end, assists, sc) {
     if (e.kind === 'SUB') {
       return '<div class="sub' + (end ? ' end' : '') + '">' +
-        (e.assist ? '<div class="sl">' + (end ? '' : '<i class="up">▲ </i>') + evPlayer(esc(e.assist), e.aid, sc, 'in') + (end ? '<i class="up"> ▲</i>' : '') + '</div>' : '') +
-        (e.player ? '<div class="sl">' + (end ? '' : '<i class="dn">▼ </i>') + evPlayer(esc(e.player), e.pid, sc, 'out') + (end ? '<i class="dn"> ▼</i>' : '') + '</div>' : '') + '</div>';
+        (e.assist ? '<div class="sl">' + (end ? '' : '<i class="up">▲ </i>') + evPlayer(esc(SN(e.assist, e.aid)), e.aid, sc, 'in') + (end ? '<i class="up"> ▲</i>' : '') + '</div>' : '') +
+        (e.player ? '<div class="sl">' + (end ? '' : '<i class="dn">▼ </i>') + evPlayer(esc(SN(e.player, e.pid)), e.pid, sc, 'out') + (end ? '<i class="dn"> ▼</i>' : '') + '</div>' : '') + '</div>';
     }
     if (e.kind === 'YELLOW' || e.kind === 'RED') {
       var icon = '<span class="cd" style="background:' + (e.kind === 'RED' ? LOSS : VALUE) + '"></span>';
       // tek satır: kartın rengi simgede, alt yazı yok (uygulamayla aynı)
-      var body = '<div class="cdt" title="' + (e.kind === 'RED' ? 'Kırmızı kart' : 'Sarı kart') + '">' + evPlayer(esc(e.player || '–'), e.pid, sc, 'nm') + '</div>';
+      var body = '<div class="cdt" title="' + (e.kind === 'RED' ? 'Kırmızı kart' : 'Sarı kart') + '">' + evPlayer(esc(SN(e.player, e.pid) || ''), e.pid, sc, 'nm') + '</div>';
       return '<div class="crd' + (end ? ' end' : '') + '">' + (end ? body + icon : icon + body) + '</div>';
     }
     var assist = e.kind === 'GOAL' && e.player ? (assists[assistKey(e.minute, e.player)] || e.assist) : null;
-    var note = e.kind === 'PENALTY' ? 'Penaltı' : assist ? 'Asist: ' + assist : null;
     var aid = e.aid && assist && assist === e.assist ? e.aid : null;
+    var note = e.kind === 'PENALTY' ? 'Penaltı' : assist ? 'Asist: ' + SN(assist, aid) : null;
     var ball = '<span class="ball">⚽</span>';
-    var body2 = '<div class="gt">' + evPlayer(esc((e.player || '–') + (e.kind === 'OWN_GOAL' ? ' (K.K)' : '')), e.pid, sc, 'nm', e.kind === 'OWN_GOAL') +
+    var body2 = '<div class="gt">' + evPlayer(esc((SN(e.player, e.pid) || '') + (e.kind === 'OWN_GOAL' ? ' (K.K)' : '')), e.pid, sc, 'nm', e.kind === 'OWN_GOAL') +
       (note ? (aid ? '<a class="nt pl" href="' + playerHref(aid, sc) + '">' + esc(note) + '</a>' : '<div class="nt">' + esc(note) + '</div>') : '') + '</div>';
     return '<div class="gl' + (end ? ' end' : '') + '">' + (end ? body2 + ball : ball + body2) + '</div>';
   }
@@ -796,7 +586,8 @@
     return '<div class="dt-mk' + (o.first ? ' first' : '') + (o.last ? ' last' : '') + '"><span class="p' + (o.strong ? ' strong' : '') + (o.live ? ' live' : '') + '">' +
       (o.live ? '<span class="pdot"></span>' : '') + esc(text) + '</span></div>';
   }
-  function eventsCard(homeRaw, awayRaw, m, info, live, loading, assists, sc) {
+  function eventsCard(homeRaw, awayRaw, m, info, live, loading, assists, sc, lineups) {
+    SN = shortNamer(lineups);
     var isLive = live && live.state === 'in';
     var head = '<div class="dt-evh">' + crest(homeRaw, 22, m.homeLogo) + '<span class="f1 tn">' + esc(M.team(homeRaw)) + '</span><span style="width:56px"></span><span class="f1 tn r">' + esc(M.team(awayRaw)) + '</span>' + crest(awayRaw, 22, m.awayLogo) + '</div>';
     var body;
@@ -938,6 +729,15 @@
     });
     return '<svg class="dt-grass" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true">' + s + '</svg>';
   }
+  /** Maçın oyuncusu (biten maçta en yüksek maç puanı; LineupViews.kt LocalMotm): kadroda altın çerçeve */
+  var MOTM = null;
+  function manOfTheMatch(lineups, ratings) {
+    var best = null;
+    [lineups.home, lineups.away].forEach(function (t) {
+      ((t && t.players) || []).forEach(function (p) { var r = p.id ? ratings[p.id] : null; if (r != null && isFinite(r) && r > 0 && (!best || r > best.r)) best = { id: p.id, r: r }; });
+    });
+    return best ? best.id : null;
+  }
   function pitchPlayer(p, ev, kit, x, y, slot, crowded, s, ratings, sc) {
     var mine = ev.filter(function (e) { return e.player && e.player === p.name; });
     var goals = mine.filter(function (e) { return e.kind === 'GOAL' || e.kind === 'PENALTY'; }).length;
@@ -945,8 +745,10 @@
     var av = 38 * s, k = s, badge = 8.5 * k, rating = ratings[p.id];
     var href = p.id ? playerHref(p.id, sc) : null;
     var tag = href ? 'a' : 'div';
-    var h = '<' + tag + ' class="dt-pp" data-ph data-pid="' + esc(p.id) + '"' + (href ? ' href="' + href + '"' : '') + ' style="left:' + (x - slot / 2).toFixed(1) + 'px;top:' + (y - av / 2).toFixed(1) + 'px;width:' + slot.toFixed(1) + 'px">';
-    h += '<span class="box" style="width:' + (av + 8) + 'px;height:' + (av + 8) + 'px">' + avatar(p.id, p.jersey || initials(p.name), av, kit.fill, kit.text, 'rgba(255,255,255,.9)', 'kit') ;
+    var motm = !!p.id && p.id === MOTM;
+    var h = '<' + tag + ' class="dt-pp' + (motm ? ' motm' : '') + '" data-ph data-pid="' + esc(p.id) + '"' + (href ? ' href="' + href + '"' : '') + ' style="left:' + (x - slot / 2).toFixed(1) + 'px;top:' + (y - av / 2).toFixed(1) + 'px;width:' + slot.toFixed(1) + 'px">';
+    h += '<span class="box" style="width:' + (av + 8) + 'px;height:' + (av + 8) + 'px">' + (motm ? '<i class="glow"></i>' : '') + avatar(p.id, p.jersey || initials(p.name), av, kit.fill, kit.text, motm ? '#FFE7A3' : 'rgba(255,255,255,.9)', 'kit');
+    if (motm) h += '<span class="bg bl mo" style="font-size:' + badge + 'px;line-height:' + 9 * k + 'px">★</span>';
     if (goals > 0) h += '<span class="bg tl" style="background:#fff;color:#151515;font-size:' + badge + 'px;line-height:' + 9 * k + 'px">' + (goals > 1 ? '⚽' + goals : '⚽') + '</span>';
     if (red || yellow || rating != null) {
       h += '<span class="tr"' + (rating != null ? ' style="right:-6px"' : '') + '>' + (red || yellow ? '<i class="cd" style="background:' + (red ? '#E53935' : '#FFD000') + '"></i>' : '') +
@@ -996,9 +798,10 @@
     }).join('');
     var change = p.subbedIn && !p.starter ? ['▲ ', '#2E9D5B'] : p.subbedOut ? ['▼ ', '#D65151'] : null;
     var r = ratings[p.id];
-    return '<' + tag + ' class="dt-lr" data-ph data-pid="' + esc(p.id) + '"' + (href ? ' href="' + href + '"' : '') + '>' +
-      avatar(p.id, p.jersey || initials(p.name), 34, kit.fill, kit.text, kit.light ? 'var(--outline-variant)' : null, 'kit lst') +
-      '<div class="f1"><div class="n ell' + (dim ? ' dim' : '') + '">' + esc(p.name) + '</div>' +
+    var motm = !!p.id && p.id === MOTM;
+    return '<' + tag + ' class="dt-lr' + (motm ? ' motm' : '') + '" data-ph data-pid="' + esc(p.id) + '"' + (href ? ' href="' + href + '"' : '') + '>' +
+      avatar(p.id, p.jersey || initials(p.name), 34, kit.fill, kit.text, motm ? '#E2B23A' : kit.light ? 'var(--outline-variant)' : null, 'kit lst') +
+      '<div class="f1"><div class="n ell' + (dim ? ' dim' : '') + '">' + esc(p.name) + '</div>' + (motm ? '<div class="mo">★ Maçın oyuncusu</div>' : '') +
       ((p.jersey || pl) ? '<div class="t-ls c-var w4 ell">' + (p.jersey ? '<span class="jn">#' + esc(p.jersey) + (pl ? ' · ' : '') + '</span>' : '') + esc(pl || '') + '</div>' : '') + '</div>' + marks +
       (change ? '<span class="chg" style="color:' + change[1] + ';background:' + rgba(change[1] === '#2E9D5B' ? '#2E9D5B' : '#D65151', 0.13) + '">' + change[0] + esc(p.subMinute || '') + '</span>' : '') +
       (r != null ? '<span class="rt" style="background:' + ratingColor(r) + '">' + fmt1(r) + '</span>' : '') + '</' + tag + '>';
@@ -1075,7 +878,7 @@
     function tile(label, value, icon, hint, strong) {
       return '<div class="tile' + (strong ? ' on' : '') + '"><span class="t-lm">' + icon + '</span><b>' + esc(value) + '</b><span class="t-ls c-var w4">' + label + '</span>' + (hint ? '<span class="h c-var">' + esc(hint) + '</span>' : '') + '</div>';
     }
-    var out = head + '<div class="dt-tiles">' + tile('Dakika', st.minutes != null ? st.minutes + "'" : '–', '⏱') + tile('Gol', String(st.goals || 0), '⚽', null, (st.goals || 0) > 0) +
+    var out = head + '<div class="dt-tiles">' + (st.minutes != null ? tile('Dakika', st.minutes + "'", '⏱') : '') + tile('Gol', String(st.goals || 0), '⚽', null, (st.goals || 0) > 0) +
       tile('Asist', String(st.assists || 0), '👟', null, (st.assists || 0) > 0) + tile('Şut', String(st.shots || 0), '🎯', (st.shotsOn || 0) + ' isabetli') + '</div>';
     function S(l, v, frac) { return { l: l, v: v == null ? null : String(v), f: frac }; }
     function ratio(l, a, b) { return b == null ? S(l, null) : S(l, (a || 0) + ' / ' + b, b > 0 ? (a || 0) / b : 0); }
@@ -1300,7 +1103,7 @@
     function infoHtml() {
       var xs = D.summary || {}, ex = D.extra || {};
       var date = m.timeTbd ? dayMonth(M.date.ymd(m.kickoff)) + ' (tarih / saat kesinleşmedi)' : M.date.full(m.kickoff) + ', ' + M.date.hm(m.kickoff);
-      return matchInfoCard(xs.venue || ex.venue || m.venue, xs.city || ex.city || m.city, xs.referee || ex.referee || m.referee, channelOf(m),
+      return matchInfoCard(xs.venue || ex.venue || m.venue, xs.city || ex.city || m.city, xs.referee || ex.referee || m.referee,
         (comp.country ? comp.country + ' - ' : '') + String(comp.title || m.comp).split(' (')[0], date);
     }
     function recsHtml() {
@@ -1335,19 +1138,8 @@
     }
     function eventsHtml() {
       var I = info(), sm = D.summary;
-      var hl = null;
-      var fin = m.played || (I && I.state === 'post');
-      var hg = m.played ? m.hg : I && I.home, ag = m.played ? m.ag : I && I.away;
-      if (fin && hg != null && ag != null) {
-        try {
-          hl = H.build({ home: m.homeRaw, away: m.awayRaw, hg: hg, ag: ag, events: I ? I.events : [], stats: sm && sm.stats.length ? sm.stats : (I ? I.stats : []),
-            ratings: sm ? sm.ratings : {}, lineups: sm && sm.lineups, cup: D.cup, extraTime: (I && I.et) || (D.cup && D.cup.reg), neutral: D.cup && D.cup.neutral,
-            points: comp.kind === 'league' || (D.cup && D.cup.stage === 'league-phase') || /lig aşaması/i.test(m.stage || ''), names: D.names || {}, seed: jhash(m.key) });
-        } catch (e) { console.error(e); }
-      }
-      // olaylar, maç sonu manşeti, maçın oyuncusu, en altta maç bilgisi (DetailScreen.kt ile aynı sıra)
-      return eventsCard(m.homeRaw, m.awayRaw, m, I, D.L, D.pastLoading, sm ? sm.assists : {}, current ? sc : null) + headlineCard(hl) +
-        (fin && sm ? motmCard(m, sm.lineups, sm.ratings, sm.pstats, current ? sc : null) : '') + infoHtml();
+      // olaylar, en altta maç bilgisi (DetailScreen.kt ile aynı sıra); maçın oyuncusu kadroda altın çerçeveyle
+      return eventsCard(m.homeRaw, m.awayRaw, m, I, D.L, D.pastLoading, sm ? sm.assists : {}, current ? sc : null, sm && sm.lineups) + infoHtml();
     }
     function statsHtml() {
       var sm = D.summary, I = info();
@@ -1370,6 +1162,7 @@
       var live = sm && Object.keys(sm.ratings || {}).length && !expected ? { r: sm.ratings, match: true } : null;
       var rt = live || (D.squad && (D.squad.match || !isEnded) ? D.squad : null);
       var ratings = rt ? rt.r : {};
+      MOTM = isEnded && live && !expected ? manOfTheMatch(shown, live.r) : null;
       var k = kits(shown.home, shown.away);
       var sel = S.lineupTeam || 0, home = sel === 0;
       var t = home ? shown.home : shown.away, raw = home ? m.homeRaw : m.awayRaw, logo = home ? m.homeLogo : m.awayLogo;
@@ -1385,6 +1178,7 @@
       var pst = expected ? {} : (sm && sm.pstats) || {};
       var out = (known ? '<div class="dt-tswrap">' + teamSwitch(m, sel) + '</div>' : '') + '<div class="dt-swipe" data-side="' + sel + '">' + body + '</div>';
       if (Object.keys(pst).length) out += '<div class="dt-cap">Oyuncunun bu maçtaki istatistikleri için üzerine dokun.</div>';
+      if (MOTM) out += '<div class="dt-cap">★ Altın çerçeveli oyuncu maçın oyuncusu (maçın en yüksek puanı).</div>';
       if (Object.keys(ratings).length) out += '<div class="dt-cap">' + (rt && rt.match ? 'Puanlar: oyuncuların bu maçtaki puanı (0-10)' : 'Puanlar: oyuncuların bu sezonki ortalama maç puanı (0-10)') + '</div>';
       D.shown = { lu: shown, pstats: pst, ratings: ratings };
       return out + footHtml();
@@ -1737,17 +1531,10 @@
           return '<div class="tm"><a class="th" href="' + teamLink(raw) + '">' + crest(raw, 44) + '<span class="nmw"><span class="nm">' + esc(M.team(raw)) + '</span></span></a>' + coachLine(coach, raw) + '</div>';
         }
         var head = '<div class="sc dt-hd dt-ihd"><div class="in"><div class="top">' + M.leagueTag(code) + '<span class="t-lm c-var">' + esc(sub) + '</span></div>' +
-          '<div class="mrow ctr">' + team(m.homeRaw, st.coaches && st.coaches[0]) + '<div class="mid"><div class="sc2">' + (m.played ? m.hg + ' - ' + m.ag : '-') + '</div>' + (m.played ? '<div class="sub">MS</div>' : '') + '</div>' +
-          team(m.awayRaw, st.coaches && st.coaches[1]) + '</div><div class="cn">' + (archived ? 'Arşiv maçı: tahmin yapılmaz.' : '2026 öncesi maç: tahmin yapılmaz, yalnızca modele veri olarak kullanılır.') + '</div></div></div>';
-        var I = st.info, sm = st.summary, hl = null;
-        if (m.played && m.hg != null) {
-          try {
-            var cup = cupOf(m.csv);
-            hl = H.build({ home: m.homeRaw, away: m.awayRaw, hg: m.hg, ag: m.ag, events: I ? I.events : [], stats: sm && sm.stats.length ? sm.stats : csvStats(m.csv), ratings: sm ? sm.ratings : {},
-              lineups: sm && sm.lineups, cup: cup, extraTime: cup && (cup.et || cup.reg), neutral: cup && cup.neutral, points: c.kind === 'league' || (cup && cup.stage === 'league-phase'), names: {}, seed: jhash(m.key) });
-          } catch (e) { console.error(e); }
-        }
-        var out = head + eventsCard(m.homeRaw, m.awayRaw, m, I, null, st.loading, sm ? sm.assists : {}, null) + headlineCard(hl) + (sm ? motmCard(m, sm.lineups, sm.ratings, sm.pstats, null) : '');
+          '<div class="mrow ctr">' + team(m.homeRaw, st.coaches && st.coaches[0]) + '<div class="mid"><div class="sc2">' + (m.played ? m.hg + ' - ' + m.ag : '') + '</div>' + (m.played ? '<div class="sub">MS</div>' : '') + '</div>' +
+          team(m.awayRaw, st.coaches && st.coaches[1]) + '</div>' + (archived ? '<div class="cn">Arşiv maçı: tahmin yapılmaz.</div>' : m.date < '2026-01-01' ? '<div class="cn">2026 öncesi maç: tahmin yapılmaz, yalnızca modele veri olarak kullanılır.</div>' : '') + '</div></div>';
+        var I = st.info, sm = st.summary;
+        var out = head + eventsCard(m.homeRaw, m.awayRaw, m, I, null, st.loading, sm ? sm.assists : {}, null, sm && sm.lineups);
         var rows = sm && sm.stats.length ? sm.stats : csvStats(m.csv);
         out += statsCard(m.homeRaw, m.awayRaw, rows, !!(sm && sm.stats.length), !st.summaryLoaded);
         if (st.h2h && (!archived || st.h2h.length)) {

@@ -354,7 +354,7 @@
 
   // ---------------------------------------------------------------- sayfalar
   var ROUTES = {
-    '': 'list', mac: 'detail', 'mac-bilgi': 'detail', takim: 'team', oyuncu: 'player', td: 'coach', puan: 'table', ara: 'search',
+    '': 'list', mac: 'detail', 'mac-bilgi': 'detail', takim: 'team', oyuncu: 'player', td: 'coach', hakem: 'referee', puan: 'table', ara: 'search',
     karne: 'record', gecmis: 'record', favorilerim: 'fav', 'favori-maclar': 'fav', 'takim-sec': 'fav',
     uyelik: 'account', yorumlarim: 'account', hakkinda: 'account',
   };

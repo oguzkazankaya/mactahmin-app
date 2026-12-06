@@ -262,7 +262,7 @@ class LiveService {
     private fun pendingPenalty(events: JSONArray?, homeId: Int?): Boolean? {
         if (events == null) return null
         fun minute(e: JSONObject): Double {
-            val x = Regex("^(\\d+)(?:\\+(\\d+))?").find(e.optString("m")) ?: return -1.0
+            val x = Regex("^(\\d+)'?(?:\\+(\\d+))?").find(e.optString("m")) ?: return -1.0
             return x.groupValues[1].toDouble() + (x.groupValues[2].toDoubleOrNull() ?: 0.0) / 100
         }
         var pending: Boolean? = null

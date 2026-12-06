@@ -62,6 +62,10 @@ html.mapp[data-dark="1"] .dt, html.mapp[data-dark="1"] .dt-info { --pa: 22%; --h
 .dt-mi .r { display: flex; align-items: center; gap: 12px; }
 .dt-mi .ic { width: 34px; height: 34px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .dt-mi .ic svg { width: 19px; height: 19px; fill: var(--primary); }
+.dt-mi a.r { color: inherit; text-decoration: none; border-radius: 12px; }
+.dt-mi a.r:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.dt-mi a.r .v { color: var(--primary); }
+.dt-mi .go { font-size: 22px; line-height: 28px; font-weight: 400; color: var(--primary); }
 .dt-mi .v { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-surface); }
 .dt-rh { display: flex; align-items: center; gap: 2px; padding: 4px 4px 0; font-size: 14px; line-height: 20px; font-weight: 800; }
 .dt-rh .dt-hit { flex: none; }
@@ -98,15 +102,6 @@ html.mapp[data-dark="1"] .dt-hero { box-shadow: none; }
 .dt-rec .lb { font-size: 14px; line-height: 20px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dt-hit { flex: none; display: block; }
 
-/* ---------------------------------------------------------------- manşet */
-.dt-hl { overflow: hidden; }
-.dt-hl .band { background: linear-gradient(180deg, #13804A, #0B4D2C); padding: 14px 16px 16px; color: #fff; }
-.dt-hl .k { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.2px; color: rgba(255,255,255,.85); }
-.dt-hl .k i { width: 18px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.85); }
-.dt-hl .t { font-size: 16px; line-height: 24px; font-weight: 700; margin-top: 6px; }
-.dt-hl .ls { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
-.dt-hl .l { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 20px; }
-.dt-hl .l i { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex: none; margin-top: 7px; }
 
 /* ---------------------------------------------------------------- olaylar */
 .dt-evh { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -198,6 +193,14 @@ html.mapp[data-dark="1"] .dt-tbar .fm { background: color-mix(in srgb, var(--pri
 .dt-tlc .hd { display: flex; align-items: center; gap: 10px; padding: 0 16px 6px; }
 .dt-tlc .crest { width: 22px; height: 22px; }
 .dt-subh { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--primary); padding: 8px 16px 2px; }
+/* maçın oyuncusu: altın çerçeve (LineupViews.kt MOTM_*) */
+.dt-pp.motm .glow { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#FFE7A3, #E2B23A, #B8862A, #E2B23A, #FFE7A3); box-shadow: 0 0 7px 1px rgba(226,178,58,.75); }
+.dt-pp.motm .dt-av { position: relative; }
+.dt-pp .bg.bl.mo { left: -2px; bottom: 0; background: #E2B23A; color: #4A3300; padding: 1px 3px; }
+.dt-pp.motm .nm { background: #FFF1C7; color: #4A3300; box-shadow: 0 0 0 1px #E2B23A, 0 1px 3px rgba(0,0,0,.18); }
+.dt-lr.motm { margin: 0 8px; padding: 6px 8px; border-radius: 14px; background: rgba(226,178,58,.12); box-shadow: inset 0 0 0 1px rgba(226,178,58,.7); }
+.dt-lr .mo { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .5px; color: #9A6B00; white-space: nowrap; }
+html.mapp[data-theme="dark"] .dt-lr .mo { color: #F2C94C; }
 .dt-lr { display: flex; align-items: center; gap: 10px; padding: 6px 16px; min-height: 46px; }
 .dt-lr:active { background: color-mix(in srgb, var(--on-surface) 5%, transparent); }
 .dt-lr .n { font-size: 14px; line-height: 20px; }
@@ -232,7 +235,7 @@ html.mapp[data-dark="1"] .dt-tbar .fm { background: color-mix(in srgb, var(--pri
 .dt-pmh .ring { position: relative; width: 58px; height: 58px; }
 .dt-pmh .ring svg { display: block; }
 .dt-pmh .ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
-.dt-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.dt-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .dt-tiles .tile { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 4px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-border); box-shadow: var(--shadow-sm); }
 .dt-tiles .tile.on { background: color-mix(in srgb, var(--primary) 14%, var(--card)); }
 .dt-tiles .tile b { font-size: 18px; line-height: 24px; font-weight: 800; }
@@ -278,12 +281,3 @@ html.mapp[data-dark="1"] .dt-tbar .fm { background: color-mix(in srgb, var(--pri
 /* Forum sekmesi: forum kutusu sayfanın görünen yüksekliğini doldurur, yazma kutusu altta kalır */
 .dt-pg[data-tab="Forum"] { padding: 0; }
 .dt-pg[data-tab="Forum"] > .fo { flex: 1 0 auto; }
-/* maçın oyuncusu (MatchExtras.kt ManOfTheMatchCard) */
-.dt-motm { display: flex; align-items: center; gap: 14px; padding: 6px 16px; color: inherit; text-decoration: none; background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 12%, transparent), transparent); }
-.dt-motm .ln { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--primary); }
-.dt-motm .ell2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.dt-motm .rr { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
-.dt-motm .ring { position: relative; width: 58px; height: 58px; }
-.dt-motm .ring svg { display: block; }
-.dt-motm .ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
-html.mapp[data-theme="dark"] .dt-motm { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 22%, transparent), transparent); }

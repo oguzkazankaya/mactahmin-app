@@ -105,20 +105,6 @@ class ScreenshotTest {
                     comps = setOf("T1", "UCL"), initialTab = 1,
                 )
             }
-            // maç sonu manşeti: geç gelen galibiyet golü, kırmızı kart, maçın oyuncusu, şut istatistiği
-            for (dark in listOf(false, true)) shot("manset" + if (dark) "_koyu" else "", dark) {
-                val ev = listOf(
-                    com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, false, "23'", 23 * 60, "E. Bulut"),
-                    com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, true, "58'", 58 * 60, "Barış Alper Yılmaz"),
-                    com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.RED, false, "71'", 71 * 60, "A. Mocsi"),
-                    com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, true, "90'+3'", 90 * 60 + 3, "V. Osimhen"),
-                )
-                val h = com.mactahmin.app.core.Headlines.build(
-                    "Galatasaray", "Rizespor", 2, 1, ev,
-                    stats = listOf(Triple("Toplam şut", "21", "6"), Triple("Topa sahip olma %", "68", "32")),
-                )
-                androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.HeadlineView(h) }
-            }
         }
         val m = e.calendar[day].orEmpty().first { e.predictable(it) }
         val a = e.analyze(m)
@@ -179,6 +165,13 @@ class ScreenshotTest {
         val coachGames = e.teamSeasonMatches(m.home, e.currentSeason).filter { it.played }.map { com.mactahmin.app.ui.CoachGame(it, m.home, "Unai Emery") }
         for (dark in listOf(false, true)) shot(if (dark) "teknik_direktor_koyu" else "teknik_direktor", dark) {
             com.mactahmin.app.ui.CoachPage(e, "U. Emery", m.home, emptyMap(), loadGames = { s -> (if (s.contains(e.currentSeason)) coachGames else emptyList()) to 0 }, onTeam = { _, _ -> }) {}
+        }
+        // hakem profili (SANTRA_REFS: bülten üreticisinin yazdığı referees.json)
+        System.getenv("SANTRA_REFS")?.let { java.io.File(it) }?.takeIf { it.isFile }?.let { f ->
+            val book = com.mactahmin.app.data.RefereeBook.parse(f.readText())
+            for (dark in listOf(false, true)) shot(if (dark) "hakem_koyu" else "hakem", dark) {
+                com.mactahmin.app.ui.RefereePage("Michael Oliver, England", { book }) { _, _, _ -> }
+            }
         }
         shot("favoriler") {
             androidx.compose.runtime.CompositionLocalProvider(
@@ -623,7 +616,7 @@ class ScreenshotTest {
                         teamName(x.homeApi), teamName(x.awayApi), x.homeApi.toString(), x.awayApi.toString(),
                         x.absences[x.homeApi].orEmpty(), x.absences[x.awayApi].orEmpty(), played = false,
                     )
-                    com.mactahmin.app.ui.MatchInfoCard(x.venue, x.city, x.referee, "beIN SPORTS")
+                    com.mactahmin.app.ui.MatchInfoCard(x.venue, x.city, x.referee)
                 }
             }
             org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
@@ -637,15 +630,8 @@ class ScreenshotTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h2600dp-xxhdpi")
         shot("mac_dosyasi") {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats)
-                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, "tabii", competition = "İngiltere - Premier Lig", kickoff = "6 Aralık 2026 Pazar, 17:00")
-            }
-        }
-        // maçın oyuncusu (maç olaylarının altında): en yüksek puanlı oyuncu, fotoğrafıyla
-        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h400dp-xxhdpi")
-        for (dark in listOf(false, true)) shot("macin_oyuncusu" + if (dark) "_koyu" else "", dark) {
-            androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
-                com.mactahmin.app.ui.ManOfTheMatchCard(sm.lineups, sm.ratings, sm.pstats, h, a)
+                com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats, played = true)
+                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, competition = "İngiltere - Premier Lig", kickoff = "6 Aralık 2026 Pazar, 17:00")
             }
         }
         // takım seçicide deplasman seçili: kadro ve yedekler yalnızca deplasmanınki

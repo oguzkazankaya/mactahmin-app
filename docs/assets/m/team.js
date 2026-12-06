@@ -446,7 +446,7 @@
   /** Ad -> baş harfler (PlayerPhoto.kt initialsOf) */
   MT.initials = function (name) {
     var w = String(name || '').split(/[ \-]/).filter(function (x) { return x && /\p{L}/u.test(x[0]); });
-    var s = !w.length ? '–' : w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[w.length - 1][0];
+    var s = !w.length ? '' : w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[w.length - 1][0];
     return M.upper(s);
   };
   /** PlayerAvatar: fotoğraf (yoksa / yüklenemezse forma numarası ya da baş harfler) */

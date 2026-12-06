@@ -262,7 +262,7 @@ fun RecordPage(engine: Engine, onKind: (TrackKind) -> Unit = {}, onDay: (LocalDa
     }
 }
 
-private fun share(t: Tally): String = if (t.total == 0) "–" else "%${Math.round(100.0 * t.hit / t.total)}"
+private fun share(t: Tally): String = if (t.total == 0) "" else "%${Math.round(100.0 * t.hit / t.total)}"
 
 private fun dayTitle(engine: Engine, d: LocalDate): String = when (d) {
     engine.today -> "Bugün"

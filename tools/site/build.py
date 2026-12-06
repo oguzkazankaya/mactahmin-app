@@ -25,7 +25,7 @@ def _m_meta():
     ver = {f: _v("m/" + f + ".js") for f in files}
     ver.update({f[:-4] + ".css": _v("m/" + f) for f in os.listdir(M_DIR) if f.endswith(".css") and f != "app.css"})
     js = ("// build.py üretir (elle düzenlenmez): yarışmalar (core/Models.kt Competition), takım adları (core/Names.kt), ekran sürümleri\n"
-          "window.MMETA = " + _j.dumps({"comps": comps, "names": _comps._team_names(), "tv": _comps.broadcast()}, ensure_ascii=True, separators=(",", ":")) + ";\n"
+          "window.MMETA = " + _j.dumps({"comps": comps, "names": _comps._team_names()}, ensure_ascii=True, separators=(",", ":")) + ";\n"
           "window.MVER = " + _j.dumps(ver, separators=(",", ":")) + ";\n")
     open(os.path.join(M_DIR, "meta.js"), "w", encoding="utf-8").write(js)
 _m_meta()
@@ -1085,7 +1085,7 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
   function title(key) {
     var p = key.split('|');
-    return { teams: (p[2] || '?') + ' – ' + (p[3] || '?'), comp: (COMP[p[0]] || p[0]) + (p[1] ? ' • ' + p[1] + ' sezonu' : '') };
+    return { teams: [p[2], p[3]].filter(Boolean).join(' – '), comp: (COMP[p[0]] || p[0]) + (p[1] ? ' • ' + p[1] + ' sezonu' : '') };
   }
   function render() {
     el('count').textContent = list.length ? list.length + ' yorum' : '';
@@ -1333,7 +1333,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     // kullanıldığını gösterir; yazı kalkar. Tek istisna: penaltıya sebep olan faul için rakibe aynı dakikada gösterilen kart.
     // Aynı takımın aynı ya da sonraki dakikadaki golü listede karardan önce yazılmışsa da penaltı kullanılmış sayılır.
     var p = null, pm = -1, pi = -1, list = evs || [];
-    function mn(e) { var x = /^(\\d+)(?:\\+(\\d+))?/.exec(String(e.m || '')); return x ? +x[1] + (x[2] ? +x[2] / 100 : 0) : -1; }
+    function mn(e) { var x = /^(\\d+)'?(?:\\+(\\d+))?/.exec(String(e.m || '')); return x ? +x[1] + (x[2] ? +x[2] / 100 : 0) : -1; }
     list.forEach(function (e, i) {
       var d = String(e.d || '').toLowerCase(), side = !!e.h;
       if (e.k === 'var') {
@@ -1660,8 +1660,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       return '<button type="button" class="share-btn favt' + (on ? ' on' : '') + '" data-fav="' + esc(t[1]) + '" data-tid="' + teamId(t[2]) + '" data-mk="' + esc(m.key) + '" aria-pressed="' + on + '" title="' + (on ? 'Favori takımlardan çıkar' : 'Favori takımlara ekle') + '">' + (on ? '★ ' : '☆ ') + esc(t[0]) + '</button>';
     }).join('');
   }
-  // maç bilgisi (uygulamada Tahminler sekmesinin başındaki kart): stadyum, hakem, Türkiye yayıncısı (core/Broadcast.kt)
-  var TV = __BROADCAST__;
+  // maç bilgisi (uygulamadaki kart): stadyum, hakem (yalnızca resmi veri kaynağından)
   var NATION = {England: 'İngiltere', Spain: 'İspanya', Germany: 'Almanya', Italy: 'İtalya', France: 'Fransa', Turkey: 'Türkiye', 'Türkiye': 'Türkiye',
     Netherlands: 'Hollanda', Portugal: 'Portekiz', Poland: 'Polonya', Scotland: 'İskoçya', Wales: 'Galler', 'Northern-Ireland': 'Kuzey İrlanda', 'Northern Ireland': 'Kuzey İrlanda',
     Ireland: 'İrlanda', Romania: 'Romanya', Slovenia: 'Slovenya', Croatia: 'Hırvatistan', Serbia: 'Sırbistan', Sweden: 'İsveç', Norway: 'Norveç',
@@ -1679,16 +1678,10 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     var i = s.indexOf(','), n = (i < 0 ? s : s.slice(0, i)).trim(), c = i < 0 ? '' : s.slice(i + 1).trim();
     return c ? n + ' (' + (NATION[c] || c) + ')' : n;
   }
-  function tvFor(m) {
-    if (m.tv) return m.tv;
-    var d = (m.kickoff || '').slice(0, 10);
-    return d && d >= TV.from && d <= TV.until ? TV.tv[m.comp] || null : null;
-  }
   function infoBlock(m) {
-    var rows = [], tv = tvFor(m);
+    var rows = [];
     if (m.venue) rows.push(['venue', 'Stadyum', m.venue + (m.city && m.venue.toLowerCase().indexOf(m.city.toLowerCase()) < 0 ? ', ' + m.city : '')]);
     if (m.referee) rows.push(['ref', 'Hakem', refName(m.referee)]);
-    if (tv) rows.push(['tv', 'Yayın', tv]);
     if (!rows.length) return '';
     return '<div class="minfo"><div class="mi-h">Maç bilgisi</div>' + rows.map(function (r) {
       return '<div class="mi-r"><span class="mi-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + INFO_IC[r[0]] + '"/></svg></span>' +
@@ -2212,7 +2205,7 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
       else html = '<table class="adm"><tr><th>Bildirim</th><th>Gönderen</th><th>Durum / not</th><th></th></tr>' + r2.data.map(function (x) {
         var opts = ['yeni', 'inceleniyor', 'çözüldü', 'kapandı'].map(function (s) { return '<option' + (s === x.status ? ' selected' : '') + '>' + s + '</option>'; }).join('');
         return '<tr><td style="min-width:240px">' + esc(when(x.created_at)) + '<br>' + esc(x.body).replace(/\\n/g, '<br>') + (x.attachments && x.attachments.length ? '<div>' + pics(x) + '</div>' : '') + '</td>' +
-          '<td>' + esc(x.contact || '—') + '<br><span class="note">' + esc(x.source) + (x.app_version ? ' · v' + esc(x.app_version) : '') + '<br>' + esc(x.device || '') + '</span></td>' +
+          '<td>' + esc(x.contact || '') + '<br><span class="note">' + esc(x.source) + (x.app_version ? ' · v' + esc(x.app_version) : '') + '<br>' + esc(x.device || '') + '</span></td>' +
           '<td class="form" style="min-width:180px"><select onchange="ADM.status(' + x.id + ',this.value)">' + opts + '</select>' +
           (x.closed_at && (x.attachments || []).length ? '<span class="note">Fotoğraflar ' + esc(when(new Date(new Date(x.closed_at).getTime() + 7 * 864e5).toISOString())) + ' sonrasında silinir</span>' : '') +
           '<textarea placeholder="Not" onchange="ADM.note(' + x.id + ',this.value)" style="min-height:60px">' + esc(x.admin_note || '') + '</textarea></td>' +
@@ -2238,7 +2231,7 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
         }
         return '<tr><td><b>' + esc(m.username) + '</b>' + (m.is_admin ? ' <span class="pill green">yönetici</span>' : '') + (m.id === me ? ' <span class="note">(sen)</span>' : '') + '</td><td>' + esc(m.email) + '</td>' +
           '<td>' + esc(when(m.created_at)) + (m.last_sign_in ? '<br><span class="note">son giriş ' + esc(when(m.last_sign_in)) + '</span>' : '') + '<br>' + (m.confirmed ? '<span class="pill green">onaylı</span>' : '<span class="pill">onaysız</span>') + '</td>' +
-          '<td>' + m.comment_count + '</td><td>' + (st.join('<br>') || '—') + '</td><td class="adm-actions">' + acts + '</td></tr>';
+          '<td>' + m.comment_count + '</td><td>' + st.join('<br>') + '</td><td class="adm-actions">' + acts + '</td></tr>';
       }).join('') + '</table>';
     } else {
       var r4 = await sb.from('comments').select('id,user_id,username,body,match_key,hidden,created_at,parent_id').order('created_at', { ascending: false }).limit(150);

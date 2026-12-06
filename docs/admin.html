@@ -309,7 +309,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       else html = '<table class="adm"><tr><th>Bildirim</th><th>Gönderen</th><th>Durum / not</th><th></th></tr>' + r2.data.map(function (x) {
         var opts = ['yeni', 'inceleniyor', 'çözüldü', 'kapandı'].map(function (s) { return '<option' + (s === x.status ? ' selected' : '') + '>' + s + '</option>'; }).join('');
         return '<tr><td style="min-width:240px">' + esc(when(x.created_at)) + '<br>' + esc(x.body).replace(/\n/g, '<br>') + (x.attachments && x.attachments.length ? '<div>' + pics(x) + '</div>' : '') + '</td>' +
-          '<td>' + esc(x.contact || '—') + '<br><span class="note">' + esc(x.source) + (x.app_version ? ' · v' + esc(x.app_version) : '') + '<br>' + esc(x.device || '') + '</span></td>' +
+          '<td>' + esc(x.contact || '') + '<br><span class="note">' + esc(x.source) + (x.app_version ? ' · v' + esc(x.app_version) : '') + '<br>' + esc(x.device || '') + '</span></td>' +
           '<td class="form" style="min-width:180px"><select onchange="ADM.status(' + x.id + ',this.value)">' + opts + '</select>' +
           (x.closed_at && (x.attachments || []).length ? '<span class="note">Fotoğraflar ' + esc(when(new Date(new Date(x.closed_at).getTime() + 7 * 864e5).toISOString())) + ' sonrasında silinir</span>' : '') +
           '<textarea placeholder="Not" onchange="ADM.note(' + x.id + ',this.value)" style="min-height:60px">' + esc(x.admin_note || '') + '</textarea></td>' +
@@ -335,7 +335,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         }
         return '<tr><td><b>' + esc(m.username) + '</b>' + (m.is_admin ? ' <span class="pill green">yönetici</span>' : '') + (m.id === me ? ' <span class="note">(sen)</span>' : '') + '</td><td>' + esc(m.email) + '</td>' +
           '<td>' + esc(when(m.created_at)) + (m.last_sign_in ? '<br><span class="note">son giriş ' + esc(when(m.last_sign_in)) + '</span>' : '') + '<br>' + (m.confirmed ? '<span class="pill green">onaylı</span>' : '<span class="pill">onaysız</span>') + '</td>' +
-          '<td>' + m.comment_count + '</td><td>' + (st.join('<br>') || '—') + '</td><td class="adm-actions">' + acts + '</td></tr>';
+          '<td>' + m.comment_count + '</td><td>' + st.join('<br>') + '</td><td class="adm-actions">' + acts + '</td></tr>';
       }).join('') + '</table>';
     } else {
       var r4 = await sb.from('comments').select('id,user_id,username,body,match_key,hidden,created_at,parent_id').order('created_at', { ascending: false }).limit(150);

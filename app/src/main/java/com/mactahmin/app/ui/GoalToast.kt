@@ -409,7 +409,7 @@ fun Modifier.goalConfetti(
 @Composable
 private fun ScoreDigit(v: Int?, scored: Boolean, pop: Float, size: androidx.compose.ui.unit.TextUnit = 24.sp) {
     Text(
-        v?.toString() ?: "–",
+        v?.toString() ?: "",
         Modifier.graphicsLayer {
             if (scored) {
                 // yeni gol: sayı büyüyüp yerine oturur

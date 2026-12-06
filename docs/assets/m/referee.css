@@ -1,0 +1,42 @@
+/* Hakem profili (ui/RefereePage.kt); başlık bandı coach.css ile ortak (.cband, .cav, .cov, .cnm) */
+.rpg .rsub { font-size: 12px; line-height: 16px; letter-spacing: .4px; color: rgba(255,255,255,.85); }
+.rcmp { margin-top: 10px; font-size: 12px; line-height: 16px; letter-spacing: .4px; color: var(--on-surface-variant); }
+.rres { margin-top: 12px; }
+.rres .tt { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; margin-bottom: 6px; }
+.rres .bar { display: flex; gap: 2px; height: 8px; border-radius: 99px; overflow: hidden; }
+.rres .bar i { display: block; height: 8px; }
+.rres .lg { display: flex; justify-content: space-between; margin-top: 6px; }
+.rres .lg span { display: flex; align-items: center; gap: 4px; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; white-space: nowrap; }
+.rres .lg span i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+.rres i.h { background: var(--primary); } .rres i.d { background: var(--outline); } .rres i.a { background: var(--tertiary); }
+/* atandığı maçlar */
+.rup > .rurow + .rurow { position: relative; }
+.rup > .rurow + .rurow::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: color-mix(in srgb, var(--outline-variant) 50%, transparent); }
+.rurow { display: flex; align-items: center; width: 100%; padding: 8px 16px; text-align: left; }
+.rurow:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.rurow .dd { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .5px; color: var(--primary); margin-bottom: 2px; }
+.rurow .tm { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rurow .tm .tn { font-size: 13px; line-height: 17px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rurow .tm .sep { color: var(--on-surface-variant); padding: 0 4px; }
+.rurow > b { font-size: 22px; line-height: 28px; font-weight: 400; color: var(--primary); }
+/* yönettiği maçlar: lig başlıklı kartlar */
+.rpg > .thd { padding: 6px 6px 0; }
+.rpg > .thd span { flex: 1 1 0; }
+.rpg > .thd .rcnt { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); }
+.rcomp { padding: 10px 0; }
+.rch { display: flex; align-items: center; padding: 4px 14px 8px; gap: 8px; }
+.rch .f1 { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; min-width: 0; }
+.rch .n { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); white-space: nowrap; }
+.rgs > .rgrow + .rgrow { position: relative; }
+.rgs > .rgrow + .rgrow::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; height: 1px; background: color-mix(in srgb, var(--outline-variant) 50%, transparent); }
+.rgrow { display: flex; align-items: center; width: 100%; padding: 7px 12px; text-align: left; }
+.rgrow:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.rgrow .dt { width: 38px; flex: none; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .5px; color: var(--on-surface-variant); }
+.rgrow .tn { flex: 1 1 0; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rgrow .tn.h { text-align: right; margin-right: 4px; }
+.rgrow .tn.a { margin-left: 4px; }
+.rgrow .tlg { display: flex; flex: none; }
+.rgrow .scr { width: 40px; flex: none; text-align: center; font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; }
+.rgrow .cds { width: 46px; flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 5px; }
+.rgrow .cc { display: flex; align-items: center; gap: 2px; font-size: 11px; line-height: 16px; font-weight: 600; }
+.rgrow .cc i { width: 8px; height: 11px; border-radius: 1.5px; display: block; }

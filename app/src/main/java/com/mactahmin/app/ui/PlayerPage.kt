@@ -403,7 +403,7 @@ private fun RatingChart(engine: Engine, all: List<PlayerGame>, onGame: (PlayerGa
       Column(Modifier.padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                form?.let { fmt1(it) } ?: "–",
+                form?.let { fmt1(it) } ?: "",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -480,11 +480,11 @@ private fun RatingChart(engine: Engine, all: List<PlayerGame>, onGame: (PlayerGa
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        (if (g.home) "" else "@ ") + (opp ?: "Rakip") + "  ${g.gf}-${g.ga}",
+                        (if (g.home) "" else "@ ") + (opp?.let { "$it  " } ?: "") + "${g.gf}-${g.ga}",
                         style = MaterialTheme.typography.bodyMedium, maxLines = 1,
                     )
                     Text(
-                        g.date.format(GAME_DAY) + " · " + (g.comp?.short ?: g.compCode) + " · " + (g.minutes?.let { "$it dk" } ?: "–"),
+                        g.date.format(GAME_DAY) + " · " + (g.comp?.short ?: g.compCode) + (g.minutes?.let { " · $it dk" } ?: ""),
                         style = MaterialTheme.typography.labelSmall, color = ink,
                     )
                 }
@@ -561,7 +561,7 @@ private fun GameSide(team: String?, own: Boolean, start: Boolean, modifier: Modi
         }
         if (start) { logo(); Spacer(Modifier.width(6.dp)) }
         TeamNameText(
-            team ?: "Rakip",
+            team ?: "",
             Modifier.weight(1f),
             style = TeamType.row,
             fontWeight = if (own) TeamType.emphasis else null,
@@ -616,8 +616,8 @@ private fun DetailStatsCard(p: PlayerInfo) {
     if (gs.isEmpty()) return
     val mins = gs.sumOf { it.minutes ?: 0 }
     fun sum(i: Int): Int? = gs.mapNotNull { it.d(i) }.takeIf { it.isNotEmpty() }?.sum()
-    fun per90(v: Int?): String = if (v == null || mins < 90) "–" else String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", v * 90.0 / mins)
-    fun pct(a: Int?, b: Int?): String = if (a == null || b == null || b == 0) "–" else "%${(a * 100 + b / 2) / b}"
+    fun per90(v: Int?): String = if (v == null || mins < 90) "" else String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", v * 90.0 / mins)
+    fun pct(a: Int?, b: Int?): String = if (a == null || b == null || b == 0) "" else "%${(a * 100 + b / 2) / b}"
     fun frac(a: Int?, b: Int?): Float? = if (a == null || b == null || b < 3) null else (a.toFloat() / b).coerceIn(0f, 1f)
     val passes = sum(0); val acc = sum(2)
     val duels = sum(6); val won = sum(7)

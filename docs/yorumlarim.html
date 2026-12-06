@@ -201,7 +201,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
   function title(key) {
     var p = key.split('|');
-    return { teams: (p[2] || '?') + ' – ' + (p[3] || '?'), comp: (COMP[p[0]] || p[0]) + (p[1] ? ' • ' + p[1] + ' sezonu' : '') };
+    return { teams: [p[2], p[3]].filter(Boolean).join(' – '), comp: (COMP[p[0]] || p[0]) + (p[1] ? ' • ' + p[1] + ' sezonu' : '') };
   }
   function render() {
     el('count').textContent = list.length ? list.length + ' yorum' : '';

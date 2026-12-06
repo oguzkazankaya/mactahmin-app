@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -164,7 +166,11 @@ fun LineupsSection(
                     val p = (lineups.home.players + lineups.away.players).firstOrNull { it.id == id }
                     if (p != null && id in pstats) sheet = p to (team == lineups.home.teamId) else outer?.invoke(id, team, name)
                 }
-              androidx.compose.runtime.CompositionLocalProvider(LocalRatings provides ratings, LocalOpenPlayer provides open) {
+                // maçın oyuncusu: biten maçta bu maçın en yüksek puanlı oyuncusu (kadroda altın çerçeveyle)
+                val motm = remember(lineups, ratings, played, matchRatings, expected) {
+                    if (played && matchRatings && !expected) manOfTheMatch(lineups, ratings)?.first?.id else null
+                }
+              androidx.compose.runtime.CompositionLocalProvider(LocalRatings provides ratings, LocalOpenPlayer provides open, LocalMotm provides motm) {
                 // iki takımın kadrosu ve yedekleri seçiciyle ayrı ayrı
                 if (team == null) TeamSwitch(homeName, awayName, side) { ownSide = it }
                 val select: (Int) -> Unit = { if (team == null) ownSide = it else onTeam?.invoke(it) }
@@ -189,6 +195,14 @@ fun LineupsSection(
                 if (pstats.isNotEmpty()) {
                     Text(
                         "Oyuncunun bu maçtaki istatistikleri için üzerine dokun.",
+                        Modifier.padding(horizontal = 6.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (motm != null) {
+                    Text(
+                        "★ Altın çerçeveli oyuncu maçın oyuncusu (maçın en yüksek puanı).",
                         Modifier.padding(horizontal = 6.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -471,6 +485,7 @@ private fun PitchPlayer(
     val red = mine.any { it.kind == EventKind.RED }
     val yellow = mine.any { it.kind == EventKind.YELLOW }
     val open = LocalOpenPlayer.current
+    val motm = p.id.isNotBlank() && LocalMotm.current == p.id
     val avatar = 38.dp * scale
     // sahadaki yazılar işaretlerle birlikte ölçeklenir; büyük yazı ayarı en çok %15 büyütür (etiketler komşusuna taşmasın)
     val density = LocalDensity.current
@@ -488,6 +503,14 @@ private fun PitchPlayer(
         // fotoğraf gelene (ya da hiç yoksa) forma renginde numara; fotoğraf gelince numara ad etiketine geçer
         var hasPhoto by remember(p.photo) { mutableStateOf(false) }
         Box(Modifier.size(avatar + 8.dp).offset(y = (-4).dp)) {
+            // maçın oyuncusu: altın halka, hafif parıltı
+            if (motm) {
+                Box(
+                    Modifier.align(Alignment.Center).size(avatar + 7.dp)
+                        .shadow(7.dp, CircleShape, ambientColor = MOTM_GOLD, spotColor = MOTM_GOLD)
+                        .background(MOTM_RING, CircleShape),
+                )
+            }
             PlayerAvatar(
                 p.photo,
                 p.jersey.ifBlank { initialsOf(p.name) },
@@ -495,9 +518,14 @@ private fun PitchPlayer(
                 Modifier.align(Alignment.Center),
                 background = kit.fill,
                 content = kit.text,
-                ring = if (hasPhoto) kit.fill else Color.White.copy(alpha = 0.9f),
+                ring = if (motm) MOTM_LIGHT else if (hasPhoto) kit.fill else Color.White.copy(alpha = 0.9f),
                 onShown = { hasPhoto = true },
             )
+            if (motm) {
+                Badge(Modifier.align(Alignment.BottomStart), MOTM_GOLD) {
+                    Text("★", color = MOTM_INK, fontSize = badge, lineHeight = badgeLh, fontWeight = FontWeight.Bold)
+                }
+            }
             if (goals > 0) {
                 Badge(Modifier.align(Alignment.TopStart), Color.White) {
                     Text(if (goals > 1) "⚽$goals" else "⚽", color = Color(0xFF151515), fontSize = badge, lineHeight = badgeLh, fontWeight = FontWeight.Bold)
@@ -547,7 +575,10 @@ private fun PitchPlayer(
         // ad etiketi: beyaz hap, koyu yazı (çimin üstünde okunaklı); fotoğraf varsa forma numarası başında
         Row(
             Modifier.offset(y = (-3).dp)
-                .background(Color.White.copy(alpha = 0.94f), RoundedCornerShape(50))
+                .then(
+                    if (motm) Modifier.background(MOTM_PILL, RoundedCornerShape(50)).border(1.dp, MOTM_GOLD, RoundedCornerShape(50))
+                    else Modifier.background(Color.White.copy(alpha = 0.94f), RoundedCornerShape(50)),
+                )
                 .padding(horizontal = 6.dp, vertical = 1.5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -560,7 +591,7 @@ private fun PitchPlayer(
                 if (crowded) surname(p.shortName) else p.shortName,
                 style = labelStyle,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF14261B),
+                color = if (motm) MOTM_INK else Color(0xFF14261B),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -661,11 +692,17 @@ private fun SubHead(t: String) {
 private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<MatchEvent>, dim: Boolean = false) {
     val mine = events.filter { it.player != null && it.player == p.name }
     val open = LocalOpenPlayer.current
+    val motm = p.id.isNotBlank() && LocalMotm.current == p.id
     Row(
         Modifier
             .fillMaxWidth()
             .then(if (open != null && p.id.isNotBlank()) Modifier.clickable { open(p.id, teamId, p.name) } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            // maçın oyuncusu: satır altın tonlu, çerçeveli
+            .then(
+                if (motm) Modifier.padding(horizontal = 8.dp).background(MOTM_GOLD.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                    .border(1.dp, MOTM_GOLD.copy(alpha = 0.7f), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 6.dp)
+                else Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         var hasPhoto by remember(p.photo) { mutableStateOf(false) }
@@ -675,7 +712,7 @@ private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<Mat
             34.dp,
             background = kit.fill,
             content = kit.text,
-            ring = if (hasPhoto) kit.fill else if (luminance(kit.fill) > 0.85f) MaterialTheme.colorScheme.outlineVariant else null,
+            ring = if (motm) MOTM_GOLD else if (hasPhoto) kit.fill else if (luminance(kit.fill) > 0.85f) MaterialTheme.colorScheme.outlineVariant else null,
             onShown = { hasPhoto = true },
         )
         Spacer(Modifier.width(12.dp))
@@ -687,6 +724,7 @@ private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<Mat
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (motm) Text("★ Maçın oyuncusu", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MOTM_TEXT, maxLines = 1)
             val sub = listOfNotNull(
                 p.jersey.takeIf { it.isNotBlank() && hasPhoto }?.let { "#$it" },
                 positionLabel(p.position),
@@ -735,6 +773,19 @@ private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<Mat
         }
     }
 }
+
+/** Maçın oyuncusunun kimliği (biten maçta; LineupsSection sağlar) */
+private val LocalMotm = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
+/** Maçın oyuncusu çerçevesi: metalik altın (açık ve koyu temada aynı) */
+private val MOTM_GOLD = Color(0xFFE2B23A)
+private val MOTM_LIGHT = Color(0xFFFFE7A3)
+private val MOTM_INK = Color(0xFF4A3300)
+private val MOTM_PILL = Color(0xFFFFF1C7)
+private val MOTM_RING = Brush.sweepGradient(listOf(Color(0xFFFFE7A3), Color(0xFFE2B23A), Color(0xFFB8862A), Color(0xFFE2B23A), Color(0xFFFFE7A3)))
+
+/** Liste satırındaki "Maçın oyuncusu" yazısı: açık temada koyu altın, koyu temada açık altın */
+private val MOTM_TEXT @Composable get() = if (isDarkTheme()) Color(0xFFF2C94C) else Color(0xFF9A6B00)
 
 /** Kadro ekranındaki oyuncu puanları (LineupsSection sağlar) */
 private val LocalRatings = androidx.compose.runtime.compositionLocalOf { emptyMap<String, Double>() }

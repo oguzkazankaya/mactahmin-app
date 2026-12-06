@@ -93,7 +93,7 @@ fun RecordHistoryPage(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (judged == 0) "–" else "%${Math.round(100.0 * hits / judged)}",
+                        if (judged == 0) "" else "%${Math.round(100.0 * hits / judged)}",
                         style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = s.ink,
                     )
                     Text(

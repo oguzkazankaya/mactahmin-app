@@ -978,6 +978,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Logoları en son eşlenen motor (takım kütüphanesi değişti mi diye bakmak için) */
     private var lastLogoEngine: Engine? = null
 
+    private val refereeService = com.mactahmin.app.data.RefereeService(app)
+
+    /** Bu sezonun hakemleri (hakem profili açılınca indirilir) */
+    suspend fun referees(): com.mactahmin.app.data.RefereeBook? = runCatching { refereeService.load() }.getOrNull()
+
     /** Tahmin türlerinin öneri geçmişi (karnede türe dokununca açılan sayfa) */
     suspend fun trackHistory(): Map<String, List<com.mactahmin.app.data.HistoryItem>>? =
         runCatching { trackRecord.loadHistory() }.getOrNull()

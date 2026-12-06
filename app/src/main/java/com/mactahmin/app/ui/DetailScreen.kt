@@ -319,23 +319,14 @@ fun DetailScreen(
                                 EventsCard(
                                     a.home, a.away, a.match, info, live, loading = pastLoading, assists = summary?.assists.orEmpty(),
                                     teamIds = summary?.lineups?.let { it.home.teamId to it.away.teamId } ?: (null to null),
+                                    lineups = summary?.lineups,
                                 )
-                            }
-                        }
-                        // maç sonu: manşet ve maçın oyuncusu olayların altında (kullanıcı isteği)
-                        item(key = "manset") { HeadlineCard(a.home, a.away, a.match, info, summary, playerNames = currentSeason) }
-                        if (m0?.played == true || info?.state == "post") item(key = "motm") {
-                            androidx.compose.runtime.CompositionLocalProvider(
-                                LocalOpenPlayer provides if (currentSeason) LocalOpenPlayer.current else null,
-                            ) {
-                                ManOfTheMatchCard(summary?.lineups, summary?.ratings.orEmpty(), summary?.pstats.orEmpty(), a.home, a.away)
                             }
                         }
                         // maç bilgisi (turnuva, tarih, stadyum, hakem, yayın) olayların en altında
                         item(key = "info") {
                             MatchInfoCard(
                                 summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
-                                m0?.let { com.mactahmin.app.core.Broadcast.channel(a.comp, it.date) },
                                 competition = (a.comp.country?.let { "$it - " } ?: "") + a.comp.title.substringBefore(" ("),
                                 kickoff = m0?.let { if (it.timeTbd) it.kickoff.format(DAY_MONTH) + " (tarih / saat kesinleşmedi)" else it.kickoff.format(INFO_DAY) },
                             )
@@ -421,7 +412,6 @@ fun DetailScreen(
                             item(key = "info") {
                                 MatchInfoCard(
                                     summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
-                                    m0?.let { com.mactahmin.app.core.Broadcast.channel(a.comp, it.date) },
                                     competition = (a.comp.country?.let { "$it - " } ?: "") + a.comp.title.substringBefore(" ("),
                                     kickoff = m0?.let { if (it.timeTbd) it.kickoff.format(DAY_MONTH) + " (tarih / saat kesinleşmedi)" else it.kickoff.format(INFO_DAY) },
                                 )
@@ -854,6 +844,42 @@ fun EventsCard(
     assists: Map<String, String> = emptyMap(),
     /** takımların kaynaktaki kimlikleri (ev, deplasman): olaydaki oyuncuya dokununca açılan oyuncu sayfası için */
     teamIds: Pair<String?, String?> = null to null,
+    /** kadrolar: olaylarda oyuncunun kısa adı ("M. Caicedo") */
+    lineups: com.mactahmin.app.core.Lineups? = null,
+) {
+    val namer = remember(lineups) { eventShortNamer(lineups) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalShortName provides namer) { EventsCardBody(home, away, m, info, live, loading, assists, teamIds) }
+}
+
+/** Maç olaylarında oyuncunun kısa adı: kadrodaki kısa ad (kimlikle, yoksa adla), yoksa baş harf + soyad ("Jack Grealish" -> "J. Grealish") */
+internal fun eventShortNamer(lineups: com.mactahmin.app.core.Lineups?): (String?, String?) -> String? {
+    val players = lineups?.let { it.home.players + it.away.players }.orEmpty()
+    val byId = players.filter { it.id.isNotBlank() }.associateBy { it.id }
+    val byName = players.associateBy { it.name }
+    return { name, id ->
+        if (name == null) null else {
+            val p = id?.let { byId[it] } ?: byName[name]
+            p?.shortName?.takeIf { it.isNotBlank() && it != p.name } ?: abbreviateName(name)
+        }
+    }
+}
+
+private val NAME_PARTICLES = setOf("van", "von", "de", "da", "di", "del", "der", "den", "dos", "das", "du", "la", "le", "ter", "ten", "al", "el", "bin", "ben")
+
+/** Uzun adı kısaltır: baş harf + soyad ("Virgil van Dijk" -> "V. van Dijk"); tek kelime ya da zaten kısaltılmış ad olduğu gibi */
+internal fun abbreviateName(name: String): String {
+    val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    if (parts.size < 2 || parts[0].endsWith(".")) return name.trim()
+    val start = if (parts.size >= 3 && parts[parts.size - 2].lowercase() in NAME_PARTICLES) parts.size - 2 else parts.size - 1
+    return parts[0].take(1) + ". " + parts.subList(start, parts.size).joinToString(" ")
+}
+
+private val LocalShortName = androidx.compose.runtime.staticCompositionLocalOf<(String?, String?) -> String?> { { n, _ -> n } }
+
+@Composable
+private fun EventsCardBody(
+    home: String, away: String, m: Match?, info: LiveScore?, live: LiveScore?, loading: Boolean,
+    assists: Map<String, String>, teamIds: Pair<String?, String?>,
 ) {
     val isLive = live?.state == "in"
     val red = Color(0xFFE53935)
@@ -970,14 +996,15 @@ private fun TimelineMark(text: String, first: Boolean = false, last: Boolean = f
 @Composable
 private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>, score: String?, teamId: String?) {
     val cs = MaterialTheme.colorScheme
+    val sn = LocalShortName.current
     val align = if (end) Alignment.End else Alignment.Start
     val textAlign = if (end) TextAlign.End else TextAlign.Start
     when (e.kind) {
         EventKind.SUB -> {
             // giren oyuncu üstte, çıkan altta (soluk)
             Column(horizontalAlignment = align) {
-                e.assist?.let { SubLine("▲", it, ResultColors.win, cs.onSurface, end, FontWeight.SemiBold, Modifier.openPlayer(e.assistId, teamId, it)) }
-                e.player?.let { SubLine("▼", it, ResultColors.loss, cs.onSurfaceVariant, end, FontWeight.Normal, Modifier.openPlayer(e.playerId, teamId, it)) }
+                e.assist?.let { SubLine("▲", sn(it, e.assistId) ?: it, ResultColors.win, cs.onSurface, end, FontWeight.SemiBold, Modifier.openPlayer(e.assistId, teamId, it)) }
+                e.player?.let { SubLine("▼", sn(it, e.playerId) ?: it, ResultColors.loss, cs.onSurfaceVariant, end, FontWeight.Normal, Modifier.openPlayer(e.playerId, teamId, it)) }
             }
         }
         EventKind.YELLOW, EventKind.RED -> {
@@ -986,7 +1013,7 @@ private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>
                 if (!end) { icon(); Spacer(Modifier.width(8.dp)) }
                 // tek satır: kartın rengi simgede (sarı / kırmızı), alt yazı yok
                 Text(
-                    e.player ?: "–", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    sn(e.player, e.playerId) ?: "", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).openPlayer(e.playerId, teamId, e.player),
                 )
                 if (end) { Spacer(Modifier.width(8.dp)); icon() }
@@ -997,7 +1024,7 @@ private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>
             val assist = if (e.kind == EventKind.GOAL && e.player != null) assists[com.mactahmin.app.core.assistKey(e.minute, e.player)] ?: e.assist else null
             val note = when (e.kind) {
                 EventKind.PENALTY -> "Penaltı"
-                else -> assist?.let { "Asist: $it" }
+                else -> assist?.let { "Asist: " + (sn(it, e.assistId?.takeIf { _ -> assist == e.assist }) ?: it) }
             }
             // skor ortadaki dakikanın altında: balonda ad ve asist için yer kalsın
             Surface(shape = RoundedCornerShape(12.dp), color = cs.primary.copy(alpha = if (isDarkTheme()) 0.18f else 0.10f)) {
@@ -1007,7 +1034,7 @@ private fun EventLabel(e: MatchEvent, end: Boolean, assists: Map<String, String>
                     Column(Modifier.weight(1f, fill = false), horizontalAlignment = align) {
                         // kendi kalesine golde olay lehine yazılan tarafa aittir, oyuncu rakip takımdandır: takım kimliği verilmez
                         Text(
-                            (e.player ?: "–") + if (e.kind == EventKind.OWN_GOAL) " (K.K)" else "",
+                            (sn(e.player, e.playerId) ?: "") + if (e.kind == EventKind.OWN_GOAL) " (K.K)" else "",
                             style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign,
                             modifier = Modifier.openPlayer(e.playerId, if (e.kind == EventKind.OWN_GOAL) null else teamId, e.player),

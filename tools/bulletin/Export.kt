@@ -88,6 +88,14 @@ fun main(args: Array<String>) {
     } catch (e: Exception) {
         System.err.println("UYARI reytingler yazılamadı: $e")
     }
+    // hakem profilleri: bu sezon yönettikleri maçlar (bitmiş maç dosyalarından) ve atandıkları yaklaşan maçlar; ek istek yok
+    try {
+        File(outDir, "referees.json").writeText(Json.write(refereesJson(data.teamInfo, dataDir, plan.cur, today) { d, h, a ->
+            listOf(d, d.plusDays(1)).firstOrNull { x -> engine.calendar[x].orEmpty().any { it.home == h && it.away == a } }
+        }))
+    } catch (e: Exception) {
+        System.err.println("UYARI hakemler yazılamadı: $e")
+    }
     // takım logoları tek kaynak: uygulama ve site aynı dosyayı okur (motorun takım adı -> logo adresi)
     File(outDir, "logos.json").writeText(Json.write(logos.toSortedMap()))
     // denetim: bültendeki ya da puan durumundaki bir takımın logosu yoksa veri güncellemesinin kaydında görünsün
@@ -242,6 +250,115 @@ private fun formJson(f: List<com.mactahmin.app.core.FormItem>) = f.map { r ->
 }
 
 /** Maç ek bilgileri dosyasından stadyum / şehir / hakem: anahtar "evApi|depApi", değer (tarih, [stadyum, şehir, hakem]) */
+/**
+ * Hakem adı karşılaştırma anahtarı (uygulamadaki Referees.key, site referee.js key ile aynı): ülke eki atılır, adın baş
+ * harfi + soyadı ("Daniele Chiffi" ve "D. Chiffi" aynı kişi).
+ */
+internal fun refereeKey(raw: String): String {
+    val name = raw.substringBefore(',')
+    val folded = java.text.Normalizer.normalize(name.trim().lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace('ı', 'i')
+    val parts = folded.split(Regex("[\\s.]+")).filter { it.isNotBlank() }
+    if (parts.isEmpty()) return ""
+    if (parts.size == 1) return parts[0]
+    return parts.first().take(1) + " " + parts.last()
+}
+
+/**
+ * Hakemler: anahtar -> {n: ad (en uzun yazım), c: ülke, m: bitmiş maçlar, u: yaklaşan maçlar}.
+ * Bitmiş maç satırı: [Londra tarihi, yarışma, ev, deplasman, ev golü, dep golü, ev sarı, dep sarı, ev kırmızı, dep kırmızı, penaltı, faul,
+ *   VAR [toplam, gol iptali, penaltı kararı, kart kararı] (VAR kullanılmayan turnuvada null)]
+ * (takım adları motorun adı; sayı bilinmiyorsa null). Yaklaşan maç satırı: [tarih, ev, deplasman].
+ */
+internal fun refereesJson(
+    library: Map<String, com.mactahmin.app.core.TeamInfo>, dataDir: File, season: String, today: LocalDate,
+    /** Londra tarihi + takımlar → Türkiye tarihi (motorun takvimi; gece yarısından sonraki maçlar ertesi güne geçer) */
+    trDate: (LocalDate, String, String) -> LocalDate? = { _, _, _ -> null },
+): Map<String, Any?> {
+    val byApi = library.entries.mapNotNull { (n, t) -> t.apiId?.let { it.toLong() to n } }.toMap()
+    class Ref(var name: String, var country: String?) {
+        val games = ArrayList<List<Any?>>()
+        val upcoming = ArrayList<List<Any?>>()
+    }
+    val refs = HashMap<String, Ref>()
+    val varComps = HashSet<String>()
+    fun ref(raw: String): Ref? {
+        val k = refereeKey(raw).takeIf { it.isNotBlank() } ?: return null
+        val n = raw.substringBefore(',').trim()
+        val c = raw.substringAfter(',', "").trim().takeIf { it.isNotEmpty() }
+        val r = refs.getOrPut(k) { Ref(n, c) }
+        if (n.length > r.name.length) r.name = n
+        if (r.country == null && c != null) r.country = c
+        return r
+    }
+    fun num(x: Any?) = (x as? Number)?.toInt()
+    val files = File(dataDir, "match/$season").listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }
+    for (f in files) {
+        val o = runCatching { Json.parse(f.readText()) as? Map<*, *> }.getOrNull() ?: continue
+        val raw = (o["ref"] as? String)?.takeIf { it.isNotBlank() } ?: continue
+        val r = ref(raw) ?: continue
+        val h = (o["h"] as? List<*>) ?: continue
+        val a = (o["a"] as? List<*>) ?: continue
+        val hId = (h.getOrNull(0) as? Number)?.toLong() ?: continue
+        val aId = (a.getOrNull(0) as? Number)?.toLong() ?: continue
+        val home = byApi[hId] ?: (h.getOrNull(1) as? String) ?: continue
+        val away = byApi[aId] ?: (a.getOrNull(1) as? String) ?: continue
+        val g = o["g"] as? List<*>
+        val st = o["s"] as? Map<*, *>
+        fun stat(id: Long, k: String) = num((st?.get(id.toString()) as? Map<*, *>)?.get(k))
+        val ev = (o["ev"] as? List<*>).orEmpty().mapNotNull { it as? List<*> }
+        fun cards(id: Long, detail: String) = ev.count { (it.getOrNull(2) as? Number)?.toLong() == id && it.getOrNull(3) == "Card" && it.getOrNull(4) == detail }
+        // penaltılar (atılan + kaçan); seri penaltılar sayılmaz (120. dakikada üçten fazla penaltı)
+        val pens = ev.filter { it.getOrNull(3) == "Goal" && (it.getOrNull(4) == "Penalty" || it.getOrNull(4) == "Missed Penalty") }
+        val shootout = pens.count { num(it.getOrNull(0)) == 120 && it.getOrNull(1) == null } > 2
+        val penCount = pens.count { !(shootout && num(it.getOrNull(0)) == 120 && it.getOrNull(1) == null) }
+        val fouls = listOfNotNull(stat(hId, "fo"), stat(aId, "fo")).takeIf { it.size == 2 }?.sum()
+        // VAR kararları (olay türü "Var"): [toplam, gol iptali, penaltı kararı, kart kararı]; VAR'sız turnuvada null (sonra)
+        val vars = ev.filter { it.getOrNull(3) == "Var" }.map { (it.getOrNull(4) as? String).orEmpty() }
+        if (vars.isNotEmpty()) (o["c"] as? String)?.let { varComps += it }
+        val varRow = listOf(
+            vars.size,
+            vars.count { it == "Goal cancelled" },
+            vars.count { it.startsWith("Penalty") },
+            vars.count { it.startsWith("Card") || it == "Red card cancelled" || it == "Original decision changed" },
+        )
+        val day = f.name.take(10)
+        r.games += listOf(
+            runCatching { trDate(LocalDate.parse(day), home, away)?.toString() }.getOrNull() ?: day, o["c"], home, away, num(g?.getOrNull(0)), num(g?.getOrNull(1)),
+            stat(hId, "yc") ?: cards(hId, "Yellow Card"), stat(aId, "yc") ?: cards(aId, "Yellow Card"),
+            stat(hId, "rc") ?: cards(hId, "Red Card"), stat(aId, "rc") ?: cards(aId, "Red Card"),
+            penCount, fouls, varRow,
+        )
+    }
+    // VAR'ın hiç görünmediği turnuvalarda (VAR kullanılmıyor) VAR sütunu boş: ortalamaya katılmaz
+    for (r in refs.values) for (i in r.games.indices) {
+        val g = r.games[i]
+        if (g[1] !in varComps) r.games[i] = g.toMutableList().also { it[12] = null }
+    }
+    // atandıkları yaklaşan maçlar (maç ek bilgileri: −3..+7 gün)
+    val info = File(dataDir, "matchinfo/$season.json")
+    if (info.isFile) {
+        val fx = (runCatching { Json.parse(info.readText()) }.getOrNull() as? Map<*, *>)?.get("fx") as? Map<*, *>
+        fx?.values?.forEach { v ->
+            val o = v as? Map<*, *> ?: return@forEach
+            val raw = (o["ref"] as? String)?.takeIf { it.isNotBlank() } ?: return@forEach
+            val d = runCatching { LocalDate.parse(o["d"].toString()) }.getOrNull() ?: return@forEach
+            if (d.isBefore(today)) return@forEach
+            val home = byApi[(o["h"] as? Number)?.toLong()] ?: return@forEach
+            val away = byApi[(o["a"] as? Number)?.toLong()] ?: return@forEach
+            val r = ref(raw) ?: return@forEach
+            val tr = (runCatching { trDate(d, home, away) }.getOrNull() ?: d).toString()
+            if (r.games.none { it[0] == tr && it[2] == home }) r.upcoming += listOf(tr, home, away)
+        }
+    }
+    return mapOf(
+        "season" to season,
+        "refs" to refs.toSortedMap().mapValues { (_, r) ->
+            mapOf("n" to r.name, "c" to r.country, "m" to r.games, "u" to r.upcoming.sortedBy { it[0].toString() })
+        },
+    )
+}
+
 private fun venueInfo(f: File): Map<String, List<Pair<LocalDate, List<String?>>>> {
     if (!f.isFile) return emptyMap()
     val fx = (runCatching { Json.parse(f.readText()) }.getOrNull() as? Map<*, *>)?.get("fx") as? Map<*, *> ?: return emptyMap()
@@ -287,7 +404,6 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>, v
         "venue" to ven?.get(0),
         "city" to ven?.get(1),
         "referee" to ven?.get(2),
-        "tv" to m?.let { com.mactahmin.app.core.Broadcast.channel(a.comp, it.date) },
         "played" to (m?.played == true),
         "hg" to m?.homeGoals?.takeIf { m.played },
         "ag" to m?.awayGoals?.takeIf { m.played },

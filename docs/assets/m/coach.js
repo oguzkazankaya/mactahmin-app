@@ -9,7 +9,7 @@
   /** Baş harfler (avatar): "Unai Emery" -> "UE", "T. Frank" -> "TF" */
   function initials(name) {
     var p = String(name || '').split(/[\s.]+/).filter(Boolean);
-    return !p.length ? '?' : p.length === 1 ? M.upper(p[0].slice(0, 2)) : M.upper(p[0].slice(0, 1) + p[p.length - 1].slice(0, 1));
+    return !p.length ? '' : p.length === 1 ? M.upper(p[0].slice(0, 2)) : M.upper(p[0].slice(0, 1) + p[p.length - 1].slice(0, 1));
   }
   function epochDay(ymd) { return Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) / 864e5; }
   function seasonKey(c) { return parseInt(c.slice(0, 2), 10); }

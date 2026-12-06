@@ -128,7 +128,7 @@
     var rated = all.filter(function (g) { return g.rating != null; });
     var season = rated.reduce(function (s, g) { return s + g.rating; }, 0) / rated.length;
     var form = formOf(all), diff = form == null ? null : form - season;
-    var b = '<div class="ppad"><div class="pform"><b>' + (form == null ? '–' : fmt1(form)) + '</b><div class="col"><span class="a">son 5 maç</span><span class="s">sezon ort. ' + fmt1(season) +
+    var b = '<div class="ppad"><div class="pform"><b>' + (form == null ? '' : fmt1(form)) + '</b><div class="col"><span class="a">son 5 maç</span><span class="s">sezon ort. ' + fmt1(season) +
       (diff == null ? '' : diff >= 0.15 ? ' · yükselişte' : diff <= -0.15 ? ' · düşüşte' : ' · istikrarlı') + '</span></div></div>' +
       '<div class="pchart"></div><button type="button" class="psel"></button><div class="pfoot">0-10 arası maç puanı · kesik çizgi: sezon ortalaması</div></div>';
     return section('Maç puanı', null, b, 0, 'prate');
@@ -157,8 +157,8 @@
   }
   function selRow(g) {
     var opp = teamOf(g.opp);
-    return (opp ? MT.crest(opp, 20) : '<i style="width:20px;flex:none"></i>') + '<span class="f1 col"><span class="pm ell">' + M.esc((g.home ? '' : '@ ') + (opp ? MT.display(opp) : 'Rakip') + '  ' + g.gf + '-' + g.ga) + '</span>' +
-      '<span class="s">' + MT.ddmm(g.date) + ' · ' + M.esc(MT.compShort(g.comp)) + ' · ' + (g.minutes != null ? g.minutes + ' dk' : '–') + '</span></span><b>' + fmt1(g.rating) + '</b>';
+    return (opp ? MT.crest(opp, 20) : '<i style="width:20px;flex:none"></i>') + '<span class="f1 col"><span class="pm ell">' + M.esc((g.home ? '' : '@ ') + (opp ? MT.display(opp) + '  ' : '') + g.gf + '-' + g.ga) + '</span>' +
+      '<span class="s">' + MT.ddmm(g.date) + ' · ' + M.esc(MT.compShort(g.comp)) + (g.minutes != null ? ' · ' + g.minutes + ' dk' : '') + '</span></span><b>' + fmt1(g.rating) + '</b>';
   }
 
   // ---------------------------------------------------------------- ayrıntılı istatistikler (DetailStatsCard)
@@ -167,8 +167,8 @@
     if (!gs.length) return '';
     var mins = gs.reduce(function (s, g) { return s + (g.minutes || 0); }, 0);
     function sum(i) { var any = false, t = 0; gs.forEach(function (g) { var v = d(g, i); if (v != null) { any = true; t += v; } }); return any ? t : null; }
-    function per90(v) { return v == null || mins < 90 ? '–' : fmt1(v * 90 / mins); }
-    function pct(a, b) { return a == null || b == null || b === 0 ? '–' : '%' + Math.floor((a * 100 + Math.floor(b / 2)) / b); }
+    function per90(v) { return v == null || mins < 90 ? '' : fmt1(v * 90 / mins); }
+    function pct(a, b) { return a == null || b == null || b === 0 ? '' : '%' + Math.floor((a * 100 + Math.floor(b / 2)) / b); }
     function frac(a, b) { return a == null || b == null || b < 3 ? null : Math.max(0, Math.min(1, a / b)); }
     var passes = sum(0), acc = sum(2), duels = sum(6), won = sum(7), drb = sum(8), drbOk = sum(9);
     var bars = [], f;
@@ -223,7 +223,7 @@
   // ---------------------------------------------------------------- maçlar (GameRow)
   function side(team, own, start) {
     var logo = team ? MT.crest(team, 18) : '<i style="width:18px;flex:none"></i>';
-    var nm = '<span class="pgn' + (own ? ' own' : '') + (start ? '' : ' e') + '">' + M.esc(team ? MT.display(team) : 'Rakip') + '</span>';
+    var nm = '<span class="pgn' + (own ? ' own' : '') + (start ? '' : ' e') + '">' + M.esc(team ? MT.display(team) : '') + '</span>';
     return '<span class="pside">' + (start ? logo + nm : nm + logo) + '</span>';
   }
   function gameRow(g, i) {

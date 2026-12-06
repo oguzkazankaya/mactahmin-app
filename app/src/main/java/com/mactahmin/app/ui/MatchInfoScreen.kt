@@ -90,7 +90,7 @@ fun MatchInfoScreen(
                         InfoTeam(m.home, Modifier.weight(1f).clickable { onTeam(m.home) }, coaches?.first)
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
                             Text(
-                                if (m.played) "${m.homeGoals} - ${m.awayGoals}" else "-",
+                                if (m.played) "${m.homeGoals} - ${m.awayGoals}" else "",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -111,14 +111,7 @@ fun MatchInfoScreen(
         item {
             // eski sezon maçı: oyuncu sayfası (bu sezonun verisi) açılmaz
             androidx.compose.runtime.CompositionLocalProvider(LocalOpenPlayer provides null) {
-                EventsCard(m.home, m.away, m, info, null, loading = infoLoading, assists = summary?.assists.orEmpty())
-            }
-        }
-        // maç sonu manşeti ve maçın oyuncusu olayların altında (maç sayfasıyla aynı sıra)
-        item { HeadlineCard(m.home, m.away, m, info, summary) }
-        item {
-            androidx.compose.runtime.CompositionLocalProvider(LocalOpenPlayer provides null) {
-                ManOfTheMatchCard(summary?.lineups, summary?.ratings.orEmpty(), summary?.pstats.orEmpty(), m.home, m.away)
+                EventsCard(m.home, m.away, m, info, null, loading = infoLoading, assists = summary?.assists.orEmpty(), lineups = summary?.lineups)
             }
         }
         item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }

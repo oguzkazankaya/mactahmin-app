@@ -30,7 +30,7 @@
   M.recordKinds = KINDS;
 
   // ---------------------------------------------------------------- yardımcılar
-  function share(t) { return t.total === 0 ? '–' : '%' + Math.round(100 * t.hit / t.total); }
+  function share(t) { return t.total === 0 ? '' : '%' + Math.round(100 * t.hit / t.total); }
   function tally() { return { hit: 0, total: 0 }; }
   function add(t, h) { if (h == null) return; t.total++; if (h) t.hit++; }
   function plus(a, b) { a.hit += b.hit; a.total += b.total; }
@@ -261,7 +261,7 @@
         var judged = 0, hits = 0;
         (list || []).forEach(function (h) { if (h.hit != null) { judged++; if (h.hit) hits++; } });
         return '<div class="rk-card ' + k.cls + '"><div class="rk-in"><div class="rk-hd">' + kindIcon(k, 13) + '<span class="tt">' + M.esc(M.upper(k.title)) + '</span></div>' +
-          '<div class="sp4" style="height:6px"></div><div class="rk-hv">' + (judged === 0 ? '–' : '%' + Math.round(100 * hits / judged)) + '</div>' +
+          (judged === 0 ? '' : '<div class="sp4" style="height:6px"></div><div class="rk-hv">%' + Math.round(100 * hits / judged) + '</div>') +
           '<div class="rk-hs">' + (judged === 0 ? 'Son 7 günde henüz sonuç yok' : 'Son 7 günde ' + judged + ' tahminin ' + hits + ' tanesi tuttu.') + '</div></div></div>';
       }
       function draw(list, failed) {

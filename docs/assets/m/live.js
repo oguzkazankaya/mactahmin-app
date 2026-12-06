@@ -63,7 +63,7 @@
     // kullanıldığını gösterir; yazı kalkar. Tek istisna: penaltıya sebep olan faul için rakibe aynı dakikada gösterilen kart.
     // Aynı takımın aynı ya da sonraki dakikadaki golü listede karardan önce yazılmışsa da penaltı kullanılmış sayılır.
     var p = null, pm = -1, pi = -1, list = evs || [];
-    function mn(e) { var x = /^(\d+)(?:\+(\d+))?/.exec(String(e.m || '')); return x ? +x[1] + (x[2] ? +x[2] / 100 : 0) : -1; }
+    function mn(e) { var x = /^(\d+)'?(?:\+(\d+))?/.exec(String(e.m || '')); return x ? +x[1] + (x[2] ? +x[2] / 100 : 0) : -1; }
     list.forEach(function (e, i) {
       var d = String(e.d || '').toLowerCase(), side = !!e.h;
       if (e.k === 'var') {
@@ -330,7 +330,7 @@
     return e.p + (e.k === 'pen' ? ' (P)' : e.k === 'kk' ? ' (K.K)' : '');
   }
   function digits(s, home, sz) {
-    var hs = s ? s[0] : '–', as = s ? s[1] : '–';
+    var hs = s ? s[0] : '', as = s ? s[1] : ''; // skor bilinmiyorsa hiçbir şey yazılmaz (GoalToast.kt)
     return '<span class="lv-sc' + (sz > 24 ? ' big' : '') + '" style="--sz:' + sz + 'px"><b class="d' + (home ? ' on' : '') + '">' + hs + '</b><i>' + (sz === 19 ? '-' : ' - ') + '</i><b class="d' + (home ? '' : ' on') + '">' + as + '</b></span>';
   }
   function splashHtml(kind) { var w = WORDS[kind]; return '<div class="lv-splash" style="background:' + w[1] + ';color:' + w[2] + '"><span>' + w[0] + '</span></div>'; }

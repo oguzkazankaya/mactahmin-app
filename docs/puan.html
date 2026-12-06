@@ -384,7 +384,7 @@ html.apple .flag { font-family: "Apple Color Emoji", sans-serif; }
         var ca = t.winner === 'a' ? 'w' : t.winner === 'b' ? 'l' : '', cb = t.winner === 'b' ? 'w' : t.winner === 'a' ? 'l' : '';
         var legs = (t.legs || []).map(function (m) {
           var d = new Date(m.kickoff).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: TZ });
-          return esc(d) + ': ' + esc(m.home) + ' ' + (m.hg != null ? n(m.hg) + '-' + n(m.ag) : '–') + ' ' + esc(m.away);
+          return esc(d) + ': ' + esc(m.home) + ' ' + (m.hg != null ? n(m.hg) + '-' + n(m.ag) + ' ' : '') + esc(m.away);
         }).join('<br>');
         var prob = t.winner == null && t.probA != null
           ? '<br>Tur atlama: ' + esc(t.a) + ' %' + Math.round(t.probA) + ' – ' + esc(t.b) + ' %' + (100 - Math.round(t.probA)) : '';
@@ -558,8 +558,6 @@ html.apple .flag { font-family: "Apple Color Emoji", sans-serif; }
   async function load(tries) {
     try {
       var r = await fetch(URL_T + '?t=' + Math.floor(Date.now() / 60000));
-      // veri deposunda henüz yoksa sitedeki son kopya gösterilir
-      if (r.status === 404) r = await fetch('/assets/tables.json?t=' + Math.floor(Date.now() / 60000));
       if (!r.ok) throw new Error(r.status);
       data = await r.json();
     } catch (e) {

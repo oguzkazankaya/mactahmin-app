@@ -41,7 +41,7 @@
   }
   function initials(name) {
     var w = String(name).split(/[ -]/).filter(function (x) { return x && /\p{L}/u.test(x.charAt(0)); });
-    var s = !w.length ? '–' : w.length === 1 ? w[0].slice(0, 2) : w[0].charAt(0) + w[w.length - 1].charAt(0);
+    var s = !w.length ? '' : w.length === 1 ? w[0].slice(0, 2) : w[0].charAt(0) + w[w.length - 1].charAt(0);
     return s.toLocaleUpperCase('en');
   }
 

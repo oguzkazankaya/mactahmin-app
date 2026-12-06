@@ -289,7 +289,23 @@ private fun sinceText(d: java.time.LocalDate?): String {
     val day = d ?: com.mactahmin.app.core.Engine.PREDICTIONS_SINCE.toLocalDate()
     val y = day.year.toString()
     return day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM ", java.util.Locale.forLanguageTag("tr"))) + y +
-        com.mactahmin.app.core.Headlines.numAblative(y)
+        numAblative(y)
+}
+
+/** Sayının ayrılma eki: "2026'dan", "2027'den", "2025'ten" (site detail.js H.numAblative ile aynı) */
+internal fun numAblative(text: String): String {
+    val n = Regex("\\d+").findAll(text).lastOrNull()?.value?.toIntOrNull() ?: 0
+    val units = listOf("sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
+    val tens = listOf("", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan")
+    val word = when {
+        n % 10 != 0 -> units[n % 10]
+        n == 0 -> units[0]
+        n / 10 % 10 != 0 -> tens[n / 10 % 10]
+        n % 1000 != 0 -> "yüz"
+        else -> "bin"
+    }
+    val v = word.lastOrNull { it in "aeıioöuü" } ?: 'a'
+    return "'" + (if (word.last() in "fstkçşhp") 't' else 'd') + (if (v in "aıou") 'a' else 'e') + "n"
 }
 
 /**
