@@ -1490,6 +1490,7 @@
           if (to !== cur) go(to, true); else { place(true); tabsEl.select(cur, true); }
         }
         mode = null;
+        if (dragged) setTimeout(function () { dragged = false; }, 350);
       });
       // sürükleme sonunda tıklama sayılmasın
       pager.addEventListener('click', function (e) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; } }, true);
