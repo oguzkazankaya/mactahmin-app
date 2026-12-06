@@ -749,7 +749,8 @@
     }
     if (e.kind === 'YELLOW' || e.kind === 'RED') {
       var icon = '<span class="cd" style="background:' + (e.kind === 'RED' ? LOSS : VALUE) + '"></span>';
-      var body = '<div class="cdt">' + evPlayer(esc(e.player || '–'), e.pid, sc, 'nm') + '<div class="t-ls c-var w4">' + (e.kind === 'RED' ? 'Kırmızı kart' : 'Sarı kart') + '</div></div>';
+      // tek satır: kartın rengi simgede, alt yazı yok (uygulamayla aynı)
+      var body = '<div class="cdt" title="' + (e.kind === 'RED' ? 'Kırmızı kart' : 'Sarı kart') + '">' + evPlayer(esc(e.player || '–'), e.pid, sc, 'nm') + '</div>';
       return '<div class="crd' + (end ? ' end' : '') + '">' + (end ? body + icon : icon + body) + '</div>';
     }
     var assist = e.kind === 'GOAL' && e.player ? (assists[assistKey(e.minute, e.player)] || e.assist) : null;
@@ -775,16 +776,28 @@
     else {
       var gk = { GOAL: 1, PENALTY: 1, OWN_GOAL: 1 }, hg = 0, ag = 0;
       var first = events.filter(function (e) { return e.s <= 2700; }), second = events.filter(function (e) { return e.s > 2700; });
-      var row = function (e) {
-        var score = null;
-        if (gk[e.kind]) { if (e.home) hg++; else ag++; score = hg + ' - ' + ag; }
-        return '<div class="dt-er"><div class="sd l">' + (e.home ? eventLabel(e, true, assists, sc) : '') + '</div><div class="mid"><span class="mn' + (score ? ' g' : '') + '">' + esc(e.minute) + '</span>' +
-          (score ? '<span class="gs">' + score + '</span>' : '') + '</div><div class="sd r">' + (!e.home ? eventLabel(e, false, assists, sc) : '') + '</div></div>';
+      // aynı dakikadaki kart ve oyuncu değişiklikleri tek satırda (ev sahibi solda, deplasman sağda); goller hep ayrı satır
+      var groups = function (list) {
+        var out = [];
+        list.forEach(function (e) {
+          var last = out[out.length - 1];
+          if (last && !gk[e.kind] && !gk[last[0].kind] && last[0].minute === e.minute) last.push(e); else out.push([e]);
+        });
+        return out;
       };
-      body = mark('Başlama', { first: true }) + first.map(row).join('');
+      var side = function (g, home, score) {
+        return g.filter(function (e) { return !!e.home === home; }).map(function (e) { return eventLabel(e, home, assists, sc); }).join('');
+      };
+      var row = function (g) {
+        var e = g[0], score = null;
+        if (g.length === 1 && gk[e.kind]) { if (e.home) hg++; else ag++; score = hg + ' - ' + ag; }
+        return '<div class="dt-er"><div class="sd l">' + side(g, true) + '</div><div class="mid"><span class="mn' + (score ? ' g' : '') + '">' + esc(e.minute) + '</span>' +
+          (score ? '<span class="gs">' + score + '</span>' : '') + '</div><div class="sd r">' + side(g, false) + '</div></div>';
+      };
+      body = mark('Başlama', { first: true }) + groups(first).map(row).join('');
       var halfDone = second.length || m.played || info.state === 'post' || info.clock === 'İY';
       if (halfDone) body += mark('İlk yarı  ' + first.filter(function (e) { return gk[e.kind] && e.home; }).length + ' - ' + first.filter(function (e) { return gk[e.kind] && !e.home; }).length);
-      body += second.map(row).join('');
+      body += groups(second).map(row).join('');
       var hs = m.played ? m.hg : info.home, as = m.played ? m.ag : info.away;
       if (hs != null && as != null && (m.played || info.state === 'post')) body += mark('Maç sonu  ' + hs + ' - ' + as, { last: true, strong: true });
       else if (isLive) body += mark('Canlı ' + live.clock, { last: true, live: true });

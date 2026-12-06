@@ -42,7 +42,7 @@ html.mapp[data-theme="dark"] {
 }
 
 /* masaüstü sayfası mobilde gizli: yalnızca uygulama kabuğu */
-html.mapp body > :not(#mroot):not(#intro):not(script):not(.iosx):not(.m-dlg-w):not(.m-pop-w):not(.m-snack) { display: none !important; }
+html.mapp body > :not(#mroot):not(#intro):not(script):not(.iosx):not(.m-dlg-w):not(.m-pop-w):not(.m-snack):not(.m-tut) { display: none !important; }
 /* kabuğun dışına (body) eklenen kutular, açılır menüler, kısa mesajlar da uygulamanın yazı tipiyle */
 .m-dlg-w, .m-pop-w, .m-snack { font-family: 'Plus Jakarta Sans', 'Noto Color Emoji', 'Apple Color Emoji', system-ui, sans-serif; letter-spacing: .25px; -webkit-tap-highlight-color: transparent; }
 html.mapp, html.mapp body { margin: 0; padding: 0; background: var(--bg); height: 100%; overflow: hidden; }
@@ -52,7 +52,7 @@ html.mapp, html.mapp body { margin: 0; padding: 0; background: var(--bg); height
   font-size: 14px; line-height: 20px; letter-spacing: .25px; -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
 }
-#mroot, #mroot *, #mroot *::before, #mroot *::after, .m-dlg-w *, .m-pop-w * { box-sizing: border-box; }
+#mroot, #mroot *, #mroot *::before, #mroot *::after, .m-dlg-w *, .m-pop-w *, .m-tut * { box-sizing: border-box; }
 :where(#mroot button, .m-dlg-w button, .m-pop-w button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; letter-spacing: inherit; }
 :where(#mroot a, .m-dlg-w a) { color: inherit; text-decoration: none; }
 :where(#mroot img) { display: block; }
@@ -278,3 +278,27 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 @keyframes in-bar { from { transform: translateX(-100%); } to { transform: translateX(263%); } }
 @media (min-width: 900px) { #intro .in-name { font-size: 40px; } #intro .in-tag { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { #intro .in-logo svg, #intro .in-txt, #intro .in-bar i { animation: none; } }
+
+/* ilk açılış öğreticisi (Tutorial.kt TutorialOverlay ile aynı) */
+.m-tut { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; background: var(--bg); color: var(--on-surface); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: .25px; transition: opacity .22s; }
+.m-tut.out { opacity: 0; }
+.m-tut .tu-pages { flex: 1; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.m-tut .tu-pages::-webkit-scrollbar { display: none; }
+.m-tut .tu-pg { flex: 0 0 100%; scroll-snap-align: start; display: flex; flex-direction: column; }
+.m-tut .tu-band { flex: 1 1 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #13804A, #0B4D2C); border-radius: 0 0 36px 36px; padding-top: env(safe-area-inset-top); }
+.m-tut .tu-txt { flex: 0.8 1 0; padding: 28px; text-align: center; }
+.m-tut h2 { margin: 0 0 14px; font-size: 24px; line-height: 32px; font-weight: 700; color: var(--on-surface); }
+.m-tut p { margin: 0; font-size: 16px; line-height: 24px; color: var(--on-surface-variant); }
+.m-tut .tu-logo { width: 120px; height: 120px; }
+.m-tut .tu-ic { width: 96px; height: 96px; border-radius: 50%; background: rgba(255,255,255,.16); display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.m-tut .tu-ic svg { width: 48px; height: 48px; fill: currentColor; }
+.m-tut .tu-row { display: flex; gap: 14px; }
+.m-tut .tu-cards { display: grid; grid-template-columns: 112px 112px; gap: 8px; }
+.m-tut .tu-cards span { height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+.m-tut .tu-dots { display: flex; justify-content: center; padding-bottom: 16px; }
+.m-tut .tu-dots i { width: 8px; height: 8px; margin: 0 4px; border-radius: 4px; background: var(--outline-variant); transition: width .25s, background .25s; }
+.m-tut .tu-dots i.on { width: 22px; background: var(--primary); }
+.m-tut .tu-bt { display: flex; align-items: center; padding: 0 20px calc(18px + env(safe-area-inset-bottom)) 16px; }
+.m-tut .tu-bt .sp { flex: 1; }
+.m-tut .tu-skip { border: 0; background: none; color: var(--on-surface-variant); font: inherit; font-size: 14px; font-weight: 500; padding: 10px 12px; }
+.m-tut .tu-next { border: 0; border-radius: 99px; background: var(--primary); color: var(--on-primary); font: inherit; font-size: 14px; font-weight: 700; padding: 12px 28px; }

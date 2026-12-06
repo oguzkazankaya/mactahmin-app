@@ -725,6 +725,63 @@
   animate = function (a, b, d) { if (skipAnim) { skipAnim = false; a.classList.remove('below'); return 0; } return _animate(a, b, d); };
 
   // ---------------------------------------------------------------- başlat
+
+  // ---------------------------------------------------------------- ilk açılış öğreticisi (Tutorial.kt ile aynı sayfalar ve metinler)
+  var TUT = [
+    ['Santra Live\'a hoş geldin', 'Canlı skorlar, maç analizleri ve Santra Live Tahmin Motoru\'nun tahminleri tek yerde. Birkaç adımda nelerin nerede olduğunu gösterelim.', 'logo'],
+    ['Maçlar', 'Üstteki gün şeridinden tarihi seç. Bir maça dokununca analizi açılır: skor, maç olayları, istatistikler, kadrolar ve tahminler.', 'date'],
+    ['Tahmin kartları', 'Motor her maç için en fazla dört özel tahmin seçer: Altın, İdeal, Sürpriz ve Joker. Kartın halkasındaki yüzde, o türün bugüne kadarki başarısıdır.', 'cards'],
+    ['Favoriler ve bildirimler', 'Takımlarını favorilerine ekle: maçları listenin en başında görünür; gol, kırmızı kart, ilk 11 ve maç sonu bildirimleri Android uygulamasında telefonuna gelir. Ligleri de favorileyebilirsin.', 'fav'],
+    ['Menü ve kısayollar', 'Sağ üstteki menüden puan durumları, tahmin karnesi, favorilerin ve ayarlar açılır. Bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.', 'menu'],
+  ];
+  function tutArt(k) {
+    function ic(name, color) { return '<span class="tu-ic"' + (color ? ' style="color:' + color + '"' : '') + '>' + M.icon(name, 48) + '</span>'; }
+    if (k === 'logo') return '<img class="tu-logo" src="assets/logo.svg" alt="">';
+    if (k === 'cards') return '<div class="tu-cards">' + [
+      ['Altın', 'linear-gradient(130deg,#A0700F,#E3B03C,#FAE39A,#D9A12A,#A8741A)', '#3B2604'],
+      ['İdeal', 'linear-gradient(130deg,#053B2C,#0A6B4F,#12906A,#0B5E57,#06363F)', '#fff'],
+      ['Sürpriz', 'linear-gradient(130deg,#7D8A99,#C9D2DC,#F4F7FA,#B7C1CC,#7A8796)', '#1F2A37'],
+      ['Joker', 'linear-gradient(130deg,#0E0B1F,#22124A,#0A4157)', '#fff'],
+    ].map(function (c) { return '<span style="background:' + c[1] + ';color:' + c[2] + '">' + c[0] + '</span>'; }).join('') + '</div>';
+    if (k === 'fav') return '<div class="tu-row">' + ic('star', '#FFC83D') + ic('bell') + '</div>';
+    return ic(k);
+  }
+  /** İlk ziyarette bir kez (bu cihazda); açılış karşılaması kapandıktan sonra */
+  function tutorial() {
+    try { if (localStorage.getItem('santra-ogretici')) return; } catch (e) { return; }
+    if (H.classList.contains('intro')) { setTimeout(tutorial, 250); return; }
+    var w = M.h('<div class="m-tut" role="dialog" aria-label="Santra Live öğretici"><div class="tu-pages">' + TUT.map(function (t) {
+      return '<section class="tu-pg"><div class="tu-band">' + tutArt(t[2]) + '</div><div class="tu-txt"><h2>' + M.esc(t[0]) + '</h2><p>' + M.esc(t[1]) + '</p></div></section>';
+    }).join('') + '</div><div class="tu-dots">' + TUT.map(function () { return '<i></i>'; }).join('') + '</div>' +
+      '<div class="tu-bt"><button type="button" class="tu-skip">Geç</button><span class="sp"></span><button type="button" class="tu-next">İleri</button></div></div>');
+    D.body.appendChild(w);
+    var pages = w.querySelector('.tu-pages'), dots = M.$$('.tu-dots i', w), next = w.querySelector('.tu-next'), skip = w.querySelector('.tu-skip'), cur = -1;
+    function at() { return Math.round(pages.scrollLeft / Math.max(1, pages.clientWidth)); }
+    function sync() {
+      var i = Math.max(0, Math.min(TUT.length - 1, at()));
+      if (i === cur) return;
+      cur = i;
+      dots.forEach(function (d, j) { d.classList.toggle('on', j === i); });
+      var last = i === TUT.length - 1;
+      next.textContent = last ? 'Başla' : 'İleri';
+      skip.style.visibility = last ? 'hidden' : '';
+    }
+    function go(i) { pages.scrollTo({ left: i * pages.clientWidth, behavior: 'smooth' }); }
+    function close() {
+      try { localStorage.setItem('santra-ogretici', '1'); } catch (e) {}
+      var k = popHandlers.indexOf(back); if (k >= 0) popHandlers.splice(k, 1);
+      w.classList.add('out');
+      setTimeout(function () { w.remove(); }, 220);
+    }
+    pages.addEventListener('scroll', sync, { passive: true });
+    next.addEventListener('click', function () { if (cur === TUT.length - 1) close(); else go(cur + 1); });
+    skip.addEventListener('click', close);
+    // geri: önceki sayfa, ilk sayfada kapatır (uygulamadaki geri tuşu gibi)
+    function back() { if (cur > 0) go(cur - 1); else close(); }
+    popHandlers.push(back);
+    sync();
+  }
+  M.tutorial = tutorial;
   function start() {
     H.classList.add('mapp');
     // logo yüklenemeyince yerine çizilen arma, logonun boyutunu (satır içi stil) korur
@@ -775,6 +832,7 @@
     // giriş / çıkışta menü ve sayfalar yeniden çizilir
     if (M.sb()) M.sb().auth.onAuthStateChange(function () { setTimeout(function () { emit('account'); }, 0); });
     D.addEventListener('keydown', function (e) { if (e.key === 'Escape' && popHandlers.length) popHandlers[popHandlers.length - 1](); });
+    tutorial();
   }
   M.start = start;
 })();

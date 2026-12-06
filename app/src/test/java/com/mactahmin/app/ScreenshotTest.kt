@@ -317,6 +317,12 @@ class ScreenshotTest {
     }
 
     @Test
+    fun tutorial() {
+        // ilk kurulum öğreticisi: ilk ve tahmin kartları sayfası, açık ve koyu
+        for (dark in listOf(false, true)) shot("ogretici" + if (dark) "_koyu" else "", dark) { com.mactahmin.app.ui.TutorialOverlay {} }
+    }
+
+    @Test
     fun archiveEvents() {
         // arşiv olay dosyası (data/events/<sezon>/<KOD>.json, SANTRA_EVENTS): ilk maçın olay kartı (goller, kartlar, değişiklikler)
         val f = System.getenv("SANTRA_EVENTS")?.let { java.io.File(it) }?.takeIf { it.isFile } ?: return

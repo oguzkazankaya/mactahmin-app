@@ -114,35 +114,35 @@ html.mapp[data-dark="1"] .dt-hero { box-shadow: none; }
 .tn { font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tn.r { text-align: right; }
 .dt-evmsg { font-size: 14px; line-height: 20px; color: var(--on-surface-variant); padding: 12px 0 4px; }
-.dt-mk { display: flex; justify-content: center; position: relative; padding: 6px 0; }
+.dt-mk { display: flex; justify-content: center; position: relative; padding: 3px 0; }
 .dt-mk::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--outline-variant); }
 .dt-mk.first::before { top: 50%; } .dt-mk.last::before { bottom: 50%; }
-.dt-mk .p { position: relative; display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 4px 12px; background: var(--sc-high); border: 1px solid var(--outline-variant); font-size: 12px; line-height: 16px; font-weight: 700; white-space: pre; }
+.dt-mk .p { position: relative; display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 4px 12px; background: var(--sc-high); border: 1px solid var(--outline-variant); font-size: 12px; line-height: 16px; font-weight: 700; white-space: pre; padding-top: 3px; padding-bottom: 3px; }
 html.mapp[data-dark="0"] .dt-mk .p { background: #EEF4F0; }
 html.mapp .dt-mk .p.strong { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .dt-mk .p.live { color: #E53935; }
-.dt-er { display: grid; grid-template-columns: 1fr 56px 1fr; align-items: center; min-height: 44px; }
+.dt-er { display: grid; grid-template-columns: 1fr 56px 1fr; align-items: center; min-height: 32px; }
 .dt-er .mid { align-self: stretch; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .dt-er .mid::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--outline-variant); }
 .dt-er .mn { position: relative; border-radius: 99px; padding: 3px 6px; font-size: 11px; line-height: 14px; font-weight: 700; background: var(--sc-high); border: 1px solid var(--outline-variant); white-space: nowrap; }
 html.mapp[data-dark="0"] .dt-er .mn { background: #EEF4F0; }
 html.mapp .dt-er .mn.g { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .dt-er .gs { position: relative; font-size: 12px; line-height: 16px; font-weight: 800; background: var(--card); padding: 0 2px; }
-.dt-er .sd { min-width: 0; padding: 4px 0; display: flex; }
-.dt-er .sd.l { justify-content: flex-end; } .dt-er .sd.r { justify-content: flex-start; }
-.dt-er .gl { display: flex; align-items: center; gap: 6px; border-radius: 12px; padding: 6px 10px; background: color-mix(in srgb, var(--primary) var(--bal), transparent); min-width: 0; max-width: 100%; }
+.dt-er .sd { min-width: 0; padding: 3px 0; display: flex; flex-direction: column; gap: 5px; }
+.dt-er .sd.l { align-items: flex-end; } .dt-er .sd.r { align-items: flex-start; }
+.dt-er .gl { display: flex; align-items: center; gap: 6px; border-radius: 12px; padding: 4px 9px; background: color-mix(in srgb, var(--primary) var(--bal), transparent); min-width: 0; max-width: 100%; }
 .dt-er .gl.end { text-align: right; }
-.dt-er .gl .ball { font-size: 14px; flex: none; }
+.dt-er .gl .ball { font-size: 12px; flex: none; }
 .dt-er .gt { min-width: 0; display: flex; flex-direction: column; }
 .dt-er .gl.end .gt { align-items: flex-end; }
-.dt-er .gt .nm { font-size: 14px; line-height: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.dt-er .gt .nm { font-size: 12px; line-height: 16px; font-weight: 700; overflow-wrap: anywhere; }
 .dt-er .gt .nt { font-size: 11px; line-height: 15px; font-weight: 500; color: var(--on-surface-variant); }
-.dt-er .crd { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 4px; }
+.dt-er .crd { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 0 4px; }
 .dt-er .crd.end { text-align: right; }
 .dt-er .crd .cd { width: 10px; height: 14px; border-radius: 2px; flex: none; }
 .dt-er .cdt { min-width: 0; display: flex; flex-direction: column; }
 .dt-er .crd.end .cdt { align-items: flex-end; }
-.dt-er .cdt .nm { font-size: 12px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.dt-er .cdt .nm { font-size: 12px; line-height: 16px; font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt-er .sub { display: flex; flex-direction: column; min-width: 0; padding: 0 4px; font-size: 12px; line-height: 16px; }
 .dt-er .sub.end { align-items: flex-end; text-align: right; }
 .dt-er .sub i { font-style: normal; font-size: 9px; }

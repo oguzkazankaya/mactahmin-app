@@ -359,6 +359,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     // puan durumu sekmesi son bakılan lige / Avrupa kupasına döner (yerel kupa sayfası maç başlığından açılır, sekmede yer almaz)
     LaunchedEffect(page) { if (page is Page.Table && page.comp.kind != com.mactahmin.app.core.Kind.CUP) vm.lastTableComp = page.comp }
     var intro by rememberSaveable { mutableStateOf(true) }
+    // ilk kurulumda bir kez: açılış karşılamasından sonra öğretici (Tutorial.kt)
+    var tutorial by rememberSaveable { mutableStateOf(Tutorial.shouldShow(ctx)) }
     ProvideLogos(vm.logos) {
     // menü kısayolu: sayfa yığında zaten açıksa ona dönülür (her dokunuşta yığın büyümesin), değilse açılır
     fun openSection(match: (Page) -> Boolean, make: () -> Page) {
@@ -965,13 +967,14 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     )
     // hangi sayfada olursa olsun canlı bir maçta gol: alttan küçük skor tabelası (açık maçın golünü o sayfadaki skor kartı kutlar)
     (vm.state as? UiState.Ready)?.engine?.let { eng ->
-        if (!intro) GoalToast(eng, vm.goals, vm.live, skip = (page as? Page.Detail)?.analysis?.key) { m -> openMatch(eng, m, null) }
+        if (!intro && !tutorial) GoalToast(eng, vm.goals, vm.live, skip = (page as? Page.Detail)?.analysis?.key) { m -> openMatch(eng, m, null) }
     }
     if (intro) IntroOverlay(
         ready = vm.state !is UiState.Loading,
         settled = vm.state is UiState.Error || (vm.liveSettled && vm.logosSettled),
         onStats = { vm.introStats = it },
     ) { intro = false }
+    if (!intro && tutorial) TutorialOverlay { Tutorial.markSeen(ctx); tutorial = false }
     // animasyon bitti (ya da ekran yeniden kurulurken zaten bitmişti): ertelenen ağır ekran değişiklikleri uygulanabilir
     LaunchedEffect(intro) { if (!intro) vm.introFinished() }
     }
