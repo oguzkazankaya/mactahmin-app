@@ -338,12 +338,9 @@ private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false, groups: L
                             val sc = if (m.homeGoals != null && m.awayGoals != null) "${m.homeGoals}-${m.awayGoals}" else "–"
                             "${m.date.format(TIE_DAY)}: ${Names.display(m.home)} $sc ${Names.display(m.away)}"
                         }
-                        val prob = t.probA?.takeIf { t.winner == null }?.let {
-                            val pa = Math.round(it * 100).toInt()
-                            "\nTur atlama: ${Names.display(t.teamA)} %$pa – ${Names.display(t.teamB)} %${100 - pa}"
-                        }.orEmpty()
+                        // tur atlama olasılığı gösterilmez (kullanıcı kuralı: maçın olasılık yüzdeleri yalnızca motorda)
                         Spacer(Modifier.height(6.dp))
-                        Text(legs + prob, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(legs, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

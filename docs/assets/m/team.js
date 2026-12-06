@@ -805,7 +805,7 @@
           if (m) MT.openMatch(m);
           return;
         }
-        if (t.hasAttribute('data-pid')) return M.go('oyuncu', t.getAttribute('data-pid'));
+        if (t.hasAttribute('data-pid')) return M.go('oyuncu', t.getAttribute('data-pid'), season, MT.teamId(team));
       });
       function toggleFav() {
         var S = window.SantraSync, name = MT.display(team);

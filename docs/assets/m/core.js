@@ -721,6 +721,19 @@
   // ---------------------------------------------------------------- başlat
   function start() {
     H.classList.add('mapp');
+    // logo yüklenemeyince yerine çizilen arma, logonun boyutunu (satır içi stil) korur
+    if (window.CREST && !window.CREST._m) {
+      window.CREST.swap = function (el) {
+        var st = el.getAttribute('style') || '', w = el.offsetWidth || parseInt(el.style.width, 10) || 20;
+        var t = M.h(window.CREST.html(el.getAttribute('data-n'), el.getAttribute('data-k'), (el.className || 'crest') + ' ph'));
+        if (!t) return;
+        t.setAttribute('style', (t.getAttribute('style') || '') + ';' + st + ';font-size:' + Math.max(8, Math.round(w * 0.42)) + 'px');
+        el.replaceWith(t);
+      };
+      window.CREST._m = true;
+    }
+    // masaüstü sitenin stil dosyası kabuğun sınıflarını (.tabs, .btn, .crest, .top ...) ezmesin: mobil kipte kapalı
+    M.$$('link[rel="stylesheet"]').forEach(function (l) { if ((l.getAttribute('href') || '').indexOf('/assets/style.css') >= 0) l.disabled = true; });
     apply();
     root = M.h('<div id="mroot"><header class="m-top"></header><main class="m-stage"></main></div>');
     D.body.appendChild(root);
