@@ -540,8 +540,11 @@ class ScreenshotTest {
             }
             }
         }
-        // karnede bir türün son 7 günlük öneri geçmişi (bugünün maçları sonuç bekliyor)
-        val hist = listOf(
+        // karnede bir türün sayfası: sıradaki tahminler (6: "Tümünü gör") ve son tahminler
+        val up = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul")).plusDays(1).withHour(20).withMinute(0)
+        val hist = (0 until 6).map { i ->
+            com.mactahmin.app.data.HistoryItem(up.toLocalDate().plusDays(i / 3L), "E0", "Arsenal", "Chelsea", "Gol 2,5 Üst", null, up.plusDays(i / 3L).plusMinutes(15L * i))
+        } + listOf(
             com.mactahmin.app.data.HistoryItem(java.time.LocalDate.of(2026, 12, 6), "SP1", "Atlético Madrid", "Real Betis", "Kart 3,5 Üst", null),
             com.mactahmin.app.data.HistoryItem(java.time.LocalDate.of(2026, 12, 5), "D1", "RB Leipzig", "Mainz 05", "MS 1 · RB Leipzig kazanır", false),
             com.mactahmin.app.data.HistoryItem(java.time.LocalDate.of(2026, 12, 5), "T1", "Galatasaray", "Fenerbahçe", "Gol 2,5 Üst", true),

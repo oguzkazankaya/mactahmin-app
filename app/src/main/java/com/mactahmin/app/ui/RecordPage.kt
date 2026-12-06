@@ -413,7 +413,7 @@ private fun TallyCard(kind: TrackKind, t: Tally, onClick: () -> Unit) {
                 )
             }
             Text(
-                "Seçili dönemde. Son 7 günün ve bugünün önerileri için dokun.",
+                "Seçili dönemde. Son ve sıradaki tahminler için dokun.",
                 style = MaterialTheme.typography.labelSmall,
                 color = white.copy(alpha = 0.75f),
             )

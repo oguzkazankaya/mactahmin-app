@@ -679,6 +679,12 @@ internal object TrackRecordExport {
     /** Öneri geçmişinin kapsadığı gün sayısı (bugün dahil) */
     const val HISTORY_DAYS = 7L
 
+    /** Sıradaki tahminlerin kapsadığı gün sayısı (bugünden sonra; bültenle aynı) */
+    const val UPCOMING_DAYS = 7L
+
+    /** Satırın 7. alanı: başlama zamanı (Türkiye saati, "2026-12-07T20:00"); sıralama ve saat için */
+    private val KICK = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+
     /** Karnenin gün gün tür sayımının kapsadığı gün sayısı (bugün dahil; karnede "Son 14 gün") */
     const val KARNE_DAYS = 14L
 
@@ -717,22 +723,23 @@ internal object TrackRecordExport {
             .groupBy { it.key }.values.map { it.first() }
             .sortedWith(compareByDescending<com.mactahmin.app.core.Match> { it.kickoff }.thenBy { it.key })
         val n = IntArray(4); val hit = IntArray(4)
-        // öneri geçmişi (karnede türe dokununca): son 7 gün + bugünün henüz bitmemiş maçları;
-        // [tarih, yarışma, ev, deplasman, öneri, tuttu 1 / tutmadı 0 / bekliyor null], yeniden eskiye
+        // öneri geçmişi (karnede türe dokununca): son 7 gün + bitmemiş maçlar (dünden bültenin son gününe);
+        // [tarih, yarışma, ev, deplasman, öneri, tuttu 1 / tutmadı 0 / bekliyor null, başlama "2026-12-07T20:00"]
         val history = KINDS.map { ArrayList<List<Any?>>() }
         val historyFrom = today.minusDays(HISTORY_DAYS - 1)
         // karne: türlerin gün gün isabeti (sayaçla aynı kayıttan; kilitli kayıtta tür işareti olmayan günler de)
         val karneFrom = today.minusDays(KARNE_DAYS - 1)
         val perDay = java.util.TreeMap<LocalDate, Array<IntArray>>(compareByDescending { it })
+        // bitmemiş maçlar: dünden (gece süren / sonucu henüz gelmemiş) bültenin son gününe kadar (karnede "Sıradaki tahminler")
         val pending = (data.league.values.flatten() + data.fixtures + data.euro + data.cup)
-            .filter { !it.played && it.kickoff.toLocalDate() == today && engine.predictable(it) }
+            .filter { !it.played && !it.timeTbd && it.kickoff.toLocalDate() in today.minusDays(1)..today.plusDays(UPCOMING_DAYS) && engine.predictable(it) }
             .groupBy { it.key }.values.map { it.first() }
             .sortedWith(compareByDescending<com.mactahmin.app.core.Match> { it.kickoff }.thenBy { it.key })
         for (m in pending) try {
             val a = engine.analyze(m)
             if (a.limited) continue
             Row.of(a).labels.forEachIndexed { i, l ->
-                if (l.isNotEmpty()) history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), l, null)
+                if (l.isNotEmpty()) history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), l, null, KICK.format(m.kickoff))
             }
         } catch (e: Exception) {
             System.err.println("öneri geçmişi: ${m.key} atlandı: $e")
@@ -767,7 +774,7 @@ internal object TrackRecordExport {
                 val day = m.kickoff.toLocalDate()
                 if (!day.isBefore(karneFrom) && !day.isAfter(today)) perDay.getOrPut(day) { Array(4) { IntArray(2) } }[i].let { c -> c[1]++; if (v == "1") c[0]++ }
                 if (!m.kickoff.toLocalDate().isBefore(historyFrom))
-                    history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), row.labels[i], if (v == "1") 1 else 0)
+                    history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), row.labels[i], if (v == "1") 1 else 0, KICK.format(m.kickoff))
             }
         }
         if (added > 0) {

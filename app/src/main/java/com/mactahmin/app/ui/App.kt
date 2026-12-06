@@ -727,7 +727,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 appScope.launch { snackbar.showSnackbar("Favori takımların kaydedildi: maçları listenin başında, bildirimleri hep açık.") }
                             }
                         }
-                        is Page.RecordHistory -> RecordHistoryPage(page.kind, { vm.trackHistory() }) { h ->
+                        is Page.RecordHistory -> RecordHistoryPage(
+                            page.kind, { vm.trackHistory() },
+                            // canlı skorda biten maçların kümesi değişince bitmemiş öneriler yeniden değerlendirilir
+                            liveKey = vm.live.filterValues { it.state == "post" }.keys,
+                            judgeLive = { h -> judgeHistoryLive(engine, vm.live, page.kind, h) },
+                        ) { h ->
                             // maç motorun verisindeyse sayfası açılır
                             val m = engine.calendar[h.date].orEmpty().firstOrNull {
                                 com.mactahmin.app.core.Names.display(it.home) == h.home && com.mactahmin.app.core.Names.display(it.away) == h.away

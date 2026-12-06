@@ -11,9 +11,11 @@ import java.net.URL
 /** Öneri geçmişinin bir satırı: maç ve önerilen seçenek, tuttu mu (null: maç henüz bitmedi) */
 data class HistoryItem(
     val date: java.time.LocalDate, val comp: String, val home: String, val away: String, val label: String, val hit: Boolean?,
+    /** başlama zamanı (Türkiye saati); eski dosyada yok */
+    val kickoff: java.time.LocalDateTime? = null,
 )
 
-/** record_list.json (son 7 gün + bugünün bitmemiş maçları): {"gold":[["2026-12-05","T1","Galatasaray","Fenerbahçe","MS 1 · ...",1|0|null], ...], ...} */
+/** record_list.json (son 7 gün + bitmemiş maçlar): {"gold":[["2026-12-05","T1","Galatasaray","Fenerbahçe","MS 1 · ...",1|0|null,"2026-12-05T20:00"], ...], ...} */
 fun parseHistory(text: String): Map<String, List<HistoryItem>>? = runCatching {
     val o = org.json.JSONObject(text)
     listOf("gold", "ideal", "surprise", "joker").associateWith { k ->
@@ -21,7 +23,11 @@ fun parseHistory(text: String): Map<String, List<HistoryItem>>? = runCatching {
         (0 until arr.length()).mapNotNull { i ->
             val r = arr.optJSONArray(i) ?: return@mapNotNull null
             runCatching {
-                HistoryItem(java.time.LocalDate.parse(r.getString(0)), r.getString(1), r.getString(2), r.getString(3), r.getString(4), if (r.isNull(5)) null else r.getInt(5) == 1)
+                HistoryItem(
+                    java.time.LocalDate.parse(r.getString(0)), r.getString(1), r.getString(2), r.getString(3), r.getString(4),
+                    if (r.isNull(5)) null else r.getInt(5) == 1,
+                    r.optString(6).takeIf { it.isNotEmpty() }?.let { k -> runCatching { java.time.LocalDateTime.parse(k) }.getOrNull() },
+                )
             }.getOrNull()
         }
     }

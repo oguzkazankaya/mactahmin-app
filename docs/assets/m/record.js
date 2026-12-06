@@ -69,14 +69,14 @@
   }
 
   // ---------------------------------------------------------------- veri
-  /** Öneri geçmişi (record_list.json): {gold: [[tarih, yarışma, ev, dep, öneri, 1|0|null], ...], ...}; yoksa null */
+  /** Öneri geçmişi (record_list.json): {gold: [[tarih, yarışma, ev, dep, öneri, 1|0|null, başlama], ...], ...}; yoksa null */
   function loadHistory() {
     return M.json('data/bulletin/record_list.json', { maxAge: 900e3 }).then(function (o) {
       if (!o || typeof o !== 'object') return null;
       var out = {};
       KINDS.forEach(function (k) {
         out[k.key] = (Array.isArray(o[k.key]) ? o[k.key] : []).filter(function (r) { return Array.isArray(r) && r.length >= 5; }).map(function (r) {
-          return { date: String(r[0]), comp: String(r[1]), home: String(r[2]), away: String(r[3]), label: String(r[4]), hit: r[5] == null ? null : r[5] === 1 || r[5] === true };
+          return { date: String(r[0]), comp: String(r[1]), home: String(r[2]), away: String(r[3]), label: String(r[4]), hit: r[5] == null ? null : r[5] === 1 || r[5] === true, kick: r[6] ? String(r[6]).slice(0, 16) : null };
         });
       });
       return out;
@@ -296,7 +296,7 @@
     return '<div class="rk-card ' + k.cls + ' tap" role="button" data-kind="' + k.slug + '"><div class="rk-in">' +
       '<div class="rk-hd">' + kindIcon(k, 13) + '<span class="tt f1 ell">' + M.esc(M.upper(k.title)) + '</span><span class="gm">Geçmiş ›</span></div>' +
       '<div class="rk-big"><span class="v">' + share(t) + '</span><span class="s">' + (t.total === 0 ? 'Henüz sonuç yok' : t.total + ' tahminin ' + t.hit + "'" + suffix(t.hit) + ' tuttu') + '</span></div>' +
-      '<div class="rk-ft">Seçili dönemde. Son 7 günün ve bugünün önerileri için dokun.</div></div></div>';
+      '<div class="rk-ft">Seçili dönemde. Son ve sıradaki tahminler için dokun.</div></div></div>';
   }
 
   /** Bir güne dokununca o günün maç listesi: ana sayfaya dönülür ve gün seçilir (App.kt onDay) */
@@ -309,11 +309,21 @@
     history.go(-n);
   }
 
-  // ---------------------------------------------------------------- Öneri geçmişi
+  // ---------------------------------------------------------------- Öneri geçmişi (RecordHistoryPage.kt)
+  /** Bölümde ilk açılışta gösterilen tahmin sayısı (kalanı "Tümünü gör" ile; SECTION_FIRST) */
+  var SECTION_FIRST = 5;
+  function kickOf(x) { return x.kick || (x.date + 'T00:00'); }
+  /** Türkiye saatiyle şimdi, "2026-12-07T20:00" biçiminde (kickOf ile karşılaştırmak için) */
+  function nowIst() {
+    var p = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date()).forEach(function (q) { p[q.type] = q.value; });
+    return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
+  }
   M.page('gecmis', {
     title: function (p) { return kindOf(p.args[0]).title; },
     render: function (ctx) {
-      var k = kindOf(ctx.p.args[0]), el = ctx.el, today = M.date.today();
+      var k = kindOf(ctx.p.args[0]), el = ctx.el, today = M.date.today(), st = ctx.state;
       el.innerHTML = '<div class="list rk-hl">' + head(null) + progress() + '</div>';
       function head(list) {
         var judged = 0, hits = 0;
@@ -322,34 +332,82 @@
           (judged === 0 ? '' : '<div class="sp4" style="height:6px"></div><div class="rk-hv">%' + Math.round(100 * hits / judged) + '</div>') +
           '<div class="rk-hs">' + (judged === 0 ? 'Son 7 günde henüz sonuç yok' : 'Son 7 günde ' + judged + ' tahminin ' + hits + ' tanesi tuttu.') + '</div></div></div>';
       }
-      function draw(list, failed) {
-        var h = head(list);
-        if (!list.length) h += M.infoCard(failed ? 'Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin.' : 'Son 7 günde bu türde öneri yok.');
-        list.forEach(function (x, i) {
-          var first = i === 0 || list[i - 1].date !== x.date;
-          h += '<div class="rk-item">' + (first ? '<div class="rk-date' + (i === 0 ? ' first' : '') + '">' + M.esc(histDay(x.date)) + '</div>' : '') +
-            M.card('<div class="rk-row"><div class="f1"><div class="t-ls c-var ell">' + M.compTitle(x.comp) + '</div>' +
-              '<div class="t-bm w6 rk-teams">' + M.esc(x.home + ' - ' + x.away) + '</div><div class="sp4"></div><span class="rk-lbl">' + M.esc(x.label) + '</span></div>' +
-              (x.hit != null ? hitIcon(x.hit, 22) : '<span class="t-ls w7 c-var">Bekliyor</span>') + '</div>', { tap: true, attrs: ' role="button" data-i="' + i + '"' }) + '</div>';
+      var raw = null, failed = false, liveSig = '';
+      /** canlı skorda biten maçın önerisi (veri güncellenmeden): {indeks: tuttu mu}; imza biten maçların kümesi */
+      function liveHits() {
+        var J = M.liveJudge, out = {}, sig = [], now = nowIst(), days = st.days || [];
+        if (!J || !raw) return { hits: out, sig: '' };
+        raw.forEach(function (h, i) {
+          if (h.hit != null || kickOf(h) > now) return;
+          var m = null;
+          days.forEach(function (d) { if (d.date === h.date) d.matches.forEach(function (y) { if (!m && y.comp === h.comp && y.home === h.home && y.away === h.away) m = y; }); });
+          if (!m || m.played) return;
+          var L = J.of(m), r = kindRecs(m)[k.key];
+          if (!L || !r || r.label !== h.label) return;
+          var v = J.rec(r, m, L);
+          if (v == null) return;
+          out[i] = v; sig.push(i + ':' + v);
+        });
+        return { hits: out, sig: sig.join(',') };
+      }
+      function draw() {
+        var lh = liveHits();
+        liveSig = lh.sig;
+        var list = (raw || []).map(function (h, i) { return i in lh.hits ? Object.assign({}, h, { hit: lh.hits[i] }) : h; });
+        var tie = function (a, b) { return a.comp < b.comp ? -1 : a.comp > b.comp ? 1 : a.home < b.home ? -1 : a.home > b.home ? 1 : 0; };
+        var up = list.filter(function (h) { return h.hit == null; }).sort(function (a, b) { return kickOf(a) < kickOf(b) ? -1 : kickOf(a) > kickOf(b) ? 1 : tie(a, b); });
+        var rec = list.filter(function (h) { return h.hit != null; }).sort(function (a, b) { return kickOf(a) > kickOf(b) ? -1 : kickOf(a) < kickOf(b) ? 1 : tie(a, b); });
+        var now = nowIst(), shown = [];
+        var h = head(rec);
+        if (!list.length) h += M.infoCard(failed ? 'Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin.' : 'Son 7 günde ve önümüzdeki günlerde bu türde öneri yok.');
+        [['up', 'Sıradaki tahminler', up, st.allUp], ['rec', 'Son tahminler', rec, st.allRec]].forEach(function (sec) {
+          var items = sec[2];
+          if (!items.length) return;
+          h += '<div class="rk-sec"><span class="tt">' + M.esc(M.upper(sec[1])) + '</span><span class="tr">' + items.length + '</span></div>';
+          var vis = sec[3] ? items : items.slice(0, SECTION_FIRST);
+          vis.forEach(function (x, i) {
+            var first = i === 0 || vis[i - 1].date !== x.date, n = shown.length;
+            shown.push(x);
+            var right = x.hit != null ? hitIcon(x.hit, 22) : '<span class="t-ls w7 c-var">' + (x.kick && x.kick > now ? x.kick.slice(11, 16) : 'Bekliyor') + '</span>';
+            h += '<div class="rk-item">' + (first ? '<div class="rk-date' + (i === 0 ? ' first' : '') + '">' + M.esc(histDay(x.date)) + '</div>' : '') +
+              M.card('<div class="rk-row"><div class="f1"><div class="t-ls c-var ell">' + M.compTitle(x.comp) + '</div>' +
+                '<div class="t-bm w6 rk-teams">' + M.esc(x.home + ' - ' + x.away) + '</div><div class="sp4"></div><span class="rk-lbl">' + M.esc(x.label) + '</span></div>' +
+                right + '</div>', { tap: true, attrs: ' role="button" data-i="' + n + '"' }) + '</div>';
+          });
+          if (items.length > SECTION_FIRST) h += '<div class="rk-more">' + M.chip(sec[3] ? 'Daha az göster' : 'Tümünü gör (' + items.length + ')', { attrs: ' data-more="' + sec[0] + '"' }) + '</div>';
         });
         el.innerHTML = '<div class="list rk-hl">' + h + '</div>';
-        M.on(el.firstChild, 'click', '[data-i]', function (e, b) { openMatch(list[+b.getAttribute('data-i')]); });
+        M.on(el.firstChild, 'click', '[data-i]', function (e, b) { openMatch(shown[+b.getAttribute('data-i')]); });
+        M.on(el.firstChild, 'click', '[data-more]', function (e, b) {
+          if (b.getAttribute('data-more') === 'up') st.allUp = !st.allUp; else st.allRec = !st.allRec;
+          draw();
+        });
       }
-      return Promise.all([loadHistory(), loadDays(today).catch(function () { return []; })]).then(function (r) {
+      // maç bittikçe bitmemiş öneriler canlı sonuca göre sonuçlanır (canlı skor güncellemesinde imza değişince)
+      if (M.live && M.live.on) {
+        M.live.start();
+        var off = M.live.on(function () {
+          if (!ctx.alive()) { off(); return; }
+          if (raw && liveHits().sig !== liveSig) draw();
+        });
+      }
+      return Promise.all([loadHistory(), loadDays(today).catch(function () { return []; }), M.need('detail').catch(function () {})]).then(function (r) {
         if (!ctx.alive()) return;
         var hist = r[0], days = r[1];
-        ctx.state.days = days;
+        st.days = days;
         var all = hist || (days.length ? historyFromDays(days, today) : null);
-        draw(all ? all[k.key] : [], !all);
+        raw = all ? all[k.key] : [];
+        failed = !all;
+        draw();
       });
       // maça dokununca: bültende varsa maç sayfası (App.kt: motorun verisindeyse açılır)
       function openMatch(x) {
-        var days = ctx.state.days || [], m = null;
+        var days = st.days || [], m = null;
         days.forEach(function (d) { d.matches.forEach(function (y) { if (!m && y.comp === x.comp && y.home === x.home && y.away === x.away && (!y.kickoff || M.date.ymd(y.kickoff) === x.date)) m = { d: d.date, k: y.key }; }); });
         if (m) return M.go('mac', m.d, m.k);
-        // bültende yok (daha eski gün): maç anahtarı ham adlarla kurulur
-        var raw = rawNames();
-        M.go('mac', x.date, x.comp + '|' + x.date + '|' + (raw[x.home] || x.home) + '|' + (raw[x.away] || x.away));
+        // bültende yok (daha eski / ileri gün): maç anahtarı ham adlarla kurulur
+        var raw2 = rawNames();
+        M.go('mac', x.date, x.comp + '|' + x.date + '|' + (raw2[x.home] || x.home) + '|' + (raw2[x.away] || x.away));
       }
     },
   });

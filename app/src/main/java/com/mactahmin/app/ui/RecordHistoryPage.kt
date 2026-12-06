@@ -22,7 +22,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -62,21 +65,65 @@ enum class TrackKind(val key: String, val title: String) {
 }
 
 private val HISTORY_DAY = DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE", Locale.forLanguageTag("tr"))
+private val HISTORY_TIME = DateTimeFormatter.ofPattern("HH:mm")
+
+/** Bölümde ilk açılışta gösterilen tahmin sayısı (kalanı "Tümünü gör" ile) */
+private const val SECTION_FIRST = 5
 
 /**
- * Bir tahmin türünün son 7 günlük öneri geçmişi: hangi maçta neyi önerdi, tuttu mu; bugünün henüz bitmemiş maçları
- * da (sonuç bekleniyor). Yeniden eskiye, günlere göre. Bir maça dokununca o maçın sayfası açılır.
+ * Bitmemiş öneri canlı skorda bittiyse canlı sonuca göre tuttu mu (veri güncellenmeden); bitmediyse ya da maç
+ * bulunamadıysa null. Önerinin adı motorun kaydıyla aynı olmalı (kilitli tahmin).
+ */
+suspend fun judgeHistoryLive(engine: com.mactahmin.app.core.Engine, live: Map<String, com.mactahmin.app.core.LiveScore>, kind: TrackKind, h: HistoryItem): Boolean? =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val m = engine.calendar[h.date].orEmpty().firstOrNull {
+            it.comp.code == h.comp && com.mactahmin.app.core.Names.display(it.home) == h.home && com.mactahmin.app.core.Names.display(it.away) == h.away
+        } ?: return@withContext null
+        if (m.played) return@withContext null
+        val l = live[m.key]?.takeIf { it.state == "post" && !it.postponed } ?: return@withContext null
+        val a = runCatching { engine.analyze(m) }.getOrNull() ?: return@withContext null
+        val rec = when (kind) {
+            TrackKind.GOLD -> a.sim.recs.firstOrNull { it.sure }
+            TrackKind.IDEAL -> a.sim.ideal
+            TrackKind.SURPRISE -> a.sim.surprise
+            TrackKind.JOKER -> a.sim.joker
+        }?.takeIf { it.label == h.label } ?: return@withContext null
+        com.mactahmin.app.core.LiveSim.judge(listOf(rec), l).first().hit
+    }
+
+/**
+ * Bir tahmin türünün sayfası: üstte son 7 günün isabeti; "Sıradaki tahminler" (henüz sonuçlanmamış, başlama saatine
+ * göre) ve "Son tahminler" (sonuçlanmış, yeniden eskiye) bölümlerinde ilk 5, kalanı "Tümünü gör" ile. Canlı skorda
+ * biten maçın önerisi veri güncellenmeden sonuçlanır ([judgeLive], [liveKey] değişince yeniden bakılır).
+ * Bir maça dokununca o maçın sayfası açılır.
  */
 @Composable
 fun RecordHistoryPage(
     kind: TrackKind,
     load: suspend () -> Map<String, List<HistoryItem>>?,
+    liveKey: Any? = null,
+    judgeLive: suspend (HistoryItem) -> Boolean? = { null },
     onMatch: (HistoryItem) -> Unit,
 ) {
     val data by produceState<Map<String, List<HistoryItem>>?>(null, kind) { value = load() ?: emptyMap() }
-    val list = data?.get(kind.key).orEmpty()
-    val judged = list.count { it.hit != null }
-    val hits = list.count { it.hit == true }
+    val raw = data?.get(kind.key).orEmpty()
+    // canlı skorda biten maçlar: başlamış (saatine göre) ve sonucu henüz gelmemiş öneriler
+    val liveHits by produceState<Map<HistoryItem, Boolean>>(emptyMap(), raw, liveKey) {
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul"))
+        val out = HashMap<HistoryItem, Boolean>()
+        for (h in raw) {
+            if (h.hit != null || (h.kickoff ?: h.date.atStartOfDay()).isAfter(now)) continue
+            runCatching { judgeLive(h) }.getOrNull()?.let { out[h] = it }
+        }
+        value = out
+    }
+    val list = raw.map { h -> liveHits[h]?.let { h.copy(hit = it) } ?: h }
+    val upcoming = list.filter { it.hit == null }.sortedWith(compareBy({ it.kickoff ?: it.date.atStartOfDay() }, { it.comp }, { it.home }))
+    val recent = list.filter { it.hit != null }.sortedWith(compareByDescending<HistoryItem> { it.kickoff ?: it.date.atStartOfDay() }.thenBy { it.comp }.thenBy { it.home })
+    val judged = recent.size
+    val hits = recent.count { it.hit == true }
+    var allUpcoming by rememberSaveable(kind) { mutableStateOf(false) }
+    var allRecent by rememberSaveable(kind) { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -105,21 +152,54 @@ fun RecordHistoryPage(
         }
         if (data == null) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         else if (list.isEmpty()) item(key = "empty") {
-            InfoCard(if (data.isNullOrEmpty()) "Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin." else "Son 7 günde bu türde öneri yok.")
+            InfoCard(if (data.isNullOrEmpty()) "Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin." else "Son 7 günde ve önümüzdeki günlerde bu türde öneri yok.")
         }
-        val visible = list
-        itemsIndexed(visible, key = { i, _ -> i }) { i, h ->
-            if (i == 0 || visible[i - 1].date != h.date) {
-                Text(
-                    h.date.format(HISTORY_DAY),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, top = if (i == 0) 4.dp else 10.dp, bottom = 6.dp),
-                )
+        // iki bölüm: sıradaki (başlama saatine göre) ve son (yeniden eskiye); her birinde ilk 5, kalanı "Tümünü gör"
+        for ((sec, items, all) in listOf(
+            Triple("up", upcoming, allUpcoming),
+            Triple("rec", recent, allRecent),
+        )) {
+            if (items.isEmpty()) continue
+            item(key = "$sec-title") {
+                HistorySectionTitle(if (sec == "up") "Sıradaki tahminler" else "Son tahminler", "${items.size}")
             }
-            HistoryRow(h) { onMatch(h) }
+            val visible = if (all) items else items.take(SECTION_FIRST)
+            itemsIndexed(visible, key = { i, _ -> "$sec-$i" }) { i, h ->
+                if (i == 0 || visible[i - 1].date != h.date) {
+                    Text(
+                        h.date.format(HISTORY_DAY),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = if (i == 0) 0.dp else 6.dp, bottom = 2.dp),
+                    )
+                }
+                HistoryRow(h) { onMatch(h) }
+            }
+            if (items.size > SECTION_FIRST) item(key = "$sec-more") {
+                Box(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
+                    SoftChip(
+                        if (all) "Daha az göster" else "Tümünü gör (${items.size})",
+                        { if (sec == "up") allUpcoming = !allUpcoming else allRecent = !allRecent },
+                    )
+                }
+            }
         }
+    }
+}
+
+/** Bölüm başlığı: renkli çizgi + büyük harf (ThemedSection başlığı), sağda sayı */
+@Composable
+private fun HistorySectionTitle(title: String, trailing: String) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(18.dp).height(3.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            title.uppercase(Locale.forLanguageTag("tr")), Modifier.weight(1f),
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
+            color = MaterialTheme.colorScheme.primary, maxLines = 1,
+        )
+        Text(trailing, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -150,8 +230,13 @@ private fun HistoryRow(h: HistoryItem, onClick: () -> Unit) {
                 )
             }
             Spacer(Modifier.width(10.dp))
+            val started = (h.kickoff ?: h.date.atStartOfDay()).let { !it.isAfter(java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul"))) }
             if (h.hit != null) HitIcon(h.hit, 22.dp)
-            else Text("Bekliyor", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant, maxLines = 1)
+            // başlamamış maçta saati, başlamışta sonucu bekliyor
+            else Text(
+                if (!started && h.kickoff != null) h.kickoff.format(HISTORY_TIME) else "Bekliyor",
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant, maxLines = 1,
+            )
         }
     }
 }
