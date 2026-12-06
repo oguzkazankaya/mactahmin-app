@@ -398,47 +398,61 @@ fun AbsenceChip(ab: Absence) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Maç bilgileri: stadyum, hakem, teknik direktörler
+// Maç bilgisi: Tahminler sekmesinin başında (stadyum, hakem, Türkiye yayıncısı). Site: docs/assets/m ve bülten aynı.
+
+/** Material simgeleri (yalnızca material-icons-core bağlı): stadyum, düdük, canlı yayın */
+private val INFO_ICONS = mapOf(
+    "venue" to "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+    "ref" to "M11.23 6c-1.66 0-3.22.66-4.36 1.73C6.54 6.73 5.61 6 4.5 6 3.12 6 2 7.12 2 8.5S3.12 11 4.5 11c.21 0 .41-.03.61-.08-.05.25-.09.51-.1.78-.18 3.68 2.95 6.68 6.68 6.27 2.55-.28 4.68-2.26 5.19-4.77.15-.71.15-1.4.06-2.06-.09-.6.38-1.13.99-1.13H22V6H11.23zM4.5 9c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zm6.5 6c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z",
+    "tv" to "M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3c-1.1 0-2 .89-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.11-.9-2-2-2zm0 14H3V8h18v12zM9 10v8l7-4z",
+)
+
+private val infoVectors = HashMap<String, androidx.compose.ui.graphics.vector.ImageVector>()
+
+private fun infoIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector = infoVectors.getOrPut(name) {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
+        androidx.compose.ui.graphics.vector.PathParser().parsePathString(INFO_ICONS.getValue(name)).toNodes(),
+        fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+    ).build()
+}
 
 @Composable
 fun MatchInfoCard(
     venue: String?,
     city: String?,
     referee: String?,
-    homeName: String,
-    awayName: String,
-    homeCoach: String?,
-    awayCoach: String?,
+    /** Türkiye yayıncısı (core/Broadcast) */
+    channel: String?,
+    modifier: Modifier = Modifier,
 ) {
     val rows = listOfNotNull(
-        venue?.let { Triple("🏟", "Stadyum", it + (city?.takeIf { c -> !it.contains(c, true) }?.let { c -> ", $c" } ?: "")) },
-        referee?.let { Triple("🟨", "Hakem", refereeName(it)) },
+        venue?.let { Triple("venue", "Stadyum", it + (city?.takeIf { c -> !it.contains(c, true) }?.let { c -> ", $c" } ?: "")) },
+        referee?.let { Triple("ref", "Hakem", refereeName(it)) },
+        channel?.let { Triple("tv", "Yayın", it) },
     )
-    if (rows.isEmpty() && homeCoach == null && awayCoach == null) return
-    SectionCard("Maç bilgileri") {
-        rows.forEach { (icon, label, value) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(icon, Modifier.width(28.dp), style = MaterialTheme.typography.titleMedium)
-                Column(Modifier.weight(1f)) {
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(value, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-        if (homeCoach != null || awayCoach != null) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("📋", Modifier.width(28.dp), style = MaterialTheme.typography.titleMedium)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Teknik direktörler", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    for ((t, c) in listOf(homeName to homeCoach, awayName to awayCoach)) if (c != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TeamLogo(t, 16.dp)
-                            Spacer(Modifier.width(6.dp))
-                            Text(c, style = MaterialTheme.typography.bodyMedium)
-                        }
+    if (rows.isEmpty()) return
+    ThemedSection("Maç bilgisi", modifier, padding = 14.dp) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            rows.forEach { (icon, label, value) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(34.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.material3.Icon(infoIcon(icon), null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
+            if (channel != null) Text(
+                com.mactahmin.app.core.Broadcast.NOTE,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

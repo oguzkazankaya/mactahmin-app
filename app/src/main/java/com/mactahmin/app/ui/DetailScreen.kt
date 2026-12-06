@@ -379,10 +379,6 @@ fun DetailScreen(
                                         team = if (lineupsKnown) lineupTeam else null,
                                         onTeam = { lineupTeam = it },
                                     )
-                                    MatchInfoCard(
-                                        summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
-                                        a.home, a.away, shown?.home?.coach ?: extra?.expected?.home?.coach, shown?.away?.coach ?: extra?.expected?.away?.coach,
-                                    )
                                 }
                             }
                         }
@@ -399,6 +395,13 @@ fun DetailScreen(
                             // veride henüz olmayan korner / kart sonuçları canlı verinin maç sonu istatistiklerinden değerlendirilir
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> (lineupAnalysis ?: a).sim.recs
+                        }
+                        // maç bilgisi tahminlerin önünde: stadyum, hakem, Türkiye yayıncısı (kullanıcı isteği)
+                        item(key = "info") {
+                            MatchInfoCard(
+                                summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
+                                m0?.let { com.mactahmin.app.core.Broadcast.channel(a.comp, it.date) },
+                            )
                         }
                         // tahmin yapılmayan maç ya da ilk 11'e göre güncellenen tahmin notu (olasılık yüzdesi gösterilmez)
                         if (a.limited || (mode == RecMode.UPCOMING && (lineupAnalysis ?: a).lineupXi != null)) item(key = "summary") {

@@ -24,7 +24,7 @@ def _m_meta():
     files = sorted(f[:-3] for f in os.listdir(M_DIR) if f.endswith(".js") and f not in ("meta.js",))
     ver = {f: _v("m/" + f + ".js") for f in files}
     js = ("// build.py üretir (elle düzenlenmez): yarışmalar (core/Models.kt Competition), takım adları (core/Names.kt), ekran sürümleri\n"
-          "window.MMETA = " + _j.dumps({"comps": comps, "names": _comps._team_names()}, ensure_ascii=True, separators=(",", ":")) + ";\n"
+          "window.MMETA = " + _j.dumps({"comps": comps, "names": _comps._team_names(), "tv": _comps.broadcast()}, ensure_ascii=True, separators=(",", ":")) + ";\n"
           "window.MVER = " + _j.dumps(ver, separators=(",", ":")) + ";\n")
     open(os.path.join(M_DIR, "meta.js"), "w", encoding="utf-8").write(js)
 _m_meta()
@@ -1634,6 +1634,41 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       return '<button type="button" class="share-btn favt' + (on ? ' on' : '') + '" data-fav="' + esc(t[1]) + '" data-tid="' + teamId(t[2]) + '" data-mk="' + esc(m.key) + '" aria-pressed="' + on + '" title="' + (on ? 'Favori takımlardan çıkar' : 'Favori takımlara ekle') + '">' + (on ? '★ ' : '☆ ') + esc(t[0]) + '</button>';
     }).join('');
   }
+  // maç bilgisi (uygulamada Tahminler sekmesinin başındaki kart): stadyum, hakem, Türkiye yayıncısı (core/Broadcast.kt)
+  var TV = __BROADCAST__;
+  var NATION = {England: 'İngiltere', Spain: 'İspanya', Germany: 'Almanya', Italy: 'İtalya', France: 'Fransa', Turkey: 'Türkiye', 'Türkiye': 'Türkiye',
+    Netherlands: 'Hollanda', Portugal: 'Portekiz', Poland: 'Polonya', Scotland: 'İskoçya', Wales: 'Galler', 'Northern-Ireland': 'Kuzey İrlanda', 'Northern Ireland': 'Kuzey İrlanda',
+    Ireland: 'İrlanda', Romania: 'Romanya', Slovenia: 'Slovenya', Croatia: 'Hırvatistan', Serbia: 'Sırbistan', Sweden: 'İsveç', Norway: 'Norveç',
+    Denmark: 'Danimarka', Belgium: 'Belçika', Switzerland: 'İsviçre', Austria: 'Avusturya', Greece: 'Yunanistan', Ukraine: 'Ukrayna',
+    'Czech-Republic': 'Çekya', 'Czech Republic': 'Çekya', Slovakia: 'Slovakya', Hungary: 'Macaristan', Israel: 'İsrail', Georgia: 'Gürcistan',
+    Lithuania: 'Litvanya', Latvia: 'Letonya', Estonia: 'Estonya', Cyprus: 'Kıbrıs', Bulgaria: 'Bulgaristan', Russia: 'Rusya', Finland: 'Finlandiya',
+    Azerbaijan: 'Azerbaycan', Kazakhstan: 'Kazakistan', Armenia: 'Ermenistan', Iceland: 'İzlanda', Albania: 'Arnavutluk', Montenegro: 'Karadağ',
+    Bosnia: 'Bosna-Hersek', 'Bosnia and Herzegovina': 'Bosna-Hersek', Moldova: 'Moldova', Belarus: 'Belarus', Malta: 'Malta', Luxembourg: 'Lüksemburg'};
+  var INFO_IC = {
+    venue: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z',
+    ref: 'M11.23 6c-1.66 0-3.22.66-4.36 1.73C6.54 6.73 5.61 6 4.5 6 3.12 6 2 7.12 2 8.5S3.12 11 4.5 11c.21 0 .41-.03.61-.08-.05.25-.09.51-.1.78-.18 3.68 2.95 6.68 6.68 6.27 2.55-.28 4.68-2.26 5.19-4.77.15-.71.15-1.4.06-2.06-.09-.6.38-1.13.99-1.13H22V6H11.23zM4.5 9c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zm6.5 6c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z',
+    tv: 'M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3c-1.1 0-2 .89-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.11-.9-2-2-2zm0 14H3V8h18v12zM9 10v8l7-4z'
+  };
+  function refName(s) {
+    var i = s.indexOf(','), n = (i < 0 ? s : s.slice(0, i)).trim(), c = i < 0 ? '' : s.slice(i + 1).trim();
+    return c ? n + ' (' + (NATION[c] || c) + ')' : n;
+  }
+  function tvFor(m) {
+    if (m.tv) return m.tv;
+    var d = (m.kickoff || '').slice(0, 10);
+    return d && d >= TV.from && d <= TV.until ? TV.tv[m.comp] || null : null;
+  }
+  function infoBlock(m) {
+    var rows = [], tv = tvFor(m);
+    if (m.venue) rows.push(['venue', 'Stadyum', m.venue + (m.city && m.venue.toLowerCase().indexOf(m.city.toLowerCase()) < 0 ? ', ' + m.city : '')]);
+    if (m.referee) rows.push(['ref', 'Hakem', refName(m.referee)]);
+    if (tv) rows.push(['tv', 'Yayın', tv]);
+    if (!rows.length) return '';
+    return '<div class="minfo"><div class="mi-h">Maç bilgisi</div>' + rows.map(function (r) {
+      return '<div class="mi-r"><span class="mi-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + INFO_IC[r[0]] + '"/></svg></span>' +
+        '<div><small>' + r[1] + '</small><b>' + esc(r[2]) + '</b></div></div>';
+    }).join('') + (tv ? '<p class="mi-n">' + esc(TV.note) + '</p>' : '') + '</div>';
+  }
   function detail(m, hs, as) {
     var p = m.pred, out = '<div class="det' + (animK === m.key ? ' anim' : '') + '">';
     out += '<div class="dshare">' + (copiedK === m.key ? '<span class="note" role="status">Bağlantı kopyalandı</span>' : '') +
@@ -1641,6 +1676,8 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       favBtns(m) + '<button type="button" class="share-btn" data-share="' + esc(m.key) + '">Paylaş</button></div>';
     out += liveBlock(m);
     if (m.cupNote) out += '<p class="note" style="margin:6px 0">' + esc(m.cupNote) + '</p>';
+    // tahminlerin önünde maç bilgisi (uygulamadaki gibi)
+    out += infoBlock(m);
     if (!m.predictable || !p) return out + cmpBlock(m) + '</div>';
     // yerel kupada lig verisi olmayan (alt lig) takım: olasılık ve öneri gösterilmez
     if (m.limited) return out + '<p class="note" style="margin:10px 0 0">Bu maç için tahmin yapılmadı: takımlardan en az biri verisi olmayan bir alt ligde oynuyor.</p>' + cmpBlock(m) + '</div>';

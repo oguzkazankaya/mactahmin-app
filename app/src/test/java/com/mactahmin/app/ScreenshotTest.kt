@@ -597,7 +597,7 @@ class ScreenshotTest {
                         teamName(x.homeApi), teamName(x.awayApi), x.homeApi.toString(), x.awayApi.toString(),
                         x.absences[x.homeApi].orEmpty(), x.absences[x.awayApi].orEmpty(), played = false,
                     )
-                    com.mactahmin.app.ui.MatchInfoCard(x.venue, x.city, x.referee, teamName(x.homeApi), teamName(x.awayApi), null, null)
+                    com.mactahmin.app.ui.MatchInfoCard(x.venue, x.city, x.referee, "beIN SPORTS")
                 }
             }
             org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
@@ -612,7 +612,7 @@ class ScreenshotTest {
         shot("mac_dosyasi") {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats)
-                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, h, a, sm.lineups?.home?.coach, sm.lineups?.away?.coach)
+                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, "TRT 1 · TRT Spor · tabii")
             }
         }
         // takım seçicide deplasman seçili: kadro ve yedekler yalnızca deplasmanınki

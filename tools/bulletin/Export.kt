@@ -40,6 +40,8 @@ fun main(args: Array<String>) {
     // takım logoları (bülten ve puan durumu): lisanslı veri kaynağının görselleri, takım kütüphanesindeki
     // (data/teams.csv) kaynak kimliğinden
     val logos = teamLogos(data.teamInfo, dataDir)
+    // maç bilgisi (stadyum, şehir, hakem): veri güncellemesinin maç ek bilgileri dosyası (−3..+7 gün)
+    val venues = venueInfo(File(dataDir, "matchinfo/${plan.cur}.json"))
     val days = (-2L..7L).map { today.plusDays(it) }
     val index = ArrayList<Map<String, Any?>>()
     for (day in days) {
@@ -48,7 +50,7 @@ fun main(args: Array<String>) {
         if (list.isEmpty()) { file.delete(); continue }
         val analyses = engine.dayAnalyses(day)
         val matches = analyses.sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a ->
-            matchJson(engine, a, logos)
+            matchJson(engine, a, logos, venues)
         }
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
@@ -170,10 +172,33 @@ private fun formJson(f: List<com.mactahmin.app.core.FormItem>) = f.map { r ->
     listOf(r.result.toString(), x.kickoff.format(SHORT_DAY), Names.short(r.opponent), "$gf-$ga", if (r.atHome) 1 else 0)
 }
 
-private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>): Map<String, Any?> {
+/** Maç ek bilgileri dosyasından stadyum / şehir / hakem: anahtar "evApi|depApi", değer (tarih, [stadyum, şehir, hakem]) */
+private fun venueInfo(f: File): Map<String, List<Pair<LocalDate, List<String?>>>> {
+    if (!f.isFile) return emptyMap()
+    val fx = (runCatching { Json.parse(f.readText()) }.getOrNull() as? Map<*, *>)?.get("fx") as? Map<*, *> ?: return emptyMap()
+    val out = HashMap<String, MutableList<Pair<LocalDate, List<String?>>>>()
+    for (v in fx.values) {
+        val o = v as? Map<*, *> ?: continue
+        val d = runCatching { LocalDate.parse(o["d"].toString()) }.getOrNull() ?: continue
+        fun str(k: String) = (o[k] as? String)?.takeIf { it.isNotBlank() }
+        val h = (o["h"] as? Number)?.toLong() ?: continue
+        val a = (o["a"] as? Number)?.toLong() ?: continue
+        val key = "$h|$a"
+        out.getOrPut(key) { ArrayList() } += d to listOf(str("ven"), str("city"), str("ref"))
+    }
+    return out
+}
+
+private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>, venues: Map<String, List<Pair<LocalDate, List<String?>>>> = emptyMap()): Map<String, Any?> {
     val m = a.match
     val p = a.prediction
     val ls = p.likelyScore
+    // dosyadaki tarih Londra günü: gece maçında Türkiye günüyle bir gün kayabilir
+    val ven = m?.let { mm ->
+        val h = engine.data.teamInfo[a.home]?.apiId ?: return@let null
+        val aw = engine.data.teamInfo[a.away]?.apiId ?: return@let null
+        venues["$h|$aw"]?.firstOrNull { kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(it.first, mm.date)) <= 1 }?.second
+    }
     return linkedMapOf(
         "key" to a.key,
         "comp" to a.comp.code,
@@ -189,6 +214,11 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>): 
         "timeTbd" to (m?.timeTbd == true),
         "stage" to a.stageLabel,
         "cupNote" to a.cupNote,
+        // maç bilgisi (uygulamada Tahminler sekmesinin başındaki kart): stadyum, şehir, hakem, Türkiye yayıncısı
+        "venue" to ven?.get(0),
+        "city" to ven?.get(1),
+        "referee" to ven?.get(2),
+        "tv" to m?.let { com.mactahmin.app.core.Broadcast.channel(a.comp, it.date) },
         "played" to (m?.played == true),
         "hg" to m?.homeGoals?.takeIf { m.played },
         "ag" to m?.awayGoals?.takeIf { m.played },
