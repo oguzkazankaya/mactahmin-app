@@ -1,0 +1,187 @@
+<!doctype html>
+<!-- Android'de APK kurulum anlatım videosunun sahnesi (record.js kare kare çeker): Chrome'da indir -> uyarı -> Aç ->
+     bilinmeyen kaynak izni -> Yükle -> Aç -> uygulama. Zaman çizelgesi engine.js. -->
+<html lang="tr"><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Jakarta; src: url('../../../docs/assets/jakarta.woff2') format('woff2'); font-weight: 200 800; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 780px; height: 1688px; overflow: hidden; background: #000; }
+#s { width: 390px; height: 844px; transform: scale(2); transform-origin: 0 0; position: relative; overflow: hidden; font-family: Inter, sans-serif; color: #1B1B1F; background: #fff; }
+.layer { position: absolute; inset: 0; }
+svg { display: block; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 14px; font-weight: 500; z-index: 30; color: #1B1B1F; }
+.sb .r { display: flex; gap: 5px; align-items: center; }
+.sb .r i { width: 15px; height: 11px; background: currentColor; clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+.sb .r b { width: 9px; height: 15px; border-radius: 2px; background: currentColor; }
+.cam { position: absolute; top: 12px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #111; z-index: 31; }
+.sb.w { color: #fff; }
+/* Chrome */
+.chrome { position: absolute; left: 0; right: 0; top: 36px; height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #fff; z-index: 5; }
+.chrome .url { flex: 1; height: 44px; border-radius: 22px; background: #EFF1F8; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 15px; color: #1B1B1F; }
+.chrome .url span { color: #5F6368; }
+.chrome svg { width: 22px; height: 22px; color: #444746; }
+.chrome .tabs { width: 22px; height: 22px; border: 2px solid #444746; border-radius: 5px; font-size: 11px; font-weight: 700; display: grid; place-items: center; color: #444746; }
+.page { position: absolute; left: 0; right: 0; top: 96px; bottom: 0; background: #F4F8F5; font-family: Jakarta, Inter, sans-serif; padding: 18px 18px; }
+.page h1 { font-size: 24px; font-weight: 800; color: #13201A; margin-bottom: 6px; }
+.page h2 { font-size: 13px; letter-spacing: 1.2px; color: #13804A; font-weight: 800; margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; }
+.page h2::before { content: ''; width: 18px; height: 3px; border-radius: 2px; background: #13804A; }
+.page p { font-size: 14px; line-height: 1.45; color: #55685C; }
+.page .apk { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0 12px; padding: 13px 22px; border-radius: 99px; background: #13804A; color: #fff; font-weight: 700; font-size: 16px; box-shadow: 0 6px 16px -6px rgba(19,128,74,.6); }
+.page .apk svg { width: 20px; height: 20px; }
+.page .ln { height: 12px; border-radius: 6px; background: #DCE7DF; margin: 10px 0; }
+.page .ln.s { width: 60%; }
+.page .card { background: #fff; border-radius: 18px; padding: 14px; margin-top: 14px; box-shadow: 0 3px 10px rgba(11,77,44,.08); }
+/* uyarı (Chrome iletişim kutusu) */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.42); z-index: 12; }
+.dlg { position: absolute; left: 26px; right: 26px; top: 50%; transform: translateY(-50%); background: #EEF0F7; border-radius: 28px; padding: 24px 24px 18px; z-index: 13; }
+.dlg .ic { display: flex; justify-content: center; margin-bottom: 14px; color: #44474F; }
+.dlg .ic svg { width: 26px; height: 26px; }
+.dlg b.t { display: block; font-size: 22px; font-weight: 500; text-align: center; margin-bottom: 14px; color: #1B1B1F; }
+.dlg p { font-size: 14px; line-height: 1.5; color: #44474F; }
+.dlg .acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 22px; }
+.dlg .acts span { font-size: 14.5px; font-weight: 600; color: #3B5BA9; padding: 10px 14px; border-radius: 20px; }
+.dlg .app { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dlg .app img { width: 44px; height: 44px; border-radius: 50%; }
+.dlg .app b { font-size: 18px; font-weight: 600; }
+.bar { height: 4px; border-radius: 2px; background: #D3DAEA; overflow: hidden; margin-top: 18px; }
+.bar i { display: block; height: 100%; width: 100%; background: #3B5BA9; transform-origin: 0 50%; }
+/* indirme bildirimi (Chrome alttaki şerit) */
+.snack { position: absolute; left: 12px; right: 12px; bottom: 26px; background: #2F3033; color: #F1F0F4; border-radius: 12px; padding: 12px 10px 12px 16px; display: flex; align-items: center; gap: 12px; z-index: 11; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.snack .f { flex: 1; min-width: 0; }
+.snack b { display: block; font-size: 14px; font-weight: 600; } .snack small { font-size: 12.5px; color: #C4C6D0; }
+.snack .ac { color: #B0C6FF; font-weight: 700; font-size: 14.5px; padding: 8px 12px; border-radius: 18px; }
+.snack .pr { height: 3px; border-radius: 2px; background: #45464F; margin-top: 7px; overflow: hidden; }
+.snack .pr i { display: block; height: 100%; background: #B0C6FF; transform-origin: 0 50%; }
+/* ayarlar */
+.set { background: #F8F9FF; z-index: 14; padding-top: 104px; }
+.set .hd { display: flex; align-items: center; gap: 18px; padding: 14px 16px 24px; font-size: 22px; color: #1B1B1F; }
+.set .hd svg { width: 24px; height: 24px; }
+.set .app { display: flex; align-items: center; gap: 16px; padding: 6px 22px 22px; font-size: 16px; }
+.set .app i { width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(#EA4335 0 33%, #FBBC05 0 66%, #34A853 0); position: relative; }
+.set .app i::after { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: #4285F4; box-shadow: 0 0 0 3px #fff; }
+.set .row { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px; margin: 0 12px; border-radius: 20px; background: #fff; font-size: 17px; }
+.sw { width: 52px; height: 32px; border-radius: 16px; background: #E1E2EC; border: 2px solid #757780; position: relative; }
+.sw::after { content: ''; position: absolute; left: 6px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: #757780; }
+.sw.on { background: #3B5BA9; border-color: #3B5BA9; }
+.sw.on::after { left: 22px; top: 2px; width: 24px; height: 24px; background: #fff; }
+.set p { font-size: 13.5px; line-height: 1.5; color: #44474F; padding: 18px 26px; }
+.swOn { position: absolute; inset: -2px; }
+/* uygulama */
+.app-open { z-index: 24; background: #F4F8F5; font-family: Jakarta, Inter, sans-serif; }
+.app-open .hd { height: 100px; padding: 36px 8px 0 16px; background: linear-gradient(#13804A, #0B4D2C); display: flex; align-items: center; gap: 10px; color: #fff; }
+.app-open .hd img { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.5); }
+.app-open .hd b { font-size: 21px; font-weight: 700; flex: 1; }
+.app-open .days { display: flex; gap: 5px; padding: 8px 10px; border-bottom: 1px solid #D5E3D9; }
+.app-open .days i { flex: 1; height: 38px; border-radius: 12px; background: #fff; font-style: normal; font-size: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; }
+.app-open .days i b { font-size: 12px; }
+.app-open .days i.on { background: #13804A; color: #fff; }
+.app-open .card { margin: 12px 14px 0; border-radius: 22px; background: #fff; overflow: hidden; box-shadow: 0 3px 10px rgba(11,77,44,.1); }
+.app-open .ch { background: #DCEFE2; padding: 8px 14px; font-size: 14px; font-weight: 700; color: #0C1F13; }
+.app-open .ch small { display: block; font-size: 12px; font-weight: 500; opacity: .8; }
+.app-open .mr { display: flex; align-items: center; padding: 8px 12px; border-top: 1px solid rgba(213,227,217,.6); }
+.app-open .mr .t { width: 46px; font-size: 12px; font-weight: 500; }
+.app-open .mr .tm { display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+.app-open .mr .tm span { display: flex; align-items: center; gap: 8px; }
+.app-open .mr .tm span::before { content: ''; width: 18px; height: 18px; border-radius: 4px 4px 50% 50%; background: var(--c, #3B4A5A); }
+/* parmak + yazı (engine.js) */
+.finger { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(120,120,120,.45); border: 2px solid rgba(255,255,255,.95); box-shadow: 0 3px 12px rgba(0,0,0,.45); z-index: 50; }
+.ring { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; border: 3px solid #FFB300; z-index: 49; }
+.cap { position: absolute; left: 14px; right: 14px; top: 44px; z-index: 60; display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 18px; background: rgba(19,128,74,.96); color: #fff; font-family: Jakarta, Inter, sans-serif; font-size: 16.5px; line-height: 1.3; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.cap .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #13804A; display: grid; place-items: center; font-weight: 800; font-size: 15px; }
+.cap b { font-weight: 800; color: #FFE082; }
+</style></head>
+<body><div id="s"></div>
+<script src="engine.js"></script>
+<script>
+var A = '../../../docs/assets/';
+var IC = {
+  dl: '<svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14v2H5z" fill="currentColor"/></svg>',
+  home: '<svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" fill="currentColor"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9z" fill="#5F6368"/></svg>',
+  dots: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z" fill="currentColor"/></svg>',
+  warn: '<svg viewBox="0 0 24 24"><path d="M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z" fill="currentColor"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm4 18H6V4h7v5h5z" fill="currentColor"/></svg>',
+};
+function rows() {
+  var L = [['Türkiye - Süper Lig', '14. hafta · 4 maç', [['13:30', 'Erzurumspor FK', 'Kocaelispor', '#C25E00', '#8E244D'], ['16:00', 'Beşiktaş', 'Samsunspor', '#3B4A5A', '#B3261E'], ['19:00', 'Trabzonspor', 'Çorum FK', '#8E244D', '#B3261E']]],
+           ['İngiltere - Premier Lig', '14. hafta · 3 maç', [['17:00', 'Everton', 'Fulham', '#1E5AA8', '#3B4A5A'], ['19:30', 'Tottenham Hotspur', 'Arsenal', '#3B4A5A', '#B3261E']]]];
+  return L.map(function (g) {
+    return '<div class="card"><div class="ch">' + g[0] + '<small>' + g[1] + '</small></div>' + g[2].map(function (m) {
+      return '<div class="mr"><span class="t">' + m[0] + '</span><span class="tm"><span style="--c:' + m[3] + '">' + m[1] + '</span><span style="--c:' + m[4] + '">' + m[2] + '</span></span></div>';
+    }).join('') + '</div>';
+  }).join('');
+}
+document.getElementById('s').innerHTML =
+  '<div class="cam"></div><div class="sb" id="sb"><span>21:50</span><span class="r"><i></i><b></b></span></div>' +
+  '<div class="chrome">' + IC.home + '<div class="url">' + IC.lock + '<span>santralive.com/kurulum-android</span></div><span class="tabs">2</span>' + IC.dots + '</div>' +
+  '<div class="page"><h1>Android\'e kur</h1><p>Santra Live\'ı birkaç dokunuşla telefonuna kur. Android 8.0 ve üzeri.</p>' +
+  '<span class="apk" id="tApk">' + IC.dl + 'APK\'yı indir</span><div class="ln"></div><div class="ln s"></div>' +
+  '<h2>NASIL KURULUR</h2><div class="card"><div class="ln"></div><div class="ln s"></div><div class="ln"></div></div></div>' +
+  '<div class="scrim" id="scrim"></div>' +
+  // 1) Chrome uyarısı
+  '<div class="dlg" id="warn"><div class="ic">' + IC.file + '</div><b class="t">Dosya indirilsin mi?</b><p>Bu dosya türü cihazınıza zarar verebilir. SantraLive.apk dosyasını yine de indirmek istiyor musunuz?</p>' +
+  '<div class="acts"><span>İptal</span><span id="tAnyway">Yine de indir</span></div></div>' +
+  // 2) indirme şeridi
+  '<div class="snack" id="snack"><div class="f"><b>SantraLive.apk</b><small id="snDone">İndirme tamamlandı · 8,2 MB</small><div class="pr" id="snPr"><i id="snBar"></i></div></div><span class="ac" id="tOpen">Aç</span></div>' +
+  // 3) bilinmeyen kaynak
+  '<div class="dlg" id="unk"><div class="ic">' + IC.warn + '</div><b class="t">Bilinmeyen uygulama</b><p>Güvenliğiniz için telefonunuzun bu kaynaktan bilinmeyen uygulamaları yüklemesine izin verilmiyor. Bunu Ayarlar\'dan değiştirebilirsiniz.</p>' +
+  '<div class="acts"><span>İptal</span><span id="tSettings">Ayarlar</span></div></div>' +
+  // 4) ayarlar
+  '<div class="layer set" id="set"><div class="hd"><span id="tBack">' + IC.back + '</span>Bilinmeyen uygulamaları yükle</div><div class="app"><i></i>Chrome</div>' +
+  '<div class="row"><span>Bu kaynağa izin ver</span><span class="sw" id="tSw"><span class="sw on swOn" id="swOn"></span></span></div>' +
+  '<p>Telefonunuz ve kişisel verileriniz, bilinmeyen uygulamaların saldırılarına karşı daha savunmasızdır.</p></div>' +
+  // 5) yükle
+  '<div class="dlg" id="inst"><div class="app"><img src="' + A + 'icon-192.png"><b>Santra Live</b></div><p id="instQ">Bu uygulamayı yüklemek istiyor musunuz?</p>' +
+  '<div class="bar" id="ibar"><i id="ibarI"></i></div><div class="acts" id="instA"><span>İptal</span><span id="tInstall">Yükle</span></div></div>' +
+  '<div class="dlg" id="done"><div class="app"><img src="' + A + 'icon-192.png"><b>Santra Live</b></div><p>Uygulama yüklendi.</p><div class="acts"><span>Bitti</span><span id="tLaunch">Aç</span></div></div>' +
+  // 6) uygulama
+  '<div class="layer app-open" id="app"><div class="hd"><img src="' + A + 'logo.svg"><b>Santra Live</b></div>' +
+  '<div class="days"><i>Per<b>3 Ara</b></i><i>Cum<b>4 Ara</b></i><i>Cmt<b>5 Ara</b></i><i class="on">Bugün<b>6 Ara</b></i><i>Pzt<b>7 Ara</b></i><i>Sal<b>8 Ara</b></i></div>' + rows() + '</div>' +
+  '<div class="ring" id="ring"></div><div class="finger" id="finger"></div>' +
+  '<div class="cap" id="cap"><span class="n" id="capn">1</span><span id="capt"></span></div>';
+
+var P = E.P, track = E.track, at = E.at, pos = {};
+['tApk', 'tAnyway', 'tOpen', 'tSettings', 'tSw', 'tBack', 'tInstall', 'tLaunch'].forEach(function (id) { pos[id] = E.center(id); });
+at('start', 0); at('tap1', 1800); at('warn', 250); at('tap2', 1600); at('dl', 250); at('dlDone', 1300); at('tap3', 1200);
+at('unk', 300); at('tap4', 1700); at('set', 300); at('tap5', 1400); at('tap6', 1300); at('inst', 300); at('tap7', 1500);
+at('installed', 1500); at('tap8', 1200); at('open', 300); at('end', 2600);
+var taps = [[P.tap1, pos.tApk], [P.tap2, pos.tAnyway], [P.tap3, pos.tOpen], [P.tap4, pos.tSettings], [P.tap5, pos.tSw],
+            [P.tap6, pos.tBack], [P.tap7, pos.tInstall], [P.tap8, pos.tLaunch]];
+E.finger(taps, [290, 700], P.tap8 + 300);
+var show = function (id, a, b, kind) {
+  var off = kind === 'up' ? 'translateY(120%)' : kind === 'slide' ? 'translateX(100%)' : 'translateY(-50%) scale(.85)';
+  var on = kind === 'up' ? 'translateY(0)' : kind === 'slide' ? 'translateX(0)' : 'translateY(-50%) scale(1)';
+  track(id, 'opacity', [[0, 0], [a - 10, 0], [a + 180, 1], [b, 1], [b + 160, 0]]);
+  track(id, 'transform', [[0, off], [a - 10, off], [a + 320, on], [b, on]]);
+};
+show('warn', P.warn, P.tap2 + 150);
+show('snack', P.dl, P.tap3 + 200, 'up');
+track('snBar', 'transform', [[0, 'scaleX(0)'], [P.dl, 'scaleX(.05)'], [P.dlDone, 'scaleX(1)']]);
+track('snPr', 'opacity', [[0, 1], [P.dlDone, 1], [P.dlDone + 150, 0]]);
+track('snDone', 'opacity', [[0, 0], [P.dlDone, 0], [P.dlDone + 200, 1]]);
+track('tOpen', 'opacity', [[0, 0], [P.dlDone, 0], [P.dlDone + 200, 1]]);
+show('unk', P.unk, P.tap4 + 150);
+show('set', P.set, P.tap6 + 250, 'slide');
+track('swOn', 'opacity', [[0, 0], [P.tap5, 0], [P.tap5 + 200, 1]]);
+show('inst', P.inst, P.installed);
+track('ibar', 'opacity', [[0, 0], [P.tap7 + 100, 0], [P.tap7 + 200, 1]]);
+track('ibarI', 'transform', [[0, 'scaleX(0)'], [P.tap7 + 150, 'scaleX(.05)'], [P.installed - 100, 'scaleX(1)']]);
+track('instA', 'opacity', [[0, 1], [P.tap7 + 100, 1], [P.tap7 + 200, 0]]);
+track('instQ', 'opacity', [[0, 1], [P.tap7 + 100, 1], [P.tap7 + 200, .5]]);
+show('done', P.installed, P.open + 100);
+track('scrim', 'opacity', [[0, 0], [P.warn - 10, 0], [P.warn + 200, 1], [P.tap2 + 150, 1], [P.tap2 + 300, 0], [P.unk - 10, 0], [P.unk + 200, 1], [P.set + 200, 1], [P.set + 250, 0],
+  [P.inst - 10, 0], [P.inst + 200, 1], [P.open, 1], [P.open + 200, 0]]);
+['tAnyway', 'tSettings', 'tInstall', 'tLaunch'].forEach(function (id, i) { E.press(id, P['tap' + [2, 4, 7, 8][i]], 'rgba(59,91,169,.16)'); });
+E.press('tOpen', P.tap3, 'rgba(176,198,255,.2)');
+// uygulama ortadan büyüyerek açılır
+track('app', 'clipPath', [[0, 'inset(48% 46% 48% 46% round 30px)'], [P.open, 'inset(48% 46% 48% 46% round 30px)'], [P.open + 520, 'inset(0% 0% 0% 0% round 0px)']]);
+track('app', 'opacity', [[0, 0], [P.open - 10, 0], [P.open + 100, 1]]);
+track('sb', 'color', [[0, '#1B1B1F'], [P.open + 200, '#1B1B1F'], [P.open + 400, '#ffffff']]);
+var steps = [['1', '<b>APK\'yı indir</b> düğmesine dokun'], ['2', 'Uyarı çıkarsa <b>Yine de indir</b>\'e dokun'], ['3', 'İndirme bitince <b>Aç</b>\'a dokun'],
+  ['4', 'İzin isterse <b>Ayarlar</b>\'a dokun'], ['5', '<b>Bu kaynağa izin ver</b>\'i aç'], ['6', 'Geri dön'], ['7', '<b>Yükle</b>\'ye dokun'], ['8', 'Yüklenince <b>Aç</b>\'a dokun'],
+  ['✓', 'Hepsi bu! Santra Live ana ekranında']];
+E.captions(steps, [P.start].concat(taps.map(function (tp) { return tp[0] + 350; })));
+E.finish();
+</script>
+</body></html>

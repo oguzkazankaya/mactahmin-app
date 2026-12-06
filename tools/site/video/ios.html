@@ -99,6 +99,7 @@ svg { display: block; }
 .hl { outline: 3px solid #FFD54F; outline-offset: 2px; border-radius: 10px; }
 </style></head>
 <body><div id="s"></div>
+<script src="engine.js"></script>
 <script>
 var V = new URLSearchParams(location.search).get('v') || '26';
 var NEW = V === '26';
@@ -158,31 +159,18 @@ S.innerHTML =
   '<div class="ring" id="ring"></div><div class="finger" id="finger"></div>' +
   '<div class="cap" id="cap"><span class="n" id="capn">1</span><span id="capt"></span></div>';
 
-// ---------------------------------------------------------------- zaman çizelgesi
-var EASE = 'cubic-bezier(.2,0,0,1)', T;
+// ---------------------------------------------------------------- zaman çizelgesi (engine.js)
 var steps = NEW
   ? [['1', 'Alttaki <b>≡</b> düğmesine dokun'], ['2', '<b>Paylaş</b>\'a dokun'], ['3', 'Aşağı kaydır, <b>Ana Ekrana Ekle</b>\'ye dokun'],
      ['4', '<b>Web Uygulaması Olarak Aç</b> açık kalsın, <b>Ekle</b>\'ye dokun'], ['5', 'Santra Live ana ekranında: dokun ve aç'], ['✓', 'Hepsi bu! Uygulama gibi tam ekran açılır']]
   : [['1', 'Alttaki <b>Paylaş</b> düğmesine dokun'], ['2', 'Aşağı kaydır, <b>Ana Ekrana Ekle</b>\'ye dokun'],
      ['3', 'Sağ üstteki <b>Ekle</b>\'ye dokun'], ['4', 'Santra Live ana ekranında: dokun ve aç'], ['✓', 'Hepsi bu! Uygulama gibi tam ekran açılır']];
-function center(id) {
-  var r = document.getElementById(id).getBoundingClientRect();
-  return [(r.left + r.width / 2) / 2, (r.top + r.height / 2) / 2];
-}
-var tracks = [];
-function track(el, prop, pts) { tracks.push([typeof el === 'string' ? document.getElementById(el) : el, prop, pts]); }
-// zaman noktaları (ms)
-var t = 0, P = {};
-function at(name, ms) { t += Math.round(ms * 1.4); P[name] = t; return t; }
+var P = E.P, track = E.track, at = E.at;
 // konumlar (sahne kurulmadan ölçülür: menü ve sayfalar yerinde)
 var pos = {};
-['tMenu', 'tShare', 'tPaylas', 'tEkle', 'tIcon'].forEach(function (id) { if (document.getElementById(id)) pos[id] = center(id); });
-var addY = center('tAdd'); // kaydırmadan önceki yeri
-var SCROLL = 150;
+['tMenu', 'tShare', 'tPaylas', 'tEkle', 'tIcon'].forEach(function (id) { if (document.getElementById(id)) pos[id] = E.center(id); });
+var SCROLL = 150, addY = E.center('tAdd');
 pos.tAdd = [addY[0], addY[1] - SCROLL];
-
-// sahneler
-var X0 = [300, 640];
 if (NEW) {
   at('start', 0); at('tap1', 1800); at('menu', 300); at('tap2', 1500); at('sheet', 350); at('scroll', 1200); at('tap3', 1300);
   at('add', 350); at('tap4', 1900); at('home', 450); at('icon', 400); at('tap5', 1700); at('open', 350); at('end', 2600);
@@ -190,79 +178,29 @@ if (NEW) {
   at('start', 0); at('tap1', 1800); at('sheet', 350); at('scroll', 1200); at('tap3', 1300);
   at('add', 350); at('tap4', 1700); at('home', 450); at('icon', 400); at('tap5', 1700); at('open', 350); at('end', 2600);
 }
-T = P.end;
-// parmak yolu: her dokunuştan önce hedefe süzülür, dokunuşta küçülür
-var taps = NEW ? [['tap1', pos.tMenu], ['tap2', pos.tPaylas], ['tap3', pos.tAdd], ['tap4', pos.tEkle], ['tap5', pos.tIcon]]
-               : [['tap1', pos.tShare], ['tap3', pos.tAdd], ['tap4', pos.tEkle], ['tap5', pos.tIcon]];
-var fp = [[0, 'translate(' + X0[0] + 'px,' + X0[1] + 'px) scale(1)']], fo = [[0, 0], [500, 1]];
-var rp = [[0, 'translate(0px,0px) scale(.6)']], ro = [[0, 0]];
-var prev = X0;
-taps.forEach(function (tp, i) {
-  var ts = P[tp[0]], p = tp[1];
-  var moveStart = Math.max(i ? P[taps[i - 1][0]] + 450 : 600, ts - 1100);
-  fp.push([moveStart, 'translate(' + prev[0] + 'px,' + prev[1] + 'px) scale(1)']);
-  fp.push([ts - 200, 'translate(' + p[0] + 'px,' + p[1] + 'px) scale(1)']);
-  fp.push([ts - 60, 'translate(' + p[0] + 'px,' + p[1] + 'px) scale(.78)']);
-  fp.push([ts + 160, 'translate(' + p[0] + 'px,' + p[1] + 'px) scale(1)']);
-  rp.push([ts - 61, 'translate(' + p[0] + 'px,' + p[1] + 'px) scale(.6)']);
-  rp.push([ts + 450, 'translate(' + p[0] + 'px,' + p[1] + 'px) scale(1.9)']);
-  ro.push([ts - 61, 0], [ts - 60, 1], [ts + 450, 0]);
-  prev = p;
-});
-fo.push([P.tap5 + 300, 1], [P.tap5 + 500, 0]);
-track('finger', 'transform', fp); track('finger', 'opacity', fo);
-track('ring', 'transform', rp); track('ring', 'opacity', ro);
-// menü
+var taps = (NEW ? [['tap1', pos.tMenu], ['tap2', pos.tPaylas], ['tap3', pos.tAdd], ['tap4', pos.tEkle], ['tap5', pos.tIcon]]
+               : [['tap1', pos.tShare], ['tap3', pos.tAdd], ['tap4', pos.tEkle], ['tap5', pos.tIcon]]).map(function (x) { return [P[x[0]], x[1]]; });
+E.finger(taps, [300, 640], P.tap5 + 300);
 if (NEW) {
   track('menu', 'transform', [[0, 'scale(.6)'], [P.menu - 50, 'scale(.6)'], [P.menu + 250, 'scale(1)'], [P.tap2 + 100, 'scale(1)'], [P.sheet + 100, 'scale(.9)']]);
   track('menu', 'opacity', [[0, 0], [P.menu - 50, 0], [P.menu + 200, 1], [P.tap2 + 120, 1], [P.sheet + 100, 0]]);
 }
-var sheetIn = NEW ? P.sheet : P.sheet;
 track('scrim', 'opacity', [[0, 0], [(NEW ? P.menu : P.sheet) - 50, 0], [(NEW ? P.menu : P.sheet) + 250, 1], [P.home, 1], [P.home + 300, 0]]);
-track('sheet', 'transform', [[0, 'translateY(110%)'], [sheetIn - 50, 'translateY(110%)'], [sheetIn + 420, 'translateY(0)'], [P.add, 'translateY(0)'], [P.add + 300, 'translateY(0)']]);
+track('sheet', 'transform', [[0, 'translateY(110%)'], [P.sheet - 50, 'translateY(110%)'], [P.sheet + 420, 'translateY(0)']]);
 track('sheet', 'opacity', [[0, 1], [P.add + 300, 1], [P.add + 310, 0]]);
 track('scroller', 'transform', [[0, 'translateY(0)'], [P.scroll, 'translateY(0)'], [P.scroll + 800, 'translateY(-' + SCROLL + 'px)']]);
-// "Ana Ekrana Ekle" satırı dokununca grileşir
-track('tAdd', 'background', [[0, 'rgba(255,255,255,0)'], [P.tap3 - 60, 'rgba(255,255,255,0)'], [P.tap3, 'rgba(255,255,255,.14)'], [P.tap3 + 300, 'rgba(255,255,255,.14)']]);
+E.press('tAdd', P.tap3, 'rgba(255,255,255,.14)');
 track('add', 'transform', [[0, 'translateY(100%)'], [P.add - 50, 'translateY(100%)'], [P.add + 420, 'translateY(0)']]);
 track('add', 'opacity', [[0, 1], [P.home, 1], [P.home + 10, 0]]);
-track('tEkle', 'background', [[0, 'rgba(10,132,255,0)'], [P.tap4 - 60, 'rgba(10,132,255,0)'], [P.tap4, 'rgba(10,132,255,.25)'], [P.tap4 + 300, 'rgba(10,132,255,.25)']]);
+E.press('tEkle', P.tap4, 'rgba(10,132,255,.25)');
 track('home', 'opacity', [[0, 0], [P.home - 20, 0], [P.home + 300, 1]]);
 track('home', 'transform', [[0, 'scale(1.08)'], [P.home - 20, 'scale(1.08)'], [P.home + 420, 'scale(1)']]);
 track('tIcon', 'transform', [[0, 'scale(0)'], [P.icon, 'scale(0)'], [P.icon + 380, 'scale(1.12)'], [P.icon + 560, 'scale(1)'], [P.tap5 - 60, 'scale(1)'], [P.tap5 + 40, 'scale(.9)'], [P.tap5 + 200, 'scale(1)']]);
-// uygulama simgeden büyüyerek açılır (durum çubuğu yeşil bantta)
-var ic = pos.tIcon, R0 = 'inset(' + (ic[1] - 31 - 9) + 'px ' + (390 - ic[0] - 31) + 'px ' + (844 - ic[1] - 31 + 9) + 'px ' + (ic[0] - 31) + 'px round 15px)';
+// uygulama simgeden büyüyerek açılır
+var ic = pos.tIcon, R0 = 'inset(' + (ic[1] - 40) + 'px ' + (390 - ic[0] - 31) + 'px ' + (844 - ic[1] - 22) + 'px ' + (ic[0] - 31) + 'px round 15px)';
 track('open', 'clipPath', [[0, R0], [P.open, R0], [P.open + 520, 'inset(0px 0px 0px 0px round 0px)']]);
 track('open', 'opacity', [[0, 0], [P.open - 10, 0], [P.open + 120, 1]]);
-// yazılar: her dokunuştan sonra sıradaki
-var capT = [P.start].concat(taps.map(function (tp) { return P[tp[0]] + 350; }));
-var capEl = document.getElementById('cap');
-track('cap', 'opacity', [[0, 0], [300, 0], [600, 1], [T - 250, 1], [T, 0]]);
-// yazı değişiminde kısa sönüp yanma (metin, kare zamanında JS ile değişir)
-var capPts = [[0, 'translateY(0) scale(1)']];
-capT.slice(1).forEach(function (c) { capPts.push([c - 160, 'translateY(0) scale(1)'], [c, 'translateY(-6px) scale(.96)'], [c + 220, 'translateY(0) scale(1)']); });
-track('cap', 'transform', capPts);
-
-// animasyonlar kurulur, duraklatılır
-var anims = tracks.map(function (tr) {
-  var pts = tr[2].slice().sort(function (a, b) { return a[0] - b[0]; });
-  if (pts[0][0] > 0) pts.unshift([0, pts[0][1]]);
-  if (pts[pts.length - 1][0] < T) pts.push([T, pts[pts.length - 1][1]]);
-  var kf = pts.map(function (p) { var k = { offset: Math.min(1, Math.max(0, p[0] / T)), easing: EASE }; k[tr[1]] = p[1]; return k; });
-  for (var i = 1; i < kf.length; i++) if (kf[i].offset < kf[i - 1].offset) kf[i].offset = kf[i - 1].offset;
-  var a = tr[0].animate(kf, { duration: T, fill: 'both' });
-  a.pause();
-  return a;
-});
-function capAt(ms) { var i = 0; for (var k = 0; k < capT.length; k++) if (ms >= capT[k]) i = k; return steps[Math.min(i, steps.length - 1)]; }
-window.DURATION = T;
-window.seek = function (ms) {
-  anims.forEach(function (a) { a.currentTime = Math.min(ms, T - 0.01); });
-  var c = capAt(ms);
-  document.getElementById('capn').textContent = c[0];
-  document.getElementById('capt').innerHTML = c[1];
-};
-seek(0);
-window.READY = true;
+E.captions(steps, [P.start].concat(taps.map(function (tp) { return tp[0] + 350; })));
+E.finish();
 </script>
 </body></html>

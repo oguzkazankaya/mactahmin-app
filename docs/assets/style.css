@@ -141,15 +141,17 @@ section.alt .card { background: var(--bg); }
 .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin: 18px 0; }
 .box.warn { border-color: color-mix(in srgb, var(--spark) 60%, var(--line)); }
 .prose ol.install li { margin-bottom: 10px; }
-/* kurulum: Android / iPhone seçici; telefona uygun bölüm önde, öbürü soluk */
-.os-pick { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
-.os-pick .btn { background: var(--surface2); color: var(--text); padding: 11px 20px; font-size: 15px; }
-.os-pick .btn.green { background: var(--g1); color: #fff; }
-.os-pick .btn svg, .os-sec h2 svg, .hero .btn svg { width: 20px; height: 20px; flex: none; }
-.os-sec { scroll-margin-top: 80px; transition: opacity .2s; }
-.os-sec h2 { display: flex; align-items: center; gap: 10px; }
-.os-sec h2 svg { width: 26px; height: 26px; color: var(--g1); }
-.os-sec.dim { opacity: .55; }
+/* kurulum: telefon seçici kartlar (kurulum.html; telefondan girilince kendi sayfasına geçer) */
+.os-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 8px 0 22px; }
+@media (max-width: 520px) { .os-cards { grid-template-columns: 1fr; } }
+.prose a.os-card { display: flex; flex-direction: column; gap: 4px; padding: 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); color: var(--text); text-decoration: none; box-shadow: 0 10px 24px -18px rgba(0,0,0,.4); transition: transform .15s, border-color .15s; }
+.prose a.os-card:hover { transform: translateY(-2px); border-color: var(--g1); }
+.os-card svg { width: 34px; height: 34px; color: var(--g1); margin-bottom: 6px; }
+.os-card b { font-size: 18px; }
+.os-card span { color: var(--muted); font-size: 14px; }
+.hero .btn svg { width: 20px; height: 20px; flex: none; }
+.page-head h1 svg { width: .9em; height: .9em; vertical-align: -.08em; margin-right: 4px; }
+.os-other { margin-top: 26px; }
 code { background: var(--surface2); padding: 2px 6px; border-radius: 6px; font-size: .92em; }
 
 /* alt bilgi */
@@ -918,76 +920,7 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 :root[data-theme="dark"] .share-btn.favt.on { color: #FFE08A; background: #3D3210; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .share-btn.favt.on { color: #FFE08A; background: #3D3210; } }
 .league-card.fav h3 small { color: #FFE08A; opacity: .75; }
-.ios-ic { width: 20px; height: 20px; vertical-align: -4px; color: #0A84FF; }
 [hidden] { display: none !important; }
-
-/* kurulum: iPhone adımlarının görselleri (küçük iPhone ekranları; vurgulanan düğme yanıp söner) */
-.im-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 18px 0 14px; }
-@media (max-width: 760px) { .im-steps { grid-template-columns: repeat(2, 1fr); gap: 14px 12px; } }
-.im-step { margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.im-step figcaption { font-size: 14px; line-height: 1.4; color: var(--text); }
-.im-step figcaption .muted { display: block; font-size: 12.5px; margin-top: 2px; }
-.im-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--g1); color: #fff; font-size: 12px; font-weight: 800; margin-right: 6px; vertical-align: 1px; }
-.im-phone { aspect-ratio: 9 / 17; background: #1C1C1E; border-radius: 26px; padding: 6px; box-shadow: 0 10px 24px -14px rgba(0,0,0,.5); }
-.im-scr { position: relative; height: 100%; border-radius: 21px; overflow: hidden; background: #F2F2F7; color: #111; font-family: -apple-system, "SF Pro Text", var(--font, sans-serif); font-size: 9px; }
-.im-scr svg { width: 1.6em; height: 1.6em; }
-.im-scr .hot { position: relative; color: #0A84FF; }
-.im-scr .hot::after { content: ""; position: absolute; inset: -4px; border: 2.5px solid #FF9F0A; border-radius: 10px; animation: im-pulse 1.6s ease-in-out infinite; pointer-events: none; }
-@keyframes im-pulse { 50% { transform: scale(1.12); opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .im-scr .hot::after { animation: none; } }
-.im-apps i, .im-dock i, .im-grid i { display: block; width: 22px; height: 22px; border-radius: 6px; }
-.im-home { position: absolute; inset: 0; background: linear-gradient(160deg, #1F4E79, #6B3FA0 55%, #D9586B); padding: 22px 10px 10px; }
-.im-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; justify-items: center; }
-.im-grid .hot { display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; }
-.im-grid .hot img { width: 22px; height: 22px; border-radius: 6px; }
-.im-grid .hot small { font-size: 6.5px; white-space: nowrap; }
-.im-grid .hot::after { inset: -4px -5px; border-radius: 9px; }
-
-/* kurulum görselleri: iOS 26 Safari alt çubuğu ve menüsü; Android (Chrome, izin, yükleme) ekranları */
-.im-steps { grid-template-columns: repeat(5, 1fr); }
-.im-steps.six { grid-template-columns: repeat(3, 1fr); max-width: 560px; }
-@media (max-width: 760px) { .im-steps, .im-steps.six { grid-template-columns: repeat(2, 1fr); } }
-/* Android */
-.im-phone.and { border-radius: 22px; }
-.im-scr.and { border-radius: 17px; font-family: Roboto, "Google Sans", var(--font, sans-serif); background: #fff; }
-.am-sb { display: flex; justify-content: space-between; padding: 6px 10px 3px; font-size: 7px; color: #222; }
-.am-url { display: flex; align-items: center; gap: 5px; margin: 2px 6px 4px; padding: 4px 7px; border-radius: 14px; background: #EDF0F2; font-size: 7.5px; color: #333; }
-.am-url b { flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.am-page { padding: 0 6px; }
-.am-hd { background: linear-gradient(#15874F, #0E6B3C); color: #fff; font-weight: 700; font-size: 9px; text-align: center; padding: 10px 4px; border-radius: 0 0 10px 10px; margin: 0 -6px 6px; }
-.am-l { height: 7px; border-radius: 4px; background: #E8ECEA; margin: 6px 4px; }
-.am-l.s { width: 60%; }
-.am-btn { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 8px 6px; padding: 7px; border-radius: 999px; background: #13804A; color: #fff; font-weight: 700; font-size: 8.5px; position: relative; }
-.am-btn svg { width: 11px; height: 11px; }
-.am-btn.hot { color: #fff; }
-.am-btn.hot::after { border-radius: 999px; }
-.am-snack { position: absolute; left: 6px; right: 6px; bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 8px; border-radius: 8px; background: #323232; color: #fff; }
-.am-snack b { display: block; font-size: 8px; }
-.am-snack small { font-size: 7px; color: #CCC; }
-.am-snack .hot { color: #8AB4F8; font-weight: 700; padding: 1px 3px; }
-.am-dim { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
-.am-dlg { position: absolute; left: 10px; right: 10px; top: 32%; background: #F3F5F7; border-radius: 16px; padding: 10px; color: #1B1B1B; }
-.am-dlg > b { font-size: 9.5px; }
-.am-dlg p { font-size: 7.5px; line-height: 1.35; color: #444; margin: 5px 0 8px; }
-.am-acts { display: flex; justify-content: flex-end; gap: 12px; color: #0B57D0; font-weight: 700; font-size: 8.5px; }
-.am-acts .hot { color: #0B57D0; padding: 1px 3px; }
-.am-ic { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 9px; }
-.am-ic img { width: 26px; height: 26px; }
-.am-set { padding: 4px 8px; color: #1B1B1B; }
-.am-set-hd { font-size: 9px; font-weight: 600; margin: 4px 0 10px; }
-.am-app { display: flex; align-items: center; gap: 6px; font-size: 9px; margin-bottom: 10px; }
-.am-app i { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#EA4335 0 33%, #FBBC05 0 66%, #34A853 0); box-shadow: inset 0 0 0 5px transparent; }
-.am-sw { display: flex; justify-content: space-between; align-items: center; padding: 7px 6px; border-radius: 10px; background: #E7F0FE; font-size: 8px; color: #1B1B1B; }
-.am-sw i { width: 22px; height: 13px; border-radius: 7px; background: #0B57D0; position: relative; flex: none; }
-.am-sw i::after { content: ""; position: absolute; right: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
-.am-sw.hot { color: #1B1B1B; }
-.am-set p { font-size: 7px; color: #666; line-height: 1.35; margin-top: 8px; }
-.im-home.and { top: 16px; background: linear-gradient(170deg, #0F3D2A, #1F6E4A 50%, #9BC9A4); }
-.im-home.and .im-grid i { border-radius: 50%; }
-.im-home.and .im-grid .hot img { border-radius: 50%; }
-.am-search { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; gap: 6px; align-items: center; padding: 6px 9px; border-radius: 999px; background: rgba(255,255,255,.9); color: #4285F4; font-weight: 800; font-size: 9px; }
-.am-search span { color: #888; font-weight: 400; }
-.im-scr.and .hot::after { border-color: #FF9F0A; }
 
 /* ana sayfa (maç listesi) uygulamadaki gibi: başlık yok, üstte sabit gün şeridi ve ‹ › okları */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -1005,25 +938,7 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
   .fx.ctx .c { grid-area: c; grid-column: auto; text-align: left; padding-left: 30px; }
 }
 
-/* iPhone: "ana ekrana ekle" yol göstericisi (dokunulacak Safari düğmesinin üstünde zıplayan ok) */
-.iosx { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(64px + env(safe-area-inset-bottom)); animation: iosx-in .2s ease-out; }
-.iosx.top { align-items: flex-start; padding-top: 70px; }
-.iosx-card { width: 100%; max-width: 380px; background: var(--surface); color: var(--text); border-radius: 22px; padding: 18px 18px 16px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.6); text-align: center; }
-.iosx-card img { width: 56px; height: 56px; border-radius: 13px; display: block; margin: 0 auto 8px; }
-.iosx-card b { font-size: 17px; }
-.iosx-card ol { text-align: left; margin: 12px 0 14px; padding-left: 22px; line-height: 1.5; }
-.iosx-card li { margin-bottom: 6px; }
-.iosx-card li svg { width: 18px; height: 18px; vertical-align: -3px; color: #0A84FF; }
-.iosx-card .btn { width: 100%; justify-content: center; padding: 11px; }
-.iosx-arrow { position: fixed; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 44px; line-height: 1; color: #FFD54F; text-shadow: 0 2px 8px rgba(0,0,0,.6); animation: iosx-bob 1s ease-in-out infinite; pointer-events: none; }
-.iosx.top .iosx-arrow { bottom: auto; top: 8px; }
-@keyframes iosx-bob { 50% { transform: translate(-50%, 10px); } }
-.iosx.top .iosx-arrow { animation-name: iosx-bob-up; }
-@keyframes iosx-bob-up { 50% { transform: translate(-50%, -8px); } }
-@keyframes iosx-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .iosx-arrow { animation: none; } }
-
-/* kurulum: iPhone anlatım videosu (tools/site/iosvideo) */
+/* kurulum: anlatım videoları (tools/site/video) */
 .vid-pick { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--soft, rgba(19,128,74,.08)); margin: 6px 0 14px; }
 .vid-pick button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
 .vid-pick button.on { background: var(--g1); color: #fff; }
@@ -1032,4 +947,6 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 .vid-phone video { width: 100%; height: 100%; border-radius: 32px; display: block; background: #111; object-fit: cover; }
 .vid-steps { flex: 1; min-width: 240px; margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.5; }
 .vid-steps li { margin: 0 0 10px; }
+.vid-phone.and { border-radius: 30px; }
+.vid-phone.and video { border-radius: 23px; }
 @media (max-width: 760px) { .vid-wrap { justify-content: center; } .vid-phone { width: 250px; } }

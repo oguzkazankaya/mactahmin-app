@@ -36,7 +36,7 @@ M_BOOT = ('<script>if(document.documentElement.classList.contains("mapp")){docum
           '"><\\/script><script src="assets/m/core.js?v=' + _v("m/core.js") + '"><\\/script>\');}</script>'
           '<script>if(window.M&&M.start)M.start();</script>')
 
-PAGES = ["index", "bulten", "puan", "nasil-calisir", "indir", "kurulum", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
+PAGES = ["index", "bulten", "puan", "nasil-calisir", "indir", "kurulum", "kurulum-android", "kurulum-iphone", "forum-kurallari", "gizlilik", "iletisim", "hesap", "sifre", "hesap-sil", "yorumlarim", "admin", "onay"]
 # adres çubuğunda .html görünmesin (eski bağlantılar/e-postalar .html ile gelirse adres sessizce düzeltilir)
 STRIP = """<script>(function(){var p=location.pathname,n=p.replace(/\\/index\\.html$/,'/').replace(/\\.html$/,'');if(n!==p&&/^https?:$/.test(location.protocol)&&history.replaceState)history.replaceState(null,'',n+location.search+location.hash);})();</script>
 """
@@ -514,8 +514,8 @@ f'''
       <h1>Maçı başlamadan <span>oyna.</span></h1>
       <p class="lead">Santra Live her maçı oynanmadan önce 10.000 kez simüle eder ve en güçlü tahminleri <b>Altın</b>, <b>İdeal</b>, <b>Sürpriz</b> ve <b>Joker</b> kartlarıyla önüne koyar; her türün bugüne kadarki isabeti de açıkça yazar. Skor 10 saniyede bir yenilenir, favori takımın gol attığı an telefonuna tribün sesiyle haber gelir.</p>
       <div class="actions">
-        <a class="btn primary" href="kurulum.html#android">{ANDROID} Android için indir</a>
-        <a class="btn ghost" href="kurulum.html#iphone" data-iosadd>{APPLE} iPhone'a ekle</a>
+        <a class="btn primary" href="kurulum-android.html">{ANDROID} Android için indir</a>
+        <a class="btn ghost" href="kurulum-iphone.html">{APPLE} iPhone'a ekle</a>
       </div>
       <div class="note">Ücretsiz · Reklamsız · Android 8.0 ve üzeri · iPhone ve iPad'de Safari'den ana ekrana eklenir</div>
     </div>
@@ -554,36 +554,53 @@ f'''
     </div>
   </div>
 </section>
-<script src="assets/iosadd.js?v={_v("iosadd.js")}" defer></script>
 ''')
 
-# Kurulum: Android (APK) ve iPhone / iPad (Safari'den ana ekrana ekle, PWA)
+# Kurulum: telefona göre ayrı sayfalar. kurulum.html seçici: iPhone / iPad'den girilince kurulum-iphone'a,
+# Android'den girilince kurulum-android'e kendiliğinden geçer (eski #iphone / #android bağlantıları da); bilgisayarda seçim gösterilir.
+# Videolar tools/site/video/ sahnelerinden (node tools/site/video/record.js).
+IOS_JS = "/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)"
+
 page("kurulum.html", "Android ve iPhone'a kur — Santra Live", "Santra Live'ı Android telefonuna kur ya da iPhone ve iPad'de ana ekrana ekle.",
 f'''
-<div class="page-head"><div class="wrap"><h1>Santra Live'ı kur</h1><p>Ücretsiz ve reklamsız, kurulum bir dakikadan kısa sürer. Telefonuna uygun bölümü seç.</p></div></div>
+<div class="page-head"><div class="wrap"><h1>Santra Live'ı kur</h1><p>Ücretsiz ve reklamsız, kurulum bir dakikadan kısa sürer. Telefonunu seç.</p></div></div>
 <div class="prose">
-  <div class="os-pick" role="tablist" aria-label="Telefon">
-    <a class="btn" id="os-android" href="#android" role="tab">{ANDROID} Android</a>
-    <a class="btn" id="os-iphone" href="#iphone" role="tab">{APPLE} iPhone / iPad</a>
+  <div class="os-cards">
+    <a class="os-card" href="kurulum-android.html">{ANDROID}<b>Android</b><span>APK'yı indir ve kur</span></a>
+    <a class="os-card" href="kurulum-iphone.html">{APPLE}<b>iPhone ve iPad</b><span>Safari'den ana ekrana ekle</span></a>
   </div>
+  <h2>Bilgisayarda</h2>
+  <p>Bilgisayarda kurulum gerekmez: <a href="index.html">santralive.com</a> maçları, canlı skorları ve tahminleri tarayıcıda gösterir.</p>
+</div>
+''', head=f'''<script>
+(function () {{
+  var ios = {IOS_JS}, h = location.hash;
+  var to = h === '#iphone' ? 'iphone' : h === '#android' ? 'android' : ios ? 'iphone' : /Android/i.test(navigator.userAgent) ? 'android' : '';
+  if (to) location.replace('/kurulum-' + to);
+}})();
+</script>''')
 
-  <div id="android" class="os-sec">
-  <h2>{ANDROID} Android</h2>
-  <p>Android 8.0 ve üzeri telefonlarda çalışır.</p>
+page("kurulum-android.html", "Android'e kur — Santra Live", "Santra Live'ı Android telefonuna kur: APK'yı indir, izin ver, yükle. Videolu anlatım.",
+f'''
+<div class="page-head"><div class="wrap"><h1>{ANDROID} Android'e kur</h1><p>Android 8.0 ve üzeri telefonlarda çalışır. Ücretsiz ve reklamsız.</p></div></div>
+<div class="prose">
   <p><a class="btn green" href="{APK}">{DL} APK'yı indir (son sürüm)</a></p>
   <p class="muted">Dosya GitHub üzerinden indirilir. Uygulama henüz Google Play'de değil. Menü ve düğme adları telefonun markasına göre biraz farklı olabilir.</p>
-  <div class="im-steps six"><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-url"><span>⌂</span><b>santralive.com/kurulum</b><span>⋮</span></div><div class="am-page"><div class="am-hd">Santra Live'ı kur</div><div class="am-l"></div><div class="am-l s"></div><div class="am-btn hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14v2H5z" fill="currentColor"/></svg> APK'yı indir</div><div class="am-l"></div><div class="am-l"></div><div class="am-l s"></div></div></div></div><figcaption><span class="im-n">1</span>Yukarıdaki <b>APK'yı indir</b> düğmesine dokun. <span class="muted">Chrome “zararlı olabilir” derse <b>Yine de indir</b>.</span></figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-url"><span>⌂</span><b>santralive.com/kurulum</b><span>⋮</span></div><div class="am-page"><div class="am-hd">Santra Live'ı kur</div><div class="am-l"></div><div class="am-l s"></div><div class="am-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14v2H5z" fill="currentColor"/></svg> APK'yı indir</div><div class="am-l"></div><div class="am-l"></div><div class="am-l s"></div></div><div class="am-snack"><div><b>SantraLive.apk</b><small>İndirme tamamlandı</small></div><span class="hot">Aç</span></div></div></div><figcaption><span class="im-n">2</span>İndirme bitince altta çıkan <b>Aç</b>'a dokun. <span class="muted">Kaçırdıysan: Dosyalar → İndirilenler → SantraLive.apk.</span></figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-dim"></div><div class="am-dlg"><b>Bilinmeyen uygulama</b><p>Güvenliğiniz için telefonunuzun bu kaynaktan bilinmeyen uygulamaları yüklemesine izin verilmiyor.</p><div class="am-acts"><span>İptal</span><span class="hot">Ayarlar</span></div></div></div></div><figcaption><span class="im-n">3</span>Telefon izin isterse <b>Ayarlar</b>'a dokun.</figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-set"><div class="am-set-hd">← Bilinmeyen uygulamaları yükle</div><div class="am-app"><i></i><b>Chrome</b></div><div class="am-sw hot"><span>Bu kaynağa izin ver</span><i></i></div><p>Telefonunuz ve kişisel verileriniz bilinmeyen uygulamaların saldırılarına karşı daha savunmasızdır.</p></div></div></div><figcaption><span class="im-n">4</span><b>Bu kaynağa izin ver</b>'i aç, sonra geri dön.</figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="am-dim"></div><div class="am-dlg"><div class="am-ic"><img src="assets/icon-192.png" alt=""><b>Santra Live</b></div><p>Bu uygulamayı yüklemek istiyor musunuz?</p><div class="am-acts"><span>İptal</span><span class="hot">Yükle</span></div></div></div></div><figcaption><span class="im-n">5</span><b>Yükle</b>'ye dokun.</figcaption></figure><figure class="im-step"><div class="im-phone and"><div class="im-scr and"><div class="am-sb"><span>21:50</span><span>▾ ▮</span></div><div class="im-home and"><div class="im-grid"><i style="background:#EA4335"></i><i style="background:#34A853"></i><i style="background:#4285F4"></i><i style="background:#FBBC05"></i><i style="background:#9AA0A6"></i><i style="background:#A142F4"></i><i style="background:#24C1E0"></i><span class="hot"><img src="assets/icon-192.png" alt=""><small>Santra Live</small></span></div><div class="am-search">G <span>Ara</span></div></div></div></div><figcaption><span class="im-n">✓</span>Hepsi bu: Santra Live ana ekranında.</figcaption></figure></div>
+  <div class="vid-wrap"><div class="vid-phone and"><video src="assets/android.mp4?v={_v("android.mp4")}" poster="assets/android.jpg?v={_v("android.jpg")}" autoplay muted loop playsinline preload="metadata" aria-label="Android'de Santra Live'ı kurma videosu"></video></div>
+  <ol class="vid-steps"><li>Yukarıdaki <b>APK'yı indir</b> düğmesine dokun.</li><li>Chrome “zararlı olabilir” derse <b>Yine de indir</b>'e dokun.</li><li>İndirme bitince altta çıkan <b>Aç</b>'a dokun. <span class="muted">Kaçırdıysan: Dosyalar → İndirilenler → SantraLive.apk.</span></li><li>Telefon izin isterse <b>Ayarlar</b>'a dokun.</li><li><b>Bu kaynağa izin ver</b>'i aç, sonra geri dön.</li><li><b>Yükle</b>'ye dokun.</li><li>Yüklenince <b>Aç</b>'a dokun: Santra Live ana ekranında.</li></ol></div>
   <div class="box warn"><b>Güvenlik uyarısı mı çıktı?</b> Google Play dışından yüklenen uygulamalarda Android bu uyarıyı her zaman gösterir. Santra Live'ı yalnızca bu sayfadan indir.</div>
   <h3>Güncellemeler</h3>
   <p>Yeni bir sürüm çıktığında uygulama açılışta haber verir; <b>Güncelle</b>'ye dokunman yeterli. Sürümlerdeki yenilikleri sağ üstteki <b>☰</b> menüsünden <b>Hakkında</b>'ya dokunarak görebilirsin.</p>
-  </div>
+  <p class="muted os-other">iPhone ya da iPad mi kullanıyorsun? <a href="kurulum-iphone.html">iPhone ve iPad'e ekle</a></p>
+</div>
+''')
 
-  <div id="iphone" class="os-sec">
-  <h2>{APPLE} iPhone ve iPad</h2>
-  <p>App Store gerekmez: birkaç dokunuşla Santra Live'ı ana ekranına ekle, kendi simgesiyle tam ekran bir uygulama gibi açılsın.</p>
-  <p class="ios-here" hidden><button type="button" class="btn green" data-iosadd>{APPLE} Bana göster</button></p>
+page("kurulum-iphone.html", "iPhone ve iPad'e ekle — Santra Live", "App Store gerekmez: Santra Live'ı iPhone ve iPad'de Safari'den ana ekrana ekle. Videolu anlatım.",
+f'''
+<div class="page-head"><div class="wrap"><h1>{APPLE} iPhone ve iPad'e ekle</h1><p>App Store gerekmez: birkaç dokunuşla Santra Live'ı ana ekranına ekle, kendi simgesiyle tam ekran bir uygulama gibi açılsın.</p></div></div>
+<div class="prose">
   <div class="box ios-done" hidden><b>Santra Live zaten ana ekranında.</b> Şu an onu kullanıyorsun; güncellemeler kendiliğinden gelir.</div>
-  <p class="ios-away muted" hidden>Bu adımları iPhone'unda ya da iPad'inde <b>santralive.com/kurulum</b> sayfasını açarak yap.</p>
+  <p class="ios-away muted" hidden>Bu adımları iPhone'unda ya da iPad'inde <b>santralive.com/kurulum</b> sayfasını Safari'de açarak yap.</p>
   <div class="ios-steps">
   <div class="vid-pick" role="tablist"><button type="button" class="on" data-vid="ios26">iOS 26</button><button type="button" data-vid="ios-eski">Eski iOS (18 ve öncesi)</button></div>
   <div class="vid-wrap"><div class="vid-phone"><video id="ios-vid" src="assets/ios26.mp4?v={_v("ios26.mp4")}" poster="assets/ios26.jpg?v={_v("ios26.jpg")}" autoplay muted loop playsinline preload="metadata" aria-label="iPhone'da Santra Live'ı ana ekrana ekleme videosu"></video></div>
@@ -592,30 +609,12 @@ f'''
   <p class="muted">Chrome'da da aynı: adres çubuğundaki Paylaş simgesi → Ana Ekrana Ekle.</p>
   </div>
   <div class="box"><b>Ana ekrandaki Santra Live'da</b> maçlar, canlı skorlar, tahminler ve puan durumları var. Hesabına girersen favori takımların, favori liglerin, engellediğin üyeler ve tema seçimin Android uygulamasıyla aynıdır. Gol bildirimleri şimdilik yalnızca Android uygulamasında.</div>
-  </div>
-
-  <h2>Bilgisayarda</h2>
-  <p>Bilgisayarda kurulum gerekmez: <a href="index.html">santralive.com</a> maçları, canlı skorları ve tahminleri tarayıcıda gösterir.</p>
+  <p class="muted os-other">Android telefon mu kullanıyorsun? <a href="kurulum-android.html">Android'e kur</a></p>
 </div>
-<script src="assets/iosadd.js?v={_v("iosadd.js")}" defer></script>
 <script>
-// telefona uygun bölüm öne çıkar (iPhone / iPad'de iPhone, diğerlerinde Android); adresteki #android / #iphone seçilir
+// iPhone anlatım videosu: iOS 26'da ≡ menüsü, eskilerde alttaki Paylaş düğmesi (Safari sürümüne göre kendiliğinden)
 (function () {{
-  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  function pick() {{
-    var h = location.hash === '#iphone' || location.hash === '#android' ? location.hash.slice(1) : (ios ? 'iphone' : 'android');
-    ['android', 'iphone'].forEach(function (k) {{
-      var on = k === h;
-      document.getElementById('os-' + k).classList.toggle('green', on);
-      document.getElementById('os-' + k).setAttribute('aria-selected', on);
-      document.getElementById(k).classList.toggle('dim', !on);
-    }});
-  }}
-  if (ios) {{ var A = document.getElementById('android'), I = document.getElementById('iphone'); A.parentNode.insertBefore(I, A);
-    var bA = document.getElementById('os-android'), bI = document.getElementById('os-iphone'); bA.parentNode.insertBefore(bI, bA); }}
-  window.addEventListener('hashchange', pick);
-  pick();
-  // iPhone anlatım videosu: iOS 26'da ≡ menüsü, eskilerde alttaki Paylaş düğmesi
+  var ios = {IOS_JS};
   var vid = document.getElementById('ios-vid');
   function setVid(k) {{
     document.querySelectorAll('.vid-pick button').forEach(function (b) {{ b.classList.toggle('on', b.getAttribute('data-vid') === k); }});

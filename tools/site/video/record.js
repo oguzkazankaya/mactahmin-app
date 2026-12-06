@@ -1,26 +1,27 @@
-// iPhone "Ana Ekrana Ekle" anlatım videoları: scene.html kare kare çekilir, ffmpeg ile MP4 (H.264) yapılır.
-// Depo kökünden: node tools/site/iosvideo/record.js  ->  docs/assets/ios26.mp4, docs/assets/ios-eski.mp4 (+ .jpg kapak)
-// İsteğe bağlı: node tools/site/iosvideo/record.js kare 26 4000  (yalnızca 4. saniyenin karesini /tmp'ye değil, çıktı klasörüne yazar)
+// Kurulum anlatım videoları: sahneler (ios.html, android.html) kare kare çekilir, ffmpeg ile MP4 (H.264) yapılır.
+// Depo kökünden: node tools/site/video/record.js  ->  docs/assets/ios26.mp4, ios-eski.mp4, android.mp4 (+ .jpg kapak)
+// Tek kare denemesi: node tools/site/video/record.js kare <sahne?param> <ms> <çıktı.png>  (ör. 'ios.html?v=26' 4000 k.png)
 const {chromium} = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const {execFileSync} = require('child_process');
 const os = require('os');
 const FPS = 30;
-const scene = 'file://' + path.resolve(__dirname, 'scene.html');
+const dirUrl = 'file://' + __dirname + '/';
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({viewport: {width: 780, height: 1688}});
   if (process.argv[2] === 'kare') {
-    await p.goto(scene + '?v=' + process.argv[3]);
+    await p.goto(dirUrl + process.argv[3]);
     await p.waitForFunction('window.READY');
     await p.evaluate(ms => seek(ms), +process.argv[4]);
     await p.screenshot({path: process.argv[5] || 'kare.png'});
     await b.close();
     return;
   }
-  for (const [v, out] of [['26', 'ios26'], ['old', 'ios-eski']]) {
-    await p.goto(scene + '?v=' + v);
+  for (const [scene, out] of [['ios.html?v=26', 'ios26'], ['ios.html?v=old', 'ios-eski'], ['android.html', 'android']]) {
+    if (process.argv[2] && process.argv[2] !== out) continue;
+    await p.goto(dirUrl + scene);
     await p.waitForFunction('window.READY');
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(300);

@@ -491,7 +491,7 @@
   // ---------------------------------------------------------------- üst çubuk
   function installHref() {
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    return '/kurulum' + (ios ? '#iphone' : '#android');
+    return '/kurulum-' + (ios ? 'iphone' : 'android');
   }
   function renderTop() {
     var e = stack[stack.length - 1];
