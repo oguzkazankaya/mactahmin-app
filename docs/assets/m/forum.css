@@ -1,0 +1,58 @@
+/* Maç forumu (ui/ForumViews.kt ForumPane / CommentBubble): ölçüler uygulamadaki dp değerleriyle aynı (1dp = 1px) */
+.fo { display: flex; flex-direction: column; }
+/* LazyColumn: contentPadding 12, aralık 8 */
+.fo-list { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.fo-load { display: flex; justify-content: center; padding: 24px; }
+.fo-spin { width: 40px; height: 40px; border: 4px solid transparent; border-top-color: var(--primary); border-right-color: var(--primary); border-radius: 50%; animation: m-rot .9s linear infinite; }
+.fo-spin.sm { width: 20px; height: 20px; border-width: 2px; display: block; }
+.fo-empty { padding: 24px; text-align: center; color: var(--on-surface-variant); font-size: 14px; line-height: 20px; letter-spacing: .25px; }
+
+/* yorum kartı: Card (shapes.large 22, softBorder), yanıt 28 girintili surfaceContainer, vurgulu tertiaryContainer */
+.fo-c { background: var(--sc-highest); color: var(--on-surface); border: 1px solid var(--card-border); border-radius: 22px; padding: 8px 4px 2px 12px; scroll-margin: 12px 0 140px; min-width: 0; }
+.fo-c.rep { margin-left: 28px; background: var(--sc); }
+.fo-c.hl { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.fo-h { display: flex; align-items: center; min-width: 0; }
+.fo-av { width: 24px; height: 24px; border-radius: 50%; background: var(--primary-container); color: var(--on-primary-container); display: inline-flex; align-items: center; justify-content: center; flex: none; margin-right: 8px; font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 700; }
+.fo-c.rep .fo-av { width: 20px; height: 20px; }
+.fo-u { flex: 1 1 0; font-size: 14px; line-height: 20px; letter-spacing: .1px; font-weight: 600; }
+.fo-t { flex: none; font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--on-surface-variant); }
+.fo-mo { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; position: relative; }
+.fo-mo svg { width: 18px; height: 18px; fill: currentColor; }
+.fo-mo:active::after, .fo-tb:active::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: .1; }
+.fo-hid { font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--error); }
+.fo-b { margin-top: 2px; padding-right: 8px; font-size: 14px; line-height: 20px; letter-spacing: .25px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* beğeni ve yanıt: TextButton (en az 58 x 40, içerik primary) */
+.fo-a { display: flex; align-items: center; }
+.fo-tb { min-width: 58px; height: 40px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; color: var(--primary); position: relative; font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 500; }
+.fo-lk { padding: 0 4px; }
+.fo-re { padding: 0 8px; }
+.fo-lk svg { width: 16px; height: 16px; fill: var(--on-surface-variant); flex: none; }
+.fo-lk.on svg { fill: var(--error); animation: fo-pop .35s cubic-bezier(.3, 1.8, .5, 1); }
+.fo-lk span { color: var(--on-surface-variant); padding-left: .3em; }
+@keyframes fo-pop { from { transform: scale(.7); } to { transform: none; } }
+
+/* altta: ayırıcı, bilgi / hata satırı, yazma kutusu (görünür alanın altına yapışık) */
+.fo-bar { position: sticky; bottom: 0; z-index: 2; background: var(--bg); }
+.fo-dv { height: 1px; border: 0; margin: 0; background: var(--outline-variant); }
+.fo-msg { padding: 6px 14px 0; font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--primary); }
+.fo-msg.err { color: var(--error); }
+.fo-login { display: flex; align-items: center; padding: 12px; }
+.fo-rto { display: flex; align-items: center; padding: 4px 4px 0 14px; color: var(--primary); font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 500; }
+.fo-row { display: flex; align-items: center; padding: 6px 8px; }
+/* OutlinedTextField (köşe 20, en fazla 4 satır) */
+.fo-tf { flex: 1 1 0; min-width: 0; display: block; border: 1px solid var(--outline); border-radius: 20px; padding: 15px 15px; min-height: 56px; cursor: text; transition: border-color .15s; }
+.fo-tf:focus-within { border: 2px solid var(--primary); padding: 14px 14px; }
+.fo-tf textarea { display: block; width: 100%; height: 24px; min-height: 24px; max-height: 96px; resize: none; border: 0; outline: 0; padding: 0; margin: 0; background: transparent; color: var(--on-surface); font-size: 16px; line-height: 24px; letter-spacing: .5px; caret-color: var(--primary); }
+.fo-tf textarea::placeholder { color: var(--on-surface-variant); opacity: 1; }
+.fo-send { color: var(--primary); }
+.fo-send svg { width: 24px; height: 24px; fill: currentColor; }
+.fo-send:disabled { cursor: default; }
+
+/* şikâyet kutusu: RadioButton satırları */
+.fo-rp .fo-rr { margin: 6px 0 4px; }
+.fo-ro { display: flex; align-items: center; width: 100%; padding: 2px 0; text-align: left; font-size: 14px; line-height: 20px; letter-spacing: .25px; color: inherit; }
+.fo-rd { width: 48px; height: 48px; flex: none; position: relative; }
+.fo-rd::before { content: ''; position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--on-surface-variant); box-sizing: border-box; transition: border-color .15s; }
+.fo-rd::after { content: ''; position: absolute; left: 18px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--primary); transform: scale(0); transition: transform .15s; }
+.fo-ro.on .fo-rd::before { border-color: var(--primary); }
+.fo-ro.on .fo-rd::after { transform: none; }

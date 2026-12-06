@@ -42,7 +42,9 @@ html.mapp[data-theme="dark"] {
 }
 
 /* masaüstü sayfası mobilde gizli: yalnızca uygulama kabuğu */
-html.mapp body > :not(#mroot):not(#intro):not(script):not(.iosx) { display: none !important; }
+html.mapp body > :not(#mroot):not(#intro):not(script):not(.iosx):not(.m-dlg-w):not(.m-pop-w):not(.m-snack) { display: none !important; }
+/* kabuğun dışına (body) eklenen kutular, açılır menüler, kısa mesajlar da uygulamanın yazı tipiyle */
+.m-dlg-w, .m-pop-w, .m-snack { font-family: 'Plus Jakarta Sans', 'Noto Color Emoji', 'Apple Color Emoji', system-ui, sans-serif; letter-spacing: .25px; -webkit-tap-highlight-color: transparent; }
 html.mapp, html.mapp body { margin: 0; padding: 0; background: var(--bg); height: 100%; overflow: hidden; }
 #mroot {
   position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--on-surface);
@@ -230,7 +232,7 @@ html.mapp, html.mapp body { margin: 0; padding: 0; background: var(--bg); height
 /* ---------------------------------------------------------------- iletişim kutusu (AlertDialog) ve kısa bildirim (Snackbar) */
 .m-dlg-w { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.32); display: flex; align-items: center; justify-content: center; padding: 24px; animation: m-fade .2s both; }
 .m-dlg { background: var(--sc-high); color: var(--on-surface); border-radius: 28px; padding: 24px; width: 100%; max-width: 360px; max-height: 80vh; overflow-y: auto; animation: m-pop .26s var(--ease-dec) both; }
-html.mapp:not([data-theme="dark"]) .m-dlg { background: #fff; }
+html.mapp[data-dark="0"] .m-dlg { background: #fff; }
 .m-dlg .dt { font-size: 24px; line-height: 32px; margin-bottom: 16px; }
 .m-dlg .db { color: var(--on-surface-variant); }
 .m-dlg .da { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
@@ -239,11 +241,11 @@ html.mapp:not([data-theme="dark"]) .m-dlg { background: #fff; }
 .m-dlg .opt.on .rd { border-color: var(--primary); }
 .m-dlg .opt.on .rd::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--primary); }
 .m-snack { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 70; background: #2E3430; color: #EEF2EE; border-radius: 4px; padding: 14px 16px; font-size: 14px; line-height: 20px; box-shadow: 0 3px 8px rgba(0,0,0,.3); animation: m-pop .22s var(--ease-dec) both; }
-html.mapp[data-theme="dark"] .m-snack { background: #DDE5DF; color: #1A211D; }
+html.mapp[data-dark="1"] .m-snack { background: #DDE5DF; color: #1A211D; }
 /* açılır menü (DropdownMenu) */
 .m-pop-w { position: fixed; inset: 0; z-index: 55; }
 .m-pop { position: fixed; background: var(--sc-high); color: var(--on-surface); border-radius: 18px; box-shadow: 0 6px 22px rgba(0,0,0,.22); padding: 8px 0; min-width: 180px; max-height: 70vh; overflow-y: auto; animation: m-pop .18s var(--ease-dec) both; transform-origin: top right; }
-html.mapp:not([data-theme="dark"]) .m-pop { background: #fff; }
+html.mapp[data-dark="0"] .m-pop { background: #fff; }
 .m-pop .pi { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; text-align: left; font-size: 14px; line-height: 20px; white-space: nowrap; }
 .m-pop .pi.on { font-weight: 700; }
 .m-pop .pi svg { width: 24px; height: 24px; fill: var(--primary); margin-left: auto; }
