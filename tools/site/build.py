@@ -101,7 +101,7 @@ CSP = ('<meta http-equiv="Content-Security-Policy" content="'
        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' data: https://fonts.gstatic.com; "
        f"img-src 'self' data: blob: https://media.api-sports.io https://raw.githubusercontent.com {SUPA}; "
-       f"connect-src 'self' {SUPA} wss://pvthsrzrurautohnwhnn.supabase.co https://raw.githubusercontent.com https://media.api-sports.io https://fonts.gstatic.com; "
+       f"connect-src 'self' {SUPA} wss://pvthsrzrurautohnwhnn.supabase.co https://raw.githubusercontent.com https://api.github.com https://media.api-sports.io https://fonts.gstatic.com; "
        "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'\">")
 
 # Gol tabelası (bütün sayfalar): canlı bir maçta gol olunca alttan küçük skor tabelası, 1,5 sn sonra kapanır.

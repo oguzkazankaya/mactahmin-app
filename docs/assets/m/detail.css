@@ -274,3 +274,7 @@ html.mapp[data-dark="1"] .dt-tbar .fm { background: color-mix(in srgb, var(--pri
 /* ---------------------------------------------------------------- maç bilgisi sayfası */
 .dt-info { gap: 10px; padding: 12px; }
 .dt-ihd .mrow.ctr .tm { justify-content: flex-start; }
+
+/* Forum sekmesi: forum kutusu sayfanın görünen yüksekliğini doldurur, yazma kutusu altta kalır */
+.dt-pg[data-tab="Forum"] { padding: 0; }
+.dt-pg[data-tab="Forum"] > .fo { flex: 1 0 auto; }

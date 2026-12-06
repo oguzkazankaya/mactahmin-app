@@ -2,6 +2,11 @@
 window.SANTRA = (function () {
   var URL = 'https://pvthsrzrurautohnwhnn.supabase.co';
   var KEY = 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ';
+  // "Beni hatırla" kapalı girildiyse (uygulamadaki gibi, mobil sitenin giriş ekranı): tarayıcı kapanıp açılınca oturum
+  // bu cihazda düşer (sunucuya istek atılmaz; sessionStorage tarayıcı oturumu boyunca durur)
+  try {
+    if (localStorage.getItem('santra-hatirla') === '0' && !sessionStorage.getItem('santra-oturum')) localStorage.removeItem('santra-auth');
+  } catch (e) {}
   var client = window.supabase.createClient(URL, KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'santra-auth' }
   });

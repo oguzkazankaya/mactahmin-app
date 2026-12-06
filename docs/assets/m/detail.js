@@ -1183,7 +1183,7 @@
 
     function started() { return m.played || (D.L && D.L.state !== 'pre'); }
     function ended() { return m.played || (D.L && D.L.state === 'post'); }
-    function info() { return D.L && D.L.state !== 'pre' ? D.L : D.past; }
+    function info() { var lv = D.L && D.L.state !== 'pre' ? D.L : null; return m.played ? D.past || (D.pastLoading ? null : lv) : lv || D.past; }
     function tabList() {
       var t = [];
       if (started()) { t.push('Maç olayları'); t.push('İstatistikler'); }
@@ -1561,7 +1561,7 @@
       return now > k - 80 * 60e3 && now < k + 5 * 60e3;
     }
     function poll() {
-      if (!D.alive) return;
+      if (gone()) return;
       loadSummary().then(function () {
         if (!D.alive || m.played || (D.L && D.L.state === 'post')) return;
         timers.push(setTimeout(poll, D.L && D.L.state === 'in' ? 30e3 : lineupSoon() ? 120e3 : 300e3));
@@ -1581,7 +1581,9 @@
       if (!m.played) return;
       // olaylar: canlı veri satırı (son günler), yoksa maç dosyası, o da yoksa sezonun olay dosyası
       var L = D.L;
-      if (L && (L.events.length || L.state === 'post')) { D.past = L; D.pastLoading = false; return; }
+      if (L && (L.events.length || L.subs.length)) { D.past = L; D.pastLoading = false; return; }
+      if (D.pastReq) return;
+      D.pastReq = true;
       loadFile().then(function (f) {
         if (f && f.info && (f.info.events.length || f.info.subs.length)) return f.info;
         return archiveEvents(m.comp, m.date, m.homeRaw, m.awayRaw, m.hg, m.ag);
@@ -1600,7 +1602,7 @@
     M.bulletin.day(day).then(function (b) { D.others = ((b && b.matches) || []).filter(function (x) { return x.comp === m.comp; }); }).catch(function () {});
     var offLive = null;
     function liveUpdate() {
-      if (!D.alive || !M.live || !M.live.find) return;
+      if (gone() || !M.live || !M.live.find) return;
       var row = null; try { row = M.live.find(m); } catch (e) {}
       var prevRow = D.L && D.L.row;
       D.L = liveOf(row);
@@ -1620,7 +1622,10 @@
     // pencere boyutu değişince saha yeniden ölçülür
     var onResize = function () { if (tabNames[cur] === 'Kadrolar') fill('Kadrolar'); fitHeight(); onScroll(); };
     window.addEventListener('resize', onResize);
+    // sayfa kaydı yeniden kurulursa (aynı adres) leave çağrılmaz: eski kurulum kendini kapatır
+    function gone() { if (D.alive && !ctx.alive()) ctx.cleanup(); return !D.alive; }
     ctx.cleanup = function () {
+      if (!D.alive) return;
       D.alive = false;
       timers.forEach(clearTimeout);
       if (offLive) try { offLive(); } catch (e) {}

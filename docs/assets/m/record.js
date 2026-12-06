@@ -83,6 +83,18 @@
     }).catch(function () { return null; });
   }
   /** Bültenin bugüne kadarki günleri (en yeniden eskiye): [{date, matches}] */
+  /** Bülten üreticisinin yazdığı karne (data/bulletin/karne.json): son 14 gün, uygulamanın karnesiyle aynı sayım */
+  function loadKarne() {
+    return M.json('data/bulletin/karne.json', { maxAge: 900e3 }).then(function (k) {
+      return k && Array.isArray(k.days) ? k : null;
+    }).catch(function () { return null; });
+  }
+  function fromKarne(d) {
+    function t(x) { return x ? { hit: x[0] | 0, total: x[1] | 0 } : tally(); }
+    var r = { day: d.date, gold: t(d.gold), ideal: t(d.ideal), surprise: t(d.surprise), joker: t(d.joker), best: t(d.best), result: t(d.result), goals: t(d.goals), byComp: {} };
+    Object.keys(d.byComp || {}).forEach(function (c) { r.byComp[c] = t(d.byComp[c]); });
+    return r;
+  }
   function loadDays(today) {
     return M.bulletin.index().then(function (idx) {
       var days = (idx && idx.days || []).map(function (d) { return d.date; }).filter(function (d) { return d <= today; }).sort().reverse();
@@ -160,7 +172,12 @@
         var from = M.date.shift(today, -(st.span - 1));
         var have = {};
         var list = [];
-        data.days.forEach(function (d) {
+        if (data.karne) data.karne.days.forEach(function (d) {
+          if (d.date < from || d.date > today) return;
+          have[d.date] = 1;
+          list.push(fromKarne(d));
+        });
+        else data.days.forEach(function (d) {
           if (d.date < from || d.date > today) return;
           var r = dayRecord(d);
           have[d.date] = 1;
@@ -172,7 +189,7 @@
           Object.keys(r.byComp).forEach(function (c) { comps[c] = comps[c] || tally(); plus(comps[c], r.byComp[c]); });
         });
         // bültende olmayan günler (bülten yalnızca son 2 günü tutar): türlerin isabeti öneri geçmişinden
-        if (data.history) KINDS.forEach(function (k) {
+        if (data.history && !data.karne) KINDS.forEach(function (k) {
           data.history[k.key].forEach(function (h) { if (h.date >= from && h.date <= today && !have[h.date]) add(sum[k.key], h.hit); });
         });
         var h = '';
@@ -208,9 +225,9 @@
       M.on(body, 'click', '[data-kind]', function (e, b) { M.go('gecmis', b.getAttribute('data-kind')); });
       M.on(body, 'click', '[data-day]', function (e, b) { openDay(b.getAttribute('data-day')); });
       draw();
-      return Promise.all([loadDays(today), loadHistory()]).then(function (r) {
+      return Promise.all([loadDays(today), loadHistory(), loadKarne()]).then(function (r) {
         if (!ctx.alive()) return;
-        data = { days: r[0], history: r[1] };
+        data = { days: r[0], history: r[1], karne: r[2] };
         draw();
       });
     },
