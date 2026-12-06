@@ -171,6 +171,23 @@
         for (var i = 0; i < days.length; i++) if (days[i] > today) return days[i];
         return days.length ? days[days.length - 1] : today;
       }
+      // dünün bitmemiş maçı (MainViewModel.bulletinDay): sürüyor (başlayalı en fazla 4 saat) ya da
+      // başlayalı 3 saat olmamış ve bittiği / ertelendiği görülmemiş
+      function unfinished(m) {
+        if (m.played || m.timeTbd) return false;
+        var s = stateOf(m), age = Date.now() - Date.parse(m.kickoff);
+        if (s === 'post' || s === 'off') return false;
+        return age >= 0 && age < (s === 'in' ? 4 : 3) * 3600e3;
+      }
+      // gün seçilmemişken açılan gün (kullanıcı kuralı): dünün bütün maçları bitmeden yeni güne geçilmez
+      function autoDay() {
+        var y = M.date.shift(today, -1), d = defaultDay();
+        if (Date.now() - Date.parse(today + 'T00:00:00+03:00') >= 4 * 3600e3 || days.indexOf(y) < 0) return Promise.resolve(d);
+        return M.bulletin.day(y).then(function (j) {
+          var ms = (j && j.matches) || [];
+          return ms.some(unfinished) ? y : d;
+        }).catch(function () { return d; });
+      }
       // ---------------------------------------------------------- gün şeridi (DateBar, DayChip)
       function drawStrip(anim) {
         var day = st.day;
@@ -201,8 +218,9 @@
         else t = dir > 0 ? days.filter(function (d) { return d > st.day; })[0] : days.filter(function (d) { return d < st.day; }).pop();
         return t || null;
       }
-      function changeDay(d) {
+      function changeDay(d, auto) {
         if (!d) return;
+        st.auto = !!auto;
         if (d !== st.day) st.onlyLive = false;
         el.scrollTop = 0;
         go(d);
@@ -512,9 +530,11 @@
       var dataTimer = setInterval(function () {
         if (!alive()) { clearInterval(dataTimer); return; }
         if (D.hidden) return;
-        // gece yarısı geçtiyse: bugün seçiliyse yeni güne geçilir
+        // gece yarısı geçtiyse: bugün seçiliyse (ya da gün kendiliğinden seçildiyse) yeni gün seçilir; dünün maçları sürüyorsa dünde kalınır
         var now = M.date.today();
-        if (now !== today) { var was = st.day === today; today = now; if (was) { M.bulletin.index().then(function (ix) { index = ix; days = ix.days.map(function (x) { return x.date; }); changeDay(defaultDay()); }); return; } drawStrip(false); }
+        if (now !== today) { var was = st.day === today; today = now; if (was || st.auto) { M.bulletin.index().then(function (ix) { index = ix; days = ix.days.map(function (x) { return x.date; }); return autoDay(); }).then(function (d) { if (alive()) changeDay(d, true); }); return; } drawStrip(false); }
+        // dünde bekleniyorsa: son maç bitince bugüne geçilir
+        if (st.auto && data && data.day === st.day && st.day === M.date.shift(today, -1) && !data.matches.some(unfinished)) changeDay(defaultDay(), true);
         if (Date.now() - (st.dataAt || 0) >= 300e3) { st.dataAt = Date.now(); refresh(); }
       }, 30e3);
 
@@ -523,9 +543,11 @@
         // logoya dokununca: bugünün maçları ve listenin en üstü
         if (!alive()) return;
         st.onlyLive = false;
-        var d = defaultDay();
-        if (d !== st.day) changeDay(d);
-        else { render(true); el.scrollTo({ top: 0, behavior: 'smooth' }); }
+        autoDay().then(function (d) {
+          if (!alive()) return;
+          if (d !== st.day) changeDay(d, true);
+          else { st.auto = true; render(true); el.scrollTo({ top: 0, behavior: 'smooth' }); }
+        });
       }));
       offs.push(M.sub('day', function (d) { if (alive() && d && d !== st.day) changeDay(d); }));
       offs.push(M.sub('account', function () { if (alive()) render(false); }));
@@ -540,8 +562,9 @@
         index = ix; days = (ix.days || []).map(function (x) { return x.date; });
         var first = M.initialDay; M.initialDay = null;
         st.dataAt = Date.now();
-        go(first || st.day || defaultDay());
         if (window.SantraSync && window.SantraSync.on) window.SantraSync.on(function () { if (alive()) render(false); });
+        if (first || st.day) go(first || st.day);
+        else autoDay().then(function (d) { if (alive()) { st.auto = true; go(d); } });
       });
     },
   });

@@ -205,6 +205,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, armed = false, updated = null;
   // dün başlayıp henüz bitmemiş maçlar bugünün listesinde de görünür (bitince yalnızca başladığı günde kalır)
   var carry = [];
+  // gün kendiliğinden seçildi (adreste / tıklamayla seçilmedi): dünün maçları bitince bugüne geçilir
+  var autoSel = false;
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // "1 Ocak 2026'dan": isabet sayacının başladığı gün; yılın ayrılma eki okunuşuna göre (2024'ten, 2026'dan, 2027'den)
@@ -218,6 +220,22 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   }
 
 
+  // dünün bitmemiş maçı (uygulamada MainViewModel.bulletinDay): sürüyor (başlayalı en fazla 4 saat) ya da
+  // başlayalı 3 saat olmamış ve bittiği / ertelendiği görülmemiş
+  function unfinished(m) {
+    if (m.played || m.timeTbd) return false;
+    var L = live[m.key], s = L && L.state, age = Date.now() - new Date(m.kickoff).getTime();
+    if (s === 'post' || s === 'off') return false;
+    return age >= 0 && age < (s === 'in' ? 4 : 3) * 3600e3;
+  }
+  function plainDay(ds) { return ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]); }
+  // gün seçilmemişken açılan gün (kullanıcı kuralı): dünün bütün maçları bitmeden yeni güne geçilmez
+  async function autoDay(ds) {
+    var y = yesterday(), d = plainDay(ds);
+    if (fallback || Date.now() - Date.parse(today + 'T00:00:00+03:00') >= 4 * 3600e3 || ds.indexOf(y) < 0) return d;
+    try { var j = await getJson(BASE + y + '.json'); return (j.matches || []).some(unfinished) ? y : d; } catch (e) { return d; }
+  }
+
   async function getJson(u) { var r = await fetch(u + '?t=' + Math.floor(Date.now() / 60000)); if (!r.ok) throw new Error(r.status); return r.json(); }
 
   // uygulamadaki gibi: gün şeridinin iki yanında önceki / sonraki gün okları
@@ -225,7 +243,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (!index) return;
     var i = index.days.findIndex(function (d) { return d.date === sel; }), d = index.days[i + step];
     if (!d) return;
-    sel = d.date; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay();
+    sel = d.date; autoSel = false; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay();
   }
   // gün şeridi üst çubuğun hemen altında sabit kalır (üst çubuğun yüksekliği ekrana göre değişir)
   function topH() { var t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); }
@@ -245,7 +263,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       if (d.date === sel) b.setAttribute('aria-current', 'date');
       var wd = d.date === today ? 'Bugün' : dt.toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'UTC' });
       b.innerHTML = esc(wd) + '<b>' + esc(dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })) + '</b>';
-      b.onclick = function () { sel = d.date; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay(); };
+      b.onclick = function () { sel = d.date; autoSel = false; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay(); };
       box.appendChild(b);
       if (d.date === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
     });
@@ -889,7 +907,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // sonraki canlı yoklama: bugün ya da canlı maç varken 10 saniyede bir; sekme arka plandayken dakikada bir
   function arm(gen, ln) {
     clearTimeout(timer);
-    armed = sel === today || !!ln;
+    armed = sel === today || !!ln || (autoSel && sel === yesterday());
     if (armed) timer = setTimeout(function () { loadLiveOnly(gen); }, document.hidden ? 60000 : 10000);
   }
   document.addEventListener('visibilitychange', function () {
@@ -901,7 +919,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // gece yarısı geçtiyse (sayfa açık kaldıysa) yeni gün yüklenir
     var now = ymd(new Date());
     if (now !== today) {
-      var wasToday = sel === today;
+      var wasToday = sel === today || autoSel;
       today = now;
       if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
       if (index) dates();
@@ -958,11 +976,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   setInterval(function () {
     var now = ymd(new Date());
     if (now === today) return;
-    var wasToday = sel === today;
+    var wasToday = sel === today || autoSel;
     today = now;
     if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
     if (index) dates();
   }, 60000);
+  // dünde bekleniyorsa: son maç bitince bugüne geçilir
+  setInterval(function () {
+    if (!autoSel || !index || !day || day.date !== sel || sel !== yesterday() || day.matches.some(unfinished)) return;
+    sel = plainDay(index.days.map(function (d) { return d.date; })); open = {}; dates(); loadDay();
+  }, 30000);
 
   // takım logoları: uygulamayla aynı tek kaynak (logos.json); yoksa puan durumu verisindeki logolar. Gelince liste yenilenir
   var TLOGO = {};
@@ -990,19 +1013,20 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     }
     updated = index.updated;
     var want = parseHash(), ds = index.days.map(function (d) { return d.date; });
-    sel = ds.indexOf(want.d) >= 0 ? want.d : ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]);
+    autoSel = ds.indexOf(want.d) < 0;
+    sel = autoSel ? await autoDay(ds) : want.d;
     if (want.d === sel) pendingK = want.k; else if (want.k) missK = true;
     dates(); loadDay();
     // tarayıcının geri / ileri tuşu ya da yapıştırılan maç bağlantısı: adresteki güne geçilir, maç varsa açılır
     window.addEventListener('hashchange', function () {
       var w = parseHash();
       if (!w.d || !index.days.some(function (d) { return d.date === w.d; })) { if (w.k && day) { missK = true; render(); } return; }
-      if (w.d !== sel) { sel = w.d; open = {}; pendingK = w.k; dates(); loadDay(); }
+      if (w.d !== sel) { sel = w.d; autoSel = false; open = {}; pendingK = w.k; dates(); loadDay(); }
       else if (w.k && day) { pendingK = w.k; render(); }
     });
   })();
 })();
-</script><script src="/assets/supabase.min.js?v=2.45.4"></script><script src="/assets/sb.js?v=afcbf30b"></script><script src="/assets/sync.js?v=8ff02fa6"></script><script>if(document.documentElement.classList.contains("mapp")){document.write('<script src="/assets/m/meta.js?v=757fd5ce"><\/script><script src="/assets/m/core.js?v=40e318af"><\/script>');}</script><script>if(window.M&&M.start)M.start();</script>
+</script><script src="/assets/supabase.min.js?v=2.45.4"></script><script src="/assets/sb.js?v=afcbf30b"></script><script src="/assets/sync.js?v=8ff02fa6"></script><script>if(document.documentElement.classList.contains("mapp")){document.write('<script src="/assets/m/meta.js?v=86c26447"><\/script><script src="/assets/m/core.js?v=40e318af"><\/script>');}</script><script>if(window.M&&M.start)M.start();</script>
 <script>
 (function () {
   var NAMES = {"T1": "S\u00fcper Lig", "E0": "Premier Lig", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1", "T2": "1. Lig", "E1": "Championship", "SP2": "LaLiga 2", "D2": "2. Bundesliga", "I2": "Serie B", "F2": "Ligue 2", "UCL": "UEFA \u015eampiyonlar Ligi", "UEL": "UEFA Avrupa Ligi", "UECL": "UEFA Konferans Ligi", "TKF": "T\u00fcrkiye Kupas\u0131", "FAC": "FA Cup", "EFL": "Lig Kupas\u0131 (Carabao Cup)", "CDR": "Kral Kupas\u0131 (Copa del Rey)", "DFB": "Almanya Kupas\u0131 (DFB-Pokal)", "CIT": "\u0130talya Kupas\u0131 (Coppa Italia)", "CDF": "Fransa Kupas\u0131 (Coupe de France)"}, LANDS = {"T1": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E0": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP1": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D1": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I1": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F1": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "T2": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E1": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP2": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D2": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I2": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F2": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "TKF": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "FAC": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "EFL": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "CDR": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "DFB": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "CIT": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "CDF": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"]};

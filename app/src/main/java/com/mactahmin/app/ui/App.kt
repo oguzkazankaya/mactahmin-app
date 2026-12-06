@@ -804,7 +804,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         null -> {
                         MatchesScreen(
                             engine = engine,
-                            day = matchDay?.let { java.time.LocalDate.parse(it) } ?: engine.defaultDay(),
+                            day = matchDay?.let { java.time.LocalDate.parse(it) } ?: vm.bulletinDay(engine),
                             onDay = { if (it.toString() != matchDay) onlyLive = false; matchDay = it.toString() },
                             onlyLive = onlyLive,
                             onOnlyLive = { onlyLive = it },

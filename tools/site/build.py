@@ -1216,6 +1216,8 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   var today = ymd(new Date()), sel = null, index = null, day = null, live = {}, timer = null, armed = false, updated = null;
   // dün başlayıp henüz bitmemiş maçlar bugünün listesinde de görünür (bitince yalnızca başladığı günde kalır)
   var carry = [];
+  // gün kendiliğinden seçildi (adreste / tıklamayla seçilmedi): dünün maçları bitince bugüne geçilir
+  var autoSel = false;
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // "1 Ocak 2026'dan": isabet sayacının başladığı gün; yılın ayrılma eki okunuşuna göre (2024'ten, 2026'dan, 2027'den)
@@ -1229,6 +1231,22 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   }
 
 
+  // dünün bitmemiş maçı (uygulamada MainViewModel.bulletinDay): sürüyor (başlayalı en fazla 4 saat) ya da
+  // başlayalı 3 saat olmamış ve bittiği / ertelendiği görülmemiş
+  function unfinished(m) {
+    if (m.played || m.timeTbd) return false;
+    var L = live[m.key], s = L && L.state, age = Date.now() - new Date(m.kickoff).getTime();
+    if (s === 'post' || s === 'off') return false;
+    return age >= 0 && age < (s === 'in' ? 4 : 3) * 3600e3;
+  }
+  function plainDay(ds) { return ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]); }
+  // gün seçilmemişken açılan gün (kullanıcı kuralı): dünün bütün maçları bitmeden yeni güne geçilmez
+  async function autoDay(ds) {
+    var y = yesterday(), d = plainDay(ds);
+    if (fallback || Date.now() - Date.parse(today + 'T00:00:00+03:00') >= 4 * 3600e3 || ds.indexOf(y) < 0) return d;
+    try { var j = await getJson(BASE + y + '.json'); return (j.matches || []).some(unfinished) ? y : d; } catch (e) { return d; }
+  }
+
   async function getJson(u) { var r = await fetch(u + '?t=' + Math.floor(Date.now() / 60000)); if (!r.ok) throw new Error(r.status); return r.json(); }
 
   // uygulamadaki gibi: gün şeridinin iki yanında önceki / sonraki gün okları
@@ -1236,7 +1254,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     if (!index) return;
     var i = index.days.findIndex(function (d) { return d.date === sel; }), d = index.days[i + step];
     if (!d) return;
-    sel = d.date; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay();
+    sel = d.date; autoSel = false; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay();
   }
   // gün şeridi üst çubuğun hemen altında sabit kalır (üst çubuğun yüksekliği ekrana göre değişir)
   function topH() { var t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); }
@@ -1256,7 +1274,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       if (d.date === sel) b.setAttribute('aria-current', 'date');
       var wd = d.date === today ? 'Bugün' : dt.toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'UTC' });
       b.innerHTML = esc(wd) + '<b>' + esc(dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })) + '</b>';
-      b.onclick = function () { sel = d.date; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay(); };
+      b.onclick = function () { sel = d.date; autoSel = false; open = {}; pendingK = null; missK = false; location.hash = sel; dates(); loadDay(); };
       box.appendChild(b);
       if (d.date === sel) setTimeout(function () { b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
     });
@@ -1900,7 +1918,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   // sonraki canlı yoklama: bugün ya da canlı maç varken 10 saniyede bir; sekme arka plandayken dakikada bir
   function arm(gen, ln) {
     clearTimeout(timer);
-    armed = sel === today || !!ln;
+    armed = sel === today || !!ln || (autoSel && sel === yesterday());
     if (armed) timer = setTimeout(function () { loadLiveOnly(gen); }, document.hidden ? 60000 : 10000);
   }
   document.addEventListener('visibilitychange', function () {
@@ -1912,7 +1930,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     // gece yarısı geçtiyse (sayfa açık kaldıysa) yeni gün yüklenir
     var now = ymd(new Date());
     if (now !== today) {
-      var wasToday = sel === today;
+      var wasToday = sel === today || autoSel;
       today = now;
       if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
       if (index) dates();
@@ -1969,11 +1987,16 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   setInterval(function () {
     var now = ymd(new Date());
     if (now === today) return;
-    var wasToday = sel === today;
+    var wasToday = sel === today || autoSel;
     today = now;
     if (wasToday) { history.replaceState(null, '', location.pathname); location.reload(); return; }
     if (index) dates();
   }, 60000);
+  // dünde bekleniyorsa: son maç bitince bugüne geçilir
+  setInterval(function () {
+    if (!autoSel || !index || !day || day.date !== sel || sel !== yesterday() || day.matches.some(unfinished)) return;
+    sel = plainDay(index.days.map(function (d) { return d.date; })); open = {}; dates(); loadDay();
+  }, 30000);
 
   // takım logoları: uygulamayla aynı tek kaynak (logos.json); yoksa puan durumu verisindeki logolar. Gelince liste yenilenir
   var TLOGO = {};
@@ -2001,14 +2024,15 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     }
     updated = index.updated;
     var want = parseHash(), ds = index.days.map(function (d) { return d.date; });
-    sel = ds.indexOf(want.d) >= 0 ? want.d : ds.indexOf(today) >= 0 ? today : (ds.filter(function (d) { return d > today; })[0] || ds[ds.length - 1]);
+    autoSel = ds.indexOf(want.d) < 0;
+    sel = autoSel ? await autoDay(ds) : want.d;
     if (want.d === sel) pendingK = want.k; else if (want.k) missK = true;
     dates(); loadDay();
     // tarayıcının geri / ileri tuşu ya da yapıştırılan maç bağlantısı: adresteki güne geçilir, maç varsa açılır
     window.addEventListener('hashchange', function () {
       var w = parseHash();
       if (!w.d || !index.days.some(function (d) { return d.date === w.d; })) { if (w.k && day) { missK = true; render(); } return; }
-      if (w.d !== sel) { sel = w.d; open = {}; pendingK = w.k; dates(); loadDay(); }
+      if (w.d !== sel) { sel = w.d; autoSel = false; open = {}; pendingK = w.k; dates(); loadDay(); }
       else if (w.k && day) { pendingK = w.k; render(); }
     });
   })();

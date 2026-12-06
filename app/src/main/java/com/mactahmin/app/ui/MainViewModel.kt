@@ -360,6 +360,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return nowMs - last >= if (age < 2 * 3_600_000L) 30 * 60_000L else 4 * 3_600_000L
     }
 
+    /**
+     * Gün seçilmemişken açılan bülten günü (kullanıcı kuralı): dünün bütün maçları bitmeden yeni güne geçilmez.
+     * Dünün maçı sürüyorsa (başlayalı en fazla 4 saat) ya da başlayalı 3 saat olmamış ve bittiği / ertelendiği
+     * görülmemişse dün; değilse [Engine.defaultDay]. Canlı skor değişince yeniden okunur: son maç bitince bugüne geçilir.
+     */
+    fun bulletinDay(engine: Engine): LocalDate {
+        val y = engine.today.minusDays(1)
+        val now = java.time.LocalDateTime.now(ISTANBUL)
+        val open = now.hour < 4 && engine.calendar[y].orEmpty().any { m ->
+            val l = live[m.key]
+            !m.played && !m.timeTbd && l?.postponed != true && l?.state != "post" &&
+                m.kickoff.isAfter(now.minusHours(if (l?.state == "in") 4 else 3))
+        }
+        return if (open) y else engine.defaultDay()
+    }
+
     /** Açılıştaki ilk canlı skor yoklaması ve logo yüklemesi bitti mi (açılış animasyonu bunları da bekler) */
     var liveSettled by mutableStateOf(false)
         private set
