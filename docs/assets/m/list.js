@@ -214,7 +214,8 @@
         if (data && data.day !== d) dim.classList.add('stale');
         var y = M.date.shift(today, -1);
         var opt = quiet ? { maxAge: 0 } : null;
-        var p1 = quiet ? M.json('data/bulletin/' + d + '.json', opt) : M.bulletin.day(d);
+        // bültende olmayan gün: maç yok (uygulamada takvimde olmayan gün)
+        var p1 = days.indexOf(d) < 0 ? Promise.resolve({ matches: [] }) : quiet ? M.json('data/bulletin/' + d + '.json', opt) : M.bulletin.day(d);
         var p2 = carries(d) ? (quiet ? M.json('data/bulletin/' + y + '.json', opt) : M.bulletin.day(y)).catch(function () { return null; }) : Promise.resolve(null);
         return Promise.all([p1, p2]).then(function (r) {
           if (g !== gen || !alive()) return;

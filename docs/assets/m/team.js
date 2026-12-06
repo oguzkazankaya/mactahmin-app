@@ -641,7 +641,7 @@
       el.innerHTML = '<div class="tpg">' + M.skeleton(2) + M.skeleton(4) + '</div>';
       var isCurrent = season === MT.cur, archived = MT.isArchive(season);
       var data = { matches: null, failed: false, live: {}, coach: null, ratings: [], rank: null, league: null, squad: null, abs: null };
-      return MT.lib().then(function () {
+      var ready = MT.lib().then(function () {
         ctx.setTitle(MT.display(team));
         return Promise.all([
           M.bulletin.logos().catch(function () {}),
@@ -820,6 +820,7 @@
         drawStar();
         var b = M.$('.tstar', el); if (b) { b.classList.add('pop'); if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {} }
       }
+      return ready;
     },
   });
 
