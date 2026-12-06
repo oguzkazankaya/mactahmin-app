@@ -366,6 +366,9 @@
       var s = D.createElement('script');
       s.src = 'assets/m/' + file + '.js' + (window.MVER && window.MVER[file] ? '?v=' + window.MVER[file] : (VER ? '?' + VER : ''));
       s.onload = ok; s.onerror = function () { delete loading[file]; bad(new Error(file)); };
+      // ekranın kendi stil dosyası (m/<ekran>.css) varsa betikle birlikte yüklenir
+      var cv = window.MVER && window.MVER[file + '.css'];
+      if (cv) { var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/m/' + file + '.css?v=' + cv; D.head.appendChild(l); }
       D.head.appendChild(s);
     }));
   }

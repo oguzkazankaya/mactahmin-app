@@ -23,6 +23,7 @@ def _m_meta():
     comps = [{"code": c[0], "title": c[1], "apiId": c[2], "kind": c[3], "flag": c[4], "country": c[5]} for c in _comps.COMPS]
     files = sorted(f[:-3] for f in os.listdir(M_DIR) if f.endswith(".js") and f not in ("meta.js",))
     ver = {f: _v("m/" + f + ".js") for f in files}
+    ver.update({f[:-4] + ".css": _v("m/" + f) for f in os.listdir(M_DIR) if f.endswith(".css") and f != "app.css"})
     js = ("// build.py üretir (elle düzenlenmez): yarışmalar (core/Models.kt Competition), takım adları (core/Names.kt), ekran sürümleri\n"
           "window.MMETA = " + _j.dumps({"comps": comps, "names": _comps._team_names(), "tv": _comps.broadcast()}, ensure_ascii=True, separators=(",", ":")) + ";\n"
           "window.MVER = " + _j.dumps(ver, separators=(",", ":")) + ";\n")
