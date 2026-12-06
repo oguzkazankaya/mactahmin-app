@@ -24,7 +24,7 @@ html.mapp[data-dark="1"] .dt, html.mapp[data-dark="1"] .dt-info { --pa: 22%; --h
 .dt-hd .sub { font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
 .dt-hd .mid .v { font-size: 16px; line-height: 24px; font-weight: 700; color: var(--on-surface-variant); padding-top: 4px; }
 .dt-hd .cn { margin-top: 8px; font-size: 11px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); }
-.dt-coach { display: inline-flex; gap: 0; margin-top: 6px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-coach { display: inline-flex; gap: 4px; margin-top: 6px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt-coach b { font-weight: 600; color: var(--on-surface); overflow: hidden; text-overflow: ellipsis; }
 .dt-rc { display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; background: #E53935; flex: none; box-shadow: 0 0 0 .5px rgba(0,0,0,.15); }
 .dt-rc b { color: #fff; font-weight: 800; line-height: 1; }

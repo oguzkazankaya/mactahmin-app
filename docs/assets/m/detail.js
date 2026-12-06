@@ -7,6 +7,8 @@
 // Maçın olasılık yüzdeleri ve bahis oranları hiçbir yerde gösterilmez (bültendeki pred / p alanları kullanılmaz).
 (function () {
   'use strict';
+  var RATINGS = null;
+  M.json('data/bulletin/ratings.json', { maxAge: 300e3 }).then(function (r) { RATINGS = r || null; }, function () {});
   var esc = M.esc;
   var RED = '#E53935', WIN = '#2E9D5B', LOSS = '#D65151', VALUE = '#E0A100', TIER = '#3F88C5';
 
@@ -603,7 +605,7 @@
   function penaltyBadge() { return '<div class="dt-pen">' + whistle() + '<span> Penaltı</span></div>'; }
   function coachLine(coach, raw) {
     if (!coach) return '';
-    return '<a class="dt-coach t-ls" href="' + M.href('td', coach, raw) + '"><span class="c-var">TD&nbsp;</span><b>' + esc(coach) + '</b></a>';
+    return '<a class="dt-coach t-ls" href="' + M.href('td', coach, raw) + '"><span class="c-var">TD</span><b>' + esc(coach) + '</b></a>';
   }
   function liveRed(L, home) { return L && L.state !== 'pre' ? L.events.filter(function (e) { return e.kind === 'RED' && e.home === home; }).length : 0; }
 
@@ -1327,7 +1329,10 @@
         sectionCard('Son 5 maç', teamForm(m.homeRaw, f.h || []) + '<hr class="dt-hr1">' + teamForm(m.awayRaw, f.a || []), 'dt-in') + footHtml();
     }
     function tableHtml() {
-      var elo = {}; elo[m.homeRaw] = m.homeElo; elo[m.awayRaw] = m.awayElo;
+      // bütün takımların reytingi bülten üreticisinin ratings.json'undan (uygulamayla aynı); maçın iki takımı bültenden
+      var elo = {}, k = M.comp(m.comp).euro ? 'e' : 'l';
+      if (RATINGS) Object.keys(RATINGS).forEach(function (t) { if (RATINGS[t][k] != null) elo[t] = RATINGS[t][k]; });
+      elo[m.homeRaw] = m.homeElo; elo[m.awayRaw] = m.awayElo;
       var rows = D.others.map(function (o) { return { m: o, L: o === m ? D.L : liveOf(M.live && M.live.find ? M.live.find(o) : null) }; });
       return liveTableCard(m, D.tables, rows, elo) + footHtml();
     }
