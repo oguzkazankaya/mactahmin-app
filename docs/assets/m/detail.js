@@ -90,7 +90,6 @@
   }
 
   // ------------------------------------------------------------------------------------------------ canlı veri / olaylar
-  var NOT_PLAYED = { PST: 1, CANC: 1, ABD: 1, AWD: 1, WO: 1, TBD: 1 };
   var SHORT_STATS = [['Ball Possession', 'Topa sahip olma %'], ['Total Shots', 'Şut'], ['Shots on Goal', 'İsabetli şut'], ['Corner Kicks', 'Korner'], ['Fouls', 'Faul']];
   var SUMMARY_STATS = [['Ball Possession', 'Topa sahip olma %'], ['expected_goals', 'Gol beklentisi (xG)'], ['Total Shots', 'Toplam şut'], ['Shots on Goal', 'İsabetli şut'],
     ['Blocked Shots', 'Engellenen şut'], ['Shots off Goal', 'İsabetsiz şut'], ['Shots insidebox', 'Ceza sahası içinden şut'], ['Shots outsidebox', 'Ceza sahası dışından şut'],
@@ -122,29 +121,17 @@
     });
     return { events: events, subs: subs };
   }
-  function pendingPenalty(evs) {
-    var p = null;
-    (evs || []).forEach(function (e) {
-      var d = String(e.d || '').toLowerCase();
-      if (e.k === 'var') { if (d.indexOf('penalty confirmed') >= 0) p = !!e.h; else if (d.indexOf('penalty cancelled') >= 0 && p === !!e.h) p = null; }
-      else if ((e.k === 'pen' || e.k === 'kp') && p === !!e.h) p = null;
-    });
-    return p;
-  }
-  /** live_fx_v satırı -> canlı skor (data/LiveService.liveOf) */
+  /** live_fx_v satırı -> canlı skor (data/LiveService.liveOf); durum, dakika, skor ve penaltı live.js yardımcılarından */
   function liveOf(o) {
-    if (!o) return null;
-    var st = String(o.status || '').toUpperCase(), np = !!NOT_PLAYED[st];
-    var state = np ? 'pre' : (o.state || 'pre');
-    var el = num(o.elapsed), ex = num(o.extra);
-    var clock = state === 'post' ? 'MS' : st === 'HT' ? 'İY' : st === 'BT' ? 'Ara' : st === 'P' ? 'Pen.' : state === 'in' && el != null ? el + "'" + (ex > 0 ? '+' + ex + "'" : '') : state === 'in' ? 'Canlı' : '';
+    if (!o || !M.live) return null;
+    var st = M.live.state(o), state = st === 'off' ? 'pre' : st, sc = M.live.score(o);
     var evs = jparse(o.events) || [];
     var p = parseEvents(evs);
-    var hs = jparse(o.home_stats), as = jparse(o.away_stats);
+    var hs = jparse(o.home_stats), as = jparse(o.away_stats), status = String(o.status || '').toUpperCase();
     return {
-      state: state, home: np ? null : num(o.home_score), away: np ? null : num(o.away_score), clock: clock, events: p.events, subs: p.subs,
-      stats: hs && as ? statRows(hs, as, SHORT_STATS) : [], et: state === 'post' && (st === 'AET' || st === 'PEN'), id: num(o.id), row: o,
-      raw: evs, hst: hs, ast: as, penalty: state === 'in' ? pendingPenalty(evs) : null,
+      state: state, home: sc ? sc[0] : null, away: sc ? sc[1] : null, clock: M.live.clock(o), events: p.events, subs: p.subs,
+      stats: hs && as ? statRows(hs, as, SHORT_STATS) : [], et: state === 'post' && (status === 'AET' || status === 'PEN'), id: num(o.id), row: o,
+      raw: evs, hst: hs, ast: as, penalty: state === 'in' ? M.live.penalty(o) : null,
     };
   }
   /** live_fx satırından maç özeti (LiveService.parseSummary): kadrolar, istatistikler, asistler, puanlar */
@@ -1188,10 +1175,11 @@
     var timers = [];
     ctx.setActions([{ icon: 'share', label: 'Paylaş', on: function () { shareMatch(m); } }]);
 
-    el.innerHTML = '<div class="dt"><div class="dt-head"></div><div class="dt-stick"><div class="dt-cmp"></div><div class="dt-tabw"></div></div><div class="dt-pager"><div class="dt-pages"></div></div></div>';
+    el.innerHTML = '<div class="dt"><div class="dt-head"><div class="sc dt-hd"><div class="in"></div></div></div><div class="dt-stick"><div class="dt-cmp"><div class="sc dt-ch"><div class="ci"></div></div></div><div class="dt-tabw"></div></div><div class="dt-pager"><div class="dt-pages"></div></div></div>';
     var root = el.firstChild, headEl = root.querySelector('.dt-head'), stick = root.querySelector('.dt-stick'), cmpEl = root.querySelector('.dt-cmp'), tabw = root.querySelector('.dt-tabw');
     var pager = root.querySelector('.dt-pager'), pagesEl = root.querySelector('.dt-pages');
-    var tabsEl = null, tabNames = [], pageEls = {}, cur = 0, forumMounted = false, firstPaint = true;
+    var headCard = headEl.firstChild, cmpCard = cmpEl.firstChild;
+    var tabsEl = null, tabNames = [], pageEls = {}, cur = 0, forumMounted = false, forumH = null, firstPaint = true;
 
     function started() { return m.played || (D.L && D.L.state !== 'pre'); }
     function ended() { return m.played || (D.L && D.L.state === 'post'); }
@@ -1230,8 +1218,8 @@
           (form.length ? '<div class="fm">' + M.formBadges(form, 16) + '</div>' : '') + (L && L.state === 'in' && L.penalty === home ? penaltyBadge() : '') +
           (rank != null ? '<div class="sm">' + rank + '. sırada</div>' : '') + (elo != null ? '<div class="sm">Reyting ' + Math.round(elo) + '</div>' : '') + coachLine(home ? hc : ac, raw) + '</div>';
       }
-      return '<div class="sc dt-hd"><div class="in"><div class="top">' + M.leagueTag(m.comp) + '<span class="t-lm c-var">' + esc([m.stage, date].filter(Boolean).join('  ·  ')) + '</span></div>' +
-        '<div class="mrow">' + side(true) + '<div class="mid">' + mid + '</div>' + side(false) + '</div>' + (m.cupNote ? '<div class="cn">' + esc(m.cupNote) + '</div>' : '') + '</div></div>';
+      return '<div class="top">' + M.leagueTag(m.comp) + '<span class="t-lm c-var">' + esc([m.stage, date].filter(Boolean).join('  ·  ')) + '</span></div>' +
+        '<div class="mrow">' + side(true) + '<div class="mid">' + mid + '</div>' + side(false) + '</div>' + (m.cupNote ? '<div class="cn">' + esc(m.cupNote) + '</div>' : '');
     }
     function compactHtml() {
       var L = D.L, played = m.played, liveOn = !played && L && L.state !== 'pre' && L.home != null && L.away != null, inPlay = liveOn && L.state === 'in';
@@ -1243,9 +1231,9 @@
         sub = d === t ? 'Bugün' : d === M.date.shift(t, 1) ? 'Yarın' : M.date.dayMonth(m.kickoff).replace('.', '');
       } else { score = 'v'; sub = ''; }
       var pill = inPlay ? 'background:' + RED + ';color:#fff' : played || liveOn ? 'background:var(--primary);color:#fff' : 'background:color-mix(in srgb,var(--primary) var(--pa),transparent);color:var(--primary)';
-      return '<div class="sc dt-ch">' + crest(m.homeRaw, 24, m.homeLogo) + '<span class="f1 nm">' + esc(m.home) + '</span>' + redBadge(liveOn ? liveRed(L, true) : 0, 14) +
+      return crest(m.homeRaw, 24, m.homeLogo) + '<span class="f1 nm">' + esc(m.home) + '</span>' + redBadge(liveOn ? liveRed(L, true) : 0, 14) +
         '<div class="cc"><span class="pl" style="' + pill + '">' + esc(score) + '</span>' + (sub ? '<span class="sb"' + (inPlay ? ' style="color:' + RED + '"' : '') + '>' + esc(sub) + '</span>' : '') + '</div>' +
-        redBadge(liveOn ? liveRed(L, false) : 0, 14) + '<span class="f1 nm r">' + esc(m.away) + '</span>' + crest(m.awayRaw, 24, m.awayLogo) + '</div>';
+        redBadge(liveOn ? liveRed(L, false) : 0, 14) + '<span class="f1 nm r">' + esc(m.away) + '</span>' + crest(m.awayRaw, 24, m.awayLogo);
     }
 
     // ---- sekme içerikleri
@@ -1399,26 +1387,27 @@
         M.need('forum').then(function () {
           if (!D.alive) return;
           p.innerHTML = '';
-          if (M.forum && M.forum.mount) M.forum.mount(p, m, ctx); else throw new Error('forum');
+          if (!(M.forum && M.forum.mount)) throw new Error('forum');
+          forumH = M.forum.mount(p, m, ctx);
           fitHeight();
         }).catch(function () { p.innerHTML = M.empty('edit', 'Forum yüklenemedi', 'Bağlantını kontrol edip tekrar dene.'); fitHeight(); });
         return;
       }
       var html;
       try { html = BUILD[name](); } catch (e) { console.error(e); html = M.failHtml(); }
-      p.innerHTML = html;
+      if (!setHtml(p, html)) return;
       if (!firstPaint) M.$$('.dt-in', p).forEach(function (x) { x.classList.remove('dt-in'); });
       fitText(p);
     }
+    function setHtml(x, html) { if (x._html === html) return false; x._html = html; x.innerHTML = html; return true; }
     function paint() {
       if (!D.alive) return;
-      var prevHead = headEl.firstChild;
-      headEl.innerHTML = headerHtml();
-      cmpEl.innerHTML = compactHtml();
-      if (prevHead && D.L && D.L.state === 'in' && M.live && M.live.fx) { try { M.live.fx(headEl.firstChild, m, D.prevRow || null, D.L.row); } catch (e) {} }
+      // kartlar yerinde kalır (canlı efekt katmanı silinmesin), yalnızca içleri yenilenir
+      setHtml(headCard.firstChild, headerHtml());
+      setHtml(cmpCard.firstChild, compactHtml());
       ensureTabs();
       // görünen sayfa ve komşuları (kaydırırken boş görünmesin)
-      tabNames.forEach(function (n, i) { if (Math.abs(i - cur) <= 1 || n === 'Forum' && forumMounted) fill(n); else pageEls[n].innerHTML = ''; });
+      tabNames.forEach(function (n, i) { if (Math.abs(i - cur) <= 1 || n === 'Forum' && forumMounted) fill(n); else if (n !== 'Forum') setHtml(pageEls[n], ''); });
       firstPaint = false;
       fitHeight(); onScroll();
     }
@@ -1432,6 +1421,12 @@
       cmpEl.style.opacity = String(f);
       cmpEl.style.pointerEvents = f >= 0.99 ? 'auto' : 'none';
       stick.classList.toggle('stuck', f >= 0.99);
+      // canlı efekt (live.js data-fxk) o an görünen skor kartında oynar
+      var big = f < 0.5;
+      if (big !== headCard.hasAttribute('data-fxk')) {
+        if (big) { headCard.setAttribute('data-fxk', m.key); cmpCard.removeAttribute('data-fxk'); }
+        else { cmpCard.setAttribute('data-fxk', m.key); headCard.removeAttribute('data-fxk'); }
+      }
       root.style.setProperty('--dt-stick', stick.offsetHeight + 'px');
     }
     el.addEventListener('scroll', onScroll, { passive: true });
@@ -1628,6 +1623,7 @@
       D.alive = false;
       timers.forEach(clearTimeout);
       if (offLive) try { offLive(); } catch (e) {}
+      if (forumH && forumH.destroy) try { forumH.destroy(); } catch (e) {}
       if (D.ro) D.ro.disconnect();
       window.removeEventListener('resize', onResize);
     };
