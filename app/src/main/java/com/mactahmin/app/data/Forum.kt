@@ -318,6 +318,23 @@ object Forum {
         }
     }
 
+    /**
+     * Hesap ayarları (user_metadata; sitede de aynı alanlar, assets/sync.js): favori ligler ve tema, her biri son
+     * değişiklik zamanıyla (milisaniye). Hangisi daha yeniyse o geçerli olur.
+     */
+    data class AccountPrefs(val comps: List<String>?, val compsAt: Long, val theme: String?, val themeAt: Long)
+
+    suspend fun accountPrefs(): AccountPrefs {
+        val m = obj(call("GET", "/auth/v1/user", null, token())).optJSONObject("user_metadata") ?: JSONObject()
+        val comps = m.optJSONArray("fav_ligler")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() } }
+        return AccountPrefs(comps, m.optLong("fav_ligler_at", 0L), m.optString("tema").takeIf { it.isNotEmpty() }, m.optLong("tema_at", 0L))
+    }
+
+    /** Verilen alanları hesabın ayarlarına yazar (öbür alanlar, kullanıcı adı dahil, olduğu gibi kalır) */
+    suspend fun putAccountPrefs(data: JSONObject) {
+        call("PUT", "/auth/v1/user", JSONObject().put("data", data).toString(), token())
+    }
+
     /** Hata bildirimi (üye olmadan da gönderilebilir) */
     suspend fun reportBug(body: String, contact: String?, appVersion: String, device: String, photos: List<ByteArray> = emptyList()) {
         val t = body.trim()

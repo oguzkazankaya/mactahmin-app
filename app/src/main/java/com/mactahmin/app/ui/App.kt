@@ -170,8 +170,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     androidx.compose.runtime.DisposableEffect(owner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             when (e) {
-                androidx.lifecycle.Lifecycle.Event.ON_START -> { vm.appInForeground = true; vm.openPendingInstall() }
-                androidx.lifecycle.Lifecycle.Event.ON_STOP -> vm.appInForeground = false
+                androidx.lifecycle.Lifecycle.Event.ON_START -> { vm.appInForeground = true; vm.openPendingInstall(); vm.startAccountSync() }
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> { vm.appInForeground = false; vm.stopAccountSync() }
                 else -> {}
             }
         }

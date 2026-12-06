@@ -60,6 +60,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         followLoaded = false
         lastFollowSync = 0L
         if (com.mactahmin.app.data.Forum.session == null) { favorites = emptySet(); return }
+        // girişte hesabın favori ligleri ve teması hemen alınır (ya da bu telefondakiler hesaba yazılır)
+        pushAccountPrefs()
         viewModelScope.launch {
             runCatching { com.mactahmin.app.data.Forum.favoriteKeys() }.getOrNull()?.let { map ->
                 // yazılması süren değişiklikler sunucudaki eski hâlle ezilmesin
@@ -542,16 +544,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Favori ligler ve turnuvalar (yarışma kodları): maç listesinde en üstte sıralanır. Yalnızca telefonda
-     * saklanır (bildirim yok; bildirimler favori takımların maçları için).
+     * Favori ligler ve turnuvalar (yarışma kodları): maç listesinde en üstte sıralanır (bildirim yok; bildirimler
+     * favori takımların maçları için). Telefonda ve giriş yapılmışsa hesabın ayarlarında (sitede de aynı) saklanır;
+     * son değişiklik kazanır (favCompsAt).
      */
     var favoriteComps by mutableStateOf(prefs.getStringSet("fav_ligler", emptySet())!!.toSet())
         private set
 
+    /** Favori liglerin son değişiklik zamanı (ms); eski kurulumda liste doluysa 1 (hesapta hiç yoksa yazılsın) */
+    private var favCompsAt = prefs.getLong("fav_ligler_at", if (favoriteComps.isNotEmpty()) 1L else 0L)
+
+    private fun saveFavoriteComps(set: Set<String>, at: Long) {
+        favoriteComps = set
+        favCompsAt = at
+        prefs.edit().putStringSet("fav_ligler", set).putLong("fav_ligler_at", at).apply()
+    }
+
     fun toggleFavoriteComp(c: com.mactahmin.app.core.Competition) {
         val on = c.code !in favoriteComps
-        favoriteComps = if (on) favoriteComps + c.code else favoriteComps - c.code
-        prefs.edit().putStringSet("fav_ligler", favoriteComps).apply()
+        saveFavoriteComps(if (on) favoriteComps + c.code else favoriteComps - c.code, System.currentTimeMillis())
+        pushAccountPrefs()
         val name = c.title.substringBefore(" (")
         message = if (on) "$name favorilere eklendi: maç listesinde en üstte görünür." else "$name favorilerden çıkarıldı."
     }
@@ -912,6 +924,64 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------------------------------------------------------- hesap eşitlemesi (site ile)
+    /**
+     * Uygulama ve site aynı hesap verisini kullanır: favori takımlar (favorite_teams), engellenenler (user_blocks),
+     * favori ligler ve tema (hesabın ayarları, son değişiklik kazanır). Uygulama ön plana gelince ve ön plandayken
+     * dakikada bir sunucudan yenilenir; sitede yapılan değişiklik en geç bir dakikada uygulamada görünür.
+     */
+    private var accountJob: kotlinx.coroutines.Job? = null
+    private var pushPrefsJob: kotlinx.coroutines.Job? = null
+
+    fun startAccountSync() {
+        if (accountJob?.isActive == true) return
+        accountJob = viewModelScope.launch {
+            while (true) {
+                if (com.mactahmin.app.data.Forum.session != null) syncAccountOnce()
+                kotlinx.coroutines.delay(60_000)
+            }
+        }
+    }
+
+    fun stopAccountSync() { accountJob?.cancel(); accountJob = null }
+
+    private val themeListener: () -> Unit = { pushAccountPrefs() }
+
+    override fun onCleared() {
+        if (ThemePrefs.onChanged === themeListener) ThemePrefs.onChanged = null
+        super.onCleared()
+    }
+
+    private suspend fun syncAccountOnce() {
+        val uid = com.mactahmin.app.data.Forum.session?.userId ?: return
+        // favori takımlar (yazılması süren değişiklikler korunur) ve engellenenler
+        if (favLoaded) loadFollowedFromServer()
+        runCatching { com.mactahmin.app.data.Forum.syncBlocks() }
+        val p = runCatching { com.mactahmin.app.data.Forum.accountPrefs() }.getOrNull() ?: return
+        if (com.mactahmin.app.data.Forum.session?.userId != uid) return
+        val out = org.json.JSONObject()
+        if (p.comps != null && p.compsAt >= favCompsAt) {
+            // bilinmeyen kodlar (ileride eklenen yarışmalar) da saklanır; listede yalnızca bilinenler görünür
+            if (p.comps.toSet() != favoriteComps || p.compsAt != favCompsAt) saveFavoriteComps(p.comps.toSet(), p.compsAt)
+        } else if (favCompsAt > p.compsAt) {
+            out.put("fav_ligler", org.json.JSONArray(favoriteComps.toList())).put("fav_ligler_at", favCompsAt)
+        }
+        val tm = ThemePrefs.fromWeb(p.theme)
+        if (tm != null && p.themeAt > ThemePrefs.changedAt) ThemePrefs.apply(tm, p.themeAt)
+        else if (ThemePrefs.changedAt > p.themeAt) with(ThemePrefs) { out.put("tema", mode.web).put("tema_at", changedAt) }
+        if (out.length() > 0) runCatching { com.mactahmin.app.data.Forum.putAccountPrefs(out) }
+    }
+
+    /** Favori lig / tema değişince hesaba yazılır (art arda dokunuşlar tek seferde) */
+    fun pushAccountPrefs() {
+        if (com.mactahmin.app.data.Forum.session == null) return
+        pushPrefsJob?.cancel()
+        pushPrefsJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(1_500)
+            syncAccountOnce()
+        }
+    }
+
     /** İndirilmiş, kurulum ekranı henüz açılamamış güncelleme */
     private var pendingInstall: java.io.File? = null
     var appInForeground = true
@@ -951,6 +1021,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // Bütün alanlar kurulduktan sonra en sonda: init alanlardan önce gelirse, ilk yüklemeden sonra çalışan
     // alan başlatıcıları (ör. loading = false) yüklemenin durumunu sıfırlıyordu
     init {
+        // temayı değiştirince hesaba yazılır (sitede de aynı tema)
+        ThemePrefs.onChanged = themeListener
         load(force = false)
         checkUpdate(manual = false)
     }

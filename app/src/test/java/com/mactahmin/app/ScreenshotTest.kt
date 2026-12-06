@@ -460,11 +460,11 @@ class ScreenshotTest {
     @Test
     fun intro() {
         // açılış: tamamlanmış sahne, geçiş anı (sistem açılış ekranından sahaya) ve maçlar hazır (çubuk dolu); küçük ekran
-        shot("acilis") { com.mactahmin.app.ui.IntroScene(spin = { 40f }) }
-        shot("acilis_gecis") { com.mactahmin.app.ui.IntroScene(reveal = { 0.4f }, lines = { 0.3f }, text = { 0.3f }) }
-        shot("acilis_hazir") { com.mactahmin.app.ui.IntroScene(done = { 1f }) }
+        shot("acilis") { com.mactahmin.app.ui.IntroScene(spin = { 40f }, slide = { 0.5f }) }
+        shot("acilis_gecis") { com.mactahmin.app.ui.IntroScene(reveal = { 0.4f }, lines = { 0.3f }, text = { 0.3f }, slide = { 0.2f }) }
+        shot("acilis_hazir") { com.mactahmin.app.ui.IntroScene(done = { 1f }, slide = { 0f }) }
         org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-xxhdpi")
-        shot("acilis_kucuk") { com.mactahmin.app.ui.IntroScene() }
+        shot("acilis_kucuk") { com.mactahmin.app.ui.IntroScene(slide = { 0.5f }) }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
     }
 

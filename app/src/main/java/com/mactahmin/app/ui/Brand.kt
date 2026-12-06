@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -391,9 +392,12 @@ private fun PitchBackdrop(lines: () -> Float, reveal: () -> Float) {
 
 /** Yükleme çubuğu: ince iz üstünde kayan parıltı; [done] 0..1 olunca iz dolar */
 @Composable
-private fun IntroLoader(done: () -> Float) {
-    val t = rememberInfiniteTransition(label = "loader")
-    val x = t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing)), label = "x")
+private fun IntroLoader(done: () -> Float, slide: (() -> Float)?) {
+    // kayan parıltı; ekran görüntüsü testinde sabit konum verilir (sonsuz animasyon testi bekletmesin)
+    val x = slide?.let { s -> remember(s) { object : State<Float> { override val value get() = s() } } } ?: run {
+        val t = rememberInfiniteTransition(label = "loader")
+        t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing)), label = "x")
+    }
     Canvas(Modifier.width(132.dp).height(4.dp)) {
         val w = size.width
         val h = size.height
@@ -426,6 +430,7 @@ fun IntroScene(
     spin: () -> Float = { 0f },
     done: () -> Float = { 0f },
     status: String = "Maçlar hazırlanıyor…",
+    slide: (() -> Float)? = null,
 ) {
     Box(Modifier.fillMaxSize()) {
         PitchBackdrop(lines, reveal)
@@ -475,7 +480,7 @@ fun IntroScene(
                     color = Color.White.copy(alpha = 0.66f),
                 )
                 Spacer(Modifier.height(30.dp))
-                IntroLoader(done)
+                IntroLoader(done, slide)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     status,

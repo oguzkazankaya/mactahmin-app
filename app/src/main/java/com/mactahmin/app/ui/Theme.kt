@@ -107,16 +107,35 @@ object ThemePrefs {
     var mode by mutableStateOf(ThemeMode.SYSTEM)
         private set
 
+    /** Son seçim zamanı (ms; sitedeki seçimle karşılaştırılır, yeni olan kazanır). Eski kurulumda seçim varsa 1. */
+    var changedAt = 0L
+        private set
+
+    /** Kullanıcı temayı değiştirince (hesaba yazmak için) */
+    var onChanged: (() -> Unit)? = null
+
+    /** Sitedeki adlar: light / dark / auto */
+    val ThemeMode.web get() = when (this) { ThemeMode.LIGHT -> "light"; ThemeMode.DARK -> "dark"; ThemeMode.SYSTEM -> "auto" }
+    fun fromWeb(s: String?): ThemeMode? = when (s) { "light" -> ThemeMode.LIGHT; "dark" -> ThemeMode.DARK; "auto" -> ThemeMode.SYSTEM; else -> null }
+
     fun init(context: android.content.Context) {
         if (prefs != null) return
         val p = context.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE)
         prefs = p
         mode = ThemeMode.entries.firstOrNull { it.name == p.getString("tema", null) } ?: ThemeMode.SYSTEM
+        changedAt = p.getLong("tema_at", if (mode != ThemeMode.SYSTEM) 1L else 0L)
     }
 
     fun set(m: ThemeMode) {
+        apply(m, System.currentTimeMillis())
+        onChanged?.invoke()
+    }
+
+    /** Hesaptan gelen (sitede seçilen) tema: zamanıyla birlikte saklanır, geri yazılmaz */
+    fun apply(m: ThemeMode, at: Long) {
         mode = m
-        prefs?.edit()?.putString("tema", m.name)?.apply()
+        changedAt = at
+        prefs?.edit()?.putString("tema", m.name)?.putLong("tema_at", at)?.apply()
     }
 }
 
