@@ -30,9 +30,16 @@ def _m_meta():
     open(os.path.join(M_DIR, "meta.js"), "w", encoding="utf-8").write(js)
 _m_meta()
 # ana sayfa telefonda (ya da ana ekrandan açılınca) uygulama kabuğuyla açılır; masaüstü sayfası gizlenir
+# (?mobil=0 masaüstü sayfasını bu cihazda kalıcı açar, ?mobil=1 geri alır)
 M_HEAD = ("<script>(function(){var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);"
-          "var on=false;try{if(/[?&]mobil=1/.test(location.search))localStorage.setItem('santra-mobil','1');on=localStorage.getItem('santra-mobil')==='1';}catch(e){}if(on&&((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s)){document.documentElement.classList.add('mapp');"
+          "var on=true;try{var q=/[?&]mobil=([01])/.exec(location.search);if(q)localStorage.setItem('santra-mobil',q[1]);on=localStorage.getItem('santra-mobil')!=='0';}catch(e){}if(on&&((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s)){document.documentElement.classList.add('mapp');"
           "document.write('<link rel=\"stylesheet\" href=\"assets/m/app.css?v=" + _v("m/app.css") + "\">');}})();</script>")
+# telefonda masaüstü puan / yorumlarım sayfaları mobil kopyadaki ekrana geçer (uygulamayla aynı)
+def M_GO(route):
+    return ("<script>(function(){try{if(localStorage.getItem('santra-mobil')==='0')return;}catch(e){}"
+            "var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);"
+            "if((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s){var h=decodeURIComponent((location.hash||'').slice(1));"
+            "location.replace('/#/" + route + "'+(h&&/^[A-Za-z0-9]+$/.test(h)&&'" + route + "'==='puan'?'/'+h:''));}})();</script>")
 M_BOOT = ('<script>if(document.documentElement.classList.contains("mapp")){document.write(\'<script src="assets/m/meta.js?v=' + _v("m/meta.js") +
           '"><\\/script><script src="assets/m/core.js?v=' + _v("m/core.js") + '"><\\/script>\');}</script>'
           '<script>if(window.M&&M.start)M.start();</script>')
@@ -289,7 +296,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 <script>try{{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
 <script>if(/Mac|iPhone|iPad|iPod/.test(navigator.platform||''))document.documentElement.classList.add('apple');</script>
 {INTRO_HEAD if fname not in INTRO_SKIP else ''}
-{M_HEAD if fname == 'index.html' else ''}
+{M_HEAD if fname == 'index.html' else M_GO('puan') if fname == 'puan.html' else M_GO('yorumlarim') if fname == 'yorumlarim.html' else ''}
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
