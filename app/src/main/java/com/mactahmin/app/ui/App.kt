@@ -734,7 +734,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             }
                             if (m != null) openMatch(engine, m, null)
                         }
-                        is Page.Record -> RecordPage(engine, onKind = { stack.add(Page.RecordHistory(it)) }) { d ->
+                        is Page.Record -> RecordPage(engine, vm.live, { vm.trackKarne() }, onKind = { stack.add(Page.RecordHistory(it)) }) { d ->
                             // o günün maç listesi: ana sayfaya dönülür
                             onlyLive = false
                             matchDay = d.toString()

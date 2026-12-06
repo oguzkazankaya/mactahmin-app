@@ -371,6 +371,22 @@
     var nib = parseInt(r.t.charAt(idx >> 2), 16);
     return isNaN(nib) ? null : ((nib >> (3 - (idx & 3))) & 1) === 1;
   }
+  // karne (record.js, RecordPage.kt): veride henüz oynanmamış ama canlı skorda biten maçın önerileri hemen değerlendirilir
+  M.liveJudge = {
+    /** maç bittiyse canlı skor (liveOf), değilse null (ertelenen maç sayılmaz) */
+    of: function (m) {
+      var row = M.live && M.live.find ? M.live.find(m) : null;
+      return row && M.live.state(row) === 'post' ? liveOf(row) : null;
+    },
+    rec: judgeRec,
+    /** normal sürenin skoru (LiveSim.regulationScore): uzatmalı maçta 90. dakikaya kadarki gollerden; bilinmiyorsa null */
+    score: function (L) {
+      if (!L.et) return L.home == null || L.away == null ? null : [L.home, L.away];
+      if (!(L.raw || []).length && (L.home || 0) + (L.away || 0) > 0) return null;
+      var evs = (L.raw || []).filter(in90), isGoal = function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; };
+      return [evs.filter(function (e) { return isGoal(e) && e.h; }).length, evs.filter(function (e) { return isGoal(e) && !e.h; }).length];
+    },
+  };
 
   // ------------------------------------------------------------------------------------------------ sayının ayrılma eki ("2026'dan", "2027'den")
   var H = (function () {

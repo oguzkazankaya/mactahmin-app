@@ -1,7 +1,7 @@
 // Santra Live mobil site: Tahmin karnesi (ui/RecordPage.kt) ve tahmin türünün öneri geçmişi (ui/RecordHistoryPage.kt).
-// Sitede motor çalışmaz: karnenin sayıları bültenin oynanmış günlerinden (data/bulletin/<gün>.json: maçın öneri
-// listesi, altın / ideal / sürpriz / joker ve tutup tutmadıkları) ve öneri geçmişinden (data/bulletin/record_list.json,
-// son 7 gün + bugün) hesaplanır. Maçın olasılık yüzdesi ve oran hiç gösterilmez; yalnızca isabet (kaçı tuttu).
+// Sitede motor çalışmaz: karnenin sayıları bülten üreticisinin karnesinden (data/bulletin/karne.json; türler öneri
+// geçmişiyle aynı kayıttan), yoksa bültenin oynanmış günlerinden ve öneri geçmişinden (data/bulletin/record_list.json)
+// hesaplanır; canlı skorda biten maçlar veri güncellenmeden hemen sayılır (detail.js M.liveJudge). Maçın olasılık yüzdesi ve oran hiç gösterilmez; yalnızca isabet (kaçı tuttu).
 (function () {
   'use strict';
 
@@ -151,6 +151,44 @@
     return r;
   }
 
+  /**
+   * Veride henüz oynanmamış ama canlı skorda biten maçlar (RecordPage.kt recordOf, canlı kısım): bugün ve önceki iki gün,
+   * gün gün karne. Öneri geçmişinde sonucu zaten olan maçın türleri yeniden sayılmaz ([judged]). Dönüş: {gün: kayıt}, imza
+   */
+  function liveRecords(days, history, today) {
+    var J = M.liveJudge, out = {}, sig = [];
+    if (!J) return { days: out, sig: '' };
+    var judged = {};
+    if (history) KINDS.forEach(function (k) { history[k.key].forEach(function (h) { if (h.hit != null) judged[h.comp + '|' + h.home + '|' + h.away] = 1; }); });
+    var from = M.date.shift(today, -2);
+    days.forEach(function (d) {
+      if (d.date < from || d.date > today) return;
+      d.matches.forEach(function (m) {
+        if (m.played || m.limited || m.predictable === false) return;
+        var L = J.of(m);
+        if (!L) return;
+        sig.push(m.key);
+        var r = out[d.date] || (out[d.date] = { day: d.date, gold: tally(), ideal: tally(), surprise: tally(), joker: tally(), best: tally(), result: tally(), goals: tally(), byComp: {} });
+        var hit = function (x) { return x ? J.rec(x, m, L) : null; };
+        if (!judged[m.comp + '|' + m.home + '|' + m.away]) {
+          var rk = kindRecs(m);
+          KINDS.forEach(function (k) { if (rk[k.key]) add(r[k.key], hit(rk[k.key])); });
+        }
+        var best = m.recs && m.recs[0] ? hit(m.recs[0]) : null;
+        add(r.best, best);
+        if (best != null) { r.byComp[m.comp] = r.byComp[m.comp] || tally(); add(r.byComp[m.comp], best); }
+        var sc = J.score(L), p = m.pred || {};
+        if (!sc) return;
+        if (p.h != null && p.d != null && p.a != null) {
+          var pick = p.h >= p.d && p.h >= p.a ? 1 : p.a > p.d ? 2 : 0;
+          add(r.result, pick === (sc[0] > sc[1] ? 1 : sc[0] < sc[1] ? 2 : 0));
+        }
+        if (p.over25 != null) add(r.goals, (p.over25 >= 50) === (sc[0] + sc[1] >= 3));
+      });
+    });
+    return { days: out, sig: sig.sort().join(',') };
+  }
+
   // ---------------------------------------------------------------- Tahmin karnesi
   M.page('karne', {
     title: function () { return 'Tahmin karnesi'; },
@@ -162,7 +200,7 @@
       var tabs = M.tabs(spans.map(function (n) { return 'Son ' + n + ' gün'; }), spans.indexOf(st.span), function (i) { st.span = spans[i]; draw(); }, { fixed: true });
       el.querySelector('.rk-tabs').appendChild(tabs);
       var body = el.querySelector('.rk-body');
-      var data = null;
+      var data = null, liveSig = '';
 
       function draw() {
         if (!data) {
@@ -183,6 +221,18 @@
           have[d.date] = 1;
           if (r.best.total + r.result.total + r.gold.total + r.surprise.total + r.joker.total + r.ideal.total > 0) list.push(r);
         });
+        // canlı skorda biten maçlar (veri güncellenmeden): o günün kaydına eklenir
+        var lv = liveRecords(data.days, data.history, today);
+        liveSig = lv.sig;
+        Object.keys(lv.days).forEach(function (d) {
+          if (d < from) return;
+          var x = lv.days[d], r = null;
+          list.forEach(function (y) { if (y.day === d) r = y; });
+          if (!r) { r = { day: d, gold: tally(), ideal: tally(), surprise: tally(), joker: tally(), best: tally(), result: tally(), goals: tally(), byComp: {} }; list.push(r); }
+          ['gold', 'ideal', 'surprise', 'joker', 'best', 'result', 'goals'].forEach(function (k) { plus(r[k], x[k]); });
+          Object.keys(x.byComp).forEach(function (c) { r.byComp[c] = r.byComp[c] || tally(); plus(r.byComp[c], x.byComp[c]); });
+        });
+        list.sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : 0; });
         var sum = { gold: tally(), ideal: tally(), surprise: tally(), joker: tally(), best: tally(), result: tally(), goals: tally() }, comps = {};
         list.forEach(function (r) {
           ['gold', 'ideal', 'surprise', 'joker', 'best', 'result', 'goals'].forEach(function (k) { plus(sum[k], r[k]); });
@@ -225,7 +275,15 @@
       M.on(body, 'click', '[data-kind]', function (e, b) { M.go('gecmis', b.getAttribute('data-kind')); });
       M.on(body, 'click', '[data-day]', function (e, b) { openDay(b.getAttribute('data-day')); });
       draw();
-      return Promise.all([loadDays(today), loadHistory(), loadKarne()]).then(function (r) {
+      // maç bittikçe karne kendini yeniler (canlı skor; biten maçların kümesi değişince)
+      if (M.live && M.live.on) {
+        M.live.start();
+        var off = M.live.on(function () {
+          if (!ctx.alive()) { off(); return; }
+          if (data && liveRecords(data.days, data.history, today).sig !== liveSig) draw();
+        });
+      }
+      return Promise.all([loadDays(today), loadHistory(), loadKarne(), M.need('detail').catch(function () {})]).then(function (r) {
         if (!ctx.alive()) return;
         data = { days: r[0], history: r[1], karne: r[2] };
         draw();

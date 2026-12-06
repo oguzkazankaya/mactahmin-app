@@ -56,8 +56,10 @@ fun main(args: Array<String>) {
         index += mapOf("date" to day.toString(), "count" to matches.size)
     }
     // tahmin türlerinin bugüne kadarki isabeti (kullanıcıyla açıkça paylaşılır): uygulama ve site aynı dosyayı okur
+    var kindDays: List<Map<String, Any?>>? = null
     try {
         val rec = TrackRecordExport.run(data, engine, dataDir, today)
+        kindDays = rec.days
         File(outDir, "record.json").writeText(Json.write(rec.summary))
         // türlerin öneri geçmişi (karnede açılır; ayrı dosya: sayaç küçük kalsın)
         File(outDir, "record_list.json").writeText(Json.write(rec.history))
@@ -69,7 +71,7 @@ fun main(args: Array<String>) {
     File(outDir, "tables.json").writeText(Json.write(tablesJson(engine, logos)))
     // tahmin karnesi (son 14 günün oynanmış maçları, gün gün; RecordPage.kt recordOf ile aynı sayım): sitede motor yok
     try {
-        File(outDir, "karne.json").writeText(Json.write(karneJson(engine, 14)))
+        File(outDir, "karne.json").writeText(Json.write(karneJson(engine, TrackRecordExport.KARNE_DAYS.toInt(), kindDays)))
     } catch (e: Exception) {
         System.err.println("UYARI karne yazılamadı: $e")
     }
@@ -193,13 +195,18 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
  * Tahmin karnesi: son [span] günün (bugün dahil) oynanmış maçlarında maç öncesi tahminlerin isabeti, gün gün.
  * Sayım uygulamanın karnesiyle (ui/RecordPage.kt recordOf) aynı: altın / ideal / sürpriz / joker, en güçlü tahmin
  * (liglere göre de), en olası maç sonucu, 2,5 gol. Her değer [tutan, değerlendirilen]; olasılık yazılmaz.
+ * Türlerin sayımı [kindDays] varsa ondan (isabet sayacıyla ve öneri geçmişiyle aynı kayıt: kilitli kayıtta tür işareti
+ * olmayan maçlar yeniden değerlendirilmiş hâliyle); yoksa motorun kaydından.
  */
-internal fun karneJson(engine: Engine, span: Int): Map<String, Any?> {
+internal fun karneJson(engine: Engine, span: Int, kindDays: List<Map<String, Any?>>? = null): Map<String, Any?> {
+    val kinds = kindDays?.associateBy { it["date"] as String }
+    val kindKeys = TrackRecordExport.KINDS
     val days = ArrayList<Map<String, Any?>>()
     var d = engine.today
     val from = engine.today.minusDays(span.toLong() - 1)
     while (!d.isBefore(from)) {
-        if (engine.calendar[d].orEmpty().any { it.played }) {
+        val kd = kinds?.get(d.toString())
+        if (kd != null || engine.calendar[d].orEmpty().any { it.played }) {
             val t = HashMap<String, IntArray>()
             val comps = LinkedHashMap<String, IntArray>()
             fun add(k: String, h: Boolean?, into: MutableMap<String, IntArray> = t) {
@@ -226,6 +233,10 @@ internal fun karneJson(engine: Engine, span: Int): Map<String, Any?> {
                 val actual = when { hg > ag -> 1; hg < ag -> 2; else -> 0 }
                 add("result", pick == actual)
                 add("goals", ((o?.over25 ?: p.over(2.5)) >= 0.5) == (hg + ag >= 3))
+            }
+            if (kinds != null) {
+                kindKeys.forEach { t.remove(it) }
+                kd?.forEach { (k, v) -> if (k in kindKeys) (v as List<*>).let { t[k] = intArrayOf(it[0] as Int, it[1] as Int) } }
             }
             if (t.values.any { it[1] > 0 }) {
                 days += mapOf("date" to d.toString()) + t.mapValues { listOf(it.value[0], it.value[1]) } +
@@ -668,6 +679,9 @@ internal object TrackRecordExport {
     /** Öneri geçmişinin kapsadığı gün sayısı (bugün dahil) */
     const val HISTORY_DAYS = 7L
 
+    /** Karnenin gün gün tür sayımının kapsadığı gün sayısı (bugün dahil; karnede "Son 14 gün") */
+    const val KARNE_DAYS = 14L
+
     /** Bir maçın sayaç kaydı: türlere göre (tuttu mu, öneri) */
     private class Row(val marks: List<String>, val labels: List<String>) {
         /** record_base.csv değeri: "1,0,,1|altın|sürpriz|joker|ideal" */
@@ -691,7 +705,7 @@ internal object TrackRecordExport {
         }
     }
 
-    class Result(val summary: Map<String, Any?>, val history: Map<String, Any?>)
+    class Result(val summary: Map<String, Any?>, val history: Map<String, Any?>, val days: List<Map<String, Any?>>)
 
     fun run(data: com.mactahmin.app.core.DataSet, engine: Engine, dataDir: File, today: LocalDate): Result {
         val baseFile = File(dataDir, "frozen/record_base.csv")
@@ -707,6 +721,9 @@ internal object TrackRecordExport {
         // [tarih, yarışma, ev, deplasman, öneri, tuttu 1 / tutmadı 0 / bekliyor null], yeniden eskiye
         val history = KINDS.map { ArrayList<List<Any?>>() }
         val historyFrom = today.minusDays(HISTORY_DAYS - 1)
+        // karne: türlerin gün gün isabeti (sayaçla aynı kayıttan; kilitli kayıtta tür işareti olmayan günler de)
+        val karneFrom = today.minusDays(KARNE_DAYS - 1)
+        val perDay = java.util.TreeMap<LocalDate, Array<IntArray>>(compareByDescending { it })
         val pending = (data.league.values.flatten() + data.fixtures + data.euro + data.cup)
             .filter { !it.played && it.kickoff.toLocalDate() == today && engine.predictable(it) }
             .groupBy { it.key }.values.map { it.first() }
@@ -747,6 +764,8 @@ internal object TrackRecordExport {
                 if (v.isEmpty()) return@forEachIndexed
                 n[i]++
                 if (v == "1") hit[i]++
+                val day = m.kickoff.toLocalDate()
+                if (!day.isBefore(karneFrom) && !day.isAfter(today)) perDay.getOrPut(day) { Array(4) { IntArray(2) } }[i].let { c -> c[1]++; if (v == "1") c[0]++ }
                 if (!m.kickoff.toLocalDate().isBefore(historyFrom))
                     history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), row.labels[i], if (v == "1") 1 else 0)
             }
@@ -760,6 +779,11 @@ internal object TrackRecordExport {
         KINDS.forEachIndexed { i, k -> summary[k] = mapOf("n" to n[i], "hit" to hit[i]) }
         val list = linkedMapOf<String, Any?>("since" to since)
         KINDS.forEachIndexed { i, k -> list[k] = history[i] }
-        return Result(summary, list)
+        // gün gün tür sayımı (karne: uygulama bu listeden, site karne.json'dan okur): [{date, gold: [tutan, sayılan], ...}]
+        val days = perDay.map { (d, c) ->
+            linkedMapOf<String, Any?>("date" to d.toString()).also { o -> KINDS.forEachIndexed { i, k -> if (c[i][1] > 0) o[k] = listOf(c[i][0], c[i][1]) } }
+        }
+        list["days"] = days
+        return Result(summary, list, days)
     }
 }

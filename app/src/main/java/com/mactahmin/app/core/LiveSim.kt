@@ -136,6 +136,20 @@ object LiveSim {
         )
     }
 
+    /**
+     * Normal sürenin (90 dakika) skoru: uzatmaya giden maçta 90. dakikaya kadarki gollerden; bilinmiyorsa null
+     * (uzatmalı maçta olay listesi gelmediyse).
+     */
+    fun regulationScore(live: LiveScore): Pair<Int, Int>? {
+        val isGoal = { e: MatchEvent -> e.kind == EventKind.GOAL || e.kind == EventKind.PENALTY || e.kind == EventKind.OWN_GOAL }
+        return when {
+            live.extraTime -> if (live.events.isEmpty() && (live.home ?: 0) + (live.away ?: 0) > 0) null
+                else live.events.filter { it.seconds <= 5400 }.let { ev -> ev.count { it.home && isGoal(it) } to ev.count { !it.home && isGoal(it) } }
+            live.home != null && live.away != null -> live.home to live.away
+            else -> null
+        }
+    }
+
     /** Biten maçta (veri henüz güncellenmemişken) maç öncesi önerileri canlı sonuca göre değerlendirir. */
     fun judge(recs: List<Rec>, live: LiveScore): List<Rec> {
         if (live.state != "post") return recs
@@ -143,13 +157,7 @@ object LiveSim {
         // (uzatma golleri 90'dan büyük saatle gelir; 90+ eklemeleri 90' değerinde kalır)
         val et = live.extraTime
         val ev = if (et) live.events.filter { it.seconds <= 5400 } else live.events
-        val isGoal = { e: MatchEvent -> e.kind == EventKind.GOAL || e.kind == EventKind.PENALTY || e.kind == EventKind.OWN_GOAL }
-        val goals = when {
-            et -> if (live.events.isEmpty() && (live.home ?: 0) + (live.away ?: 0) > 0) null
-                  else ev.count { it.home && isGoal(it) } to ev.count { !it.home && isGoal(it) }
-            live.home != null && live.away != null -> live.home to live.away
-            else -> null
-        }
+        val goals = regulationScore(live)
         // korner istatistiği uzatmaları da kapsar: uzatmalı maçta değerlendirilmez
         val corners = if (et) null else statPair(live, "Korner")?.let { it.first.toInt() to it.second.toInt() }
         // olay listesi boşsa kart verisi yok demektir (0-0 sayılmaz)

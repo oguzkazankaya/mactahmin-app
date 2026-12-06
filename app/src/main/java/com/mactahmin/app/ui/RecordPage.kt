@@ -38,6 +38,11 @@ import androidx.compose.ui.unit.dp
 import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.Competition
 import com.mactahmin.app.core.Engine
+import com.mactahmin.app.core.LiveScore
+import com.mactahmin.app.core.LiveSim
+import com.mactahmin.app.core.Names
+import com.mactahmin.app.core.Rec
+import com.mactahmin.app.data.HistoryItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -60,38 +65,57 @@ private class Tally {
 
 /** Bir günün tahmin karnesi */
 private class DayRecord(val day: LocalDate) {
-    /** emin tahminler ([com.mactahmin.app.core.Confidence]); kilitli kayıtta işaret 5 Aralık 2026'dan beri var */
+    /** altın tahminler ([com.mactahmin.app.core.Confidence]): motorun kaydından (öneri geçmişi yoksa) */
     val sure = Tally()
-    /** sürpriz tahminler ([com.mactahmin.app.core.Surprise]); kilitli kayıtta 5 Aralık 2026'dan beri */
+    /** sürpriz tahminler ([com.mactahmin.app.core.Surprise]) */
     val surprise = Tally()
     /** jokerler (olasılık %25-30) */
     val joker = Tally()
     /** ideal tahminler ([com.mactahmin.app.core.Ideal]) */
     val ideal = Tally()
+    /** canlı skorda biten (veri henüz güncellenmemiş) maçların türleri: öneri geçmişinin sayımına eklenir */
+    val liveKinds = mapOf("gold" to Tally(), "ideal" to Tally(), "surprise" to Tally(), "joker" to Tally())
     val best = Tally()
     val result = Tally()
     val goals = Tally()
     val byComp = LinkedHashMap<Competition, Tally>()
 }
 
+/** Maçın öneri geçmişindeki anahtarı (record_list.json: yarışma, görünen ev / deplasman adı) */
+private fun histKey(comp: String, home: String, away: String) = "$comp|$home|$away"
+
 /**
  * Oynanmış maçın maç öncesi tahmini nasıl çıktı:
  * en güçlü tahmin, en olası maç sonucu (1/X/2, normal süre) ve 2,5 gol Üst/Alt (olasılığı yüksek taraf).
+ * Veride henüz oynanmamış ama canlı skorda biten maç ([live]) canlı sonuca göre değerlendirilir; öneri geçmişinde
+ * sonucu zaten olan maçın ([judged]) türleri yeniden sayılmaz.
  */
-private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
+private fun recordOf(day: LocalDate, list: List<Analysis>, live: Map<String, LiveScore>, judged: Set<String>): DayRecord {
     val r = DayRecord(day)
     for (a in list) {
         val m = a.match ?: continue
-        if (!m.played || a.limited) continue
-        val hg = m.regHomeGoals ?: m.homeGoals!!
-        val ag = m.regAwayGoals ?: m.awayGoals!!
-        a.sim.recs.forEach { if (it.sure) r.sure.add(it.hit) }
-        a.sim.surprise?.let { r.surprise.add(it.hit) }
-        a.sim.joker?.let { r.joker.add(it.hit) }
-        a.sim.ideal?.let { r.ideal.add(it.hit) }
-        val best = a.sim.best?.hit
+        if (a.limited) continue
+        val l = if (m.played) null else live[a.key]?.takeIf { it.state == "post" && !it.postponed } ?: continue
+        val score = if (l == null) (m.regHomeGoals ?: m.homeGoals ?: continue) to (m.regAwayGoals ?: m.awayGoals ?: continue)
+            else LiveSim.regulationScore(l)
+        fun hit(rec: Rec?): Boolean? = if (rec == null) null else if (l == null) rec.hit else LiveSim.judge(listOf(rec), l).first().hit
+        val gold = a.sim.recs.firstOrNull { it.sure }
+        if (l == null) {
+            a.sim.recs.forEach { if (it.sure) r.sure.add(it.hit) }
+            a.sim.surprise?.let { r.surprise.add(it.hit) }
+            a.sim.joker?.let { r.joker.add(it.hit) }
+            a.sim.ideal?.let { r.ideal.add(it.hit) }
+        } else if (histKey(m.comp.code, Names.display(m.home), Names.display(m.away)) !in judged) {
+            r.liveKinds.getValue("gold").add(hit(gold))
+            r.liveKinds.getValue("surprise").add(hit(a.sim.surprise))
+            r.liveKinds.getValue("joker").add(hit(a.sim.joker))
+            r.liveKinds.getValue("ideal").add(hit(a.sim.ideal))
+        }
+        val best = hit(a.sim.best)
         r.best.add(best)
         if (best != null) r.byComp.getOrPut(a.comp) { Tally() }.add(best)
+        if (score == null) continue
+        val (hg, ag) = score
         // maç kartında gösterilen (simülasyon) oranlarla değerlendirilir
         val p = a.prediction
         val o = a.sim.outcomes
@@ -111,27 +135,56 @@ private fun recordOf(day: LocalDate, list: List<Analysis>): DayRecord {
 /**
  * Tahmin karnesi: son 7 / 14 günde oynanmış maçlarda maç öncesi tahminlerin isabeti
  * (en güçlü tahmin, maç sonucu, 2,5 gol), liglere ve günlere göre. Bir güne dokununca o günün maç listesi açılır.
+ * Altın / ideal / sürpriz / joker sayıları öneri geçmişiyle ve isabet sayacıyla aynı kayıttan (record_list.json,
+ * [loadKarne]); canlı skorda biten maçlar veri güncellenmeden hemen sayılır, sayfa maç bittikçe kendini yeniler.
  */
 @Composable
-fun RecordPage(engine: Engine, onKind: (TrackKind) -> Unit = {}, onDay: (LocalDate) -> Unit) {
+fun RecordPage(
+    engine: Engine,
+    live: Map<String, LiveScore> = emptyMap(),
+    loadKarne: suspend () -> Pair<Map<LocalDate, Map<String, IntArray>>?, Map<String, List<HistoryItem>>?> = { null to null },
+    onKind: (TrackKind) -> Unit = {},
+    onDay: (LocalDate) -> Unit,
+) {
     var span by rememberSaveable { mutableIntStateOf(7) }
     // hesabı biten dönem (yükleme çubuğu bunun için)
     var doneSpan by androidx.compose.runtime.remember { mutableIntStateOf(0) }
+    // türlerin gün gün sayımı + öneri geçmişi (veri her yenilendiğinde yeniden bakılır; dosya 15 dakikada bir indirilir)
+    val karne by produceState<Pair<Map<LocalDate, Map<String, IntArray>>?, Map<String, List<HistoryItem>>?>?>(null, engine) { value = loadKarne() }
+    // dönemdeki günlerde canlı skorda biten, veride henüz oynanmamış maçlar: biri bitince karne yeniden hesaplanır
+    val spanFrom = engine.today.minusDays(span.toLong() - 1)
+    val liveDone = androidx.compose.runtime.remember(engine, live, span) {
+        live.filter { (k, l) -> l.state == "post" && !l.postponed }.keys.filter { k ->
+            var d = engine.today
+            var found = false
+            while (!found && !d.isBefore(spanFrom) && !d.isBefore(engine.today.minusDays(2))) {
+                found = engine.calendar[d].orEmpty().any { it.key == k && !it.played }
+                d = d.minusDays(1)
+            }
+            found
+        }.toSortedSet()
+    }
+    val judged = karne?.second?.values?.flatten()?.filter { it.hit != null }?.map { histKey(it.comp, it.home, it.away) }?.toSet()
     // günler hesaplandıkça eklenir (bir günün hesabı maç sayısına göre birkaç yüz milisaniye sürebilir)
-    val days by produceState<List<DayRecord>?>(null, engine, span) {
-        value = emptyList()
+    val days by produceState<List<DayRecord>?>(null, engine, span, liveDone, judged) {
+        val liveNow = live
+        val judgedNow = judged.orEmpty()
         val job = coroutineContext[kotlinx.coroutines.Job]
         val cancelled = { job?.isActive == false }
         val acc = ArrayList<DayRecord>()
         var d = engine.today
         val from = engine.today.minusDays(span.toLong() - 1)
+        // yeniden hesapta (maç bitti) eski liste ekranda kalır, yükleme çubuğu yalnızca ilk hesapta
+        val first = value == null || doneSpan != span
+        if (first) value = emptyList()
         while (!d.isBefore(from)) {
             val day = d
-            if (engine.calendar[day].orEmpty().any { it.played }) {
-                val rec = withContext(Dispatchers.Default) { recordOf(day, engine.dayAnalyses(day, cancelled)) }
-                if (rec.best.total + rec.result.total + rec.sure.total + rec.surprise.total + rec.joker.total + rec.ideal.total > 0) {
+            if (engine.calendar[day].orEmpty().any { it.played || it.key in liveDone }) {
+                val rec = withContext(Dispatchers.Default) { recordOf(day, engine.dayAnalyses(day, cancelled), liveNow, judgedNow) }
+                if (rec.best.total + rec.result.total + rec.sure.total + rec.surprise.total + rec.joker.total + rec.ideal.total +
+                    rec.liveKinds.values.sumOf { it.total } > 0) {
                     acc += rec
-                    value = acc.toList()
+                    if (first) value = acc.toList()
                 }
             }
             d = d.minusDays(1)
@@ -143,9 +196,19 @@ fun RecordPage(engine: Engine, onKind: (TrackKind) -> Unit = {}, onDay: (LocalDa
     val done = doneSpan == span && days != null
     val best = Tally(); val result = Tally(); val goals = Tally(); val sure = Tally(); val surprise = Tally(); val joker = Tally(); val ideal = Tally()
     val comps = LinkedHashMap<Competition, Tally>()
+    val kindDays = karne?.first
     list.forEach { r ->
-        best += r.best; result += r.result; goals += r.goals; sure += r.sure; surprise += r.surprise; joker += r.joker; ideal += r.ideal
+        best += r.best; result += r.result; goals += r.goals
+        if (kindDays == null) { sure += r.sure; surprise += r.surprise; joker += r.joker; ideal += r.ideal }
+        sure += r.liveKinds.getValue("gold"); surprise += r.liveKinds.getValue("surprise")
+        joker += r.liveKinds.getValue("joker"); ideal += r.liveKinds.getValue("ideal")
         r.byComp.forEach { (c, t) -> comps.getOrPut(c) { Tally() } += t }
+    }
+    // türler: öneri geçmişiyle aynı kayıt (kilitli kayıtta tür işareti olmayan günler de yeniden değerlendirilmiş hâliyle)
+    kindDays?.forEach { (d, m) ->
+        if (d.isBefore(spanFrom) || d.isAfter(engine.today)) return@forEach
+        fun t(k: String) = Tally().apply { m[k]?.let { hit = it[0]; total = it[1] } }
+        sure += t("gold"); ideal += t("ideal"); surprise += t("surprise"); joker += t("joker")
     }
     LazyColumn(
         Modifier.fillMaxSize(),

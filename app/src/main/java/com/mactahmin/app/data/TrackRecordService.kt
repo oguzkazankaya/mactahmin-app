@@ -28,6 +28,21 @@ fun parseHistory(text: String): Map<String, List<HistoryItem>>? = runCatching {
 }.getOrNull()
 
 /**
+ * record_list.json "days": türlerin gün gün isabeti (son 14 gün; karne): gün -> tür ("gold", "ideal", "surprise",
+ * "joker") -> [tutan, sayılan]. Eski dosyada alan yoksa null.
+ */
+fun parseKindDays(text: String): Map<java.time.LocalDate, Map<String, IntArray>>? = runCatching {
+    val arr = org.json.JSONObject(text).optJSONArray("days") ?: return null
+    (0 until arr.length()).mapNotNull { i ->
+        val o = arr.optJSONObject(i) ?: return@mapNotNull null
+        val day = runCatching { java.time.LocalDate.parse(o.getString("date")) }.getOrNull() ?: return@mapNotNull null
+        day to listOf("gold", "ideal", "surprise", "joker").mapNotNull { k ->
+            o.optJSONArray(k)?.takeIf { it.length() >= 2 }?.let { k to intArrayOf(it.optInt(0), it.optInt(1)) }
+        }.toMap()
+    }.toMap()
+}.getOrNull()
+
+/**
  * Tahmin türlerinin bugüne kadarki isabeti (data/bulletin/record.json, veri güncellemesi yazar; site de okur).
  * 3 saatte bir indirilir; internet yoksa son kopya.
  */
@@ -46,13 +61,18 @@ class TrackRecordService(context: Context) {
     private val listCache = File(context.filesDir, "isabet_liste.json")
 
     /** Türlerin öneri geçmişi (data/bulletin/record_list.json): karnede türe dokununca; bugünün sonuçları için 15 dakikada bir */
-    suspend fun loadHistory(): Map<String, List<HistoryItem>>? = withContext(Dispatchers.IO) {
+    suspend fun loadHistory(): Map<String, List<HistoryItem>>? = listText()?.let { parseHistory(it) }
+
+    /** Karne: türlerin gün gün isabeti ve öneri geçmişi (aynı dosya, record_list.json) */
+    suspend fun loadKarne(): Pair<Map<java.time.LocalDate, Map<String, IntArray>>?, Map<String, List<HistoryItem>>?> =
+        listText().let { t -> t?.let { parseKindDays(it) } to t?.let { parseHistory(it) } }
+
+    private suspend fun listText(): String? = withContext(Dispatchers.IO) {
         val fresh = listCache.exists() && System.currentTimeMillis() - listCache.lastModified() < 15L * 60 * 1000
-        val text = (if (fresh) null else runCatching { download(DataRepository.BASE + "bulletin/record_list.json") }.getOrNull())
+        (if (fresh) null else runCatching { download(DataRepository.BASE + "bulletin/record_list.json") }.getOrNull())
             ?.takeIf { parseHistory(it) != null }
             ?.also { t -> runCatching { listCache.writeText(t) } }
             ?: runCatching { listCache.readText() }.getOrNull()
-        text?.let { parseHistory(it) }
     }
 
     private fun download(url: String): String? {

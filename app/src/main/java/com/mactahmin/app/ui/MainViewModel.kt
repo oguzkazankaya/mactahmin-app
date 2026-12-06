@@ -1015,6 +1015,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun trackHistory(): Map<String, List<com.mactahmin.app.data.HistoryItem>>? =
         runCatching { trackRecord.loadHistory() }.getOrNull()
 
+    /** Karne: türlerin gün gün isabeti ve öneri geçmişi (record_list.json, 15 dakikada bir yenilenir) */
+    suspend fun trackKarne(): Pair<Map<java.time.LocalDate, Map<String, IntArray>>?, Map<String, List<com.mactahmin.app.data.HistoryItem>>?> =
+        runCatching { trackRecord.loadKarne() }.getOrNull() ?: (null to null)
+
     private fun loadLogos(engine: Engine) {
         lastLogoEngine = engine
         // tahmin türlerinin bugüne kadarki isabeti (kartlarda); veri her yenilendiğinde yeniden bakılır
