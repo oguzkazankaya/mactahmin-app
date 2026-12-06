@@ -43,6 +43,11 @@ img { max-width: 100%; }
 .top .wrap { display: flex; align-items: center; gap: 16px; height: 64px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 800; font-size: 19px; }
 .brand img { width: 36px; height: 36px; }
+/* logonun yanında uygulamayı indir (kurulum sayfası telefona göre Android / iPhone'a yönlendirir) */
+.dl-top { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--g1); color: #fff; font-weight: 700; font-size: 13.5px; text-decoration: none; white-space: nowrap; flex: none; box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--g1) 80%, transparent); }
+.dl-top svg { width: 15px; height: 15px; fill: currentColor; }
+.dl-top:hover { filter: brightness(1.08); }
+@media (max-width: 370px) { .dl-top { margin-left: 6px; padding: 5px 9px 5px 8px; font-size: 12.5px; } }
 .nav { margin-left: auto; display: flex; gap: 4px; align-items: center; }
 .nav a { color: var(--text); text-decoration: none; padding: 8px 12px; border-radius: 10px; font-size: 15px; opacity: .85; white-space: nowrap; }
 .nav a:hover, .nav a.on { background: var(--surface2); opacity: 1; }
@@ -248,6 +253,9 @@ table.adm th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .top .wrap { max-width: none; padding: 0 28px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .top .center { grid-column: 2; display: flex; align-items: center; gap: 28px; }
 .top .center .nav { margin-left: 0; }
+.top .center .dl-top { margin-left: -18px; }
+@media (max-width: 760px) { .top .center .dl-top { margin-left: 10px; } }
+@media (max-width: 370px) { .top .center .dl-top { margin-left: 6px; } }
 .auth { grid-column: 3; justify-self: end; display: flex; gap: 8px; align-items: center; }
 .auth a { color: var(--text); text-decoration: none; padding: 8px 14px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
 .auth a:hover, .auth a.on { background: var(--surface2); }

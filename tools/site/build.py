@@ -308,8 +308,9 @@ def page(fname, title, desc, body, scripts="", head=""):
   <div class="wrap">
     <div class="center">
       <a class="brand" href="index.html"><img src="assets/logo.svg" alt="">Santra Live</a>
+      <a class="dl-top" href="kurulum.html" aria-label="Uygulamayı indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>İndir</a>
       <input type="checkbox" id="menu" aria-hidden="true">
-      <nav class="nav">{links}<a class="cta" href="indir.html">İndir</a></nav>
+      <nav class="nav">{links}</nav>
     </div>
     <div class="auth"><a id="nav-login" href="hesap.html#giris">Giriş yap</a><a id="nav-signup" class="cta" href="hesap.html#kayit">Kayıt ol</a><a id="nav-admin" class="hidden{' on' if fname == 'admin.html' else ''}" href="admin.html">Yönetim</a><a id="nav-acc" class="hidden{' on' if fname in ('hesap.html', 'sifre.html', 'hesap-sil.html', 'yorumlarim.html') else ''}" href="hesap.html">Hesabım</a>
     <div class="theme"><button type="button" id="theme-btn" aria-haspopup="true" aria-expanded="false" title="Tema" aria-label="Tema"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
