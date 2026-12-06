@@ -1447,8 +1447,10 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     }
     return rows;
   }
+  // sekme arka plandayken olan gol / kart / penaltı efekt olarak gösterilmez: dönüşteki ilk yoklama yalnızca skorları günceller
+  var fxQuiet = document.hidden;
   async function refreshLive(gen) {
-    var now = Date.now();
+    var now = Date.now(), quiet = fxQuiet || document.hidden;
     var ms = day.matches.concat(carry).filter(function (m) { return due(m, now); });
     if (!ms.length) return;
     var comps = {}, days = {};
@@ -1461,7 +1463,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       setLive(m.key, x);
       // gol: skor bir önceki yoklamaya göre arttıysa alttan küçük skor tabelası (uygulamadaki gibi)
       var n = live[m.key];
-      if (o && o.state === 'in' && n.state === 'in' && o.hs != null && n.hs != null) {
+      if (!quiet && o && o.state === 'in' && n.state === 'in' && o.hs != null && n.hs != null) {
         if (+n.hs > +o.hs) goalToast(m, true); else if (+n.as > +o.as) goalToast(m, false);
         else if (o.evs && n.evs) {
           // yeni kırmızı kart, penaltı kararı ya da kaçan penaltı: ekrandaysa satırda / tabelada "KIRMIZI KART!" / "PENALTI!" / "PENALTI KAÇTI!"
@@ -1477,6 +1479,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       }
     });
     if (gen === undefined || gen === G) lastLive = Date.now();
+    if (!document.hidden) fxQuiet = false;
   }
 
   // uygulamadaki gibi: kart sayısında ikinci sarıdan kırmızı görenin ilk sarısı sayılmaz (football-data kuralı)
@@ -1950,7 +1953,8 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   }
   document.addEventListener('visibilitychange', function () {
     // sekmeye dönülünce beklemeden yenilenir
-    if (!document.hidden && armed) { clearTimeout(timer); loadLiveOnly(G); }
+    if (document.hidden) fxQuiet = true;
+    else if (armed) { clearTimeout(timer); loadLiveOnly(G); }
   });
   async function loadLiveOnly(gen) {
     // gece yarısı geçtiyse (sayfa açık kaldıysa) yeni gün yüklenir

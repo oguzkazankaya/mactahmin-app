@@ -83,6 +83,8 @@ import com.mactahmin.app.core.Names
 import kotlin.math.roundToInt
 
 private const val RECS_TAB = "Tahminler"
+/** ilk sekme: maç olayları, maç sonu, maçın oyuncusu ve maç bilgisi (başlamamış maçta yalnızca maç bilgisi) */
+private const val EVENTS_TAB = "Maç Detayları"
 
 private const val FORUM_TAB = "Forum"
 
@@ -212,7 +214,7 @@ fun DetailScreen(
     val p = a.prediction
     val tabs = remember(a, started) {
         buildList {
-            if (started) add("Maç olayları")
+            add(EVENTS_TAB)
             if (started) add("İstatistikler")
             add(RECS_TAB)
             if (currentSeason) add("Kadrolar")
@@ -223,7 +225,8 @@ fun DetailScreen(
         }
     }
     // seçili sekme adıyla tutulur: maç başlayınca öne sekme eklendiğinde kullanıcı bulunduğu sekmede kalır
-    var selectedTab by rememberSaveable(a.key) { mutableStateOf<String?>(if (focusComment != null) FORUM_TAB else null) }
+    // açılış sekmesi hep Maç Detayları ("Yerinde gör" ile gelindiyse forum)
+    var selectedTab by rememberSaveable(a.key) { mutableStateOf<String?>(if (focusComment != null) FORUM_TAB else EVENTS_TAB) }
     // "Yerinde gör" ile gelindiyse sayfa doğrudan Forum sekmesinde açılır
     val pager = rememberPagerState(initialPage = selectedTab?.let { tabs.indexOf(it) }?.coerceAtLeast(0) ?: 0, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
@@ -302,12 +305,11 @@ fun DetailScreen(
                         if (it.startsWith("Sonuç veri kaynağına henüz girmemiş")) "Sonuç canlı skordan alındı (ana veri kaynağına henüz girmedi)."
                         else "Doğrulandı: $it"
                     },
-                    if (a.preMatch) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
+                    if (a.preMatch && tabs[page] == RECS_TAB) "Tahminler yalnızca maç öncesi verilerle hesaplandı." else null,
                 )
                 when (tabs[page]) {
-                    "Maç olayları" -> {
-                        item(key = "manset") { HeadlineCard(a.home, a.away, a.match, info, summary, playerNames = currentSeason) }
-                        item {
+                    EVENTS_TAB -> {
+                        if (started) item(key = "events") {
                             // asistler maç özetinden (skor tabelası verisinde yok)
                             SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
                             // oyuncu verisi yalnızca güncel sezonda var: eski sezon maçında oyuncu sayfası açılmaz
@@ -320,6 +322,26 @@ fun DetailScreen(
                                 )
                             }
                         }
+                        // maç sonu: manşet ve maçın oyuncusu olayların altında (kullanıcı isteği)
+                        item(key = "manset") { HeadlineCard(a.home, a.away, a.match, info, summary, playerNames = currentSeason) }
+                        if (m0?.played == true || info?.state == "post") item(key = "motm") {
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                LocalOpenPlayer provides if (currentSeason) LocalOpenPlayer.current else null,
+                            ) {
+                                ManOfTheMatchCard(summary?.lineups, summary?.ratings.orEmpty(), summary?.pstats.orEmpty(), a.home, a.away)
+                            }
+                        }
+                        // maç bilgisi (turnuva, tarih, stadyum, hakem, yayın) en altta
+                        item(key = "info") {
+                            MatchInfoCard(
+                                summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
+                                m0?.let { com.mactahmin.app.core.Broadcast.channel(a.comp, it.date) },
+                                competition = (a.comp.country?.let { "$it - " } ?: "") + a.comp.title.substringBefore(" ("),
+                                kickoff = m0?.let { if (it.timeTbd) it.kickoff.format(DAY_MONTH) + " (tarih / saat kesinleşmedi)" else it.kickoff.format(INFO_DAY) },
+                            )
+                        }
+                        // başlamamış maçta da stadyum / hakem bilgisi gelsin (başlamış maçta olaylar kartı zaten yoklar)
+                        if (!started && m0 != null) item(key = "info_poll") { SummaryPoller(m0, live?.state, loadSummary) { summary = it; summaryLoaded = true } }
                     }
                     "İstatistikler" -> {
                         item(key = "stats") {
@@ -395,13 +417,6 @@ fun DetailScreen(
                             // veride henüz olmayan korner / kart sonuçları canlı verinin maç sonu istatistiklerinden değerlendirilir
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> (lineupAnalysis ?: a).sim.recs
-                        }
-                        // maç bilgisi tahminlerin önünde: stadyum, hakem, Türkiye yayıncısı (kullanıcı isteği)
-                        item(key = "info") {
-                            MatchInfoCard(
-                                summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
-                                m0?.let { com.mactahmin.app.core.Broadcast.channel(a.comp, it.date) },
-                            )
                         }
                         // tahmin yapılmayan maç ya da ilk 11'e göre güncellenen tahmin notu (olasılık yüzdesi gösterilmez)
                         if (a.limited || (mode == RecMode.UPCOMING && (lineupAnalysis ?: a).lineupXi != null)) item(key = "summary") {
@@ -604,6 +619,7 @@ private fun CompactHeader(a: Analysis, live: LiveScore?, today: java.time.LocalD
 }
 
 
+private val INFO_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy EEEE, HH:mm", TR)
 private val HEADER_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMMM EEEE", TR)
 private val SHORT_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMM", TR)
 

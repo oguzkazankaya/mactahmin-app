@@ -278,3 +278,12 @@ html.mapp[data-dark="1"] .dt-tbar .fm { background: color-mix(in srgb, var(--pri
 /* Forum sekmesi: forum kutusu sayfanın görünen yüksekliğini doldurur, yazma kutusu altta kalır */
 .dt-pg[data-tab="Forum"] { padding: 0; }
 .dt-pg[data-tab="Forum"] > .fo { flex: 1 0 auto; }
+/* maçın oyuncusu (MatchExtras.kt ManOfTheMatchCard) */
+.dt-motm { display: flex; align-items: center; gap: 14px; padding: 6px 16px; color: inherit; text-decoration: none; background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 12%, transparent), transparent); }
+.dt-motm .ln { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--primary); }
+.dt-motm .ell2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dt-motm .rr { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.dt-motm .ring { position: relative; width: 58px; height: 58px; }
+.dt-motm .ring svg { display: block; }
+.dt-motm .ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
+html.mapp[data-theme="dark"] .dt-motm { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 22%, transparent), transparent); }

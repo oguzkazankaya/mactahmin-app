@@ -638,7 +638,14 @@ class ScreenshotTest {
         shot("mac_dosyasi") {
             androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 com.mactahmin.app.ui.LineupsSection(h, a, false, sm.lineups, emptyList(), ratings = sm.ratings, matchRatings = true, pstats = sm.pstats)
-                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, "tabii")
+                com.mactahmin.app.ui.MatchInfoCard(sm.venue, sm.city, sm.referee, "tabii", competition = "İngiltere - Premier Lig", kickoff = "6 Aralık 2026 Pazar, 17:00")
+            }
+        }
+        // maçın oyuncusu (maç olaylarının altında): en yüksek puanlı oyuncu, fotoğrafıyla
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h400dp-xxhdpi")
+        for (dark in listOf(false, true)) shot("macin_oyuncusu" + if (dark) "_koyu" else "", dark) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
+                com.mactahmin.app.ui.ManOfTheMatchCard(sm.lineups, sm.ratings, sm.pstats, h, a)
             }
         }
         // takım seçicide deplasman seçili: kadro ve yedekler yalnızca deplasmanınki

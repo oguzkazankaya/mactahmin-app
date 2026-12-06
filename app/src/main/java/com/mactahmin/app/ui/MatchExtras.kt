@@ -25,6 +25,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -404,6 +405,8 @@ fun AbsenceChip(ab: Absence) {
 private val INFO_ICONS = mapOf(
     "venue" to "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
     "ref" to "M11.23 6c-1.66 0-3.22.66-4.36 1.73C6.54 6.73 5.61 6 4.5 6 3.12 6 2 7.12 2 8.5S3.12 11 4.5 11c.21 0 .41-.03.61-.08-.05.25-.09.51-.1.78-.18 3.68 2.95 6.68 6.68 6.27 2.55-.28 4.68-2.26 5.19-4.77.15-.71.15-1.4.06-2.06-.09-.6.38-1.13.99-1.13H22V6H11.23zM4.5 9c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zm6.5 6c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z",
+    "date" to "M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z",
+    "cup" to "M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z",
     "tv" to "M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3c-1.1 0-2 .89-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.11-.9-2-2-2zm0 14H3V8h18v12zM9 10v8l7-4z",
 )
 
@@ -424,8 +427,13 @@ fun MatchInfoCard(
     /** Türkiye yayıncısı (core/Broadcast) */
     channel: String?,
     modifier: Modifier = Modifier,
+    /** turnuva ("Türkiye - Süper Lig") ve başlama zamanı ("6 Aralık 2026 Pazar, 20:00"): Maç bilgisi sekmesi hiç boş kalmaz */
+    competition: String? = null,
+    kickoff: String? = null,
 ) {
     val rows = listOfNotNull(
+        competition?.let { Triple("cup", "Turnuva", it) },
+        kickoff?.let { Triple("date", "Tarih", it) },
         venue?.let { Triple("venue", "Stadyum", it + (city?.takeIf { c -> !it.contains(c, true) }?.let { c -> ", $c" } ?: "")) },
         referee?.let { Triple("ref", "Hakem", refereeName(it)) },
         channel?.let { Triple("tv", "Yayın", it) },
@@ -457,4 +465,70 @@ private fun refereeName(s: String): String {
     val name = s.substringBefore(',').trim()
     val country = s.substringAfter(',', "").trim()
     return if (country.isEmpty()) name else "$name (${nationTr(country) ?: country})"
+}
+
+/**
+ * Maçın oyuncusu (biten maçta, maç olaylarının altında): bu maçta en yüksek puanı alan oyuncu, fotoğrafıyla.
+ * Puan sunucudan (canlı veri / maç dosyası); kadroda olmayan ya da puanı bilinmeyen maçta kart çıkmaz.
+ */
+@Composable
+fun ManOfTheMatchCard(
+    lineups: com.mactahmin.app.core.Lineups?,
+    ratings: Map<String, Double>,
+    pstats: Map<String, PlayerMatchStats>,
+    home: String,
+    away: String,
+    modifier: Modifier = Modifier,
+) {
+    val best = remember(lineups, ratings) { manOfTheMatch(lineups, ratings) } ?: return
+    val (p, isHome, r) = best
+    val team = if (isHome) home else away
+    val teamId = if (isHome) lineups?.home?.teamId else lineups?.away?.teamId
+    val st = pstats[p.id]
+    val open = LocalOpenPlayer.current
+    val dark = isDarkTheme()
+    val heroTint = androidx.compose.ui.graphics.Brush.horizontalGradient(
+        listOf(MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.22f else 0.12f), Color.Transparent),
+    )
+    ThemedSection("Maçın oyuncusu", modifier, padding = 14.dp) {
+        Row(
+            Modifier.fillMaxWidth()
+                .then(if (open != null && p.id.isNotBlank()) Modifier.clickable { open(p.id, teamId, p.name) } else Modifier)
+                .background(heroTint)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlayerAvatar(
+                p.photo ?: p.id.toIntOrNull()?.let { Media.player(it) },
+                p.jersey.ifBlank { initialsOf(p.name) }, 68.dp, ring = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TeamLogo(team, 16.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(team, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val line = listOfNotNull(
+                    st?.goals?.takeIf { it > 0 }?.let { "$it gol" },
+                    st?.assists?.takeIf { it > 0 }?.let { "$it asist" },
+                    st?.saves?.takeIf { it > 0 && (st.position == "G" || p.position.startsWith("G")) }?.let { "$it kurtarış" },
+                    st?.keyPasses?.takeIf { it > 0 }?.let { "$it kilit pas" },
+                    st?.minutes?.let { "$it dk" },
+                ).take(3)
+                if (line.isNotEmpty()) Text(line.joinToString(" · "), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+            }
+            Spacer(Modifier.width(8.dp))
+            RatingRing(r)
+        }
+    }
+}
+
+/** En yüksek puanlı oyuncu (eşitlikte gol + asist fazlası, sonra ev sahibi); kadro ya da puan yoksa null */
+internal fun manOfTheMatch(lineups: com.mactahmin.app.core.Lineups?, ratings: Map<String, Double>): Triple<LineupPlayer, Boolean, Double>? {
+    if (lineups == null || ratings.isEmpty()) return null
+    val all = lineups.home.players.map { it to true } + lineups.away.players.map { it to false }
+    return all.mapNotNull { (p, h) -> ratings[p.id]?.takeIf { p.id.isNotBlank() && it.isFinite() && it > 0 }?.let { Triple(p, h, it) } }
+        .maxByOrNull { it.third }
 }

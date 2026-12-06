@@ -37,7 +37,7 @@
   function fmt(o) { return new Intl.DateTimeFormat('tr-TR', Object.assign({ timeZone: TZ }, o)); }
   var F = { hm: fmt({ hour: '2-digit', minute: '2-digit' }), wd: fmt({ weekday: 'short' }), dm: fmt({ day: 'numeric', month: 'short' }),
     dmy: fmt({ day: '2-digit', month: '2-digit', year: '2-digit' }), long: fmt({ day: 'numeric', month: 'long', weekday: 'long' }),
-    dml: fmt({ day: 'numeric', month: 'long' }), ymd: fmt({ year: 'numeric', month: '2-digit', day: '2-digit' }) };
+    dml: fmt({ day: 'numeric', month: 'long' }), full: fmt({ day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }), ymd: fmt({ year: 'numeric', month: '2-digit', day: '2-digit' }) };
   M.date = {
     hm: function (d) { return F.hm.format(new Date(d)); },
     weekday: function (d) { return F.wd.format(new Date(d)).replace('.', ''); },
@@ -45,6 +45,8 @@
     short: function (d) { return F.dmy.format(new Date(d)); },
     long: function (d) { return F.long.format(new Date(d)); },
     dayMonthLong: function (d) { return F.dml.format(new Date(d)); },
+    // "6 Aralık 2026 Pazar" (Maç bilgisi)
+    full: function (d) { return F.full.format(new Date(d)); },
     // "2026-12-06" (Türkiye günü)
     ymd: function (d) { var p = F.ymd.formatToParts(new Date(d)), o = {}; p.forEach(function (x) { o[x.type] = x.value; }); return o.year + '-' + o.month + '-' + o.day; },
     today: function () { return M.date.ymd(Date.now()); },

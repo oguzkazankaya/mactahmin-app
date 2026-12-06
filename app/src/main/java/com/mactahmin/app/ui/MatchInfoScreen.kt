@@ -108,11 +108,17 @@ fun MatchInfoScreen(
                 }
             }
         }
-        item { HeadlineCard(m.home, m.away, m, info, summary) }
         item {
             // eski sezon maçı: oyuncu sayfası (bu sezonun verisi) açılmaz
             androidx.compose.runtime.CompositionLocalProvider(LocalOpenPlayer provides null) {
                 EventsCard(m.home, m.away, m, info, null, loading = infoLoading, assists = summary?.assists.orEmpty())
+            }
+        }
+        // maç sonu manşeti ve maçın oyuncusu olayların altında (maç sayfasıyla aynı sıra)
+        item { HeadlineCard(m.home, m.away, m, info, summary) }
+        item {
+            androidx.compose.runtime.CompositionLocalProvider(LocalOpenPlayer provides null) {
+                ManOfTheMatchCard(summary?.lineups, summary?.ratings.orEmpty(), summary?.pstats.orEmpty(), m.home, m.away)
             }
         }
         item { StatsCardPublic(m.home, m.away, m, info, summary, !summaryLoaded) }

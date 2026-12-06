@@ -216,8 +216,12 @@
   }
   // değişen satırlar: izlenen maçlara bağlanır, efektler bulunur, aboneler çağrılır
   var handled = {};
+  // ekran kapalıyken (sekme / uygulama arka plandayken) olan gol, kart, penaltı efekt olarak gösterilmez:
+  // geri dönüldükten sonraki ilk tur yalnızca skorları günceller (uygulamadaki MainViewModel fxQuiet)
+  var quiet = D.hidden;
   function apply(changedIds) {
-    var list = allRows(), changed = [], fxs = [];
+    var list = allRows(), changed = [], fxs = [], q = quiet || D.hidden;
+    if (!D.hidden) quiet = false;
     Object.keys(want).forEach(function (k) {
       var w = want[k];
       if (w.id == null || !rows[w.id]) {
@@ -228,7 +232,7 @@
       if (w.id in changedIds) {
         changed.push(k);
         var prev = changedIds[w.id], row = rows[w.id], ev = detect(prev, row);
-        if (ev) fxs.push({ k: k, m: w.m, prev: prev, row: row, ev: ev, sig: sigOf(row, ev) });
+        if (ev && !q) fxs.push({ k: k, m: w.m, prev: prev, row: row, ev: ev, sig: sigOf(row, ev) });
       }
     });
     // ekrandaki data-fxk öğelerinde kendiliğinden
@@ -266,7 +270,7 @@
     started = true;
     tick(true).then(arm);
     // uygulama ön plana gelince (sekmeye dönülünce) beklemeden
-    D.addEventListener('visibilitychange', function () { if (!D.hidden) { tick(); arm(); } });
+    D.addEventListener('visibilitychange', function () { if (D.hidden) quiet = true; else { tick(); arm(); } });
   }
   function find(m) {
     if (!m || !m.key) return null;

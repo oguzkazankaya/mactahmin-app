@@ -378,6 +378,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = java.time.LocalDateTime.now(ISTANBUL)
         val nowMs = System.currentTimeMillis()
         // dünün geç başlayan maçları gece yarısından sonra da sürebilir (ör. 23:00'teki Avrupa maçları)
+        // ekran kapalıyken (uygulama arka plandayken) olan gol / kart / penaltı efekt olarak gösterilmez:
+        // geri dönüldükten sonraki ilk yoklama yalnızca skorları günceller
+        val quiet = fxQuiet || !appInForeground
         val active = (engine.calendar[day.minusDays(1)].orEmpty() + engine.calendar[day].orEmpty()).filter { m -> due(m, now, nowMs) }
         if (active.isNotEmpty()) {
             active.forEach { lastLiveFetch[it.key] = nowMs }
@@ -385,10 +388,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val events = liveService.fetchFor(ms)
                 if (events.isNotEmpty()) {
                     val res = withContext(Dispatchers.Default) { LiveMatcher.match(events, ms, engine.knownTeams, engine.apiTeams) }
-                    if (res.isNotEmpty()) applyLive(engine, date, res)
+                    if (res.isNotEmpty()) applyLive(engine, date, res, quiet)
                 }
             }
         }
+        // ekrana dönüldükten sonraki ilk tur yalnızca durumu günceller; sonrakiler yine efekt gösterir
+        if (appInForeground) fxQuiet = false
         refreshPast(engine, day, now)
     }
 
@@ -411,7 +416,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (found.isNotEmpty()) live = live + found
     }
 
-    private suspend fun applyLive(engine: Engine, day: LocalDate, res: Map<String, LiveScore>) {
+    /** Uygulama arka plana geçti: sonraki ilk canlı yoklamada efekt üretilmez */
+    private var fxQuiet = false
+
+    private suspend fun applyLive(engine: Engine, day: LocalDate, res: Map<String, LiveScore>, quiet: Boolean = false) {
         // gol yakala: skor bir önceki yoklamaya göre arttıysa
         val nowMs = System.currentTimeMillis()
         val newGoals = HashMap<String, GoalEvent>()
@@ -454,9 +462,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for ((k, side) in next) if (k !in penalties && k in seenBefore && k !in newAlerts) newAlerts[k] = MatchAlert(nowMs, side, FxKind.PENALTY)
             if (next != penalties) penalties = next
         }
-        if (newGoals.isNotEmpty()) goals = goals + newGoals
-        if (newCards.isNotEmpty()) cards = cards + newCards
-        if (newAlerts.isNotEmpty()) alerts = alerts + newAlerts
+        if (!quiet) {
+            if (newGoals.isNotEmpty()) goals = goals + newGoals
+            if (newCards.isNotEmpty()) cards = cards + newCards
+            if (newAlerts.isNotEmpty()) alerts = alerts + newAlerts
+        }
         // canlı öneriler: devam eden her maç için kalan süre yeniden simüle edilir
         val running = res.filterValues { it.state == "in" }
         if (LiveSim.ENABLED && running.isNotEmpty()) {
@@ -1068,6 +1078,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** İndirilmiş, kurulum ekranı henüz açılamamış güncelleme */
     private var pendingInstall: java.io.File? = null
     var appInForeground = true
+        set(v) {
+            field = v
+            if (!v) fxQuiet = true
+        }
 
     fun openPendingInstall() {
         val apk = pendingInstall ?: return
