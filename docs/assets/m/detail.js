@@ -729,8 +729,21 @@
     });
     return best ? best.id : null;
   }
+  /** Olay bu oyuncunun mu: önce kimlik (canlı veride ad uzun, kadroda kısa), yoksa ad ya da baş harf + soyad (LineupViews.kt isOf) */
+  function nameKey(name) {
+    var f = String(name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    var q = f.split(/[\s.]+/).filter(Boolean);
+    return !q.length ? '' : q.length === 1 ? q[0] : q[0].slice(0, 1) + ' ' + q[q.length - 1];
+  }
+  function isOf(e, p) {
+    if (e.pid != null && e.pid !== '' && p.id) return String(e.pid) === String(p.id);
+    if (!e.player) return false;
+    if (e.player === p.name) return true;
+    var k = nameKey(e.player);
+    return !!k && k === nameKey(p.name);
+  }
   function pitchPlayer(p, ev, kit, x, y, slot, crowded, s, ratings, sc) {
-    var mine = ev.filter(function (e) { return e.player && e.player === p.name; });
+    var mine = ev.filter(function (e) { return isOf(e, p); });
     var goals = mine.filter(function (e) { return e.kind === 'GOAL' || e.kind === 'PENALTY'; }).length;
     var red = mine.some(function (e) { return e.kind === 'RED'; }), yellow = mine.some(function (e) { return e.kind === 'YELLOW'; });
     var av = 38 * s, k = s, badge = 8.5 * k, rating = ratings[p.id];
@@ -777,7 +790,7 @@
     return '<div class="sc dt-pitchc">' + teamBar(raw, logo, t.formation, kit) + '<div class="dt-pitch" style="height:' + h.toFixed(0) + 'px">' + pitchSvg(Math.round(w), Math.round(h)) + out + '</div></div>';
   }
   function listRow(p, kit, ev, dim, ratings, sc) {
-    var mine = ev.filter(function (e) { return e.player && e.player === p.name; });
+    var mine = ev.filter(function (e) { return isOf(e, p); });
     var href = p.id ? playerHref(p.id, sc) : null, tag = href ? 'a' : 'div';
     var sub = [];
     var pl = positionLabel(p.position);

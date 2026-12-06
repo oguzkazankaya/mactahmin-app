@@ -480,7 +480,7 @@ private fun PitchPlayer(
     /** saha ekrana sığsın diye işaretlerin ölçeği (0,7..1) */
     scale: Float = 1f,
 ) {
-    val mine = events.filter { it.player != null && it.player == p.name }
+    val mine = events.filter { it.isOf(p) }
     val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
     val red = mine.any { it.kind == EventKind.RED }
     val yellow = mine.any { it.kind == EventKind.YELLOW }
@@ -688,9 +688,22 @@ private fun SubHead(t: String) {
     )
 }
 
+/**
+ * Olay bu oyuncunun mu: önce oyuncu kimliği (canlı veride ad uzun, kadroda kısa: "Omar El Hilali" / "O. El Hilali"),
+ * kimlik yoksa ad ya da baş harf + soyad (site m/detail.js isOf ile aynı)
+ */
+private fun MatchEvent.isOf(p: LineupPlayer): Boolean {
+    val id = playerId
+    if (!id.isNullOrBlank() && p.id.isNotBlank()) return id == p.id
+    val n = player ?: return false
+    if (n == p.name) return true
+    val k = Coaches.key(n)
+    return k.isNotEmpty() && k == Coaches.key(p.name)
+}
+
 @Composable
 private fun ListRow(p: LineupPlayer, teamId: String?, kit: Kit, events: List<MatchEvent>, dim: Boolean = false) {
-    val mine = events.filter { it.player != null && it.player == p.name }
+    val mine = events.filter { it.isOf(p) }
     val open = LocalOpenPlayer.current
     val motm = p.id.isNotBlank() && LocalMotm.current == p.id
     Row(
