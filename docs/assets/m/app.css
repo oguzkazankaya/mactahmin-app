@@ -84,8 +84,17 @@ html.mapp, html.mapp body { margin: 0; padding: 0; background: var(--bg); height
 .m-top .logo { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.5); overflow: hidden; flex: none; }
 .m-top .logo img, .m-top .logo svg { width: 100%; height: 100%; }
 .m-top .homett { font-size: 22px; line-height: 28px; white-space: nowrap; }
-.m-top .dl { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-left: 2px; padding: 6px 11px 6px 9px; border-radius: 99px; background: rgba(255,255,255,.18); color: #fff; font-size: 13px; line-height: 16px; font-weight: 700; letter-spacing: .1px; border: 1px solid rgba(255,255,255,.35); }
-.m-top .dl svg { width: 16px; height: 16px; fill: currentColor; }
+.m-top .dl { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; padding: 4px 9px 4px 7px; border-radius: 99px; background: rgba(255,255,255,.18); color: #fff; font-size: 11px; line-height: 13px; font-weight: 700; letter-spacing: .1px; border: 1px solid rgba(255,255,255,.35); white-space: normal; width: min-content; min-width: 72px; }
+.m-top .dl svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+/* ana sayfada indir düğmesi sığsın: dar ekranda simge düğmeleri ve başlık ekran genişliğine göre daralır */
+@media (max-width: 420px) {
+  .m-top .dl ~ .ib { width: 40px; }
+  .m-top .home { padding: 0 4px 0 8px; gap: 8px; }
+  .m-top .homett { font-size: min(22px, 5.2vw); }
+  .m-top .dl { padding: 4px 8px 4px 6px; gap: 3px; min-width: 0; }
+}
+@media (max-width: 370px) { .m-top .dl svg { display: none; } .m-top .dl ~ .ib { width: 36px; } .m-top .logo { width: 30px; height: 30px; } .m-top .home { gap: 6px; padding-left: 6px; } }
+@media (max-width: 334px) { .m-top .homett { display: none; } }
 .m-top .sp { flex: 1 1 0; }
 .ib { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; position: relative; }
 .ib svg { width: 24px; height: 24px; fill: currentColor; }
@@ -182,10 +191,12 @@ html.mapp, html.mapp body { margin: 0; padding: 0; background: var(--bg); height
 .center { display: flex; align-items: center; justify-content: center; padding: 48px 0; }
 
 /* ---------------------------------------------------------------- yan menü (SideMenu) */
-.m-scrim { position: fixed; inset: 0; background: rgba(0,0,0,.32); z-index: 40; opacity: 0; transition: opacity .26s; pointer-events: none; }
-.m-scrim.open { opacity: 1; pointer-events: auto; }
-.m-menu { position: fixed; top: 0; right: 0; bottom: 0; width: min(85vw, 360px); background: var(--bg); z-index: 41; border-radius: 24px 0 0 24px; display: flex; flex-direction: column; transform: translateX(105%); transition: transform .32s var(--ease); overflow: hidden; color: var(--on-surface); }
-.m-menu.open { transform: none; }
+.m-scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.m-scrim.open { opacity: 1; pointer-events: auto; transition: opacity .26s; }
+/* SideMenu.kt: genişlik %84 (en çok 360dp), zemin açıkta surfaceContainerLowest, koyuda surfaceContainerLow; açılış 420 ms
+   EmphasizedDecelerate, kapanış 220 ms EmphasizedAccelerate */
+.m-menu { position: fixed; top: 0; right: 0; bottom: 0; width: min(84vw, 360px); background: var(--sc-low); z-index: 41; border-radius: 24px 0 0 24px; display: flex; flex-direction: column; transform: translateX(100%); transition: transform .22s var(--ease-acc), visibility 0s .22s; visibility: hidden; overflow: hidden; color: var(--on-surface); }
+.m-menu.open { transform: none; visibility: visible; transition: transform .42s var(--ease-dec); }
 .m-menu .mh { background: var(--brand); color: #fff; border-top-left-radius: 24px; padding: calc(8px + env(safe-area-inset-top)) 8px 20px 20px; }
 .m-menu .mh .r1 { display: flex; align-items: center; }
 .m-menu .mh .r1 .t { flex: 1; font-size: 16px; line-height: 24px; font-weight: 700; }
@@ -211,7 +222,7 @@ html.mapp, html.mapp body { margin: 0; padding: 0; background: var(--bg); height
 .m-menu .it .bdg { font-size: 11px; line-height: 16px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--secondary-container); color: var(--on-secondary-container); }
 .m-menu .it .chev { width: 20px; height: 20px; fill: var(--on-surface-variant); opacity: .6; flex: none; margin-left: 4px; }
 .m-menu .it.dis > :not(.bdg) { opacity: .5; }
-.m-menu .ver { padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); text-align: center; font-size: 11px; line-height: 16px; color: var(--on-surface-variant); }
+.m-menu .ver { padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); text-align: left; font-size: 11px; line-height: 16px; color: var(--on-surface-variant); }
 .m-menu .sw { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .m-menu .sw i { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(90deg, #13804A 50%, #7BE0A5 50%); display: inline-block; }
 .m-menu .sw svg { width: 13px; height: 13px; fill: var(--on-surface-variant); }

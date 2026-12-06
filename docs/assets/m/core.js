@@ -503,8 +503,7 @@
     var dark = M.theme.dark();
     var h = '<div class="bar">';
     if (home) {
-      h += '<button type="button" class="home" data-top="today" aria-label="Bugünün maçlarına dön"><span class="logo"><img src="assets/logo.svg" alt=""></span><span class="homett">Santra Live</span></button>' +
-        '<a class="dl" href="' + installHref() + '">' + M.icon('download') + 'Uygulamayı indir</a><span class="sp"></span>';
+      h += '<button type="button" class="home" data-top="today" aria-label="Bugünün maçlarına dön"><span class="logo"><img src="assets/logo.svg" alt=""></span><span class="homett">Santra Live</span></button><span class="sp"></span>';
     } else {
       h += '<button type="button" class="ib bk" data-top="back" aria-label="Geri">' + M.icon('back') + '</button><div class="ttl">' + M.esc(e.title || '') + '</div>';
     }
@@ -513,7 +512,9 @@
       if (a.html) h += '<span data-ai="' + i + '" style="display:contents">' + a.html + '</span>';
       else h += '<button type="button" class="ib" data-ai="' + i + '" aria-label="' + M.esc(a.label || '') + '"' + (a.color ? ' style="color:' + a.color + '"' : '') + '>' + M.icon(a.icon) + '</button>';
     });
-    if (home) h += '<button type="button" class="ib" data-top="search" aria-label="Takım ara">' + M.icon('search') + '</button>';
+    // tek fark (kullanıcı kuralı): ana sayfada arama düğmesinin solunda "Uygulamayı indir"
+    if (home) h += '<a class="dl" href="' + installHref() + '">' + M.icon('download') + 'Uygulamayı indir</a>' +
+      '<button type="button" class="ib" data-top="search" aria-label="Takım ara">' + M.icon('search') + '</button>';
     h += '<button type="button" class="ib" data-top="theme" aria-label="' + (dark ? 'Koyu tema (açığa geç)' : 'Açık tema (koyuya geç)') + '">' + M.icon(dark ? 'moon' : 'sun') + '</button>' +
       '<button type="button" class="ib" data-top="menu" aria-label="Menü">' + M.icon('menu') + '</button></div>';
     topBar.innerHTML = h;
@@ -536,6 +537,7 @@
 
   // ---------------------------------------------------------------- yan menü (ui/SideMenu.kt)
   var menuEl, scrim;
+  function menuOpen() { return !!(menuEl && menuEl.classList.contains("open")); }
   function item(icon, title, act, opt) {
     opt = opt || {};
     return '<button type="button" class="it' + (opt.dis ? ' dis' : '') + '" data-m="' + act + '"' + (opt.dis ? ' disabled' : '') + '><span class="ico">' + M.icon(icon) + '</span>' +
@@ -559,10 +561,25 @@
         item('palette', 'Renk paleti', 'palette', { dis: true, badge: 'Yakında', sw: true }) + (M.isAdmin ? item('settings', 'Yönetim paneli', 'admin') : '')) +
       sec('KVKK ve hakkında', item('lock', 'KVKK, gizlilik ve koşullar', 'legal') + item('info', 'Hakkında', 'about')) +
       sec('Destek', item('email', 'Hata bildir', 'bug') + item('share', 'Uygulamayı paylaş', 'shareapp') + item('download', 'Uygulamayı indir', 'install')) +
-      '</div><div class="ver">Santra Live' + (window.MAPPVER ? ' ' + M.esc(window.MAPPVER) : '') + '</div>';
+      '</div><div class="ver">Santra Live' + (appVer() ? ' ' + M.esc(appVer()) : '') + '</div>';
     return head + body;
   }
+  // menünün altındaki sürüm: uygulamanın yayındaki son sürümü (GitHub, 6 saat saklanır; SideMenu.kt "Santra Live 1.2.66")
+  function appVer() {
+    try { var v = JSON.parse(localStorage.getItem('santra-appver') || 'null'); if (v && v.v) return v.v; } catch (e) {}
+    return '';
+  }
+  function fetchAppVer() {
+    try { var v = JSON.parse(localStorage.getItem('santra-appver') || 'null'); if (v && Date.now() - v.t < 6 * 3600e3) return; } catch (e) {}
+    fetch('https://api.github.com/repos/oguzkazankaya/mactahmin-app/releases/latest').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var t = j && String(j.tag_name || '').replace(/^v/, '');
+      if (!t) return;
+      try { localStorage.setItem('santra-appver', JSON.stringify({ v: t, t: Date.now() })); } catch (e) {}
+      var el = menuEl && menuEl.querySelector('.ver'); if (el) el.textContent = 'Santra Live ' + t;
+    }).catch(function () {});
+  }
   function openMenu() {
+    fetchAppVer();
     menuEl.innerHTML = menuHtml();
     scrim.classList.add('open'); menuEl.classList.add('open');
     menuEl.setAttribute('aria-hidden', 'false');
@@ -625,47 +642,77 @@
   }
 
   // ---------------------------------------------------------------- kenardan geri kaydırma (App.kt edgeSwipeBack)
+  // Uygulamadaki değerler: kenardan 28dp içinde başlar, dokunma eşiğinden (8px) sonra yatay sürüklenirse yakalanır
+  // (dikey başlayan hareket listeye kalır); üstteki sayfa parmağın altında kayar (solunda gölge), alttaki sayfa
+  // revealStyle: %6 soldan, %30 soluk, 6px bulanık -> parmak ilerledikçe netleşir. Bırakınca genişliğin %30'unu geçtiyse
+  // ya da hızlı fırlatıldıysa (900 px/sn) 160 ms'de çıkar; yoksa yumuşak yayla (softSpring) yerine döner.
   function edgeSwipe() {
-    var sx = 0, sy = 0, on = false, top = null, below = null, dx = 0, w = 1;
+    var EDGE = 28, SLOP = 8;
+    var sx = 0, sy = 0, armed = false, drag = false, top = null, below = null, dx = 0, w = 1, samples = [];
+    function under(p) {
+      var q = Math.max(0, Math.min(1, 1 - p));
+      below.style.transform = q ? 'translateX(' + (-6 * q) + '%)' : 'none';
+      below.style.opacity = String(1 - 0.3 * q);
+      below.style.filter = q * 6 >= 0.5 ? 'blur(' + (6 * q) + 'px)' : 'none';
+    }
     stage.addEventListener('touchstart', function (e) {
-      if (stack.length < 2 || e.touches.length !== 1) return;
+      if (stack.length < 2 || e.touches.length !== 1 || menuOpen()) return;
       var t = e.touches[0];
-      if (t.clientX > 24) return;
-      sx = t.clientX; sy = t.clientY; on = true; dx = 0; w = stage.clientWidth;
+      if (t.clientX > EDGE) return;
+      sx = t.clientX; sy = t.clientY; armed = true; drag = false; dx = 0; w = stage.clientWidth;
+      samples = [[e.timeStamp, t.clientX]];
       top = stack[stack.length - 1].el; below = stack[stack.length - 2].el;
     }, { passive: true });
     stage.addEventListener('touchmove', function (e) {
-      if (!on) return;
+      if (!armed) return;
       var t = e.touches[0];
-      dx = Math.max(0, t.clientX - sx);
-      if (Math.abs(t.clientY - sy) > 30 && dx < 20) { on = false; reset(); return; }
-      var p = Math.min(1, dx / w);
-      below.classList.remove('below');
-      below.style.transform = 'translateX(' + (-7 * (1 - p)) + '%) scale(' + (0.97 + 0.03 * p) + ')';
-      below.style.filter = 'blur(' + (6 * (1 - p)) + 'px)'; below.style.opacity = String(0.4 + 0.6 * p);
-      top.style.transform = 'translateX(' + dx + 'px)'; top.style.zIndex = '3';
-      top.style.boxShadow = '-8px 0 24px rgba(0,0,0,.18)';
-    }, { passive: true });
+      dx = t.clientX - sx;
+      var dy = t.clientY - sy;
+      samples.push([e.timeStamp, t.clientX]); if (samples.length > 6) samples.shift();
+      if (!drag) {
+        if (Math.abs(dy) > SLOP && Math.abs(dy) > dx) { armed = false; return; }
+        if (dx > SLOP) {
+          drag = true;
+          below.classList.remove('below');
+          [top, below].forEach(function (x) { x.style.transition = 'none'; });
+          top.style.zIndex = '3'; top.style.boxShadow = '-12px 0 24px rgba(0,0,0,.22)';
+        } else return;
+      }
+      if (e.cancelable) e.preventDefault();
+      var p = Math.max(0, Math.min(1, dx / w));
+      top.style.transform = 'translateX(' + (p * w) + 'px)';
+      under(p);
+    }, { passive: false });
     function reset() {
       if (!top) return;
       [top, below].forEach(function (x) { x.style.transform = x.style.filter = x.style.opacity = x.style.zIndex = x.style.boxShadow = x.style.transition = ''; });
       if (stack.length > 1 && stack[stack.length - 2].el === below) below.classList.add('below');
     }
-    stage.addEventListener('touchend', function () {
-      if (!on) return; on = false;
-      var go = dx > w * 0.33;
+    function end() {
+      if (!armed) return; armed = false;
+      if (!drag) return;
+      drag = false;
+      var v = 0, a = samples[0], z = samples[samples.length - 1];
+      if (a && z && z[0] > a[0]) v = (z[1] - a[1]) / (z[0] - a[0]) * 1000 * (window.devicePixelRatio || 1);
+      var go = dx / w > 0.3 || (v > 900 && dx > 0);
       var t2 = top, b2 = below;
-      t2.style.transition = b2.style.transition = 'transform .22s cubic-bezier(.2,0,0,1), opacity .22s, filter .22s';
       if (go) {
-        t2.style.transform = 'translateX(100%)'; b2.style.transform = 'none'; b2.style.filter = 'none'; b2.style.opacity = '1';
-        setTimeout(function () { reset(); history.back(); }, 200);
-        // geri gidişte animasyon yapılmasın (sayfa zaten kaydı)
+        var tr = 'transform .16s cubic-bezier(.4,0,.2,1), opacity .16s, filter .16s';
+        t2.style.transition = b2.style.transition = tr;
+        t2.style.transform = 'translateX(' + w + 'px)'; under(1);
+        // geri gidişte ayrıca geçiş animasyonu yapılmaz (sayfa zaten kaydı, alttaki net)
         skipAnim = true;
+        setTimeout(function () { reset(); history.back(); }, 165);
       } else {
-        t2.style.transform = 'none'; b2.style.transform = 'translateX(-7%) scale(.97)'; b2.style.opacity = '0';
-        setTimeout(reset, 230);
+        // softSpring (sönüm 0,82, sertlik orta-düşük) karşılığı
+        var sp = 'transform .32s cubic-bezier(.25,.9,.3,1.02), opacity .32s, filter .32s';
+        t2.style.transition = b2.style.transition = sp;
+        t2.style.transform = 'translateX(0)'; under(0);
+        setTimeout(reset, 340);
       }
-    });
+    }
+    stage.addEventListener('touchend', end);
+    stage.addEventListener('touchcancel', function () { dx = 0; end(); });
   }
   var skipAnim = false;
   var _animate = animate;
