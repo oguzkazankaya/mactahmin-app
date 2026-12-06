@@ -364,7 +364,7 @@ private fun PitchBackdrop(lines: () -> Float, reveal: () -> Float) {
             drawLine(chalk, Offset(c.x + lr, c.y), Offset(c.x + reach, c.y), sw)
             // ceza sahaları gerçek oranlarla (40,3 x 16,5 m; kale alanı 18,3 x 5,5 m; penaltı yayı 9,15 m), belirerek
             val box = chalk.copy(alpha = chalk.alpha * p)
-            val bh = minOf(w * 0.25f, h * 0.14f)
+            val bh = minOf(w * 0.25f, h * 0.11f)
             val bw = bh * 2.44f
             val gw = bh * 1.11f
             val gh = bh * 0.333f

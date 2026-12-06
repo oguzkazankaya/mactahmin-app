@@ -39,7 +39,7 @@
       ctx.strokeStyle = 'rgba(243,251,244,.17)';
       ctx.beginPath(); ctx.moveTo(cx - reach, cy); ctx.lineTo(cx - lr, cy); ctx.moveTo(cx + lr, cy); ctx.lineTo(cx + reach, cy); ctx.stroke();
       // ceza sahaları gerçek oranlarla (40,3 x 16,5 m; kale alanı 18,3 x 5,5 m; penaltı yayı 9,15 m)
-      var a = 0.17 * p, bh = Math.min(w * 0.25, h * 0.14), bw = bh * 2.44, gw = bh * 1.11, gh = bh * 0.333, ar = bh * 0.555, spot = bh * 0.667;
+      var a = 0.17 * p, bh = Math.min(w * 0.25, h * 0.11), bw = bh * 2.44, gw = bh * 1.11, gh = bh * 0.333, ar = bh * 0.555, spot = bh * 0.667;
       ctx.strokeStyle = 'rgba(243,251,244,' + a + ')'; ctx.fillStyle = ctx.strokeStyle;
       [true, false].forEach(function (top) {
         var y0 = top ? -sw : h + sw, dir = top ? 1 : -1;
