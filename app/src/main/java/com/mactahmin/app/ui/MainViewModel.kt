@@ -937,7 +937,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (accountJob?.isActive == true) return
         accountJob = viewModelScope.launch {
             while (true) {
-                if (com.mactahmin.app.data.Forum.session != null) syncAccountOnce()
+                if (com.mactahmin.app.data.Forum.session != null) safeSyncAccount()
                 kotlinx.coroutines.delay(60_000)
             }
         }
@@ -978,8 +978,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pushPrefsJob?.cancel()
         pushPrefsJob = viewModelScope.launch {
             kotlinx.coroutines.delay(1_500)
-            syncAccountOnce()
+            safeSyncAccount()
         }
+    }
+
+    /** Eşitlemede beklenmedik bir hata uygulamayı kapatmasın: o tur atlanır, sonraki turda yeniden denenir */
+    private suspend fun safeSyncAccount() {
+        try { syncAccountOnce() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {}
     }
 
     /** İndirilmiş, kurulum ekranı henüz açılamamış güncelleme */
