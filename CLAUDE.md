@@ -65,6 +65,7 @@ Kullanıcıyla Türkçe konuşulur. Android uygulaması (Kotlin/Compose), santra
 
 ## API-Football hakkı (Pro: günde 7500, dakikada 300)
 - Anahtar yalnızca sunucuda: Supabase Vault `apisports_key`, GitHub gizli anahtarı `APISPORTS_KEY` (veri deposu), bu ortamda proxy (`x-apisports-key: proxy-injected`). Uygulama ve site API'ye hiç istek atmaz.
+- API hatası (`supabase/live_v43.sql`): yalnızca günlük hak bitti / hesap kapalı hatası canlı skoru UTC gece yarısına kadar durdurur; oran isteğinin hatası hiç durdurmaz; diğer hatalar 2 dakika; son hata `api_usage.last_error`. (6 Aralık 2026'da her hata günü kapatıyordu, canlı skor 23:06'da durdu.)
 - Tüketiciler: canlı skor sunucusu (`supabase/live_v29.sql`, canlı oranlar `live_odds_v40.sql` hafta sonu günde ≤~700 istek; `api_usage` tablosu günlük sayaç ve kalan hak; kalan <1500 tasarruf, <300 yalnız canlı skor) ve veri güncellemesi (`fetch_apif.py --write`, çalışma başına ≤500, 2500 hak canlı skora bırakılır; kullanım gizli depodaki `usage.csv`).
 - Ham API kaydı lisans gereği gizli depoda (`oguzkazankaya/mactahmin-apif`, veri deposunda `apif/store`); açık depoya ham veri konmaz.
 - Arşiv (2010-11 .. 2022-23): bir kez indirildi, ham kayıt `mactahmin-apif` deposunun `arsiv` dalında; dosyalar `apif_archive.py --csv` ile yazıldı (`data/events/`, `data/archive/teams.csv`, eski sezon CSV'leri). Uygulama arşivi `data/ArchiveService.kt` ile istenince indirir; motor yalnızca son 4 sezonu okur.
