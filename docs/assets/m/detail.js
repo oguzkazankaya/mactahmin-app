@@ -503,15 +503,6 @@
       '<div class="dv2" style="background:' + rgba(st.ink, 0.14) + '"></div>' +
       '<div class="rt fit">' + esc(sinceText(rec && rec.since) + ' itibaren %' + Math.round(rate * 100) + ' başarılı olmuştur.') + '</div></div>';
   }
-  /** RecViews.kt RecCard */
-  function recCard(r, rank, hit, hero) {
-    if (hero) {
-      return '<div class="dt-hero dt-in"><div class="f1"><div class="k">En güçlü tahmin</div><div class="lb">' + esc(r.label) + '</div><span class="fam">' + esc(r.family || '') + '</span></div>' +
-        (hit != null ? '<span class="hc">' + hitIcon(hit, 26) + '</span>' : '') + '</div>';
-    }
-    return '<div class="sc dt-rec dt-in' + (hit === true ? ' ok' : hit === false ? ' no' : '') + '"><span class="rk">' + rank + '</span><div class="f1"><div class="lb">' + esc(r.label) + '</div><div class="t-ls c-var w4">' + esc(r.family || '') + '</div></div>' +
-      (hit != null ? hitIcon(hit, 22) : '') + '</div>';
-  }
 
   // ------------------------------------------------------------------------------------------------ Maç bilgisi kartı (MatchExtras.kt MatchInfoCard)
   var NATION = { England: 'İngiltere', Spain: 'İspanya', Germany: 'Almanya', Italy: 'İtalya', France: 'Fransa', Turkey: 'Türkiye', 'Türkiye': 'Türkiye', Netherlands: 'Hollanda',
@@ -1116,23 +1107,20 @@
       var LL = I && I.state === 'post' ? D.L || null : null;
       function judged(r) { return r ? Object.assign({}, r, { hit: judgeRec(r, m, LL) }) : null; }
       var recs = (m.recs || []).map(judged);
-      if (!m.limited) {
-        var j = recs.filter(function (r) { return r.hit != null; });
-        out += '<div class="dt-rh"><span class="f1">Tahminler</span>' + (mode === 'PAST' && j.length ? hitIcon(true, 16) + '<span class="t-ll w7"> ' + j.filter(function (r) { return r.hit === true; }).length + '/' + j.length + ' tuttu</span>' : '') + '</div>';
-      }
+      // yalnızca altın, ideal, sürpriz, joker kartları ("Diğer tahminler" listesi yok, kullanıcı kararı)
       var sure = recs.filter(function (r) { return r.sure; }).slice(0, 1);
       var sp = m.limited ? null : judged(m.surprise), jk = m.limited ? null : judged(m.joker), idl = m.limited ? null : judged(m.ideal);
       if (sp && sp.p < 30) { if (!jk) jk = sp; sp = null; }
-      var rest = recs.filter(function (r) { return !r.sure && !(sp && r.label === sp.label) && !(jk && r.label === jk.label) && !(idl && r.label === idl.label); });
-      var rec = D.record;
+      var cards = sure.concat([idl, sp, jk].filter(Boolean)), rec = D.record;
+      if (!m.limited) {
+        var j = cards.filter(function (r) { return r.hit != null; });
+        out += '<div class="dt-rh"><span class="f1">Tahminler</span>' + (mode === 'PAST' && j.length ? hitIcon(true, 16) + '<span class="t-ll w7"> ' + j.filter(function (r) { return r.hit === true; }).length + '/' + j.length + ' tuttu</span>' : '') + '</div>';
+      }
       sure.forEach(function (r) { out += predCard('gold', r, r.hit, rec); });
       if (idl) out += predCard('ideal', idl, idl.hit, rec);
       if (sp) out += predCard('surprise', sp, sp.hit, rec);
       if (jk) out += predCard('joker', jk, jk.hit, rec);
-      var special = sure.length || idl || sp || jk;
-      if (special && rest.length) out += '<div class="dt-other">DİĞER TAHMİNLER</div>';
-      if (!recs.length && !m.limited) out += infoCard('Uygun tahmin bulunamadı.');
-      rest.forEach(function (r, i) { out += recCard(r, i + 1, r.hit, i === 0 && !special); });
+      if (!cards.length && !m.limited) out += infoCard('Bu maç için öne çıkan bir tahmin yok.');
       out += '<div class="dt-note">' + (m.limited ? '' : esc(NOTES[mode]) + '<br>') + 'Tahminler istatistikseldir, kesinlik içermez ve bahis tavsiyesi değildir.</div>';
       return out + footHtml(true);
     }

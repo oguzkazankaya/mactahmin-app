@@ -421,15 +421,8 @@ fun DetailScreen(
                         if (a.limited || (mode == RecMode.UPCOMING && (lineupAnalysis ?: a).lineupXi != null)) item(key = "summary") {
                             PredictionSummary(if (mode == RecMode.UPCOMING) lineupAnalysis ?: a else a, mode)
                         }
-                        // canlıda başlık yok: canlı olduğu sekmedeki işaretten ve kırmızı kartlardan anlaşılır
-                        if (!a.limited && mode != RecMode.LIVE) item(key = "rh") {
-                            RecsHeader(
-                                mode, recs,
-                                if (mode == RecMode.LIVE) "${live!!.clock}  ${live.home}-${live.away}" else null,
-                            )
-                        }
-                        // emin ve sürpriz tahmin kendi kartlarında, en üstte (maç başına en fazla birer tane);
-                        // listede kalanlar yalnızca olasılık
+                        // emin ve sürpriz tahmin kendi kartlarında (maç başına en fazla birer tane); "Diğer tahminler" listesi yok
+                        // (kullanıcı kararı): yalnızca altın, ideal, sürpriz, joker
                         val sure = if (mode == RecMode.LIVE) emptyList() else recs.filter { it.sure }.take(1)
                         val shownA = if (mode == RecMode.UPCOMING) lineupAnalysis ?: a else a
                         // biten maçta korner / kart sonucu canlı verinin maç sonu istatistiklerinden değerlendirilir
@@ -439,7 +432,14 @@ fun DetailScreen(
                         val surprise = judged(shownA.sim.surprise)
                         val joker = judged(shownA.sim.joker)
                         val ideal = judged(shownA.sim.ideal)
-                        val rest = recs.filter { r -> !r.sure && r.label != surprise?.label && r.label != joker?.label && r.label != ideal?.label }
+                        val cards = sure + listOfNotNull(ideal, surprise, joker)
+                        // canlıda başlık yok: canlı olduğu sekmedeki işaretten ve kırmızı kartlardan anlaşılır
+                        if (!a.limited && mode != RecMode.LIVE) item(key = "rh") {
+                            RecsHeader(
+                                mode, cards,
+                                if (mode == RecMode.LIVE) "${live!!.clock}  ${live.home}-${live.away}" else null,
+                            )
+                        }
                         sure.forEach { r ->
                             item(key = "sure_" + r.label) { SureCard(r, Modifier.animateItem()) }
                         }
@@ -453,26 +453,13 @@ fun DetailScreen(
                         joker?.let { r ->
                             item(key = "joker_" + r.label) { JokerCard(r, Modifier.animateItem()) }
                         }
-                        if ((sure.isNotEmpty() || ideal != null || surprise != null || joker != null) && rest.isNotEmpty()) item(key = "rest") {
-                            Text(
-                                "DİĞER TAHMİNLER",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                            )
-                        }
-                        if (recs.isEmpty() && !a.limited) {
+                        if (cards.isEmpty() && !a.limited) {
                             item(key = "re") {
                                 InfoCard(
                                     if (mode == RecMode.LIVE) "Şu an öne çıkan bir tahmin yok."
-                                    else "Uygun tahmin bulunamadı."
+                                    else "Bu maç için öne çıkan bir tahmin yok."
                                 )
                             }
-                        }
-                        itemsIndexed(rest, key = { _, r -> r.label }) { i, r ->
-                            // emin tahmin varsa büyük kart onundur; kalanlar küçük kart
-                            RecCard(r, i + 1, mode, Modifier.animateItem(), hero = i == 0 && sure.isEmpty() && ideal == null && surprise == null && joker == null)
                         }
                         item(key = "rf") {
                             Text(

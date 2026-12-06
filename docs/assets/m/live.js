@@ -16,7 +16,7 @@
 //   M.live.state(row)  'pre' | 'in' | 'post' | 'off' (ertelendi / iptal)    M.live.clock(row)  "67'", "45'+2'", "İY", "MS" ...
 //   M.live.score(row)  [ev, dep] ya da null      M.live.reds(row, home)  kırmızı kart sayısı
 //   M.live.penalty(row) bekleyen penaltı (true ev sahibi, false deplasman, null yok)
-//   M.live.detect(prev, row) efekt türü {kind: 'goal'|'red'|'pen'|'kp'|'pi', home, player} ya da null
+//   M.live.detect(prev, row) efekt türü {kind: 'goal'|'gi'|'red'|'pen'|'kp'|'pi', home, player} ya da null
 //   M.live.cards(prev, row)  yeni kartlar ([true = kırmızı, false = sarı]) ya da null (maç satırındaki kart yanıp sönmesi)
 //   M.live.play(el, m, row, kind, home)  efekti doğrudan oynatır (deneme / ekran görüntüsü)
 //   M.live.toast(m, row, home)  alttan gol tabelası (GoalBoard)
@@ -82,6 +82,9 @@
   function cardList(x) { return evs(x).filter(function (e) { return e.k === 'sari' || e.k === 'kirmizi'; }); }
   function kps(x) { return evs(x).filter(function (e) { return e.k === 'kp'; }); }
   function pis(x) { return evs(x).filter(function (e) { return e.k === 'var' && String(e.d || '').toLowerCase().indexOf('penalty cancelled') >= 0; }); }
+  function gis(x) { return evs(x).filter(function (e) { return e.k === 'var' && String(e.d || '').toLowerCase().indexOf('goal cancelled') >= 0; }); }
+  // son "GOL İPTAL!" efekti (maç → ms): olay listesindeki karar ve skorun düşmesi farklı yoklamalarda gelebilir, 3 dakikada bir kez
+  var giAt = {};
 
   /** Yeni kartlar (MainViewModel.applyLive newCards): [kırmızı mı] */
   function cards(prev, row) {
@@ -92,13 +95,21 @@
     if (!added.length) added = a.slice(b.length);
     return added.map(function (e) { return e.k === 'kirmizi'; });
   }
-  /** Efekt türü (applyLive: gol önce; sonra kaçan penaltı, iptal edilen penaltı, kırmızı kart, yeni penaltı kararı) */
+  /** Efekt türü (applyLive: gol önce; sonra gol iptali, kaçan penaltı, iptal edilen penaltı, kırmızı kart, yeni penaltı kararı) */
   function detect(prev, row) {
     if (!prev || !row) return null;
     var o = score(prev), n = score(row);
     if (state(row) === 'in' && o && n) {
       if (n[0] > o[0]) return { kind: 'goal', home: true };
       if (n[1] > o[1]) return { kind: 'goal', home: false };
+    }
+    // VAR golü iptal etti: olay listesinde karar ya da skorun düşmesi
+    if (state(row) === 'in') {
+      var ga = gis(row), gb = gis(prev), gside = null;
+      if (Array.isArray(row.events) && Array.isArray(prev.events) && ga.length > gb.length) gside = !!ga[ga.length - 1].h;
+      else if (o && n && (n[0] < o[0] || n[1] < o[1])) gside = n[0] < o[0];
+      var gk = row.id != null ? row.id : (row.home + '|' + row.away), now = Date.now();
+      if (gside !== null && now - (giAt[gk] || 0) > 180000) { giAt[gk] = now; return { kind: 'gi', home: gside }; }
     }
     if (state(row) !== 'in' || !Array.isArray(row.events) || !Array.isArray(prev.events)) return null;
     var ka = kps(row), kb = kps(prev);
@@ -288,10 +299,11 @@
   // ---------------------------------------------------------------- efektler (GoalToast.kt)
   var SPARK = '#FFD54F', RED_CARD = '#D32F2F', PEN_WHITE = '#FFFFFF', PEN_INK = '#16202B';
   var CONFETTI = ['#FFD54F', '#FFFFFF', '#B7F0CB', '#7BE0A5', '#FFB74D'];
-  var SPLASH_MS = 900, SHOW_MS = 3500;
-  var WORDS = { goal: ['GOL!', SPARK, '#0B3A21'], red: ['KIRMIZI KART!', RED_CARD, '#fff'], pen: ['PENALTI!', PEN_WHITE, PEN_INK],
+  // büyük yazının süresi ve alttan çıkan tabelanın kalma süresi (GoalToast.kt SPLASH_MS / SHOW_MS)
+  var SPLASH_MS = 1600, SHOW_MS = 4500;
+  var WORDS = { goal: ['GOOOL!', SPARK, '#0B3A21'], gi: ['GOL İPTAL!', PEN_WHITE, PEN_INK], red: ['KIRMIZI KART!', RED_CARD, '#fff'], pen: ['PENALTI!', PEN_WHITE, PEN_INK],
     kp: ['PENALTI KAÇTI!', PEN_WHITE, PEN_INK], pi: ['PENALTI İPTAL!', PEN_WHITE, PEN_INK] };
-  var SAY = { goal: 'Gol!', red: 'Kırmızı kart!', pen: 'Penaltı!', kp: 'Penaltı kaçtı!', pi: 'Penaltı iptal!' };
+  var SAY = { goal: 'Gol!', gi: 'Gol iptal!', red: 'Kırmızı kart!', pen: 'Penaltı!', kp: 'Penaltı kaçtı!', pi: 'Penaltı iptal!' };
   function visible(el) {
     if (!el.isConnected || el.closest('.m-page.below')) return false;
     var r = el.getBoundingClientRect();
@@ -324,11 +336,6 @@
     }
   }
   function crest(raw, logo, size) { return M.crest(raw, size, logo); }
-  function scorerOf(row, home) {
-    var l = evs(row).filter(function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; }), e = l[l.length - 1];
-    if (!e || !(e.k === 'kk' || !!e.h === home) || !e.p) return null;
-    return e.p + (e.k === 'pen' ? ' (P)' : e.k === 'kk' ? ' (K.K)' : '');
-  }
   function digits(s, home, sz) {
     var hs = s ? s[0] : '', as = s ? s[1] : ''; // skor bilinmiyorsa hiçbir şey yazılmaz (GoalToast.kt)
     return '<span class="lv-sc' + (sz > 24 ? ' big' : '') + '" style="--sz:' + sz + 'px"><b class="d' + (home ? ' on' : '') + '">' + hs + '</b><i>' + (sz === 19 ? '-' : ' - ') + '</i><b class="d' + (home ? '' : ' on') + '">' + as + '</b></span>';
@@ -341,7 +348,7 @@
   }
   // canlandırma değerleri (rememberGoalFx): t ms
   function frame(o, t) {
-    var goal = o.kind === 'goal';
+    var goal = o.board;
     // büyük yazı
     var sp = clamp(t / SPLASH_MS, 0, 1), inP = clamp(sp / 0.22, 0, 1), outP = clamp((sp - 0.72) / 0.28, 0, 1), ease = 1 - Math.pow(1 - inP, 3);
     if (o.splash) {
@@ -350,21 +357,13 @@
       o.splash.firstChild.style.transform = 'scale(' + (1.6 - 0.6 * ease + 0.4 * outP) + ')';
     }
     if (!goal) return;
-    // sayı büyüyüp yerine oturur, konfeti, yanıp sönme
+    // alttan çıkan tabela: sayı büyüyüp yerine oturur, konfeti
     var pt = (t - (SPLASH_MS - 150)) / 1000, pop = pt <= 0 ? 0 : spring(pt, 0.45, 380);
     var s = 1 + 0.6 * (1 - clamp(pop, 0, 1)) + 0.08 * Math.max(pop - 1, 0);
     o.root.querySelectorAll('.d.on').forEach(function (d) { d.style.transform = 'scale(' + s + ')'; });
     if (o.cv) {
       var bt = clamp((t - (SPLASH_MS - 150)) / 1100, 0, 1), r = o.cv.getBoundingClientRect(), br = o.root.getBoundingClientRect();
       confetti(o.cv, o.ox(br.width, br.height) + (br.left - r.left), o.oy(br.width, br.height) + (br.top - r.top), bt, o.seed, o.count, o.spread);
-    }
-    if (o.blink) {
-      var bl = t - SPLASH_MS, endB = SHOW_MS - 520, v = 0;
-      if (bl > 0 && bl < endB + 520) {
-        var cyc = Math.floor(bl / 520), ph = bl % 520;
-        if (cyc * 520 < endB) v = ph < 260 ? ph / 260 : 1 - (ph - 260) / 260;
-      }
-      o.blink.style.opacity = v * 0.3;
     }
   }
   function run(o, total, done) {
@@ -378,50 +377,27 @@
     }
     requestAnimationFrame(step);
   }
-  /** Skor alanındaki efekt (GoalOverlay) */
+  /** Skor alanındaki efekt (GoalOverlay): yalnızca büyük yazı; çekilince skor kartı normal hâliyle görünür */
   function play(el, m, row, kind, home) {
     if (!el || !WORDS[kind]) return;
     var old = el.querySelector(':scope > .lv-ov'); if (old) old.remove();
     if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-    var h = el.clientHeight, compact = h < 120, goal = kind === 'goal', s = score(row);
+    var compact = el.clientHeight < 120;
     var ov = D.createElement('div');
-    ov.className = 'lv-ov' + (compact ? ' cmp' : ' big') + (goal ? ' goal' : '');
+    ov.className = 'lv-ov' + (compact ? ' cmp' : ' big');
     ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
-    var hn = m.home, an = m.away, ck = clock(row);
-    ov.setAttribute('aria-label', goal ? SAY[kind] + ' ' + hn + ' ' + (s ? s[0] : '') + ' - ' + (s ? s[1] : '') + ' ' + an : SAY[kind] + ' ' + (home ? hn : an));
-    var inner = '';
-    if (goal) {
-      var body;
-      if (compact && h < 50) {
-        // tek satırda iki ad sığmaz: logolar skorun yanında, kalan yerde golü atan takım
-        body = '<div class="lv-r1">' + crest(m.homeRaw, m.homeLogo, 22) + digits(s, home, 18) + crest(m.awayRaw, m.awayLogo, 22) +
-          '<span class="lv-who">' + M.esc(home ? hn : an) + '</span>' + (ck ? '<span class="lv-ck m">' + M.esc(ck) + '</span>' : '') + '</div>';
-      } else if (compact) {
-        body = '<div class="lv-r2">' + crest(m.homeRaw, m.homeLogo, 24) + '<span class="lv-tn' + (home ? ' on' : '') + '">' + M.esc(hn) + '</span>' +
-          '<span class="lv-mid">' + digits(s, home, 20) + (ck ? '<span class="lv-ck">' + M.esc(ck) + '</span>' : '') + '</span>' +
-          '<span class="lv-tn r' + (home ? '' : ' on') + '">' + M.esc(an) + '</span>' + crest(m.awayRaw, m.awayLogo, 24) + '</div>';
-      } else {
-        var sc = scorerOf(row, home);
-        body = '<div class="lv-bg"><div class="lv-r3"><span class="lv-side' + (home ? ' on' : '') + '">' + crest(m.homeRaw, m.homeLogo, 44) + '<span>' + M.esc(hn) + '</span></span>' +
-          '<span class="lv-mid">' + digits(s, home, 32) + (ck ? '<span class="lv-ck l">' + M.esc(ck) + '</span>' : '') + '</span>' +
-          '<span class="lv-side' + (home ? '' : ' on') + '">' + crest(m.awayRaw, m.awayLogo, 44) + '<span>' + M.esc(an) + '</span></span></div>' +
-          (sc ? '<div class="lv-scorer">⚽ ' + M.esc(sc) + '</div>' : '') + '</div>';
-      }
-      inner = '<div class="lv-board">' + body + '</div><canvas class="lv-cv"></canvas><div class="lv-blink"></div>';
-    }
-    ov.innerHTML = inner + splashHtml(kind);
+    ov.setAttribute('aria-label', SAY[kind] + ' ' + (home ? m.home : m.away));
+    ov.innerHTML = splashHtml(kind);
     el.appendChild(ov);
     sizeSplash(ov, kind);
-    var o = { root: ov, kind: kind, splash: ov.querySelector('.lv-splash'), cv: ov.querySelector('.lv-cv'), blink: ov.querySelector('.lv-blink'),
-      seed: Date.now() & 0x7fffffff, count: compact ? 18 : 26, spread: compact ? 0.55 : 0.9,
-      ox: function (w) { return w / 2 + (home ? -1 : 1) * (compact ? 14 : 20); }, oy: function (w, hh) { return hh * 0.5; } };
+    var o = { root: ov, kind: kind, splash: ov.querySelector('.lv-splash') };
     frame(o, 0);
-    // görünme 120 ms, bitince 260 ms'de kaybolur
-    run(o, goal ? SPLASH_MS + SHOW_MS : SPLASH_MS, function () {
+    // bitince 260 ms'de kaybolur
+    run(o, SPLASH_MS, function () {
       ov.classList.add('out');
       setTimeout(function () { ov.remove(); }, 270);
     });
-    if (goal && navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
+    if (kind === 'goal' && navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
   }
   function playOn(el, m, row, ev, sig) {
     if (el._lvSig === sig) return true;
@@ -457,7 +433,7 @@
     w.innerHTML = '<div class="lv-tb" role="status" aria-live="polite" aria-label="' + M.esc('Gol! ' + m.home + ' ' + (s ? s[0] : '') + ' - ' + (s ? s[1] : '') + ' ' + m.away) + '">' +
       '<div class="lv-th"><span class="lv-tc">' + M.compTitle(m.comp) + '</span>' + (ck ? '<span class="lv-ck">' + M.esc(ck) + '</span>' : '') + '</div>' +
       '<div class="lv-tr">' + side(m.homeRaw, m.homeLogo, m.home, home) + '<span class="lv-tmid">' + digits(s, home, 19) + '</span>' + side(m.awayRaw, m.awayLogo, m.away, !home) + '</div>' +
-      '<div class="lv-blink"></div>' + splashHtml('goal') + '</div><canvas class="lv-cv"></canvas>';
+      splashHtml('goal') + '</div><canvas class="lv-cv"></canvas>';
     (D.getElementById('mroot') || D.body).appendChild(w);
     var tb = w.querySelector('.lv-tb');
     sizeSplash(tb, 'goal');
@@ -465,7 +441,7 @@
       var day = m.__day || String(m.key).split('|')[1];
       M.go('mac', day, m.key);
     });
-    var o = { root: w, kind: 'goal', splash: tb.querySelector('.lv-splash'), cv: w.querySelector('.lv-cv'), blink: tb.querySelector('.lv-blink'),
+    var o = { root: w, kind: 'goal', board: true, splash: tb.querySelector('.lv-splash'), cv: w.querySelector('.lv-cv'),
       seed: q.at & 0x7fffffff, count: 20, spread: 0.75,
       ox: function (bw) { return bw / 2 + (home ? -1 : 1) * 16; }, oy: function () { return 44; } };
     if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}

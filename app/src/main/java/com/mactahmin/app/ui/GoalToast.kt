@@ -73,24 +73,6 @@ private val PEN_INK = Color(0xFF16202B)
 /** Maç başına son kırmızı kart / penaltı kararı ([MainViewModel.alerts]); satırlar ve maç sayfası okur */
 val LocalMatchAlerts = androidx.compose.runtime.compositionLocalOf<Map<String, MatchAlert>> { emptyMap() }
 
-/**
- * Büyük yazı çekildikten sonra kart, kapanana kadar yanıp söner: üstünde parlayıp sönen açık bir katman ([t] 0..1).
- */
-@Composable
-private fun BlinkLayer(t: Float, modifier: Modifier) {
-    if (t <= 0f) return
-    Box(modifier.graphicsLayer { alpha = t * 0.3f }.background(Color.White))
-}
-
-/** Yanıp sönme: [ms] boyunca 0 → 1 → 0 (sonsuz canlandırma yok: kart kapanınca biter) */
-private suspend fun Animatable<Float, androidx.compose.animation.core.AnimationVector1D>.blinkFor(ms: Long) {
-    val end = System.currentTimeMillis() + ms
-    while (System.currentTimeMillis() < end - 520) {
-        animateTo(1f, tween(260, easing = LinearEasing))
-        animateTo(0f, tween(260, easing = LinearEasing))
-    }
-    snapTo(0f)
-}
 private val CONFETTI = listOf(SPARK, Color.White, Color(0xFFB7F0CB), Color(0xFF7BE0A5), Color(0xFFFFB74D))
 
 /**
@@ -114,11 +96,11 @@ fun Modifier.markOnScreen(key: String): Modifier {
     }
 }
 
-/** Tabela ekranda kalma süresi (büyük "GOL!" yazısı çekildikten sonra) */
-private const val SHOW_MS = 3500L
+/** Alttan çıkan tabelanın ekranda kalma süresi (büyük "GOOOL!" yazısı çekildikten sonra) */
+private const val SHOW_MS = 4500L
 
-/** Gol olunca önce büyük "GOL!" yazısı kartın tamamını kaplar, sonra çekilip skoru gösterir */
-private const val SPLASH_MS = 900L
+/** Büyük yazı ("GOOOL!", "KIRMIZI KART!" …) kartın tamamını kaplar, sonra çekilip skoru gösterir (site m/live.js FX_MS ile aynı) */
+private const val SPLASH_MS = 1600L
 
 /**
  * Uygulamanın her sayfasında, herhangi bir canlı maçta gol olunca alttan küçük bir skor tabelası çıkar (gol efektiyle),
@@ -149,7 +131,6 @@ fun BoxScope.GoalToast(
     val pop = remember { Animatable(0f) }
     val burst = remember { Animatable(0f) }
     val splash = remember { Animatable(0f) }
-    val blink = remember { Animatable(0f) }
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(Unit) {
         while (true) {
@@ -162,8 +143,7 @@ fun BoxScope.GoalToast(
             launch { splash.animateTo(1f, tween(SPLASH_MS.toInt(), easing = LinearEasing)) }
             launch { delay(SPLASH_MS - 150); pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 380f)) }
             launch { delay(SPLASH_MS - 150); burst.animateTo(1f, tween(1100, easing = LinearEasing)) }
-            // "GOL!" çekilince tabela kapanana kadar yanıp söner
-            launch { delay(SPLASH_MS); blink.blinkFor(SHOW_MS) }
+            // "GOL!" çekilince tabela normal hâliyle kalır
             delay(SPLASH_MS + SHOW_MS)
             slide.animateTo(1f, tween(260, easing = FastOutLinearInEasing))
             current = null
@@ -179,10 +159,10 @@ fun BoxScope.GoalToast(
     val away = m?.away ?: parts.takeIf { it.size == 4 }?.get(3) ?: return
     val comp = m?.comp
     val lv = live[key]
-    GoalBoard(home, away, comp, lv, goal, slide.value, pop.value, burst.value, m?.let { mm -> { onOpen(mm) } }, splash.value, blink.value)
+    GoalBoard(home, away, comp, lv, goal, slide.value, pop.value, burst.value, m?.let { mm -> { onOpen(mm) } }, splash.value)
 }
 
-/** Gol tabelasının kendisi (canlandırma değerleri dışarıdan: [slide] 1 = gizli, [pop] 0..1, [burst] 0..1, [splash] 0..1 büyük "GOL!" yazısı) */
+/** Gol tabelasının kendisi (canlandırma değerleri dışarıdan: [slide] 1 = gizli, [pop] 0..1, [burst] 0..1, [splash] 0..1 büyük "GOOOL!" yazısı) */
 @Composable
 internal fun BoxScope.GoalBoard(
     home: String,
@@ -195,7 +175,6 @@ internal fun BoxScope.GoalBoard(
     burst: Float,
     onClick: (() -> Unit)?,
     splash: Float = 1f,
-    blink: Float = 0f,
 ) {
     val hs = lv?.home
     val aws = lv?.away
@@ -271,25 +250,24 @@ internal fun BoxScope.GoalBoard(
         Canvas(Modifier.matchParentSize()) {
             drawConfetti(Offset(size.width / 2 + (if (goal.homeScored) -1 else 1) * 16.dp.toPx(), 44.dp.toPx()), burst, seed, count = 20, spread = 0.75f)
         }
-        // büyük "GOL!" yazısı çekilince tabela kapanana kadar yanıp söner
-        BlinkLayer(blink, Modifier.matchParentSize().clip(RoundedCornerShape(18.dp)))
         GoalSplash(splash, Modifier.matchParentSize().clip(RoundedCornerShape(18.dp)))
     }
 }
 
 /**
- * Büyük "GOL!" yazısı: bulunduğu kartın tamamını kaplar (yazı kartın boyuna göre büyür), büyükten oturarak gelir,
+ * Büyük "GOOOL!" yazısı: bulunduğu kartın tamamını kaplar (yazı kartın boyuna göre büyür), büyükten oturarak gelir,
  * kısa durur, büyüyüp kaybolarak alttaki skoru gösterir. [t] 0..1 ilerleme (1: görünmez).
  */
 @Composable
 fun GoalSplash(t: Float, modifier: Modifier = Modifier, kind: FxKind = FxKind.GOAL) {
     if (t <= 0f || t >= 1f) return
     val (word, bg, fg) = when (kind) {
-        FxKind.GOAL -> Triple("GOL!", SPARK, Color(0xFF0B3A21))
+        FxKind.GOAL -> Triple("GOOOL!", SPARK, Color(0xFF0B3A21))
         FxKind.RED -> Triple("KIRMIZI KART!", RED_CARD, Color.White)
         FxKind.PENALTY -> Triple("PENALTI!", PEN_WHITE, PEN_INK)
         FxKind.MISSED -> Triple("PENALTI KAÇTI!", PEN_WHITE, PEN_INK)
         FxKind.CANCELLED -> Triple("PENALTI İPTAL!", PEN_WHITE, PEN_INK)
+        FxKind.GOAL_CANCELLED -> Triple("GOL İPTAL!", PEN_WHITE, PEN_INK)
     }
     val inP = (t / 0.22f).coerceIn(0f, 1f)
     val outP = ((t - 0.72f) / 0.28f).coerceIn(0f, 1f)
@@ -301,7 +279,7 @@ fun GoalSplash(t: Float, modifier: Modifier = Modifier, kind: FxKind = FxKind.GO
         contentAlignment = Alignment.Center,
     ) {
         val d = androidx.compose.ui.platform.LocalDensity.current
-        // yazı kartın genişliğine sığar ("GOL!" için eskisi gibi genişlik / 3,3)
+        // yazı kartın genişliğine sığar (kelimenin uzunluğuna göre)
         val size = with(d) { minOf(maxHeight * 0.72f, maxWidth / (word.length * 0.78f + 0.2f)).toSp() }
         Text(
             word,
@@ -339,27 +317,23 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawConfetti(origi
 }
 
 /**
- * Skor kartlarındaki gol kutlaması (maç sayfasındaki büyük ve küçük skor kartı): golü atan tarafın sayısı büyüyüp
- * yerine oturur, kısa süre "GOL!" rozeti görünür, skordan konfeti saçılır. Her gol her kartta bir kez.
+ * Skor kartlarındaki efekt (maç satırı, maç sayfasındaki büyük ve küçük skor kartı): büyük yazı ("GOL!", "GOL İPTAL!",
+ * "KIRMIZI KART!" …) kartı kaplar, çekilince kart normal hâline döner. Her olay her kartta bir kez.
  */
 @androidx.compose.runtime.Stable
 class GoalFx {
-    val pop = Animatable(1f)
-    val burst = Animatable(0f)
-    /** büyük "GOL!" yazısı (0..1; 1: çekildi) */
+    /** büyük yazı (0..1; 1: çekildi) */
     val splash = Animatable(1f)
-    /** büyük yazı çekildikten sonra kartın yanıp sönmesi (0..1) */
-    val blink = Animatable(0f)
     var active by mutableStateOf(false)
     var homeScored by mutableStateOf(true)
-    /** gol, kırmızı kart ya da penaltı kararı ([homeScored]: olayın tarafı) */
+    /** gol, gol iptali, kırmızı kart ya da penaltı kararı ([homeScored]: olayın tarafı) */
     var kind by mutableStateOf(FxKind.GOAL)
     var seed = 0L
 }
 
 /**
- * Skor kartının efekti: gol ([goal]) ya da kırmızı kart / penaltı kararı ([alert]); ikisi birden gelirse yenisi.
- * Önce büyük yazı ("GOL!", "KIRMIZI KART!", "PENALTI!") kartı kaplar, çekilince kart kapanana kadar yanıp söner.
+ * Skor kartının efekti: gol ([goal]) ya da gol iptali / kırmızı kart / penaltı kararı ([alert]); ikisi birden gelirse yenisi.
+ * Yalnızca büyük yazı kartı kaplar; çekilince skor kartı normal hâliyle görünür.
  */
 @Composable
 fun rememberGoalFx(goal: GoalEvent?, tag: String, ready: Boolean = true, alert: MatchAlert? = null): GoalFx {
@@ -372,39 +346,17 @@ fun rememberGoalFx(goal: GoalEvent?, tag: String, ready: Boolean = true, alert: 
             fx.homeScored = ev.home
             fx.kind = ev.kind
             fx.seed = ev.at
-            fx.pop.snapTo(if (ev.kind == FxKind.GOAL) 0f else 1f); fx.burst.snapTo(0f); fx.splash.snapTo(0f)
+            fx.splash.snapTo(0f)
             fx.active = true
             try {
-                kotlinx.coroutines.coroutineScope {
-                    launch { fx.splash.animateTo(1f, tween(SPLASH_MS.toInt(), easing = LinearEasing)) }
-                    if (ev.kind == FxKind.GOAL) {
-                        launch { delay(SPLASH_MS - 150); fx.pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 380f)) }
-                        launch { delay(SPLASH_MS - 150); fx.burst.animateTo(1f, tween(1100, easing = LinearEasing)) }
-                    }
-                    // kırmızı kart / penaltı kararları: yalnızca büyük yazı, ardından skor kartı hemen eski hâline döner
-                    if (ev.kind != FxKind.GOAL) delay(SPLASH_MS) else {
-                        launch { delay(SPLASH_MS); fx.blink.blinkFor(SHOW_MS) }
-                        delay(SPLASH_MS + SHOW_MS)
-                    }
-                }
+                fx.splash.animateTo(1f, tween(SPLASH_MS.toInt(), easing = LinearEasing))
             } finally {
                 fx.active = false
-                fx.blink.snapTo(0f)
             }
         }
     }
     return fx
 }
-
-/** Konfeti bu öğenin üstüne, [origin] noktasından (öğenin boyutuna göre) çizilir */
-fun Modifier.goalConfetti(
-    fx: GoalFx, count: Int = 22, spread: Float = 0.8f,
-    origin: androidx.compose.ui.unit.Density.(Size) -> Offset = { Offset(it.width / 2, it.height / 2) },
-): Modifier =
-    drawWithContent {
-        drawContent()
-        if (fx.active) drawConfetti(origin(size), fx.burst.value, fx.seed, count, spread)
-    }
 
 @Composable
 private fun ScoreDigit(v: Int?, scored: Boolean, pop: Float, size: androidx.compose.ui.unit.TextUnit = 24.sp) {
@@ -425,153 +377,28 @@ private fun ScoreDigit(v: Int?, scored: Boolean, pop: Float, size: androidx.comp
     )
 }
 
-/** Golü atan: canlı verideki son gol olayı (olay listesi skordan geç gelebilir: o zaman null, yalnızca "GOL!") */
-fun scorerOf(lv: LiveScore?, homeScored: Boolean): com.mactahmin.app.core.MatchEvent? =
-    lv?.events?.lastOrNull { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY || it.kind == EventKind.OWN_GOAL }
-        ?.takeIf { it.kind == EventKind.OWN_GOAL || it.home == homeScored }
-
 /**
- * Ekranda görünen maçın golü: önce büyük "GOL!" yazısı satırın / skor kartının tamamını kaplar, çekilince aynı yerde
- * gol kartı (logolar, adlar, golü atan tarafın sarı sayısı, dakika, konfeti) 1,5 saniye görünür (yer kaplamaz,
- * altındaki düzen kaymaz), sonra normal görünüme döner.
- * [compact]: tek satırlık yerler (maç listesi satırı, küçülmüş skor kartı); değilse büyük skor kartı düzeni (golcü yalnızca bunda).
+ * Ekranda görünen maçın olayı: büyük yazı ("GOL!", "GOL İPTAL!", "KIRMIZI KART!", "PENALTI!" …) satırın / skor kartının
+ * tamamını kaplar (yer kaplamaz, altındaki düzen kaymaz), çekilince kart normal hâline döner.
  */
 @Composable
 fun GoalOverlay(
     fx: GoalFx,
     home: String,
     away: String,
-    live: LiveScore?,
-    compact: Boolean,
+    @Suppress("UNUSED_PARAMETER") live: LiveScore?,
+    @Suppress("UNUSED_PARAMETER") compact: Boolean,
     modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(if (compact) 14.dp else 22.dp),
 ) {
-    val shown by androidx.compose.animation.core.animateFloatAsState(
-        if (fx.active) 1f else 0f, tween(if (fx.active) 120 else 260), label = "gol kartı",
-    )
-    if (shown <= 0f) return
-    val home1 = fx.homeScored
+    if (!fx.active) return
     val kind = fx.kind
-    val goal = kind == FxKind.GOAL
-    val pop = fx.pop.value
-    val word = when (kind) { FxKind.GOAL -> "Gol!"; FxKind.RED -> "Kırmızı kart!"; FxKind.PENALTY -> "Penaltı!"; FxKind.MISSED -> "Penaltı kaçtı!"; FxKind.CANCELLED -> "Penaltı iptal!" }
-    if (!goal) {
-        // kırmızı kart / penaltı: tabela yok, yalnızca büyük yazı kartı kaplayıp kaybolur
-        Box(modifier.graphicsLayer { alpha = shown }.clip(shape).semantics {
-            liveRegion = LiveRegionMode.Polite
-            contentDescription = "$word ${Names.display(if (home1) home else away)}"
-        }) { GoalSplash(fx.splash.value, Modifier.matchParentSize(), kind) }
-        return
+    val word = when (kind) {
+        FxKind.GOAL -> "Gol!"; FxKind.GOAL_CANCELLED -> "Gol iptal!"; FxKind.RED -> "Kırmızı kart!"
+        FxKind.PENALTY -> "Penaltı!"; FxKind.MISSED -> "Penaltı kaçtı!"; FxKind.CANCELLED -> "Penaltı iptal!"
     }
-    Box(
-        modifier
-            .graphicsLayer { alpha = shown }
-            .then(if (compact) Modifier else Modifier.shadow(12.dp, shape, ambientColor = Color(0xFF0B4D2C), spotColor = Color(0xFF0B4D2C)))
-            .clip(shape)
-            .semantics {
-                liveRegion = LiveRegionMode.Polite
-                contentDescription = "$word ${Names.display(home)} ${live?.home ?: ""} - ${live?.away ?: ""} ${Names.display(away)}"
-            },
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(BrandGradient)
-                .goalConfetti(fx, count = if (compact) 18 else 26, spread = if (compact) 0.55f else 0.9f) { sz ->
-                    Offset(sz.width / 2 + (if (home1) -1 else 1) * (if (compact) 14 else 20).dp.toPx(), sz.height * 0.5f)
-                }
-                .padding(horizontal = if (compact) 12.dp else 14.dp, vertical = if (compact) 4.dp else 10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            CompositionLocalProvider(LocalContentColor provides Color.White) {
-                @Composable
-                fun Score(sz: Int, clock: Boolean) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(
-                        Modifier.padding(horizontal = 6.dp).background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = if (sz > 24) 12.dp else 9.dp, vertical = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ScoreDigit(live?.home, home1, pop, sz.sp)
-                        Text(" - ", fontSize = (sz * 0.8f).sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
-                        ScoreDigit(live?.away, !home1, pop, sz.sp)
-                    }
-                    if (clock) live?.clock?.takeIf { it.isNotBlank() }?.let {
-                        Text(
-                            it, Modifier.padding(top = 2.dp),
-                            style = if (sz > 24) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold, color = SPARK, maxLines = 1,
-                        )
-                    }
-                }
-                if (compact) {
-                    // kartın içi tamamen dolar: alçak yerde (küçülmüş skor kartı) tek satır, satır yüksekliği yetiyorsa
-                    // logolar, adlar ve skor (dakika skorun altında)
-                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (maxHeight < 50.dp) {
-                            // tek satırda iki ad sığmaz (kesilirdi): logolar skorun yanında, kalan yerde golü atan takım
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                TeamLogo(home, 22.dp)
-                                Score(18, clock = false)
-                                TeamLogo(away, 22.dp)
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    Names.display(if (home1) home else away),
-                                    Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                                live?.clock?.takeIf { it.isNotBlank() }?.let {
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = SPARK, maxLines = 1)
-                                }
-                            }
-                        } else {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                TeamLogo(home, 24.dp)
-                                Spacer(Modifier.width(8.dp))
-                                TeamNameText(home, Modifier.weight(1f), style = TeamType.row, color = Color.White,
-                                    fontWeight = if (home1) FontWeight.ExtraBold else FontWeight.SemiBold)
-                                Score(20, clock = true)
-                                TeamNameText(away, Modifier.weight(1f), style = TeamType.row, color = Color.White, textAlign = TextAlign.End,
-                                    fontWeight = if (!home1) FontWeight.ExtraBold else FontWeight.SemiBold)
-                                Spacer(Modifier.width(8.dp))
-                                TeamLogo(away, 24.dp)
-                            }
-                        }
-                    }
-                } else {
-                    val scorer = scorerOf(live, home1)
-                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            @Composable
-                            fun Side(team: String, scored: Boolean, m: Modifier) = Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
-                                TeamLogo(team, 44.dp)
-                                // büyük yazı ayarında başlık ölçüsü tek kelimelik adı keserdi: liste ölçüsü (ad küçülmez, kesilmez)
-                                val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
-                                TeamNameText(team, Modifier.padding(top = 4.dp), style = if (big) TeamType.row else TeamType.title, color = Color.White, maxLines = 2,
-                                    fontWeight = if (scored) FontWeight.ExtraBold else FontWeight.SemiBold, textAlign = TextAlign.Center)
-                            }
-                            Side(home, home1, Modifier.weight(1f))
-                            Score(32, clock = true)
-                            Side(away, !home1, Modifier.weight(1f))
-                        }
-                        scorer?.player?.let { p ->
-                            Text(
-                                "⚽ $p" + scorerTag(scorer.kind), style = MaterialTheme.typography.labelLarge,
-                                color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        // büyük yazı çekilince kart kapanana kadar yanıp söner
-        BlinkLayer(fx.blink.value, Modifier.matchParentSize())
-        GoalSplash(fx.splash.value, Modifier.matchParentSize(), kind)
-    }
-}
-
-private fun scorerTag(k: EventKind) = when (k) {
-    EventKind.PENALTY -> " (P)"
-    EventKind.OWN_GOAL -> " (K.K)"
-    else -> ""
+    Box(modifier.clip(shape).semantics {
+        liveRegion = LiveRegionMode.Polite
+        contentDescription = "$word ${Names.display(if (fx.homeScored) home else away)}"
+    }) { GoalSplash(fx.splash.value, Modifier.matchParentSize(), kind) }
 }

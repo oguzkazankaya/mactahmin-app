@@ -69,6 +69,8 @@ data class LiveScore(
     val missedPens: List<Boolean> = emptyList(),
     /** VAR'ın iptal ettiği penaltılar ("Penalty cancelled"), sırasıyla: true ev sahibinin penaltısı */
     val cancelledPens: List<Boolean> = emptyList(),
+    /** VAR'ın iptal ettiği goller ("Goal cancelled"), sırasıyla: true ev sahibinin golü */
+    val cancelledGoals: List<Boolean> = emptyList(),
 )
 
 /** Canlı veri kaynağındaki bir maç ([homeId] / [awayId]: kaynağın takım kimlikleri). */

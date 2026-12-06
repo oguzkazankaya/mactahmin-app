@@ -191,11 +191,13 @@ class LiveService {
         val subs = ArrayList<MatchEvent>()
         val missed = ArrayList<Boolean>()
         val cancelled = ArrayList<Boolean>()
+        val goalsCancelled = ArrayList<Boolean>()
         if (events != null) for (j in 0 until events.length()) {
             val e = events.optJSONObject(j) ?: continue
             if (e.optString("k") == "kp") { missed += e.optBoolean("h"); continue }
             // VAR'ın iptal ettiği penaltı (olay listesinde ayrıca gösterilir)
             if (e.optString("k") == "var" && "penalty cancelled" in e.optString("d").lowercase()) cancelled += e.optBoolean("h")
+            if (e.optString("k") == "var" && "goal cancelled" in e.optString("d").lowercase()) goalsCancelled += e.optBoolean("h")
             if (e.optString("k") == "deg") {
                 // oyuncu değişikliği: p çıkan, a giren oyuncu
                 val m = e.optString("m")
@@ -249,6 +251,7 @@ class LiveService {
             subs = subs,
             missedPens = missed,
             cancelledPens = cancelled,
+            cancelledGoals = goalsCancelled,
             odds = if (state == "in" && !o.isNull("odds")) MarketBook.parse(o.optString("odds")) else emptyMap(),
         )
     }

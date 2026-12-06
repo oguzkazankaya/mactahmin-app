@@ -23,7 +23,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Santra Live">
-<link rel="stylesheet" href="/assets/style.css?v=5b8e4839">
+<link rel="stylesheet" href="/assets/style.css?v=0bd183b5">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -265,7 +265,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     }
     return h;
   }
-  var q = [], busy = false, SPLASH = 900;
+  // büyük yazının süresi ve alttan çıkan tabelanın kalma süresi (GoalToast.kt SPLASH_MS / SHOW_MS)
+  var q = [], busy = false, SPLASH = 1600, SHOW = 4500;
   function show(o) { q.push(o); if (!busy) next(); }
   function next() {
     var o = q.shift();
@@ -281,72 +282,37 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     el.className = 'goal-toast';
     el.setAttribute('role', 'status');
     if (o.href) el.href = o.href;
-    // önce büyük "GOL!" yazısı kartın tamamını kaplar, çekilince skor (sayı ve konfeti yazı çekilirken başlar)
+    // önce büyük "GOOOL!" yazısı kartın tamamını kaplar, çekilince skor (sayı ve konfeti yazı çekilirken başlar)
     el.innerHTML = '<div class="gt-top"><span class="gt-comp">' + title + '</span><span class="gt-clk">' + esc(o.clock || '') + '</span></div>' +
       '<div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) +
       '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i></span>' +
       side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
-      '<span class="gt-burst' + (home ? '' : ' away') + '" aria-hidden="true">' + burst(22, -SPLASH) + '</span>' + '<span class="gt-splash" aria-hidden="true"><b>GOL!</b></span>';
+      '<span class="gt-burst' + (home ? '' : ' away') + '" aria-hidden="true">' + burst(22, -SPLASH) + '</span>' + '<span class="gt-splash" aria-hidden="true"><b>GOOOL!</b></span>';
     if (o.onClick) el.onclick = function (e) { e.preventDefault(); o.onClick(); };
     document.body.appendChild(el);
     requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('in'); }); });
     setTimeout(function () {
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); next(); }, 300);
-    }, 280 + SPLASH + 3500);
+    }, 280 + SPLASH + SHOW);
   }
-  // son gol olayı (golü atan tarafın): yoksa yalnızca "GOL!"
+  // son gol olayı (golü atan tarafın)
   function scorerOf(evs, home) {
     var g = (evs || []).filter(function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; });
     var e = g.length ? g[g.length - 1] : null;
     return e && (e.k === 'kk' || !!e.h === home) ? e : null;
   }
-  // ekranda görünen maçın satırı / tabelası üstüne gol kartı (uygulamadaki GoalOverlay gibi): önce büyük "GOL!" yazısı
-  // kartın tamamını kaplar, çekilince skor kartı 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre
-  // (yeniden çizimde canlandırma kaldığı yerden sürer). Golcü yalnızca büyük tabelada
-  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı, 'pi' iptal edilen penaltı (yoksa gol)
-  var FXWORD = { red: ['KIRMIZI KART!', 'Kırmızı kart'], pen: ['PENALTI!', 'Penaltı'], kp: ['PENALTI KAÇTI!', 'Penaltı kaçtı'], pi: ['PENALTI İPTAL!', 'Penaltı iptal'] };
+  // ekranda görünen maçın satırı / tabelası üstünde efekt (uygulamadaki GoalOverlay): yalnızca büyük yazı kartı kaplar,
+  // çekilince skor kartı normal hâliyle görünür. el: olaydan bu yana geçen süre (yeniden çizimde canlandırma kaldığı yerden sürer)
+  // o.kind: 'gi' gol iptali, 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı, 'pi' iptal edilen penaltı (yoksa gol)
+  var FXWORD = { '': ['GOOOL!', 'Gol'], gi: ['GOL İPTAL!', 'Gol iptal'], red: ['KIRMIZI KART!', 'Kırmızı kart'], pen: ['PENALTI!', 'Penaltı'],
+    kp: ['PENALTI KAÇTI!', 'Penaltı kaçtı'], pi: ['PENALTI İPTAL!', 'Penaltı iptal'] };
   function overlay(o, compact, el) {
-    var kind = o.kind || '', isGoal = !kind;
-    // kırmızı kart / penaltı: tabela yok, yalnızca büyük yazı; ardından skor kartı hemen eski hâline döner
-    if (!isGoal) return '<div class="goal-ov' + (compact ? ' mini' : ' full') + ' fxonly" role="status" aria-live="polite" aria-label="' + FXWORD[kind][1] + ' · ' + esc(o.homeScored ? o.home : o.away) + '" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
-      '<span class="gt-splash ' + kind + '" aria-hidden="true"><b>' + FXWORD[kind][0] + '</b></span></div>';
-    var home = o.homeScored, sc = o.scorer;
-    var who = sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
-    var word = 'GOL!';
-    var clk = '<span class="gt-clk">' + esc(o.clock || '') + '</span>';
-    var bst = function (n, pos) { return isGoal ? '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>' : ''; };
-    var on = function (h) { return isGoal && h ? ' class="on"' : ''; };
-    var body;
-    if (compact) {
-      var tm = function (name, logo, raw, on, right) {
-        var img = CREST.img(logo, name, raw), nm = '<b>' + esc(name) + '</b>';
-        return '<span class="go-tm' + (right ? ' r' : '') + (on ? ' on' : '') + '">' + (right ? nm + img : img + nm) + '</span>';
-      };
-      var nt = function (name, logo, raw, on) {
-        return '<span class="go-t' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
-      };
-      // genişte tek satır; telefonda satırın kendi düzeni (solda dakika, takımlar alt alta, skor sağda)
-      body = '<div class="go-w"><div class="go-row">' + tm(o.home, o.homeLogo, o.homeRaw, home, true) +
-        '<span class="gt-sc"><i' + on(home) + '>' + esc(o.hs) + '</i><em>-</em><i' + on(!home) + '>' + esc(o.as) + '</i>' +
-        bst(18, 'left:' + (home ? '28%' : '72%')) + '</span>' + tm(o.away, o.awayLogo, o.awayRaw, !home, false) + '</div>' + clk + '</div>' +
-        '<div class="go-n"><span class="go-l">' + clk + '</span>' +
-        '<span class="go-ts">' + nt(o.home, o.homeLogo, o.homeRaw, home) + nt(o.away, o.awayLogo, o.awayRaw, !home) + '</span>' +
-        '<span class="gt-sc go-v"><i' + on(home) + '>' + esc(o.hs) + '</i><i' + on(!home) + '>' + esc(o.as) + '</i>' +
-        bst(18, 'top:' + (home ? '25%' : '75%')) + '</span></div>';
-    } else {
-      var side = function (name, logo, raw, on) {
-        return '<span class="gt-side' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
-      };
-      body = '<div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) +
-        '<span class="go-scw"><span class="gt-sc"><i' + on(home) + '>' + esc(o.hs) + '</i><em>-</em><i' + on(!home) + '>' + esc(o.as) + '</i>' +
-        bst(26, 'left:' + (home ? '28%' : '72%')) + '</span>' + clk + '</span>' + side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
-        (who ? '<div class="gt-who">' + who + '</div>' : '');
-    }
-    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + (kind ? ' ' + kind : '') + '" role="status" aria-live="polite" style="--d:-' + Math.max(0, el | 0) + 'ms">' + body +
-      '<span class="gt-splash' + (kind ? ' ' + kind : '') + '" aria-hidden="true"><b>' + word + '</b></span>' + '</div>';
+    var kind = o.kind || '', w = FXWORD[kind] || FXWORD[''];
+    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + '" role="status" aria-live="polite" aria-label="' + w[1] + ' · ' + esc(o.homeScored ? o.home : o.away) + '" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
+      '<span class="gt-splash' + (kind ? ' ' + kind : '') + '" aria-hidden="true"><b>' + w[0] + '</b></span></div>';
   }
-  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: 4400 };
+  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: SPLASH };
   if (window.SANTRA_OWN_LIVE) return;
 
   var SB = 'https://pvthsrzrurautohnwhnn.supabase.co/rest/v1/live_fx_v?select=id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,kickoff,events';

@@ -1,5 +1,5 @@
 /* Santra Live mobil site: maç ayrıntısı (ui/DetailScreen.kt, MatchInfoScreen.kt, PredictionCards.kt, RecViews.kt,
-   LineupViews.kt, MatchExtras.kt, HeadlineCard.kt). Ölçüler uygulamadaki dp değerleriyle aynı (1dp = 1px). */
+   LineupViews.kt, MatchExtras.kt). Ölçüler uygulamadaki dp değerleriyle aynı (1dp = 1px). */
 .dt, .dt-info { --pa: 12%; --hero: 9%; --bal: 10%; }
 .dt { position: relative; }
 html.mapp[data-dark="1"] .dt, html.mapp[data-dark="1"] .dt-info { --pa: 22%; --hero: 16%; --bal: 18%; }
@@ -69,7 +69,6 @@ html.mapp[data-dark="1"] .dt, html.mapp[data-dark="1"] .dt-info { --pa: 22%; --h
 .dt-mi .v { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-surface); }
 .dt-rh { display: flex; align-items: center; gap: 2px; padding: 4px 4px 0; font-size: 14px; line-height: 20px; font-weight: 800; }
 .dt-rh .dt-hit { flex: none; }
-.dt-other { font-size: 12px; line-height: 16px; font-weight: 800; letter-spacing: .5px; color: var(--on-surface-variant); padding: 4px 0 0 4px; }
 
 .dt-pc { position: relative; overflow: hidden; border-radius: 24px; border: 1.2px solid transparent; padding: 16px 18px 16px; isolation: isolate; }
 .dt-pc .wm { position: absolute; z-index: -1; pointer-events: none; }
@@ -88,18 +87,6 @@ html.mapp[data-dark="1"] .dt, html.mapp[data-dark="1"] .dt-info { --pa: 22%; --h
 .dt-pc .dv2 { height: 1px; margin: 14px 0 12px; }
 .dt-pc .rt { font-size: 12px; line-height: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; }
 
-.dt-hero { display: flex; align-items: center; gap: 12px; border-radius: 22px; padding: 16px; color: #fff;
-  background: linear-gradient(110deg, #3F88C5, color-mix(in srgb, #3F88C5 65%, var(--bg))); box-shadow: 0 5px 14px rgba(63,136,197,.28); }
-html.mapp[data-dark="1"] .dt-hero { box-shadow: none; }
-.dt-hero .k { font-size: 11px; line-height: 16px; font-weight: 700; color: rgba(255,255,255,.85); }
-.dt-hero .lb { font-size: 22px; line-height: 28px; font-weight: 800; margin-top: 2px; overflow-wrap: anywhere; }
-.dt-hero .fam { display: inline-block; margin-top: 6px; border-radius: 99px; padding: 2px 8px; font-size: 11px; line-height: 16px; font-weight: 600; background: rgba(255,255,255,.22); }
-.dt-hero .hc { width: 34px; height: 34px; border-radius: 50%; background: #fff; flex: none; display: flex; align-items: center; justify-content: center; }
-.dt-rec { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
-.dt-rec.ok { background: color-mix(in srgb, #2E9D5B 16%, var(--card)); }
-.dt-rec.no { background: color-mix(in srgb, #D65151 16%, var(--card)); }
-.dt-rec .rk { width: 26px; height: 26px; border-radius: 50%; background: #3F88C5; color: #fff; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
-.dt-rec .lb { font-size: 14px; line-height: 20px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dt-hit { flex: none; display: block; }
 
 

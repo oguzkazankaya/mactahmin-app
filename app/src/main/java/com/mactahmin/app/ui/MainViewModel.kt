@@ -32,7 +32,7 @@ data class GoalEvent(val at: Long, val homeScored: Boolean)
 data class CardFlash(val at: Long, val reds: List<Boolean>)
 
 /** Skor kartlarındaki büyük yazılı efektin türü: gol, kırmızı kart, penaltı kararı */
-enum class FxKind { GOAL, RED, PENALTY, MISSED, CANCELLED }
+enum class FxKind { GOAL, RED, PENALTY, MISSED, CANCELLED, GOAL_CANCELLED }
 
 /** Canlı maçta kırmızı kart ya da penaltı kararı (skor kartlarında efekt; alttan çıkan tabela yalnızca gol için) */
 data class MatchAlert(val at: Long, val home: Boolean, val kind: FxKind)
@@ -418,6 +418,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Uygulama arka plana geçti: sonraki ilk canlı yoklamada efekt üretilmez */
     private var fxQuiet = false
+    /** Son "GOL İPTAL!" efektinin zamanı (maç anahtarı → ms) */
+    private val goalCancelFx = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private suspend fun applyLive(engine: Engine, day: LocalDate, res: Map<String, LiveScore>, quiet: Boolean = false) {
         // gol yakala: skor bir önceki yoklamaya göre arttıysa
@@ -452,6 +454,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (v.missedPens.size > old.missedPens.size) newAlerts[k] = MatchAlert(nowMs, v.missedPens.last(), FxKind.MISSED)
             // VAR penaltıyı iptal etti: "PENALTI İPTAL!" efekti
             else if (v.cancelledPens.size > old.cancelledPens.size) newAlerts[k] = MatchAlert(nowMs, v.cancelledPens.last(), FxKind.CANCELLED)
+            // VAR golü iptal etti ("GOL İPTAL!"): olay listesinde iptal kararı ya da skorun düşmesi
+            val dropHome = v.home != null && old.home != null && v.home < old.home
+            val dropAway = v.away != null && old.away != null && v.away < old.away
+            // (iki işaret farklı yoklamalarda gelebilir: aynı maçta 3 dakika içinde bir kez)
+            val side = if (v.cancelledGoals.size > old.cancelledGoals.size) v.cancelledGoals.last() else if (dropHome || dropAway) dropHome else null
+            if (side != null && nowMs - (goalCancelFx[k] ?: 0L) > 180_000) {
+                goalCancelFx[k] = nowMs
+                newAlerts[k] = MatchAlert(nowMs, side, FxKind.GOAL_CANCELLED)
+            }
         }
         live = live + res
         // bekleyen penaltılar (VAR kararı canlı veride; ek istek yok)

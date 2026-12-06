@@ -377,45 +377,8 @@ class ScreenshotTest {
     }
 
     @Test
-    fun goalOverlay() {
-        // ekrandaki maçın golü: gol kartı satırın ve skor kartının üstünde (efektin ortasında)
-        val ev = listOf(com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.GOAL, false, "67'", 0, "Kerem Aktürkoğlu"))
-        val lv = com.mactahmin.app.core.LiveScore("in", 1, 2, "67'", ev)
-        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h520dp-xxhdpi")
-        for (dark in listOf(false, true)) for (fs in listOf(1f, 1.3f)) {
-            shot("gol_karti" + (if (fs > 1f) "_buyuk" else "") + if (dark) "_koyu" else "", dark) {
-                val d = androidx.compose.ui.platform.LocalDensity.current
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fs),
-                ) {
-                    val fx = androidx.compose.runtime.remember {
-                        com.mactahmin.app.ui.GoalFx().apply { active = true; homeScored = false; seed = 7L }
-                    }
-                    androidx.compose.runtime.LaunchedEffect(Unit) { fx.burst.snapTo(0.3f) }
-                    androidx.compose.foundation.layout.Column(
-                        Modifier.padding(12.dp),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-                    ) {
-                        // maç listesi satırı (iki satır) ve küçülmüş skor kartı (tek satır): kart, satırı kenardan kenara kaplar
-                        for (h in listOf(58 * fs, 44 * fs)) com.mactahmin.app.ui.SoftCard(Modifier.fillMaxWidth()) {
-                            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(h.dp)) {
-                                com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = true, modifier = Modifier.matchParentSize(),
-                                    shape = androidx.compose.ui.graphics.RectangleShape)
-                            }
-                        }
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(230.dp)) {
-                            com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = false, modifier = Modifier.matchParentSize())
-                        }
-                    }
-                }
-            }
-        }
-        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
-    }
-
-    @Test
     fun goalSplash() {
-        // golün ilk anı: büyük "GOL!" yazısı satırın, küçük ve büyük skor kartının ve alttan çıkan kartın tamamını kaplar
+        // golün ilk anı: büyük "GOOOL!" yazısı satırın, küçük ve büyük skor kartının ve alttan çıkan kartın tamamını kaplar
         val lv = com.mactahmin.app.core.LiveScore("in", 1, 2, "67'", emptyList())
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h680dp-xxhdpi")
         for (dark in listOf(false, true)) {
@@ -489,24 +452,21 @@ class ScreenshotTest {
 
     @Test
     fun alertOverlay() {
-        // kırmızı kart ve penaltı kararı: skor kartlarında büyük yazı (üstte) ve ardından yanıp sönen kart (altta)
+        // gol iptali, kırmızı kart ve penaltı kararları: skor kartlarında büyük yazı (çekilince kart normal hâline döner)
         val ev = listOf(com.mactahmin.app.core.MatchEvent(com.mactahmin.app.core.EventKind.RED, true, "71'", 0, "Davinson Sánchez"))
         val lv = com.mactahmin.app.core.LiveScore("in", 1, 1, "71'", ev)
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h760dp-xxhdpi")
-        for (dark in listOf(false, true)) for (kind in listOf(com.mactahmin.app.ui.FxKind.RED, com.mactahmin.app.ui.FxKind.PENALTY, com.mactahmin.app.ui.FxKind.MISSED, com.mactahmin.app.ui.FxKind.CANCELLED)) {
+        for (dark in listOf(false, true)) for (kind in listOf(com.mactahmin.app.ui.FxKind.RED, com.mactahmin.app.ui.FxKind.PENALTY, com.mactahmin.app.ui.FxKind.MISSED, com.mactahmin.app.ui.FxKind.CANCELLED, com.mactahmin.app.ui.FxKind.GOAL_CANCELLED)) {
             shot("uyari_" + kind.name.lowercase() + if (dark) "_koyu" else "", dark) {
                 val splashing = androidx.compose.runtime.remember {
                     com.mactahmin.app.ui.GoalFx().apply { active = true; homeScored = true; seed = 7L; this.kind = kind }
                 }
-                val blinking = androidx.compose.runtime.remember {
-                    com.mactahmin.app.ui.GoalFx().apply { active = true; homeScored = true; seed = 7L; this.kind = kind }
-                }
-                androidx.compose.runtime.LaunchedEffect(Unit) { splashing.splash.snapTo(0.45f); blinking.blink.snapTo(0.8f) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { splashing.splash.snapTo(0.45f) }
                 androidx.compose.foundation.layout.Column(
                     Modifier.padding(12.dp),
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
                 ) {
-                    for (fx in listOf(splashing, blinking)) {
+                    for (fx in listOf(splashing)) {
                         com.mactahmin.app.ui.SoftCard(Modifier.fillMaxWidth()) {
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(58.dp)) {
                                 com.mactahmin.app.ui.GoalOverlay(fx, "Galatasaray", "Fenerbahce", lv, compact = true, modifier = Modifier.matchParentSize(),
@@ -577,8 +537,6 @@ class ScreenshotTest {
                 com.mactahmin.app.ui.IdealCard(com.mactahmin.app.core.Rec("Toplam gol", "Gol 2,5 Üst", 0.58, null, odds = 1.45, key = "O2.5"))
                 com.mactahmin.app.ui.SurpriseCard(surprise)
                 com.mactahmin.app.ui.JokerCard(surprise.copy(label = "Kırmızı kart: Var", family = "Kart", prob = 0.24, hit = false))
-                androidx.compose.material3.Text("DİĞER TAHMİNLER")
-                com.mactahmin.app.ui.RecCard(recs[2], 1, com.mactahmin.app.ui.RecMode.UPCOMING, hero = false)
             }
             }
         }

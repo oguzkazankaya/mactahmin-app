@@ -129,7 +129,8 @@ GOAL_JS = r"""<script>
     }
     return h;
   }
-  var q = [], busy = false, SPLASH = 900;
+  // büyük yazının süresi ve alttan çıkan tabelanın kalma süresi (GoalToast.kt SPLASH_MS / SHOW_MS)
+  var q = [], busy = false, SPLASH = 1600, SHOW = 4500;
   function show(o) { q.push(o); if (!busy) next(); }
   function next() {
     var o = q.shift();
@@ -145,72 +146,37 @@ GOAL_JS = r"""<script>
     el.className = 'goal-toast';
     el.setAttribute('role', 'status');
     if (o.href) el.href = o.href;
-    // önce büyük "GOL!" yazısı kartın tamamını kaplar, çekilince skor (sayı ve konfeti yazı çekilirken başlar)
+    // önce büyük "GOOOL!" yazısı kartın tamamını kaplar, çekilince skor (sayı ve konfeti yazı çekilirken başlar)
     el.innerHTML = '<div class="gt-top"><span class="gt-comp">' + title + '</span><span class="gt-clk">' + esc(o.clock || '') + '</span></div>' +
       '<div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) +
       '<span class="gt-sc"><i' + (home ? ' class="on"' : '') + '>' + esc(o.hs) + '</i><em>-</em><i' + (home ? '' : ' class="on"') + '>' + esc(o.as) + '</i></span>' +
       side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
-      '<span class="gt-burst' + (home ? '' : ' away') + '" aria-hidden="true">' + burst(22, -SPLASH) + '</span>' + '<span class="gt-splash" aria-hidden="true"><b>GOL!</b></span>';
+      '<span class="gt-burst' + (home ? '' : ' away') + '" aria-hidden="true">' + burst(22, -SPLASH) + '</span>' + '<span class="gt-splash" aria-hidden="true"><b>GOOOL!</b></span>';
     if (o.onClick) el.onclick = function (e) { e.preventDefault(); o.onClick(); };
     document.body.appendChild(el);
     requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('in'); }); });
     setTimeout(function () {
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); next(); }, 300);
-    }, 280 + SPLASH + 3500);
+    }, 280 + SPLASH + SHOW);
   }
-  // son gol olayı (golü atan tarafın): yoksa yalnızca "GOL!"
+  // son gol olayı (golü atan tarafın)
   function scorerOf(evs, home) {
     var g = (evs || []).filter(function (e) { return e.k === 'gol' || e.k === 'pen' || e.k === 'kk'; });
     var e = g.length ? g[g.length - 1] : null;
     return e && (e.k === 'kk' || !!e.h === home) ? e : null;
   }
-  // ekranda görünen maçın satırı / tabelası üstüne gol kartı (uygulamadaki GoalOverlay gibi): önce büyük "GOL!" yazısı
-  // kartın tamamını kaplar, çekilince skor kartı 1,5 sn kalır, kaybolur. el: golden bu yana geçen süre
-  // (yeniden çizimde canlandırma kaldığı yerden sürer). Golcü yalnızca büyük tabelada
-  // o.kind: 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı, 'pi' iptal edilen penaltı (yoksa gol)
-  var FXWORD = { red: ['KIRMIZI KART!', 'Kırmızı kart'], pen: ['PENALTI!', 'Penaltı'], kp: ['PENALTI KAÇTI!', 'Penaltı kaçtı'], pi: ['PENALTI İPTAL!', 'Penaltı iptal'] };
+  // ekranda görünen maçın satırı / tabelası üstünde efekt (uygulamadaki GoalOverlay): yalnızca büyük yazı kartı kaplar,
+  // çekilince skor kartı normal hâliyle görünür. el: olaydan bu yana geçen süre (yeniden çizimde canlandırma kaldığı yerden sürer)
+  // o.kind: 'gi' gol iptali, 'red' kırmızı kart, 'pen' penaltı kararı, 'kp' kaçan penaltı, 'pi' iptal edilen penaltı (yoksa gol)
+  var FXWORD = { '': ['GOOOL!', 'Gol'], gi: ['GOL İPTAL!', 'Gol iptal'], red: ['KIRMIZI KART!', 'Kırmızı kart'], pen: ['PENALTI!', 'Penaltı'],
+    kp: ['PENALTI KAÇTI!', 'Penaltı kaçtı'], pi: ['PENALTI İPTAL!', 'Penaltı iptal'] };
   function overlay(o, compact, el) {
-    var kind = o.kind || '', isGoal = !kind;
-    // kırmızı kart / penaltı: tabela yok, yalnızca büyük yazı; ardından skor kartı hemen eski hâline döner
-    if (!isGoal) return '<div class="goal-ov' + (compact ? ' mini' : ' full') + ' fxonly" role="status" aria-live="polite" aria-label="' + FXWORD[kind][1] + ' · ' + esc(o.homeScored ? o.home : o.away) + '" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
-      '<span class="gt-splash ' + kind + '" aria-hidden="true"><b>' + FXWORD[kind][0] + '</b></span></div>';
-    var home = o.homeScored, sc = o.scorer;
-    var who = sc && sc.p ? '⚽ ' + esc(sc.p) + (sc.k === 'pen' ? ' (P)' : sc.k === 'kk' ? ' (K.K)' : '') : '';
-    var word = 'GOL!';
-    var clk = '<span class="gt-clk">' + esc(o.clock || '') + '</span>';
-    var bst = function (n, pos) { return isGoal ? '<span class="gburst" style="' + pos + '" aria-hidden="true">' + burst(n, el - SPLASH + 150) + '</span>' : ''; };
-    var on = function (h) { return isGoal && h ? ' class="on"' : ''; };
-    var body;
-    if (compact) {
-      var tm = function (name, logo, raw, on, right) {
-        var img = CREST.img(logo, name, raw), nm = '<b>' + esc(name) + '</b>';
-        return '<span class="go-tm' + (right ? ' r' : '') + (on ? ' on' : '') + '">' + (right ? nm + img : img + nm) + '</span>';
-      };
-      var nt = function (name, logo, raw, on) {
-        return '<span class="go-t' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
-      };
-      // genişte tek satır; telefonda satırın kendi düzeni (solda dakika, takımlar alt alta, skor sağda)
-      body = '<div class="go-w"><div class="go-row">' + tm(o.home, o.homeLogo, o.homeRaw, home, true) +
-        '<span class="gt-sc"><i' + on(home) + '>' + esc(o.hs) + '</i><em>-</em><i' + on(!home) + '>' + esc(o.as) + '</i>' +
-        bst(18, 'left:' + (home ? '28%' : '72%')) + '</span>' + tm(o.away, o.awayLogo, o.awayRaw, !home, false) + '</div>' + clk + '</div>' +
-        '<div class="go-n"><span class="go-l">' + clk + '</span>' +
-        '<span class="go-ts">' + nt(o.home, o.homeLogo, o.homeRaw, home) + nt(o.away, o.awayLogo, o.awayRaw, !home) + '</span>' +
-        '<span class="gt-sc go-v"><i' + on(home) + '>' + esc(o.hs) + '</i><i' + on(!home) + '>' + esc(o.as) + '</i>' +
-        bst(18, 'top:' + (home ? '25%' : '75%')) + '</span></div>';
-    } else {
-      var side = function (name, logo, raw, on) {
-        return '<span class="gt-side' + (on ? ' on' : '') + '">' + CREST.img(logo, name, raw) + '<b>' + esc(name) + '</b></span>';
-      };
-      body = '<div class="gt-mid">' + side(o.home, o.homeLogo, o.homeRaw, home) +
-        '<span class="go-scw"><span class="gt-sc"><i' + on(home) + '>' + esc(o.hs) + '</i><em>-</em><i' + on(!home) + '>' + esc(o.as) + '</i>' +
-        bst(26, 'left:' + (home ? '28%' : '72%')) + '</span>' + clk + '</span>' + side(o.away, o.awayLogo, o.awayRaw, !home) + '</div>' +
-        (who ? '<div class="gt-who">' + who + '</div>' : '');
-    }
-    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + (kind ? ' ' + kind : '') + '" role="status" aria-live="polite" style="--d:-' + Math.max(0, el | 0) + 'ms">' + body +
-      '<span class="gt-splash' + (kind ? ' ' + kind : '') + '" aria-hidden="true"><b>' + word + '</b></span>' + '</div>';
+    var kind = o.kind || '', w = FXWORD[kind] || FXWORD[''];
+    return '<div class="goal-ov' + (compact ? ' mini' : ' full') + '" role="status" aria-live="polite" aria-label="' + w[1] + ' · ' + esc(o.homeScored ? o.home : o.away) + '" style="--d:-' + Math.max(0, el | 0) + 'ms">' +
+      '<span class="gt-splash' + (kind ? ' ' + kind : '') + '" aria-hidden="true"><b>' + w[0] + '</b></span></div>';
   }
-  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: 4400 };
+  window.SantraGoal = { show: show, burst: burst, scorerOf: scorerOf, overlay: overlay, MS: SPLASH };
   if (window.SANTRA_OWN_LIVE) return;
 
   var SB = 'https://pvthsrzrurautohnwhnn.supabase.co/rest/v1/live_fx_v?select=id,comp,state,status,elapsed,extra,home_id,away_id,home_name,away_name,home_score,away_score,kickoff,events';
@@ -662,7 +628,7 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Tahmin motorum
 
   <h2>6. Tahminler</h2>
   <ul>
-    <li>Her tahmin türünden en olası seçenek alınır; en güçlüleri kendi kartlarında, kalanlar <b>Diğer tahminler</b> listesinde gösterilir.</li>
+    <li>Her maçta yalnızca öne çıkan tahminler kendi kartlarında gösterilir: <b>Altın</b>, <b>İdeal</b>, <b>Sürpriz</b> ve <b>Joker</b>; uygun aday yoksa kart çıkmaz.</li>
     <li>Herkesin bildiği, neredeyse kesin sonuçlar önerilmez: yalnızca piyasa oranı <b>en az 1,50</b> olan seçenekler (piyasanın %67'den az olası gördükleri) değerlendirilir. Piyasa oranı olmayan maçta öneri yapılmaz.</li>
     <li><b>Altın tahmin</b>: piyasa bir sonuca (MS 1, MS 2 ya da 2,5 Üst) en az %60 olasılık veriyor ve piyasaya hiç bakmayan kendi modelimiz (reyting, istatistik, Elo, ilk 11) de aynı sonuca en az o kadar olasılık veriyorsa bu tahmin maçın <b>altın tahmini</b> olur. Çoğu maçta altın tahmin çıkmaz. Geçmiş sezonlarda yaklaşık 3'te 2'si tuttu; piyasanın beklediğinden birkaç puan daha sık.</li>
     <li><b>İdeal tahmin</b>: piyasa oranı <b>en az 1,40</b> olan seçenekler arasında tutması en olası olan. Altın, sürpriz ve joker kartlarından sonra seçilir; onlarla aynı ya da çelişen bir tahmin olamaz. Geçmiş maçlarda yarısından biraz fazlası tuttu.</li>
@@ -1313,7 +1279,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   }
   // gol: maç ekranda görünüyorsa (satırı ya da açık tabelası) efekt orada (skordan konfeti, sayı büyür, GOL! rozeti);
   // görünmüyorsa alttan küçük skor tabelası (ortak betik: SantraGoal)
-  var gfx = {};
+  var gfx = {}, giAt = {};
   function onScreen(k) {
     var el = document.querySelector('.fx[data-k="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
     if (!el) return false;
@@ -1370,7 +1336,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   }
   // satırdaki / tabeladaki gol efekti (yeniden çizimde canlandırma kaldığı yerden sürer)
   // kırmızı kart yalnızca büyük yazı kadar sürer
-  function fxMs(kind) { return kind ? 1000 : SantraGoal.MS; }
+  function fxMs() { return SantraGoal.MS + 100; }
   function fxOf(k) { var g = gfx[k]; return g && Date.now() - g.at < fxMs(g.kind) ? g : null; }
   // canlı maçta tarafın kırmızı kartları: adın yanında sabit simge (iki ve fazlasında içinde sayı)
   function redBadge(m, home) {
@@ -1464,7 +1430,12 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       // gol: skor bir önceki yoklamaya göre arttıysa alttan küçük skor tabelası (uygulamadaki gibi)
       var n = live[m.key];
       if (!quiet && o && o.state === 'in' && n.state === 'in' && o.hs != null && n.hs != null) {
+        var gis = function (l) { return l.filter(function (e) { return e.k === 'var' && String(e.d || '').toLowerCase().indexOf('goal cancelled') >= 0; }); };
+        var gside = o.evs && n.evs && gis(n.evs).length > gis(o.evs).length ? !!gis(n.evs).slice(-1)[0].h
+          : +n.hs < +o.hs ? true : +n.as < +o.as ? false : null;
         if (+n.hs > +o.hs) goalToast(m, true); else if (+n.as > +o.as) goalToast(m, false);
+        // VAR golü iptal etti ("GOL İPTAL!"): olay listesindeki karar ya da skorun düşmesi; aynı maçta 3 dakikada bir kez
+        else if (gside !== null && Date.now() - (giAt[m.key] || 0) > 180000) { giAt[m.key] = Date.now(); alertFx(m, gside, 'gi'); }
         else if (o.evs && n.evs) {
           // yeni kırmızı kart, penaltı kararı ya da kaçan penaltı: ekrandaysa satırda / tabelada "KIRMIZI KART!" / "PENALTI!" / "PENALTI KAÇTI!"
           var reds = function (l) { return l.filter(function (e) { return e.k === 'kirmizi'; }); };
@@ -1711,7 +1682,6 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     var jk = m.joker || (sp && sp.p < 30 ? sp : null);
     if (sp && sp.p < 30) sp = null;
     var idl = m.ideal || null;
-    var rest = m.recs.filter(function (r) { return !r.sure && !(sp && r.label === sp.label) && !(jk && r.label === jk.label) && !(idl && r.label === idl.label); });
     function hitMark(h) { return h === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : h === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : ''; }
     // tür: 'gold' / 'ideal' / 'surprise' / 'joker'; fb: sayaç gelmezse ilk sayımdaki isabet (%)
     function specCard(cls, icon, title, r, kind, fb) {
@@ -1732,19 +1702,8 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
         (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'surprise', 39) : '') +
         (jk ? specCard(' joker', '✦', 'JOKER', jk, 'joker', 29) : '') + '</div>';
     }
-    if (rest.length) {
-      out += '<div class="note" style="margin:14px 0 8px">' + (sures.length || idl || sp || jk ? 'Diğer tahminler' : 'Tahminler') + '</div><div class="recs">';
-      // uygulamadaki gibi: en güçlü tahmin vurgulu kart, ötekiler sıra numarasıyla (olasılık yüzdesi gösterilmez)
-      out += rest.map(function (r, i) {
-        r = Object.assign({}, r, { hit: judgeRec(r, m) });
-        var hit = r.hit === true ? '<span class="hit ok" role="img" title="Tuttu" aria-label="Tuttu">✓</span>' : r.hit === false ? '<span class="hit no" role="img" title="Tutmadı" aria-label="Tutmadı">✗</span>' : '';
-        var meta = esc(r.family || '');
-        if (i === 0 && !sures.length && !idl && !sp && !jk) return '<div class="rec best"><i class="rk">1</i><div class="rx"><small>' + 'En güçlü tahmin' + '</small><b>' + esc(r.label) + '</b>' +
-          (meta ? '<span class="chip">' + meta + '</span>' : '') + '</div>' + hit + '</div>';
-        return '<div class="rec' + (r.hit === true ? ' ok' : r.hit === false ? ' no' : '') + '"><i class="rk">' + (i + 1) + '</i><div class="rx"><b>' + esc(r.label) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') +
-          '</div>' + hit + '</div>';
-      }).join('') + '</div>';
-    }
+    // "Diğer tahminler" listesi yok (kullanıcı kararı): yalnızca altın, ideal, sürpriz, joker
+    else if (!m.limited) out += '<p class="note" style="margin-top:14px">Bu maç için öne çıkan bir tahmin yok.</p>';
     out += cmpBlock(m);
     return out + '<p class="note" style="margin-top:12px">Gol bildirimleri, istatistikler, kadrolar ve maç forumu uygulamada. <a href="/indir">Ücretsiz indir →</a></p></div>';
   }

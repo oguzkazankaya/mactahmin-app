@@ -784,7 +784,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .prose h2 { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 40px 0 12px; }
 .prose h2::before { content: ""; flex: 0 0 4px; height: 20px; border-radius: 4px; background: linear-gradient(180deg, var(--g1), var(--accent)); }
 
-/* bülten: gol olunca alttan çıkan küçük skor tabelası (uygulamadaki gibi; 1,5 sn sonra kapanır) */
+/* bülten: ekranda olmayan maçta gol olunca alttan çıkan küçük skor tabelası (uygulamadaki GoalBoard gibi; yanıp sönmez) */
 .goal-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: min(calc(100% - 24px), 480px);
   transform: translate(-50%, calc(100% + 40px)); opacity: .6; transition: transform .3s cubic-bezier(.3, 1.35, .5, 1), opacity .25s;
   background: linear-gradient(180deg, #13804A, #0B4D2C); color: #fff; border-radius: 18px; padding: 7px 12px;
@@ -806,7 +806,7 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
 .gt-sc i { font-style: normal; }
 .gt-sc em { font-style: normal; opacity: .7; font-size: 16px; }
 .gt-sc i.on { color: #FFD54F; display: inline-block; }
-.goal-toast.in .gt-sc i.on { animation: gt-num .55s .75s cubic-bezier(.3, 1.5, .5, 1) both; }
+.goal-toast.in .gt-sc i.on { animation: gt-num .55s 1.45s cubic-bezier(.3, 1.5, .5, 1) both; }
 @keyframes gt-num { from { transform: scale(1.6); } to { transform: none; } }
 .gt-who { margin-top: 4px; text-align: center; font-size: 12.5px; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gt-burst { position: absolute; left: calc(50% - 16px); top: 44px; width: 0; height: 0; pointer-events: none; }
@@ -823,85 +823,32 @@ a.card:hover, .card.feat:hover, .step:hover { transform: translateY(-2px); }
   .goal-toast.in .gt-gol, .goal-toast.in .gt-sc i.on { animation: none; transform: none; opacity: 1; }
 }
 .goal-toast { display: block; text-decoration: none; color: #fff; }
-/* ekranda görünen maçın golü yerinde: alttan çıkan kartın aynısı satırın / tabelanın üstünde açılır, 1,5 sn kalır, kaybolur
-   (--d: golden bu yana geçen süre, eksi; liste yeniden çizilince canlandırma kaldığı yerden sürer) */
+/* ekranda görünen maçın olayı yerinde (uygulamadaki GoalOverlay): büyük yazı ("GOL!", "GOL İPTAL!", "KIRMIZI KART!" …)
+   satırın / tabelanın tamamını kaplar, çekilince skor kartı normal hâliyle görünür
+   (--d: olaydan bu yana geçen süre, eksi; liste yeniden çizilince canlandırma kaldığı yerden sürer) */
 .gfx { position: relative; }
-.goal-ov { position: absolute; z-index: 3; background: linear-gradient(180deg, #13804A, #0B4D2C); color: #fff; border-radius: 18px;
-  box-shadow: 0 10px 30px rgba(11, 77, 44, .45); line-height: 1.25; font-size: 14px; text-align: left; pointer-events: none;
-  animation: go-life 4.4s var(--d, 0ms) both; }
-@keyframes go-life { 0% { opacity: 0; } 3%, 93% { opacity: 1; } 100% { opacity: 0; } }
-.goal-ov.mini { inset: 0; border-radius: 0; box-shadow: none; padding: 6px 14px; display: flex; align-items: center; }
-.go-w { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
-.go-w .go-row { flex: 1; min-width: 0; }
-.go-n { display: none; }
-@media (max-width: 600px) {
-  .go-w { display: none; }
-  .go-n { flex: 1; min-width: 0; align-self: stretch; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
-  .goal-ov.mini { padding: 6px 14px; }
-}
-.go-l { display: flex; align-items: center; min-width: 30px; }
-.go-ts { min-width: 0; display: grid; grid-template-rows: 1fr 1fr; align-self: stretch; align-items: center; }
-.go-t { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
-.go-t b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
-.go-t.on b { font-weight: 800; }
-.goal-ov .go-t img, .goal-ov .go-t .crest { width: 22px; height: 22px; flex: 0 0 auto; }
-.goal-ov .gt-sc.go-v { display: grid; grid-template-rows: 1fr 1fr; align-self: stretch; align-items: center; justify-items: center; font-size: 20px; padding: 0 10px; border-radius: 10px; gap: 0; }
-.goal-ov .gt-sc { position: relative; }
-.goal-ov .gt-sc i.on { animation: gt-num .55s calc(var(--d, 0ms) + .75s) cubic-bezier(.3, 1.5, .5, 1) both; }
-.goal-ov.mini .gt-clk { font-size: 12px; }
-.go-row { display: flex; align-items: center; gap: 8px; }
-.go-tm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
-.go-tm.r { justify-content: flex-end; }
-.go-tm b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.go-tm.on b { font-weight: 800; }
-.goal-ov .go-tm img, .goal-ov .go-tm .crest { width: 22px; height: 22px; flex: 0 0 auto; }
-.goal-ov.mini .gt-sc { font-size: 20px; padding: 0 10px; gap: 6px; border-radius: 10px; }
-.goal-ov.mini .gt-sc em { font-size: 15px; }
-.goal-ov.full .gt-mid { margin-top: 10px; }
-.goal-ov.full .gt-side img, .goal-ov.full .gt-side .crest { width: 40px; height: 40px; }
-.goal-ov.full .gt-side b { font-size: 15px; }
-.goal-ov.full .gt-sc { font-size: 30px; padding: 4px 14px; }
-.goal-ov.full .gt-who { margin-top: 8px; font-size: 13.5px; }
-.gburst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2; }
-.gburst i { position: absolute; width: 5px; height: 10px; border-radius: 1px; background: var(--c); opacity: 0; animation: gt-confetti 1.1s ease-out forwards; }
-@media (prefers-reduced-motion: reduce) {
-  .gburst { display: none; }
-  .goal-ov .gt-sc i.on { animation: none; transform: none; }
-}
-/* golün ilk anı: büyük "GOL!" yazısı kartın tamamını kaplar (yazı kartın boyuna göre), büyükten oturur, kısa durur,
-   büyüyüp kaybolarak alttaki skoru gösterir; kartlarda ayrıca GOL! rozeti yok */
+.goal-ov { position: absolute; inset: 0; z-index: 3; border-radius: 18px; pointer-events: none; }
+.goal-ov.mini { border-radius: 0; }
+/* büyük yazı: kartın tamamını kaplar (yazı kartın boyuna göre), büyükten oturur, durur, büyüyüp kaybolur (GoalToast.kt SPLASH_MS 1,6 sn) */
 .gt-splash { position: absolute; inset: 0; z-index: 4; border-radius: inherit; background: #FFD54F; display: flex; align-items: center; justify-content: center;
-  container-type: size; pointer-events: none; opacity: 0; animation: gt-splash .9s var(--d, 0ms) linear both; }
-.gt-splash b { color: #0B3A21; font-weight: 800; line-height: 1; letter-spacing: .01em; font-size: 40px; font-size: min(72cqh, 30cqw);
-  animation: gt-splash-t .9s var(--d, 0ms) linear both; }
+  container-type: size; pointer-events: none; opacity: 0; animation: gt-splash 1.6s var(--d, 0ms) linear both; }
+.gt-splash b { color: #0B3A21; font-weight: 800; line-height: 1; letter-spacing: .01em; font-size: 40px; font-size: min(72cqh, 20cqw);
+  animation: gt-splash-t 1.6s var(--d, 0ms) linear both; }
 @keyframes gt-splash { 0% { opacity: 0; } 11%, 72% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes gt-splash-t { 0% { transform: scale(1.6); } 22%, 72% { transform: none; } 100% { transform: scale(1.4); } }
-.go-scw { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.goal-ov.full .go-scw .gt-clk { font-size: 14px; }
-.goal-ov.mini .go-w .gt-clk { font-size: 13px; }
-.goal-ov.mini .go-l .gt-clk { font-size: 14px; }
-
-/* gol kartı: büyük yazı çekilince kart kapanana kadar yanıp söner (alttan çıkan tabela ve satır / tabela üstündeki kart) */
-.goal-toast::after, .goal-ov::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; z-index: 3; }
-.goal-toast.in::after { animation: g-blink 1.04s .9s ease-in-out infinite; }
-.goal-ov::after { animation: g-blink 1.04s calc(var(--d, 0ms) + .9s) ease-in-out infinite; }
-@keyframes g-blink { 0%, 100% { opacity: 0; } 50% { opacity: .3; } }
-/* kırmızı kart ve penaltı kararı (yalnızca satır / tabela üstünde) */
-.goal-ov.fxonly { background: transparent; box-shadow: none; padding: 0; }
-.goal-ov.fxonly::after { display: none; }
 /* canlı maçta kırmızı kart: takım adının yanında sabit simge, iki ve fazlasında içinde sayı */
 .rcd { display: inline-flex; align-items: center; justify-content: center; width: 10px; height: 14px; border-radius: 2px; background: #E53935;
   color: #fff; font-weight: 800; font-size: 10px; line-height: 1; font-style: normal; vertical-align: middle; margin: 0 5px; flex: 0 0 auto; }
 .rcd.n { width: 12px; }
 .gt-splash.red { background: #D32F2F; }
-.gt-splash.pen, .gt-splash.kp, .gt-splash.pi { background: #fff; }
+.gt-splash.pen, .gt-splash.kp, .gt-splash.pi, .gt-splash.gi { background: #fff; }
 .gt-splash.red b { color: #fff; }
-.gt-splash.pen b, .gt-splash.kp b, .gt-splash.pi b { color: #16202B; }
+.gt-splash.pen b, .gt-splash.kp b, .gt-splash.pi b, .gt-splash.gi b { color: #16202B; }
 .gt-splash.red b { font-size: min(72cqh, 9.6cqw); }
 .gt-splash.pen b { font-size: min(72cqh, 15.5cqw); }
 .gt-splash.kp b { font-size: min(72cqh, 8.9cqw); }
 .gt-splash.pi b { font-size: min(72cqh, 9.2cqw); }
-@media (prefers-reduced-motion: reduce) { .goal-toast.in::after, .goal-ov::after { animation: none; } }
+.gt-splash.gi b { font-size: min(72cqh, 12.5cqw); }
 
 /* Açılış karşılaması (assets/intro.js; uygulamadaki açılışla aynı sahne). Oturumda bir kez, html.intro iken görünür */
 #intro { display: none; position: fixed; inset: 0; z-index: 9999; background: #0E6B3C; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }

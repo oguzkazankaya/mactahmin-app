@@ -1,13 +1,9 @@
-/* Canlı efektler (ui/GoalToast.kt): skor alanındaki gol kartı / büyük yazı (GoalOverlay, GoalSplash) ve alttan gol tabelası (GoalBoard).
+/* Canlı efektler (ui/GoalToast.kt): skor alanındaki büyük yazı (GoalOverlay, GoalSplash) ve alttan gol tabelası (GoalBoard).
    Renkler temadan bağımsız (uygulamadaki gibi): marka yeşili zemin, sarı (SPARK #FFD54F) skor / dakika. */
 .lv-ov { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: 5; pointer-events: none; color: #fff; animation: lv-in .12s linear both; transition: opacity .26s linear; }
 .lv-ov.out { opacity: 0; }
 @keyframes lv-in { from { opacity: 0; } to { opacity: 1; } }
-.lv-board { position: absolute; inset: 0; background: linear-gradient(180deg, #13804A, #0B4D2C); display: flex; align-items: center; justify-content: center; padding: 4px 12px; }
-.lv-ov.big .lv-board { padding: 10px 14px; }
-.lv-ov.big { box-shadow: 0 6px 24px rgba(11, 77, 44, .35); }
 .lv-cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.lv-blink { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .lv-splash { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .lv-splash span { font-weight: 800; white-space: nowrap; letter-spacing: 0; display: block; }
 
@@ -18,27 +14,7 @@
 .lv-sc .d.on { color: #FFD54F; }
 .lv-sc i { font-style: normal; font-weight: 700; color: rgba(255, 255, 255, .7); font-size: calc(var(--sz) * .8); white-space: pre; line-height: 1; }
 .lv-ck { font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 700; color: #FFD54F; white-space: nowrap; margin-top: 2px; }
-.lv-ck.l { font-size: 14px; line-height: 20px; letter-spacing: .1px; }
-.lv-ck.m { font-size: 12px; line-height: 16px; margin: 0 0 0 6px; }
-.lv-mid { display: flex; flex-direction: column; align-items: center; flex: none; }
 
-/* maç satırı düzeni: logo ad [skor/dakika] ad logo */
-.lv-r2 { display: flex; align-items: center; width: 100%; }
-.lv-r2 > .crest:first-child { margin-right: 8px; }
-.lv-r2 > .crest:last-child { margin-left: 8px; }
-.lv-tn { flex: 1 1 0; min-width: 0; font-size: 13px; line-height: 17px; font-weight: 600; letter-spacing: .25px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lv-tn.on { font-weight: 800; }
-.lv-tn.r { text-align: right; }
-/* alçak yer: tek satır */
-.lv-r1 { display: flex; align-items: center; width: 100%; }
-.lv-who { flex: 1 1 0; min-width: 0; margin-left: 10px; font-size: 14px; line-height: 20px; font-weight: 800; letter-spacing: .1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* büyük skor kartı */
-.lv-bg { display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; width: 100%; height: 100%; }
-.lv-r3 { display: flex; align-items: center; width: 100%; }
-.lv-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
-.lv-side > span { margin-top: 4px; font-size: 16px; line-height: 22px; font-weight: 600; text-align: center; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; }
-.lv-side.on > span { font-weight: 800; }
-.lv-scorer { font-size: 14px; line-height: 20px; letter-spacing: .1px; font-weight: 500; color: rgba(255, 255, 255, .9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* alttan gol tabelası: her sayfada, ekranda olmayan maçın golü */
 .lv-toast { position: fixed; left: 0; right: 0; bottom: 0; z-index: 39; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); pointer-events: none; will-change: transform; }
