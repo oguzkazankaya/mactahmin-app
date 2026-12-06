@@ -24,26 +24,27 @@ declare
   today date := (now() at time zone 'Europe/Istanbul')::date;
   mode text; d date; every interval; ids bigint[]; chunk bigint[]; i int; n int; live_ids text;
 begin
-  select decrypted_secret into key from vault.decrypted_secrets where name = 'apisports_key' limit 1;
+  key := (select v.decrypted_secret from vault.decrypted_secrets v where v.name = 'apisports_key' limit 1);
   if key is null then return; end if;
   insert into public.api_usage (day) values (utc) on conflict do nothing;
 
   -- gelen yanıtları işle
   for p in select * from public.live_fx_polls where request_id is not null loop
-    select * into r from net._http_response where id = p.request_id;
-    if not found then
+    if not exists (select 1 from net._http_response h where h.id = p.request_id) then
       if p.last_request < now() - interval '60 seconds' then
         update public.live_fx_polls set request_id = null where k = p.k;
       end if;
       continue;
     end if;
+    -- yanıt satırı r değişkenine (döngüyle: SQL Editor tek satırlık atamayı tablo oluşturma sanıyordu)
+    for r in select * from net._http_response h where h.id = p.request_id limit 1 loop end loop;
     update public.live_fx_polls set request_id = null where k = p.k;
     delete from net._http_response where id = p.request_id;
     -- kalan günlük hak (başlık adı büyük / küçük harf fark etmez)
     rem := null;
     begin
-      select h.v::int into rem from jsonb_each_text(coalesce(to_jsonb(r) -> 'headers', '{}'::jsonb)) as h(k, v)
-      where lower(h.k) = 'x-ratelimit-requests-remaining' and h.v ~ '^-?[0-9]+$' limit 1;
+      rem := (select h.v::int from jsonb_each_text(coalesce(to_jsonb(r) -> 'headers', '{}'::jsonb)) as h(k, v)
+              where lower(h.k) = 'x-ratelimit-requests-remaining' and h.v ~ '^-?[0-9]+$' limit 1);
     exception when others then rem := null; end;
     if rem is not null then
       update public.api_usage set remaining = least(coalesce(remaining, rem), rem), updated_at = now() where day = utc;
@@ -80,10 +81,10 @@ begin
     end loop;
   end loop;
 
-  select case when u.backoff_until > now() then 'wait'
-              when u.remaining is null or u.remaining > 1500 then 'normal'
-              when u.remaining > 300 then 'save' else 'stop' end
-  into mode from public.api_usage u where u.day = utc;
+  mode := (select case when u.backoff_until > now() then 'wait'
+                       when u.remaining is null or u.remaining > 1500 then 'normal'
+                       when u.remaining > 300 then 'save' else 'stop' end
+             from public.api_usage u where u.day = utc);
   if mode = 'wait' then return; end if;
 
   -- günün listesi (bütün ligler tek istek): bugün 15 dk, dün 3 saat, önümüzdeki 7 gün 12 saatte bir
@@ -98,10 +99,10 @@ begin
   end loop;
 
   -- canlı, 15 dakika içinde başlayacak ve son 10 dakikada biten maçlar
-  select array_agg(x.id order by x.id) into ids from public.live_fx x
+  ids := (select array_agg(x.id order by x.id) from public.live_fx x
   where x.state = 'in'
      or (x.state = 'pre' and x.kickoff < now() + interval '15 minutes' and x.kickoff > now() - interval '3 hours')
-     or (x.state = 'post' and x.ended_at > now() - interval '10 minutes' and x.status in ('FT', 'AET', 'PEN'));
+     or (x.state = 'post' and x.ended_at > now() - interval '10 minutes' and x.status in ('FT', 'AET', 'PEN')));
   n := coalesce(array_length(ids, 1), 0);
 
   if n > 0 and n <= 20 and mode = 'normal' then
@@ -112,7 +113,7 @@ begin
   elsif n > 0 then
     -- çok maç ya da tasarruf: bütün canlı maçlar tek istekte (skor + olaylar; bildirimler buradan)
     if exists (select 1 from public.live_fx x where x.id = any(ids) and (x.state = 'in' or x.kickoff < now() + interval '1 minute')) then
-      select string_agg(k, '-') into live_ids from jsonb_object_keys(comps) k;
+      live_ids := (select string_agg(k, '-') from jsonb_object_keys(comps) k);
       if public.api_due('live', case mode when 'normal' then interval '15 seconds' when 'save' then interval '60 seconds'
                                           else interval '120 seconds' end) then
         perform public.api_get('live', api || 'live=' || live_ids || '&timezone=Europe/Istanbul', key);
@@ -120,11 +121,11 @@ begin
     end if;
     if mode <> 'stop' then
       -- başlayan / biten maçlar (canlı listeye girmeyen, listeden düşen, bitişten sonraki son istatistik): dakikada bir
-      select array_agg(x.id order by x.id) into ids from public.live_fx x
+      ids := (select array_agg(x.id order by x.id) from public.live_fx x
       where (x.state = 'pre' and x.kickoff < now() + interval '2 minutes' and x.kickoff > now() - interval '3 hours')
          or (x.state = 'in' and x.updated_at < now() - interval '50 seconds')
          or (x.state = 'post' and x.status in ('FT', 'AET', 'PEN') and x.ended_at > now() - interval '10 minutes'
-             and x.ended_at < now() - interval '2 minutes' and x.updated_at < x.ended_at + interval '90 seconds');
+             and x.ended_at < now() - interval '2 minutes' and x.updated_at < x.ended_at + interval '90 seconds'));
       i := 1;
       while i <= coalesce(array_length(ids, 1), 0) loop
         chunk := ids[i:i + 19];
@@ -136,7 +137,7 @@ begin
     end if;
     if mode = 'normal' then
       -- oynanan maçların istatistikleri: 3 dakikada bir
-      select array_agg(x.id order by x.id) into ids from public.live_fx x where x.state = 'in';
+      ids := (select array_agg(x.id order by x.id) from public.live_fx x where x.state = 'in');
       i := 1;
       while i <= coalesce(array_length(ids, 1), 0) loop
         chunk := ids[i:i + 19];
@@ -150,9 +151,9 @@ begin
 
   -- kadrolar: maçtan 75-15 dakika önce, kadrosu henüz gelmemiş maçlar 4 dakikada bir (yalnız olağan kipte)
   if mode = 'normal' then
-    select array_agg(x.id order by x.id) into ids from public.live_fx x
+    ids := (select array_agg(x.id order by x.id) from public.live_fx x
     where x.state = 'pre' and x.kickoff >= now() + interval '15 minutes' and x.kickoff < now() + interval '75 minutes'
-      and (x.lineups is null or jsonb_array_length(x.lineups) = 0);
+      and (x.lineups is null or jsonb_array_length(x.lineups) = 0));
     i := 1;
     while i <= coalesce(array_length(ids, 1), 0) loop
       chunk := ids[i:i + 19];
