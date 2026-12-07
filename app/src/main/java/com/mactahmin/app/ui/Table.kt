@@ -91,6 +91,8 @@ fun StandingsPage(
                     when {
                         c.domestic -> engine.standings(c).isNotEmpty()
                         c.euro -> engine.cups[c]?.let { it.ties.isNotEmpty() || it.table.isNotEmpty() } == true
+                        // milli turnuvalar: grubu ya da eşleşmesi olanlar (hazırlık maçlarının tablosu yok)
+                        c.national && c != Competition.FRI -> engine.cups[c]?.let { it.ties.isNotEmpty() || it.groups.isNotEmpty() } == true
                         else -> false
                     }
                 }
@@ -104,11 +106,23 @@ fun StandingsPage(
             week to (!comp.domestic && engine.cups[comp]?.ties.orEmpty().isNotEmpty())
         }
     }
+    // milli turnuva: gruplar ve eleme turları (ikisi de varsa sekmeli)
+    val natParts by produceState<Pair<Boolean, Boolean>?>(null, engine, comp) {
+        value = if (!comp.national) null else withContext(Dispatchers.Default) {
+            engine.cups[comp].let { (it?.groups.orEmpty().isNotEmpty()) to (it?.ties.orEmpty().isNotEmpty()) }
+        }
+    }
+    val natTabs = comp.national && natParts?.let { it.first && it.second } == true
     var chosen by rememberSaveable(comp) { mutableStateOf<Int?>(null) }
-    val tab = if (comp.localCup) 1 else chosen ?: if (info?.second == true) 1 else 0
+    val tab = when {
+        comp.localCup -> 1
+        comp.national -> if (natParts?.first == false) 1 else chosen ?: if (natTabs && info?.second == true) 1 else 0
+        else -> chosen ?: if (info?.second == true) 1 else 0
+    }
     val week = info?.first?.let { " · $it. hafta" }.orEmpty()
     val heading = when {
         comp.domestic -> "Puan durumu$week"
+        comp.national -> if (tab == 1) "Eleme turları" else "Gruplar"
         tab == 1 -> "Turnuva ağacı"
         else -> "Lig aşaması$week"
     }
@@ -116,11 +130,16 @@ fun StandingsPage(
         // üst satır: seçili yarışma bültendeki gibi "bayrak Ülke - logo Lig"; dokununca bütün ligler ve Avrupa
         // kupaları tek açılır listeden seçilir
         item(key = "secici") {
-            CompPicker(comp, comps.takeIf { onComp != null && (comp.domestic || comp.euro) }.orEmpty()) { c -> if (c != comp) onComp?.invoke(c) }
+            CompPicker(comp, comps.takeIf { onComp != null && (comp.domestic || comp.euro || comp.national) }.orEmpty()) { c -> if (c != comp) onComp?.invoke(c) }
         }
         if (comp.euro) {
             item {
                 PillTabRow(tab, listOf("Lig aşaması", "Turnuva ağacı"), { chosen = it }, scrollable = false)
+            }
+        }
+        if (natTabs) {
+            item {
+                PillTabRow(tab, listOf("Gruplar", "Eleme turları"), { chosen = it }, scrollable = false)
             }
         }
         item {
@@ -134,7 +153,13 @@ fun StandingsPage(
         item {
             SoftCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    if (tab == 1) CupTree(engine, comp) else LeagueTable(engine, comp, emptySet(), live, onTeam)
+                    when {
+                        comp.national && natParts == null ->
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        tab == 1 -> CupTree(engine, comp, onTeam)
+                        comp.national -> NationalGroups(engine, comp, onTeam)
+                        else -> LeagueTable(engine, comp, emptySet(), live, onTeam)
+                    }
                 }
             }
         }
@@ -155,7 +180,7 @@ private val HALF = listOf(1, 8, 4, 5, 2, 7, 3, 6)
  * Kurada yer değiştirebilecek iki takım (ör. 9. ve 10.) aynı satırda "/" ile gösterilir.
  */
 @Composable
-fun CupTree(engine: Engine, comp: Competition) {
+fun CupTree(engine: Engine, comp: Competition, onTeam: ((String) -> Unit)? = null) {
     val data by produceState<TreeData?>(null, engine, comp) {
         value = withContext(Dispatchers.Default) {
             val cup = engine.cups[comp]
@@ -167,8 +192,10 @@ fun CupTree(engine: Engine, comp: Competition) {
         d == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         // yerel kupa: en son tur üstte (ilk turlarda onlarca eşleşme var)
         d.ties.isNotEmpty() || d.groups.isNotEmpty() ->
-            if (comp.localCup) RealBracket(d.ties.sortedByDescending { Stages.order(it.stage) }, collapsible = true, groups = d.groups) else RealBracket(d.ties)
+            if (comp.localCup) RealBracket(d.ties.sortedByDescending { Stages.order(it.stage) }, collapsible = true, groups = d.groups, onTeam = onTeam)
+            else RealBracket(d.ties)
         comp.localCup -> Text("Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.", style = MaterialTheme.typography.bodyMedium)
+        comp.national -> Text("Eleme turları başlayınca eşleşmeler burada gösterilir.", style = MaterialTheme.typography.bodyMedium)
         d.ranks[24] == null -> Text("Turnuva ağacı lig aşaması tablosu oluşunca gösterilir.", style = MaterialTheme.typography.bodyMedium)
         else -> ProjectedTree(d.ranks)
     }
@@ -266,7 +293,12 @@ private val TIE_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag
  * diğerleri başlığa dokununca açılır (yüzlerce logo aynı anda çizilmez).
  */
 @Composable
-private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false, groups: List<Pair<String, List<CupTableRow>>> = emptyList()) {
+private fun RealBracket(
+    ties: List<Tie>,
+    collapsible: Boolean = false,
+    groups: List<Pair<String, List<CupTableRow>>> = emptyList(),
+    onTeam: ((String) -> Unit)? = null,
+) {
     // grup aşaması (ör. Türkiye Kupası) turlar arasında kendi yerinde tek bölüm olarak
     val rounds: Map<String, List<Tie>> = if (groups.isEmpty()) ties.groupBy { it.stage } else {
         val byStage = ties.groupBy { it.stage }
@@ -296,7 +328,7 @@ private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false, groups: L
                         ExpandChevron(!shown, Modifier.padding(start = 4.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (shown) groups.forEach { (name, rows) -> GroupTable(name, rows) }
+                if (shown) groups.forEach { (name, rows) -> GroupTable(name, rows, onTeam) }
                 return@forEach
             }
             Row(
@@ -350,9 +382,30 @@ private fun RealBracket(ties: List<Tie>, collapsible: Boolean = false, groups: L
 
 private const val GROUP_STAGE = "group-"
 
-/** Kupa grubu: sıra, takım, oynanan, averaj, puan (oynanmış maçlardan) */
+/** Milli turnuvanın grupları (resmi tablolar; yoksa oynanmış maçlardan), alt alta */
 @Composable
-private fun GroupTable(name: String, rows: List<CupTableRow>) {
+private fun NationalGroups(engine: Engine, comp: Competition, onTeam: ((String) -> Unit)?) {
+    val groups by produceState<List<Pair<String, List<CupTableRow>>>?>(null, engine, comp) {
+        value = withContext(Dispatchers.Default) { engine.cups[comp]?.groups.orEmpty() }
+    }
+    val g = groups
+    when {
+        g == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        g.isEmpty() -> Text("Grup maçları başlayınca puan durumu burada gösterilir.", style = MaterialTheme.typography.bodyMedium)
+        else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            g.forEach { (name, rows) -> GroupTable(name, rows, onTeam) }
+            Text(
+                "Sıralar ve puanlar resmi puan durumundan.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Kupa grubu: sıra, takım, oynanan, averaj, puan (oynanmış maçlardan); takıma dokununca takım sayfası */
+@Composable
+private fun GroupTable(name: String, rows: List<CupTableRow>, onTeam: ((String) -> Unit)? = null) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
@@ -368,7 +421,12 @@ private fun GroupTable(name: String, rows: List<CupTableRow>) {
             }
             rows.forEach { r ->
                 val gd = r.goalsFor - r.goalsAgainst
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .then(if (onTeam != null) Modifier.clickable { onTeam(r.team) } else Modifier)
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text("${r.rank}", Modifier.width(20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TeamLogo(r.team, 16.dp)
                     Spacer(Modifier.width(6.dp))
@@ -401,6 +459,7 @@ fun tableTitle(comp: Competition, live: Boolean = false): String {
     return when {
         comp.domestic -> "${comp.label} · " + (if (live) "Canlı puan durumu" else "Puan durumu")
         comp.localCup -> "${comp.title} · Turnuva ağacı"
+        comp.national -> "${comp.title} · Puan durumu"
         else -> "${comp.title} · " + (if (live) "Canlı lig aşaması" else "Lig aşaması")
     }
 }
@@ -553,7 +612,11 @@ private fun CompPicker(comp: Competition, comps: List<Competition>, onPick: (Com
             }
         }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val groups = listOf("LİGLER" to comps.filter { it.domestic }, "AVRUPA" to comps.filter { it.euro })
+            val groups = listOf(
+                "LİGLER" to comps.filter { it.domestic },
+                "AVRUPA" to comps.filter { it.euro },
+                "MİLLİ TAKIMLAR" to comps.filter { it.national },
+            )
             groups.filter { it.second.isNotEmpty() }.forEach { (title, list) ->
                 Text(
                     title,

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.mactahmin.app.core.Competition
 import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.Kind
+import com.mactahmin.app.core.Names
 
 /** Favori takım seçme: liglerin takımları sekmelerde, istenen kadar takım seçilir (sınır yok). */
 @Composable
@@ -59,11 +60,18 @@ fun TeamPickerPage(
 ) {
     val leagues = remember { Competition.entries.filter { it.kind == Kind.LEAGUE } }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // son sekme milli takımlar (verideki milli maçlarda oynayanlar, Türkçe alfabe sırasıyla)
+    val nationalTab = tab >= leagues.size
     val comp = leagues[tab.coerceIn(0, leagues.lastIndex)]
-    val teams = remember(engine, comp) { engine.teams(comp) }
+    val teams = remember(engine, comp, nationalTab) {
+        if (nationalTab) {
+            val tr = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("tr"))
+            engine.nationalTeams().sortedWith(compareBy(tr) { Names.display(it) })
+        } else engine.teams(comp)
+    }
     val listState = rememberLazyListState()
     // başka lige geçince liste başa döner
-    LaunchedEffect(comp) { listState.scrollToItem(0) }
+    LaunchedEffect(comp, nationalTab) { listState.scrollToItem(0) }
     Column(Modifier.fillMaxSize()) {
         SoftCard(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -73,14 +81,14 @@ fun TeamPickerPage(
                 ) { Icon(Icons.Filled.Notifications, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "İstediğin kadar takım seç: lig, kupa ve Avrupa maçlarında ilk 11, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimleri gelir.",
+                    "İstediğin kadar takım seç: lig, kupa, Avrupa ve milli maçlarda ilk 11, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimleri gelir.",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                 )
             }
         }
         Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            PillTabRow(tab, leagues.map { listOfNotNull(it.flag, it.title).joinToString(" ") }, { tab = it })
+            PillTabRow(tab, leagues.map { listOfNotNull(it.flag, it.title).joinToString(" ") } + "🌍 Milli takımlar", { tab = it })
         }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
@@ -90,7 +98,7 @@ fun TeamPickerPage(
             if (teams.isEmpty()) {
                 item(key = "bos") {
                     Text(
-                        "Bu ligin takım listesi henüz yok.",
+                        if (nationalTab) "Milli takım listesi henüz yok." else "Bu ligin takım listesi henüz yok.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),

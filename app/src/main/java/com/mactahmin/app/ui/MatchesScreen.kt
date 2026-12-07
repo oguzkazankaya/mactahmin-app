@@ -441,7 +441,8 @@ private fun LeagueSection(
                 Row(
                     Modifier
                         .weight(1f)
-                        .clickable(onClick = onTable)
+                        // hazırlık maçlarının puan durumu yok
+                        .then(if (comp != Competition.FRI) Modifier.clickable(onClick = onTable) else Modifier)
                         .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -455,8 +456,8 @@ private fun LeagueSection(
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CompTitle(comp, Modifier.weight(1f, fill = false), MaterialTheme.typography.titleSmall, showLogo = false)
-                            // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez)
-                            Icon(
+                            // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez; hazırlık maçlarında yok)
+                            if (comp != Competition.FRI) Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = "Puan durumu",
                                 modifier = Modifier.size(18.dp).alpha(0.7f),

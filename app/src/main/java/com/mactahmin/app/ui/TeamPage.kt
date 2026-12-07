@@ -91,7 +91,9 @@ fun TeamPage(
     val league = remember(engine, team) { engine.teamLeague(team) }
     // kadro sekmesi: oyuncu verisi yalnızca güncel sezon için var
     val teamId = engine.data.teamInfo[team]?.id
-    val hasSquad = isCurrent && teamId != null
+    // milli takımın kadro verisi yok (oyuncu verisi kulüplerden)
+    val national = remember(engine, team) { engine.isNationalTeam(team) }
+    val hasSquad = isCurrent && teamId != null && !national
     var tab by androidx.compose.runtime.saveable.rememberSaveable(team, season) { mutableStateOf(initialTab) }
     val squad = if (hasSquad && tab == 1) rememberSquad(season, teamId).value else null
     val teamApi = engine.data.teamInfo[team]?.let { it.apiId ?: it.id?.toIntOrNull() }
@@ -136,7 +138,8 @@ fun TeamPage(
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             val rank = if (isCurrent) league?.let { c -> engine.standings(c).indexOfFirst { it.team == team }.takeIf { it >= 0 }?.plus(1) } else null
-                            val over = listOfNotNull(league?.title?.substringBefore(" ("), rank?.let { "$it. sırada" }).joinToString(" · ")
+                            val over = if (national) "Milli takım"
+                            else listOfNotNull(league?.title?.substringBefore(" ("), rank?.let { "$it. sırada" }).joinToString(" · ")
                             if (over.isNotEmpty()) {
                                 Text(
                                     over.uppercase(java.util.Locale.forLanguageTag("tr")),
@@ -195,6 +198,7 @@ fun TeamPage(
                         engine.leagueRating(team)?.let { "Lig" to it.roundToInt() },
                         if (engine.euroElo.has(team)) "Avrupa" to engine.euroElo[team].roundToInt() else null,
                         if (engine.cupElo.has(team)) "Kupa" to engine.cupElo[team].roundToInt() else null,
+                        if (national && engine.nationalElo.has(team)) "Milli" to engine.nationalElo[team].roundToInt() else null,
                     )
                     if (ratings.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))

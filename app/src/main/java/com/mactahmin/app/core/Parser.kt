@@ -106,7 +106,9 @@ object Parser {
             )
             Match(
                 comp = comp, season = season, date = date, time = r["Time"].orEmpty(),
-                home = Names.canonical(home, knownDomestic), away = Names.canonical(away, knownDomestic),
+                // milli takım adları veri hattında Türkçe ve tekil (kulüp adına eşlenmez)
+                home = if (comp.national) home else Names.canonical(home, knownDomestic),
+                away = if (comp.national) away else Names.canonical(away, knownDomestic),
                 homeGoals = if (played) hg else null,
                 awayGoals = if (played) ag else null,
                 regHomeGoals = if (played && r.int("RegAG") != null) r.int("RegHG") else null,
@@ -117,6 +119,20 @@ object Parser {
                 odds = if (r["Mk"].isNullOrBlank()) null else odds(r),
             )
         }
+
+    /** Milli turnuvanın resmi grup tabloları (national/<sezon>/<KOD>_groups.csv): grup kodu -> sıralı satırlar */
+    fun nationalGroups(text: String): Map<String, List<EuroTableRow>> =
+        Csv.parse(text).mapNotNull { r ->
+            val g = r["Group"]?.trim()?.takeIf { it.startsWith("group-") } ?: return@mapNotNull null
+            val team = r["Team"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            g to EuroTableRow(
+                rank = r.int("Rank") ?: return@mapNotNull null,
+                team = team,
+                played = r.int("P") ?: 0, won = r.int("W") ?: 0, drawn = r.int("D") ?: 0, lost = r.int("L") ?: 0,
+                goalsFor = r.int("GF") ?: 0, goalsAgainst = r.int("GA") ?: 0, points = r.int("Pts") ?: 0,
+                note = r["Note"].orEmpty(),
+            )
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.sortedBy { it.rank } }
 
     /** Lig aşaması resmi puan tablosu. */
     fun euroTable(text: String, knownDomestic: Set<String>): List<EuroTableRow> =
@@ -179,7 +195,9 @@ object Parser {
             val away = r["AwayTeam"]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             Match(
                 comp = comp, season = season, date = date, time = r["Time"].orEmpty(),
-                home = Names.canonical(home, knownDomestic), away = Names.canonical(away, knownDomestic),
+                // milli takım adları veri hattında Türkçe ve tekil (kulüp adına eşlenmez)
+                home = if (comp.national) home else Names.canonical(home, knownDomestic),
+                away = if (comp.national) away else Names.canonical(away, knownDomestic),
                 homeGoals = null, awayGoals = null,
                 note = if (status == "postponed") "Ertelendi" else null,
                 timeTbd = r["TimeValid"]?.trim() == "0",

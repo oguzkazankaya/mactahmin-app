@@ -106,7 +106,7 @@
       var files = [];
       M.comps.forEach(function (c) {
         if (c.kind === 'league') files.push({ c: c, path: 'data/schedule/' + sc + '/' + c.code + '.csv', sched: true });
-        else files.push({ c: c, path: 'data/' + (c.kind === 'euro' ? 'euro' : 'cup') + '/' + sc + '/' + c.code + '.csv' });
+        else files.push({ c: c, path: 'data/' + c.dir + sc + '/' + c.code + '.csv' });
       });
       return Promise.all(files.map(function (f) {
         return M.text(f.path, { maxAge: 3600e3 }).then(function (t) { return { f: f, rows: M.csv(t) }; }).catch(function () { return { f: f, rows: [] }; });
@@ -240,7 +240,7 @@
         return lg ? M.comp(lg).title : null;
       }
       function compsTab() {
-        var groups = [['Ligler', 'league'], ['Avrupa kupaları', 'euro'], ['Yerel kupalar', 'cup']];
+        var groups = [['Ligler', 'league'], ['Avrupa kupaları', 'euro'], ['Yerel kupalar', 'cup'], ['Milli takımlar', 'national']];
         var h = '<div class="fv-list">' + infoCard('star', 'Favori ligler ve turnuvalar maç listesinde en üstte görünür');
         groups.forEach(function (g) {
           var list = M.comps.filter(function (c) { return c.kind === g[1]; });
@@ -271,7 +271,8 @@
         var on = toggleComp(b.getAttribute('data-star'));
         M.setStar(b, on);
       });
-      M.on(body, 'click', '[data-comp]', function (e, b) { if (!e.target.closest('[data-star]')) M.go('puan', b.getAttribute('data-comp')); });
+      // hazırlık maçlarının puan durumu yok
+      M.on(body, 'click', '[data-comp]', function (e, b) { var cc = b.getAttribute('data-comp'); if (!e.target.closest('[data-star]') && cc !== 'FRI') M.go('puan', cc); });
       watch(ctx, function () { if (st.tab === 0) draw(); });
       draw();
       // sıradaki maçlar ve takımların ligi
@@ -347,21 +348,28 @@
       var leaguesList = M.comps.filter(function (c) { return c.kind === 'league'; });
       if (st.tab == null) st.tab = 0;
       el.classList.add('fv-pickpage');
-      el.innerHTML = '<div class="fv-pick"><div class="fv-ptop">' + infoCard('bell', 'İstediğin kadar takım seç: lig, kupa ve Avrupa maçlarında ilk 11, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimleri gelir.') + '</div>' +
+      el.innerHTML = '<div class="fv-pick"><div class="fv-ptop">' + infoCard('bell', 'İstediğin kadar takım seç: lig, kupa, Avrupa ve milli maçlarda ilk 11, gol, kırmızı kart, kaçan penaltı ve sonuç bildirimleri gelir.') + '</div>' +
         '<div class="fv-ptabs"></div><div class="fv-plist"></div>' +
         '<div class="fv-bar">' + (onboarding ? '<button type="button" class="btn txt" data-done="1">Şimdi değil</button>' : '') + '<button type="button" class="btn fv-done" data-done="1"></button></div></div>';
-      var tabs = M.tabs(leaguesList.map(function (c) { return (c.flag ? c.flag + ' ' : '') + c.title; }), st.tab, function (i) { st.tab = i; draw(true); });
+      // son sekme milli takımlar (bülten üreticisinin reytinglerinde milli reytingi olanlar, Türkçe alfabe sırasıyla)
+      var tabs = M.tabs(leaguesList.map(function (c) { return (c.flag ? c.flag + ' ' : '') + c.title; }).concat('🌍 Milli takımlar'), st.tab, function (i) { st.tab = i; draw(true); });
       M.$$('.tab', tabs).forEach(function (b, i) { var c = leaguesList[i]; if (c.flag) b.innerHTML = '<span class="flag">' + c.flag + '</span>&nbsp;' + M.esc(c.title); });
       el.querySelector('.fv-ptabs').appendChild(tabs);
-      var list = el.querySelector('.fv-plist'), done = el.querySelector('.fv-done'), tables = null;
+      var list = el.querySelector('.fv-plist'), done = el.querySelector('.fv-done'), tables = null, nats = null;
       function count() { var n = teams().length; done.textContent = n ? 'Bitti · ' + n + ' takım' : 'Bitti'; }
       function draw(reset) {
         count();
-        if (!tables) { list.innerHTML = M.spinner(); return; }
-        var c = leaguesList[st.tab], t = tables[c.code];
-        var ts = (t && t.rows || []).map(function (r) { return r.raw; });
-        ts.sort(function (a, b) { var x = M.team(a), y = M.team(b); return x < y ? -1 : x > y ? 1 : 0; });
-        if (!ts.length) { list.innerHTML = '<div class="t-bm c-var" style="padding:16px">Bu ligin takım listesi henüz yok.</div>'; return; }
+        var natTab = st.tab >= leaguesList.length;
+        if (natTab ? !nats : !tables) { list.innerHTML = M.spinner(); return; }
+        var ts;
+        if (natTab) {
+          ts = nats.slice().sort(function (a, b) { return M.team(a).localeCompare(M.team(b), 'tr'); });
+        } else {
+          var c = leaguesList[st.tab], t = tables[c.code];
+          ts = (t && t.rows || []).map(function (r) { return r.raw; });
+          ts.sort(function (a, b) { var x = M.team(a), y = M.team(b); return x < y ? -1 : x > y ? 1 : 0; });
+        }
+        if (!ts.length) { list.innerHTML = '<div class="t-bm c-var" style="padding:16px">' + (natTab ? 'Milli takım listesi henüz yok.' : 'Bu ligin takım listesi henüz yok.') + '</div>'; return; }
         var s = SS();
         list.innerHTML = M.card(ts.map(function (raw, i) {
           var on = !!(s && s.isTeam(raw));
@@ -389,6 +397,9 @@
       });
       watch(ctx, function () { draw(); });
       draw();
+      M.json('data/bulletin/ratings.json', { maxAge: 300e3 }).then(function (all) {
+        nats = Object.keys(all || {}).filter(function (k) { return all[k] && all[k].n != null; });
+      }, function () { nats = []; }).then(function () { if (ctx.alive()) draw(); });
       return M.bulletin.tables().then(function (t) { tables = (t && t.comps) || {}; if (ctx.alive()) draw(); });
     },
   });

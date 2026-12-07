@@ -33,6 +33,11 @@ object DataAssembler {
         for (s in p.euroSeasons) for (c in Competition.EURO) add("euro/$s/${c.code}.csv" to if (s == cur) Fresh.HOURS else Fresh.DAY)
         for (c in Competition.EURO) add("euro/$cur/${c.code}_table.csv" to Fresh.HOURS)
         for (s in p.euroSeasons) for (c in Competition.CUPS) add("cup/$s/${c.code}.csv" to if (s == cur) Fresh.HOURS else Fresh.DAY)
+        // milli takımlar: maçlar ve resmi grup tabloları (geçen sezonunki de: Dünya Kupası / Avrupa Şampiyonası yazın oynanır)
+        for (s in p.euroSeasons) for (c in Competition.NATIONAL) add("national/$s/${c.code}.csv" to if (s == cur) Fresh.HOURS else Fresh.DAY)
+        for (s in p.euroSeasons.take(2)) for (c in Competition.NATIONAL) if (c != Competition.FRI) {
+            add("national/$s/${c.code}_groups.csv" to if (s == cur) Fresh.HOURS else Fresh.DAY)
+        }
         // takım kütüphanesi (adlar, logolar): nadiren değişir, günde bir kontrol edilir
         add("teams.csv" to Fresh.DAY)
         add("fixtures.csv" to Fresh.HOURS)
@@ -121,6 +126,17 @@ object DataAssembler {
         val cup = euroSeasons.flatMap { s ->
             Competition.CUPS.flatMap { c -> text("cup/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
         }
+        val national = euroSeasons.flatMap { s ->
+            Competition.NATIONAL.flatMap { c -> text("national/$s/${c.code}.csv")?.let { Parser.euro(it, s, known) }.orEmpty() }
+        }
+        // resmi grup tabloları: (yarışma, sezon) -> grup kodu -> satırlar
+        val nationalGroups = euroSeasons.take(2).flatMap { s ->
+            Competition.NATIONAL.mapNotNull { c ->
+                if (c == Competition.FRI) null
+                else text("national/$s/${c.code}_groups.csv")?.let { t -> runCatching { Parser.nationalGroups(t) }.getOrNull() }
+                    ?.let { "${c.code}|$s" to it }
+            }
+        }.toMap()
         val tables = Competition.EURO.associateWith { c ->
             text("euro/$cur/${c.code}_table.csv")?.let { Parser.euroTable(it, known) }.orEmpty()
         }
@@ -143,6 +159,8 @@ object DataAssembler {
             verifySummary = text("verify.txt")?.lineSequence()?.firstOrNull()?.trim(),
             correctionCount = corrections.size,
             cup = cup,
+            national = national,
+            nationalGroups = nationalGroups,
             teamInfo = teamInfo,
             frozen = FrozenStore().apply {
                 // önce bekleyenler, sonra kilitliler (aynı maç ikisinde de varsa kilitli kayıt geçerli)

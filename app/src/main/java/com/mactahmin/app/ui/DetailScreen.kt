@@ -219,9 +219,9 @@ fun DetailScreen(
             if (started) add("İstatistikler")
             add(RECS_TAB)
             if (currentSeason) add("Kadrolar")
-            // yerel kupada puan tablosu yok (yalnızca eleme turları)
+            // yerel kupada ve milli maçlarda canlı puan durumu yok (eleme turları / resmi grup tablosu puan durumları sayfasında)
             add("Karşılaştırma")
-            if (!a.comp.localCup) add("Canlı puan durumu")
+            if (!a.comp.localCup && !a.comp.national) add("Canlı puan durumu")
             add(FORUM_TAB)
         }
     }
@@ -318,7 +318,7 @@ fun DetailScreen(
                             SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
                             // oyuncu verisi yalnızca güncel sezonda var: eski sezon maçında oyuncu sayfası açılmaz
                             androidx.compose.runtime.CompositionLocalProvider(
-                                LocalOpenPlayer provides if (currentSeason) LocalOpenPlayer.current else null,
+                                LocalOpenPlayer provides if (currentSeason && !a.comp.national) LocalOpenPlayer.current else null,
                             ) {
                                 EventsCard(
                                     a.home, a.away, a.match, info, live, loading = pastLoading, assists = summary?.assists.orEmpty(),
@@ -355,7 +355,7 @@ fun DetailScreen(
                             SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
                             // oyuncu verisi yalnızca güncel sezonda var: eski sezon maçında oyuncu sayfası açılmaz
                             androidx.compose.runtime.CompositionLocalProvider(
-                                LocalOpenPlayer provides if (currentSeason) LocalOpenPlayer.current else null,
+                                LocalOpenPlayer provides if (currentSeason && !a.comp.national) LocalOpenPlayer.current else null,
                             ) {
                                 val ended = m0?.played == true || info?.state == "post"
                                 val announced = summary?.lineups?.announced == true

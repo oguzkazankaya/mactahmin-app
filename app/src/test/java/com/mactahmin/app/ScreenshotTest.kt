@@ -243,6 +243,13 @@ class ScreenshotTest {
         shot("puan_cdf") { StandingsPage(e, Competition.CDF, emptyMap(), onTeam = {}) }
         shot("puan_t2") { StandingsPage(e, Competition.T2, emptyMap(), onTeam = {}, onComp = {}) }
         shot("puan_tkf") { StandingsPage(e, Competition.TKF, emptyMap(), onTeam = {}) }
+        // milli takımlar (veride milli maçlar varsa): Uluslar Ligi grupları / eleme turları, takım sayfası, maç
+        if (e.data.national.isNotEmpty()) {
+            shot("puan_milli") { StandingsPage(e, Competition.UNL, emptyMap(), onTeam = {}, onComp = {}) }
+            shot("puan_milli_koyu", dark = true) { StandingsPage(e, Competition.WCQ, emptyMap(), onTeam = {}, onComp = {}) }
+            if (e.isNationalTeam("Türkiye")) shot("takim_milli") { TeamPage(e, "Türkiye", e.currentSeason, emptyMap(), followed = true, onMatch = {}) }
+            e.data.national.lastOrNull { it.played && it.season == e.currentSeason }?.let { nm -> shot("detay_milli") { DetailScreen(e, e.analyze(nm)) } }
+        }
         // yeni kupaların gelecek maçı (varsa): tahmin ekranı
         e.calendar.values.flatten().firstOrNull { it.comp == Competition.CIT && !it.played }?.let { cm -> shot("detay_cit") { DetailScreen(e, e.analyze(cm)) } }
         e.calendar.values.flatten().firstOrNull { it.comp == Competition.CDF && !it.played }?.let { cm -> shot("detay_cdf") { DetailScreen(e, e.analyze(cm)) } }

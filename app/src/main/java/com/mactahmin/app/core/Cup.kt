@@ -50,6 +50,8 @@ class CupView(
     /** Bu sezonun bu kupadaki bütün maçları */
     private val matches: List<Match>,
     private val officialTable: List<EuroTableRow>,
+    /** Milli turnuvanın resmi grup tabloları (grup kodu -> sıralı satırlar); yoksa maçlardan hesaplanır */
+    private val officialGroups: Map<String, List<EuroTableRow>> = emptyMap(),
     private val elo: EloRatings,
     private val baseGoals: Double,
     /** Eşleşme için tur atlama olasılığı verilebilir mi (yerel kupada lig verisi olmayan takım: verilmez) */
@@ -198,6 +200,12 @@ class CupView(
             .groupBy { it.cup!!.stage }
             .toSortedMap()
             .map { (stage, ms) ->
+                // resmi tablo (ikili averaj gibi kurallar yarışmadan yarışmaya değişir; sıra ve puanlar API'nin)
+                officialGroups[stage]?.takeIf { it.isNotEmpty() }?.let { rows ->
+                    return@map Stages.label(stage) to rows.map {
+                        CupTableRow(it.rank, it.team, it.played, it.won, it.drawn, it.lost, it.goalsFor, it.goalsAgainst, it.points, null, null)
+                    }
+                }
                 val acc = LinkedHashMap<String, Acc>()
                 for (m in ms.sortedBy { it.kickoff }) {
                     val h = acc.getOrPut(m.home) { Acc(m.home) }

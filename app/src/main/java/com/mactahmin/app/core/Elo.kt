@@ -10,12 +10,15 @@ import kotlin.math.pow
  *    ikinci ligler ayrı ayrı hesaplanır.
  *  - [euro]: yalnızca Avrupa kupası maçlarından hesaplanır.
  *  - [cup]: yalnızca yerel kupa maçlarından hesaplanır (kupa reytingi; başlangıç puanı takımın lig basamağına göre).
+ *  - [national]: yalnızca milli takım maçlarından hesaplanır.
  */
 open class EloRatings(
     private val ratings: Map<String, Double>,
     private val default: Double,
     /** Her oynanmış maçın maç öncesi (ev, deplasman) puanları; anahtar = Match.key */
     private val preMatch: Map<String, Pair<Double, Double>> = emptyMap(),
+    /** Beklenen gollerde ev sahibi avantajı (Elo puanı) */
+    private val homeAdv: Double = EURO_HOME_ADV,
 ) {
 
     open operator fun get(team: String): Double = ratings[team] ?: default
@@ -24,7 +27,7 @@ open class EloRatings(
 
     /** Avrupa Elo farkından beklenen goller. */
     fun lambdas(home: String, away: String, baseGoals: Double, neutral: Boolean = false): Pair<Double, Double> {
-        val dr = this[home] + (if (neutral) 0.0 else EURO_HOME_ADV) - this[away]
+        val dr = this[home] + (if (neutral) 0.0 else homeAdv) - this[away]
         val f = exp(EURO_GOAL_BETA * dr / 100.0)
         return baseGoals * f to baseGoals / f
     }
@@ -32,7 +35,7 @@ open class EloRatings(
     /** Oynanmış bir maç için maç öncesi puanlarla beklenen goller. */
     fun lambdasBefore(m: Match, baseGoals: Double): Pair<Double, Double>? {
         val (rh, ra) = preMatch[m.key] ?: return null
-        val dr = rh + (if (m.neutral) 0.0 else EURO_HOME_ADV) - ra
+        val dr = rh + (if (m.neutral) 0.0 else homeAdv) - ra
         val f = exp(EURO_GOAL_BETA * dr / 100.0)
         return baseGoals * f to baseGoals / f
     }
@@ -140,6 +143,30 @@ open class EloRatings(
                 pre = pre,
             )
             return EloRatings(r, EURO_START[Competition.UECL] ?: BASE, pre)
+        }
+
+        /** Milli takım reytinginde ev sahibi avantajı (milli maçlarda kulüp maçlarından büyük) */
+        const val NATIONAL_HOME_ADV = 100.0
+
+        /** Maçın önemine göre K: turnuva > resmi maç (Uluslar Ligi, elemeler) > hazırlık maçı */
+        private fun nationalK(c: Competition): Double = when (c) {
+            Competition.WC, Competition.EC -> 50.0
+            Competition.FRI -> 25.0
+            else -> 40.0
+        }
+
+        /** Yalnızca milli takım maçlarından Elo (kulüp reytinglerinden tamamen bağımsız; herkes aynı puanla başlar). */
+        fun national(matches: List<Match>): EloRatings {
+            val pre = HashMap<String, Pair<Double, Double>>()
+            val played = matches.filter { it.played }.sortedBy { it.kickoff }
+            val r = HashMap<String, Double>()
+            // maç önemine göre K farklı: run() tek K aldığı için maç maç ilerlenir
+            for (m in played) {
+                val one = run(listOf(m), start = { t, _ -> r[t] ?: BASE }, k = nationalK(m.comp),
+                    homeAdv = { x -> if (x.neutral) 0.0 else NATIONAL_HOME_ADV }, pre = pre)
+                r.putAll(one)
+            }
+            return EloRatings(r, BASE, pre, NATIONAL_HOME_ADV)
         }
 
         private fun run(

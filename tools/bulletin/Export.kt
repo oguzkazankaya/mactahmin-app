@@ -78,12 +78,16 @@ fun main(args: Array<String>) {
     // takım reytingleri (takım sayfasındaki REYTİNG kutucukları: Lig / Avrupa / Kupa; TeamPage.kt ile aynı değerler)
     try {
         val teams = (Competition.entries.filter { it.domestic }.flatMap { engine.teams(it) } +
-            Competition.entries.filter { !it.domestic }.flatMap { c -> engine.cups[c]?.table.orEmpty().map { it.team } }).toSortedSet()
+            Competition.entries.filter { !it.domestic }.flatMap { c ->
+                engine.cups[c]?.let { cup -> cup.table.map { it.team } + cup.groups.flatMap { g -> g.second.map { it.team } } }.orEmpty()
+            } +
+            engine.nationalTeams()).toSortedSet()
         val ratings = teams.associateWith { t ->
             listOfNotNull(
                 engine.leagueRating(t)?.let { "l" to Math.round(it).toInt() },
                 if (engine.euroElo.has(t)) "e" to Math.round(engine.euroElo[t]).toInt() else null,
                 if (engine.cupElo.has(t)) "c" to Math.round(engine.cupElo[t]).toInt() else null,
+                if (engine.nationalElo.has(t)) "n" to Math.round(engine.nationalElo[t]).toInt() else null,
             ).toMap()
         }.filterValues { it.isNotEmpty() }
         File(outDir, "ratings.json").writeText(Json.write(ratings))
@@ -169,8 +173,8 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
                     },
                 )
             }
-            // grup aşaması (ör. Türkiye Kupası): grup adı + puan tablosu
-            val groups = if (c.localCup) cup.groups.map { (name, rows) ->
+            // grup aşaması (Türkiye Kupası, milli turnuvalar): grup adı + puan tablosu
+            val groups = if (c.localCup || c.national) cup.groups.map { (name, rows) ->
                 linkedMapOf(
                     "name" to name,
                     "rows" to rows.map { r ->
@@ -183,7 +187,7 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
                 )
             } else emptyList()
             if (table.isNotEmpty() || ties.isNotEmpty() || groups.isNotEmpty()) comps[c.code] = linkedMapOf(
-                "title" to c.title, "kind" to "cup", "local" to c.localCup, "country" to c.country,
+                "title" to c.title, "kind" to "cup", "local" to c.localCup, "national" to c.national.takeIf { it }, "country" to c.country,
                 "table" to table, "ties" to ties, "groups" to groups,
             )
         }

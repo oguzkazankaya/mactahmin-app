@@ -9,8 +9,8 @@ import java.time.ZonedDateTime
 val LONDON: ZoneId = ZoneId.of("Europe/London")
 val ISTANBUL: ZoneId = ZoneId.of("Europe/Istanbul")
 
-/** Yarışma türü: ulusal lig, Avrupa kupası, yerel (ulusal) kupa. */
-enum class Kind { LEAGUE, EURO, CUP }
+/** Yarışma türü: ulusal lig, Avrupa kupası, yerel (ulusal) kupa, milli takım turnuvası. */
+enum class Kind { LEAGUE, EURO, CUP, NATIONAL }
 
 enum class Competition(
     val code: String,
@@ -48,13 +48,22 @@ enum class Competition(
     CDR("CDR", "Kral Kupası (Copa del Rey)", "CDR", Kind.CUP, "İspanya", ESP, 143),
     DFB("DFB", "Almanya Kupası (DFB-Pokal)", "DFB", Kind.CUP, "Almanya", GER, 81),
     CIT("CIT", "İtalya Kupası (Coppa Italia)", "CIT", Kind.CUP, "İtalya", ITA, 137, noExtraTime = true),
-    CDF("CDF", "Fransa Kupası (Coupe de France)", "CDF", Kind.CUP, "Fransa", FRA, 66, noExtraTime = true);
+    CDF("CDF", "Fransa Kupası (Coupe de France)", "CDF", Kind.CUP, "Fransa", FRA, 66, noExtraTime = true),
+    // milli takımlar (API sezonları veri hattında bizim sezonlara dağıtılır; dosyalar national/<sezon>/<KOD>.csv)
+    WC("WC", "Dünya Kupası", "DK", Kind.NATIONAL, apiId = 1),
+    EC("EC", "Avrupa Şampiyonası", "AŞ", Kind.NATIONAL, apiId = 4),
+    UNL("UNL", "UEFA Uluslar Ligi", "UL", Kind.NATIONAL, apiId = 5),
+    WCQ("WCQ", "Dünya Kupası Avrupa Elemeleri", "DKE", Kind.NATIONAL, apiId = 32),
+    ECQ("ECQ", "Avrupa Şampiyonası Elemeleri", "AŞE", Kind.NATIONAL, apiId = 960),
+    FRI("FRI", "Hazırlık Maçları", "HZ", Kind.NATIONAL, apiId = 10);
 
     /** Ulusal lig (puan durumu, lig modeli). */
     val domestic: Boolean get() = kind == Kind.LEAGUE
     val euro: Boolean get() = kind == Kind.EURO
     /** Yerel (ulusal) kupa */
     val localCup: Boolean get() = kind == Kind.CUP
+    /** Milli takım turnuvası (Dünya Kupası, Avrupa Şampiyonası, Uluslar Ligi, elemeler, hazırlık maçları) */
+    val national: Boolean get() = kind == Kind.NATIONAL
     /** Eleme / kupa yapısı (Avrupa ya da yerel kupa): tur bilgisi, turnuva ağacı */
     val knockout: Boolean get() = kind != Kind.LEAGUE
 
@@ -68,7 +77,9 @@ enum class Competition(
         val EURO = entries.filter { it.kind == Kind.EURO }
         /** Yerel kupalar */
         val CUPS = entries.filter { it.kind == Kind.CUP }
-        /** Kupa görünümü olanlar (Avrupa + yerel kupalar) */
+        /** Milli takım turnuvaları */
+        val NATIONAL = entries.filter { it.kind == Kind.NATIONAL }
+        /** Kupa görünümü olanlar (Avrupa + yerel kupalar + milli turnuvalar) */
         val KNOCKOUT = entries.filter { it.kind != Kind.LEAGUE }
         fun of(code: String?): Competition? = entries.firstOrNull { it.code == code?.trim() }
     }
@@ -208,7 +219,9 @@ object Stages {
     private val ORDER = listOf(
         LEAGUE_PHASE, "preliminary-round", "qualifying-round", "first-round", "second-round", "third-round",
         "fourth-round", "fifth-round", "sixth-round", "seventh-round", "eighth-round", "round-of-64", "round-of-32", "knockout-round-playoffs", "round-of-16", "quarterfinals",
-        "semifinals", "final",
+        "semifinals", "third-place", "final",
+        // milli takım elemeleri / Uluslar Ligi play-off'ları
+        "playoffs", "playoff-semifinals", "playoff-final",
     )
 
     fun label(stage: String): String = when (stage) {
@@ -230,9 +243,24 @@ object Stages {
         "quarterfinals" -> "Çeyrek Final"
         "semifinals" -> "Yarı Final"
         "final" -> "Final"
+        "third-place" -> "Üçüncülük Maçı"
+        "playoffs" -> "Play-off"
+        "playoff-semifinals" -> "Play-off Yarı Final"
+        "playoff-final" -> "Play-off Finali"
+        FRIENDLY -> "Hazırlık Maçı"
         "" -> "Diğer"
-        else -> if (isGroup(stage)) stage.removePrefix("group-").uppercase() + " Grubu" else stage.replace('-', ' ').replaceFirstChar { it.uppercase() }
+        else -> if (isGroup(stage)) groupLabel(stage) else stage.replace('-', ' ').replaceFirstChar { it.uppercase() }
     }
+
+    /** "group-a" -> "A Grubu"; Uluslar Ligi "group-b-c" -> "B Ligi · C Grubu", "group-a-1" -> "A Ligi · 1. Grup" */
+    private fun groupLabel(stage: String): String {
+        val parts = stage.removePrefix("group-").split('-')
+        fun g(x: String) = if (x.all { it.isDigit() }) "$x. Grup" else x.uppercase() + " Grubu"
+        return if (parts.size == 2) "${parts[0].uppercase()} Ligi · ${g(parts[1])}" else g(parts.joinToString("-"))
+    }
+
+    /** Milli takım hazırlık maçı (tur yok) */
+    const val FRIENDLY = "friendly"
 
     fun order(stage: String): Int = if (isGroup(stage)) ORDER.indexOf("eighth-round") + 1 else ORDER.indexOf(stage).let { if (it < 0) 99 else it }
 

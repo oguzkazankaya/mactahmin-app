@@ -50,7 +50,7 @@
   }
 
   // ------------------------------------------------------------------------------------------------ veri: CSV, maç bulma
-  function csvPath(code, sc) { var c = M.comp(code); return (c.kind === 'league' ? 'data/' : c.kind === 'euro' ? 'data/euro/' : 'data/cup/') + sc + '/' + code + '.csv'; }
+  function csvPath(code, sc) { var c = M.comp(code); return 'data/' + (c.dir || '') + sc + '/' + code + '.csv'; }
   var csvCache = {};
   function csvRows(code, sc) {
     var k = code + '|' + sc;
@@ -1038,6 +1038,8 @@
     m.date = londonDay(m.kickoff) || day;
     var current = sc === CUR;
     var comp = M.comp(m.comp);
+    // oyuncu sayfası bağlantıları: güncel sezon, kulüp maçı (milli maçlarda oyuncu verisi yok)
+    var plSc = current && !comp.national ? sc : null;
     var D = { L: null, summary: null, summaryLoaded: false, file: null, fileDone: false, extra: null, fileCoaches: null, past: null, pastLoading: !!m.played, names: null,
       cup: null, csv: null, record: null, tables: null, squad: null, others: [], alive: true };
     var timers = [];
@@ -1073,7 +1075,8 @@
       t.push('Tahminler');
       if (current) t.push('Kadrolar');
       t.push('Karşılaştırma');
-      if (comp.kind !== 'cup') t.push('Canlı puan durumu');
+      // yerel kupada ve milli maçlarda canlı puan durumu yok
+      if (comp.kind !== 'cup' && !comp.national) t.push('Canlı puan durumu');
       t.push('Forum');
       return t;
     }
@@ -1159,7 +1162,7 @@
       // olaylar, en altta maç bilgisi (DetailScreen.kt ile aynı sıra); maçın oyuncusu kadroda altın çerçeveyle.
       // maç başlamadıysa yalnızca maç bilgisi
       if (!started()) return infoHtml();
-      return eventsCard(m.homeRaw, m.awayRaw, m, I, D.L, D.pastLoading, sm ? sm.assists : {}, current ? sc : null, sm && sm.lineups) + infoHtml();
+      return eventsCard(m.homeRaw, m.awayRaw, m, I, D.L, D.pastLoading, sm ? sm.assists : {}, plSc, sm && sm.lineups) + infoHtml();
     }
     function statsHtml() {
       var sm = D.summary, I = info();
@@ -1192,8 +1195,8 @@
       var w = Math.max(200, (el.clientWidth || 390) - 24 - 20);
       var viewport = (el.clientHeight || 700) - stick.offsetHeight;
       var body = '';
-      if (hr && ar) body += pitchCard(raw, logo, t, home ? hr : ar, kit, keeper, ev, !!expected, ratings, current ? sc : null, w, viewport) + benchCard(raw, logo, t, kit, keeper, ev, ratings, current ? sc : null);
-      else body += listCard(raw, logo, t, kit, keeper, ev, ratings, current ? sc : null);
+      if (hr && ar) body += pitchCard(raw, logo, t, home ? hr : ar, kit, keeper, ev, !!expected, ratings, plSc, w, viewport) + benchCard(raw, logo, t, kit, keeper, ev, ratings, plSc);
+      else body += listCard(raw, logo, t, kit, keeper, ev, ratings, plSc);
       if (abs) body += teamAbsencesCard(home ? abs[0] : abs[1], isEnded, sc);
       var pst = expected ? {} : (sm && sm.pstats) || {};
       var out = (known ? '<div class="dt-tswrap">' + teamSwitch(m, sel) + '</div>' : '') + '<div class="dt-swipe" data-side="' + sel + '">' + body + '</div>';
@@ -1401,7 +1404,7 @@
       e.preventDefault();
       var homeP = sh.lu.home.players.filter(function (p) { return p.id === id; })[0], p = homeP || sh.lu.away.players.filter(function (p) { return p.id === id; })[0];
       if (!p) return;
-      openSheet(p, sh.pstats[id], sh.ratings[id], homeP ? m.homeRaw : m.awayRaw, homeP ? m.homeLogo : m.awayLogo, current ? sc : null);
+      openSheet(p, sh.pstats[id], sh.ratings[id], homeP ? m.homeRaw : m.awayRaw, homeP ? m.homeLogo : m.awayLogo, plSc);
     });
     if (window.ResizeObserver) { var ro = new ResizeObserver(function () { fitHeight(); }); ro.observe(pagesEl); D.ro = ro; }
 
@@ -1484,7 +1487,7 @@
     if (comp.kind !== 'league') findCsv(m.comp, m.date, m.homeRaw, m.awayRaw).then(function (r) { if (D.alive && r) { D.csv = r; D.cup = cupOf(r); repaint(); } });
     else if (m.played) findCsv(m.comp, m.date, m.homeRaw, m.awayRaw).then(function (r) { if (D.alive && r) { D.csv = r; repaint(); } });
     if (current && (m.played)) playerNames(sc).then(function (n) { if (D.alive) { D.names = n; repaint(); } });
-    if (comp.kind !== 'cup') M.bulletin.tables().then(function (t) { D.tables = t; repaint(); }).catch(function () { D.tables = { comps: {} }; repaint(); });
+    if (comp.kind !== 'cup' && !comp.national) M.bulletin.tables().then(function (t) { D.tables = t; repaint(); }).catch(function () { D.tables = { comps: {} }; repaint(); });
     M.bulletin.day(day).then(function (b) { D.others = ((b && b.matches) || []).filter(function (x) { return x.comp === m.comp; }); }).catch(function () {});
     var offLive = null;
     function liveUpdate() {

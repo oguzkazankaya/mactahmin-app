@@ -14,7 +14,8 @@
   var DISPLAY_SHORT = { 'Brighton & Hove Albion': 'Brighton', 'Wolverhampton Wanderers': 'Wolves', 'Paris Saint-Germain': 'PSG', 'Borussia Mönchengladbach': "M'gladbach", 'Borussia Dortmund': 'Dortmund' };
   // core/Models.kt Competition.short
   var SHORT = { T1: 'TR', E0: 'ENG', SP1: 'ESP', D1: 'GER', I1: 'ITA', F1: 'FRA', T2: 'TR2', E1: 'EN2', SP2: 'ES2', D2: 'GE2', I2: 'IT2', F2: 'FR2',
-    UCL: 'ŞL', UEL: 'AL', UECL: 'KL', TKF: 'TK', FAC: 'FAC', EFL: 'EFL', CDR: 'CDR', DFB: 'DFB', CIT: 'CIT', CDF: 'CDF' };
+    UCL: 'ŞL', UEL: 'AL', UECL: 'KL', TKF: 'TK', FAC: 'FAC', EFL: 'EFL', CDR: 'CDR', DFB: 'DFB', CIT: 'CIT', CDF: 'CDF',
+    WC: 'DK', EC: 'AŞ', UNL: 'UL', WCQ: 'DKE', ECQ: 'AŞE', FRI: 'HZ' };
   MT.compShort = function (code) { return SHORT[code] || code; };
 
   function norm(s) { s = String(s || ''); if (!/^[\x00-\x7f]*$/.test(s)) s = s.normalize('NFD').replace(/[̀-ͯ]/g, ''); return s.toLowerCase().trim(); }
@@ -195,6 +196,12 @@
   function domesticFor(cs) { return M.comps.filter(function (c) { return c.domestic && (!cs || cs[c.country]); }); }
   function cupsFor(cs) { return M.comps.filter(function (c) { return c.kind === 'cup' && (!cs || cs[c.country]); }); }
   var euroComps = function () { return M.comps.filter(function (c) { return c.euro; }); };
+  /** milli takım mı (kütüphanede milli yarışması olan; kütüphanede yoksa bilinmez, milli dosyalar da okunur) */
+  function nationalMaybe(team) {
+    var x = MT.L.byName[team];
+    return !x || !x.comps.length || x.comps.some(function (c) { return M.comp(c).national; });
+  }
+  var natComps = function () { return M.comps.filter(function (c) { return c.national; }); };
 
   var curSeasonP = {};
   /** Bu sezonun lig verisi + fikstür + sezon fikstürü (DataAssembler.build), bir ülke kümesi için */
@@ -250,10 +257,10 @@
   /** Motor sezonu (son 4): Engine.teamSeasonMatches */
   function engineSeason(team, season, wide) {
     var cs = wide ? null : countries(team);
-    var dom = domesticFor(cs), cups = cupsFor(cs), eu = euroComps();
+    var dom = domesticFor(cs), cups = cupsFor(cs), eu = euroComps().concat(nationalMaybe(team) ? natComps() : []);
     var parts = [
       season === MT.cur ? currentDomestic(dom) : Promise.all(dom.map(function (c) { return leagueFile('data/' + season + '/' + c.code + '.csv', season); })).then(function (l) { return [].concat.apply([], l); }),
-      Promise.all(cups.concat(eu).map(function (c) { return cupFile('data/' + (c.euro ? 'euro/' : 'cup/') + season + '/' + c.code + '.csv', season); })).then(function (l) { return [].concat.apply([], l); }),
+      Promise.all(cups.concat(eu).map(function (c) { return cupFile('data/' + c.dir + season + '/' + c.code + '.csv', season); })).then(function (l) { return [].concat.apply([], l); }),
     ];
     return Promise.all(parts).then(function (r) {
       var all = r[0].concat(r[1]).filter(function (m) { return m.season === season && MT.involves(m, team); });
@@ -290,7 +297,7 @@
         if (c.domestic) return leagueFile('data/' + season + '/' + code + '.csv', season).then(function (l) {
           return l.map(function (m) { var h = MT.canonical(m.home), a = MT.canonical(m.away); return h === m.home && a === m.away ? m : match(Object.assign({}, m, { home: h, away: a })); });
         });
-        return cupFile('data/' + (c.euro ? 'euro/' : 'cup/') + season + '/' + code + '.csv', season);
+        return cupFile('data/' + c.dir + season + '/' + code + '.csv', season);
       })).then(function (l) {
         var seen = {};
         return [].concat.apply([], l).filter(function (m) { if (!MT.involves(m, team) || seen[m.key]) return false; seen[m.key] = 1; return true; })
@@ -526,7 +533,7 @@
     return M.json('data/bulletin/ratings.json', { maxAge: 300e3 }).then(function (all) {
       var r = all && all[team];
       if (!r) return fromDays(team);
-      return [['Lig', r.l], ['Avrupa', r.e], ['Kupa', r.c]].filter(function (x) { return x[1] != null; });
+      return [['Lig', r.l], ['Avrupa', r.e], ['Kupa', r.c], ['Milli', r.n]].filter(function (x) { return x[1] != null; });
     }, function () { return fromDays(team); });
   };
   function fromDays(team) {
@@ -708,6 +715,7 @@
           gf += f; ga += a; if (f > a) w++; else if (f === a) d++; else l++;
         });
         var over = [];
+        if (national()) over.push('Milli takım');
         if (data.league) over.push(M.comp(data.league).title.split(' (')[0]);
         if (data.rank) over.push(data.rank + '. sırada');
         var h = '<div class="sc tsum"><div class="band"><div class="row tr1"><span class="lgc">' + MT.crest(team, 42) + '</span><div class="f1 col">' +
@@ -727,8 +735,10 @@
         return h + '</div></div>';
       }
       var hasSquad = false;
+      // milli takım: milli maçları olan (kadro verisi yok: oyuncu verisi kulüplerden)
+      function national() { return (data.matches || []).some(function (m) { return M.comp(m.comp).national; }); }
       function draw() {
-        hasSquad = isCurrent && !!MT.teamId(team);
+        hasSquad = isCurrent && !!MT.teamId(team) && !national();
         if (!ctx.alive()) return;
         var y = el.scrollTop;
         el.innerHTML = '<div class="tpg">' + summary() +

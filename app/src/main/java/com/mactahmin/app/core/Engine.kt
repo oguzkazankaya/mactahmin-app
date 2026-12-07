@@ -25,6 +25,10 @@ class DataSet(
     val correctionCount: Int = 0,
     /** Yerel kupa maçları (Türkiye Kupası, FA Cup, Lig Kupası, Kral Kupası ...) */
     val cup: List<Match> = emptyList(),
+    /** Milli takım maçları (Dünya Kupası, Avrupa Şampiyonası, Uluslar Ligi, elemeler, hazırlık maçları) */
+    val national: List<Match> = emptyList(),
+    /** Milli turnuvaların resmi grup tabloları: "KOD|sezon" -> grup kodu -> sıralı satırlar */
+    val nationalGroups: Map<String, Map<String, List<EuroTableRow>>> = emptyMap(),
     /** Takım kütüphanesi: veri adı -> görünen ad, kısa ad, kaynak kimliği */
     val teamInfo: Map<String, TeamInfo> = emptyMap(),
     /** Kilitli maç öncesi tahminler ([Frozen]): maç anahtarı -> tahmin */
@@ -215,11 +219,32 @@ class Engine(
     /** Yalnızca yerel kupa maçlarından hesaplanan kupa reytingi (lig ve Avrupa Elo'sundan bağımsız). */
     val cupElo: EloRatings = EloRatings.cup(modelCup, currentSeason) { t, s -> tierOf(t, s) }
 
-    /** Kupa yarışmasının reytingi (Avrupa ya da yerel kupa) */
-    fun knockoutElo(comp: Competition): EloRatings = if (comp.localCup) cupElo else euroElo
+    /**
+     * Milli takım maçları: modeller verideki bütün sezonlarla kurulur (milli takımlar yılda ~10 maç oynuyor;
+     * kulüp kupalarındaki son 3 sezon sınırı az kalır).
+     */
+    private val modelNational: List<Match> = data.national
 
-    /** Avrupa + yerel kupa maçları */
-    private val knockoutMatches: List<Match> = data.euro + data.cup
+    /** Yalnızca milli takım maçlarından hesaplanan reyting (kulüp reytinglerinden bağımsız). */
+    val nationalElo: EloRatings = EloRatings.national(modelNational)
+
+    /** Kupa yarışmasının reytingi (Avrupa kupası, yerel kupa ya da milli takım turnuvası) */
+    fun knockoutElo(comp: Competition): EloRatings = when {
+        comp.localCup -> cupElo
+        comp.national -> nationalElo
+        else -> euroElo
+    }
+
+    /** Verideki bütün milli takımlar (son sezonların milli maçlarından) */
+    fun nationalTeams(): Set<String> = nationalSet
+
+    private val nationalSet: Set<String> by lazy { data.national.flatMap { listOf(it.home, it.away) }.toHashSet() }
+
+    /** Takım milli takım mı (verideki milli maçlarda oynamış) */
+    fun isNationalTeam(team: String): Boolean = team in nationalSet
+
+    /** Avrupa + yerel kupa + milli takım maçları */
+    private val knockoutMatches: List<Match> = data.euro + data.cup + data.national
 
     /** Bütün oynanmış maçlar, en yeniden eskiye. */
     val playedDesc: List<Match> = (allDomestic + knockoutMatches).filter { it.played }.sortedByDescending { it.kickoff }
@@ -244,8 +269,13 @@ class Engine(
 
     private val euroBaseGoals: Double = baseGoals(modelEuro)
     private val cupBaseGoals: Double = baseGoals(modelCup)
+    private val nationalBaseGoals: Double = baseGoals(modelNational)
 
-    internal fun knockoutBaseGoals(comp: Competition): Double = if (comp.localCup) cupBaseGoals else euroBaseGoals
+    internal fun knockoutBaseGoals(comp: Competition): Double = when {
+        comp.localCup -> cupBaseGoals
+        comp.national -> nationalBaseGoals
+        else -> euroBaseGoals
+    }
 
     /**
      * Yerel kupada tahmin için yeterli veri var mı: iki takım da maçın sezonunda ya da bir önceki sezonda
@@ -265,6 +295,7 @@ class Engine(
             comp = c,
             matches = knockoutMatches.filter { it.comp == c && it.season == currentSeason },
             officialTable = data.euroTables[c].orEmpty(),
+            officialGroups = data.nationalGroups["${c.code}|$currentSeason"].orEmpty(),
             elo = knockoutElo(c),
             baseGoals = knockoutBaseGoals(c),
             predictable = if (c.localCup) { a, b -> hasLeagueData(a, currentSeason) && hasLeagueData(b, currentSeason) }
@@ -468,7 +499,11 @@ class Engine(
             MatchModels(goals, RateModel.fit(ms, asOf, norm, corners), RateModel.fit(ms, asOf, norm, cards, RateModel.CARD_PRIOR_MATCHES))
         } else {
             // Avrupa / yerel kupa: gol / korner / kart istatistik modelleri yalnızca o tür kupa maçlarından
-            val ms = if (comp.localCup) modelCup else modelEuro
+            val ms = when {
+                comp.localCup -> modelCup
+                comp.national -> modelNational
+                else -> modelEuro
+            }
             MatchModels(
                 LeagueModel.fit(comp, ms, asOf, "", ""),
                 RateModel.fit(ms, asOf, emptySet(), corners),
@@ -547,6 +582,8 @@ class Engine(
                     "kupada az maçı olan takımın başlangıç puanı ligine göre)"
                 val season = match?.season ?: currentSeason
                 limited = !hasLeagueData(home, season) || !hasLeagueData(away, season)
+            } else if (comp.national) {
+                method = "Milli takım reytingi %60 + milli maç istatistikleri %40 (kulüp maçları kullanılmaz)"
             } else {
                 method = "Avrupa reytingi %60 + Avrupa maç istatistikleri %40 (lig maçları kullanılmaz)"
             }
@@ -592,6 +629,7 @@ class Engine(
             eloLabel = when {
                 comp.domestic -> "Lig reytingi"
                 comp.localCup -> "Kupa reytingi"
+                comp.national -> "Milli takım reytingi"
                 else -> "Avrupa reytingi"
             },
             stageLabel = stageLabel,
@@ -705,6 +743,7 @@ class Engine(
             eloLabel = when {
                 comp.domestic -> "Lig reytingi"
                 comp.localCup -> "Kupa reytingi"
+                comp.national -> "Milli takım reytingi"
                 else -> "Avrupa reytingi"
             },
             stageLabel = stageLabel, cupNote = cupNote,

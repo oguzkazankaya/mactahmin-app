@@ -1,5 +1,6 @@
 // Puan durumları (ui/Table.kt StandingsPage, ui/LeadersCard.kt): üstte tek yarışma seçici (CompPicker: Ligler / Avrupa
-// grupları), Avrupa kupalarında "Lig aşaması / Turnuva ağacı" sekmeleri, yerel kupalarda yalnızca turnuva ağacı,
+// / Milli takımlar grupları), Avrupa kupalarında "Lig aşaması / Turnuva ağacı", milli turnuvalarda "Gruplar / Eleme turları"
+// sekmeleri, yerel kupalarda yalnızca turnuva ağacı,
 // puan tablosu (bölge renkleri, reyting, canlı "şu an bitse"), krallıklar. Üst çubukta favori lig yıldızı.
 // Adres: #/puan/<yarışma kodu> (argümansız: son açılan lig, yoksa Süper Lig).
 (function () {
@@ -191,7 +192,7 @@
   // ---------------------------------------------------------------- turnuva ağacı (CupTree)
   var ORDER = ['league-phase', 'preliminary-round', 'qualifying-round', 'first-round', 'second-round', 'third-round',
     'fourth-round', 'fifth-round', 'sixth-round', 'seventh-round', 'eighth-round', 'round-of-64', 'round-of-32', 'knockout-round-playoffs', 'round-of-16', 'quarterfinals',
-    'semifinals', 'final'];
+    'semifinals', 'third-place', 'final', 'playoffs', 'playoff-semifinals', 'playoff-final'];
   var GROUP = 'group-';
   function order(s) { if (s.indexOf('group-') === 0) return ORDER.indexOf('eighth-round') + 1; var i = ORDER.indexOf(s); return i < 0 ? 99 : i; }
   var HALF = [1, 8, 4, 5, 2, 7, 3, 6];
@@ -351,7 +352,8 @@
       '<span class="f1 ttl">' + title + '</span>' + (canPick ? '<span class="pt-chev cl c-pri">' + M.icon('up') + '</span>' : '') + '</div>';
   }
   function openPicker(anchor, cur, comps, onPick) {
-    var groups = [['LİGLER', comps.filter(function (c) { return c.domestic; })], ['AVRUPA', comps.filter(function (c) { return c.euro; })]];
+    var groups = [['LİGLER', comps.filter(function (c) { return c.domestic; })], ['AVRUPA', comps.filter(function (c) { return c.euro; })],
+      ['MİLLİ TAKIMLAR', comps.filter(function (c) { return c.national; })]];
     var items = [], heads = [];
     groups.forEach(function (g) {
       if (!g[1].length) return;
@@ -406,21 +408,33 @@
           if (!d) return false;
           if (x.domestic) return (d.rows || []).length > 0;
           if (x.euro) return (d.ties || []).length > 0 || (d.table || []).length > 0;
+          // milli turnuvalar: grubu ya da eşleşmesi olanlar (hazırlık maçlarının tablosu yok)
+          if (x.national && x.code !== 'FRI') return (d.ties || []).length > 0 || (d.groups || []).length > 0;
           return false;
         });
-        var canPick = (c.domestic || euro) && comps.length > 1;
+        var nat = !!c.national;
+        var canPick = (c.domestic || euro || nat) && comps.length > 1;
         var base = baseLines(cd);
         var lines = base, elo = null, live = {}, ms = [];
-        var hasTies = (cd.ties || []).length > 0;
-        function tab() { return local ? 1 : st.tab != null ? st.tab : (euro && hasTies ? 1 : 0); }
+        var hasTies = (cd.ties || []).length > 0, hasGroups = (cd.groups || []).length > 0;
+        // milli turnuva: gruplar ve eleme turları (ikisi de varsa sekmeli)
+        var natTabs = nat && hasTies && hasGroups;
+        function tab() {
+          if (local) return 1;
+          if (nat) return !hasGroups ? 1 : st.tab != null ? st.tab : (natTabs ? 1 : 0);
+          return st.tab != null ? st.tab : (euro && hasTies ? 1 : 0);
+        }
         function week() { var w = 0; lines.forEach(function (l) { if (l.p > w) w = l.p; }); return w > 0 ? ' · ' + w + '. hafta' : ''; }
-        function heading() { return c.domestic ? 'Puan durumu' + week() : tab() === 1 ? 'Turnuva ağacı' : 'Lig aşaması' + week(); }
+        function heading() {
+          if (nat) return tab() === 1 ? 'Eleme turları' : 'Gruplar';
+          return c.domestic ? 'Puan durumu' + week() : tab() === 1 ? 'Turnuva ağacı' : 'Lig aşaması' + week();
+        }
 
         el.innerHTML = '<div class="pt"><div class="pk-w">' + pickerHtml(c, canPick) + '</div><div class="tb-w"></div><div class="hdg t-tm w6"></div>' +
           '<div class="sc pt-card"><div class="in"></div></div><div class="ld-w"></div></div>';
         var root = el.firstChild, card = root.querySelector('.pt-card .in'), hdg = root.querySelector('.hdg');
-        if (euro) {
-          var tabs = M.tabs(['Lig aşaması', 'Turnuva ağacı'], tab(), function (i) { st.tab = i; draw(); }, { fixed: true });
+        if (euro || natTabs) {
+          var tabs = M.tabs(euro ? ['Lig aşaması', 'Turnuva ağacı'] : ['Gruplar', 'Eleme turları'], tab(), function (i) { st.tab = i; draw(); }, { fixed: true });
           root.querySelector('.tb-w').appendChild(tabs);
         } else root.querySelector('.tb-w').remove();
 
@@ -438,12 +452,20 @@
                   st.open = keys[0] || null;
                 }
                 card.innerHTML = bracketHtml(ties, true, groups, st.open);
-              } else card.innerHTML = bracketHtml(ties, false, [], null);
+              } else if (ties.length) card.innerHTML = bracketHtml(ties, false, [], null);
+              else card.innerHTML = '<div class="t-bm">Eleme turları başlayınca eşleşmeler burada gösterilir.</div>';
             } else if (local) card.innerHTML = '<div class="t-bm">Bu sezonun kupa maçları başlayınca eşleşmeler burada gösterilir.</div>';
+            else if (nat) card.innerHTML = '<div class="t-bm">Eleme turları başlayınca eşleşmeler burada gösterilir.</div>';
             else {
               var at = {}; (cd.table || []).forEach(function (r) { at[r.rank] = r.team; });
               card.innerHTML = at[24] == null ? '<div class="t-bm">Turnuva ağacı lig aşaması tablosu oluşunca gösterilir.</div>' : projectedTree(at);
             }
+          } else if (nat) {
+            // milli turnuvanın grupları (resmi tablolar), alt alta
+            var gs = cd.groups || [];
+            card.innerHTML = gs.length ? '<div class="pt-br">' + gs.map(groupTable).join('') +
+              '<div class="t-ls c-var">Sıralar ve puanlar resmi puan durumundan.</div></div>'
+              : '<div class="t-bm">Grup maçları başlayınca puan durumu burada gösterilir.</div>';
           } else drawTable();
         }
         draw();
@@ -461,7 +483,7 @@
         });
 
         // reytingler ve canlı skorlar arkadan gelir
-        if (!local) {
+        if (!local && !nat) {
           ratings(code, euro).then(function (r) { if (!ctx.alive()) return; elo = r; if (tab() === 0) drawTable(); }).catch(function () {});
           var poll = function () {
             return liveCandidates(code, euro).then(function (list) {

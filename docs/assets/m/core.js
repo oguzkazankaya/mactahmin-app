@@ -107,7 +107,9 @@
   // ---------------------------------------------------------------- yarışmalar, takım adları
   var COMPS = {};
   META.comps.forEach(function (c, i) {
-    COMPS[c.code] = Object.assign({ ordinal: i, domestic: c.kind === 'league', euro: c.kind === 'euro', cup: c.kind !== 'league' }, c);
+    // dir: veri klasörü (lig: data/<sezon>, Avrupa: data/euro, yerel kupa: data/cup, milli: data/national)
+    COMPS[c.code] = Object.assign({ ordinal: i, domestic: c.kind === 'league', euro: c.kind === 'euro', cup: c.kind !== 'league', national: c.kind === 'national',
+      dir: c.kind === 'league' ? '' : c.kind === 'euro' ? 'euro/' : c.kind === 'national' ? 'national/' : 'cup/' }, c);
   });
   M.comps = META.comps.map(function (c) { return COMPS[c.code]; });
   M.comp = function (code) { return COMPS[code] || { code: code, title: code, ordinal: 99, kind: 'league', domestic: true }; };

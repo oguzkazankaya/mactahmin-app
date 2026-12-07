@@ -134,8 +134,9 @@
   function leagueHtml(code, list, closed, canToggle, fav) {
     var c = M.comp(code), ss = sharedStage(code, list);
     var head = '<div class="lgc-h' + (c.domestic ? '' : ' cup') + '">' +
-      '<button type="button" class="lgc-t" data-tbl="' + M.esc(code) + '">' + (c.country ? '' : '<span class="lgc-l">' + M.cupLogo(code, 20) + '</span>') +
-      '<span class="lgc-c"><span class="lgc-n"><span class="ell">' + M.compTitle(code) + '</span>' + M.icon('right', 18, 'go') + '</span>' +
+      // hazırlık maçlarının puan durumu yok: bağlantı ve ok yok
+      '<button type="button" class="lgc-t"' + (code !== 'FRI' ? ' data-tbl="' + M.esc(code) + '"' : '') + '>' + (c.country ? '' : '<span class="lgc-l">' + M.cupLogo(code, 20) + '</span>') +
+      '<span class="lgc-c"><span class="lgc-n"><span class="ell">' + M.compTitle(code) + '</span>' + (code !== 'FRI' ? M.icon('right', 18, 'go') : '') + '</span>' +
       '<span class="lgc-s ell" data-sub="' + M.esc(code) + '">' + M.esc(leagueSub(code, list)) + '</span></span></button>' +
       M.star(fav, 20, ' data-star="' + M.esc(code) + '"', 'color-mix(in srgb, currentColor 55%, transparent)') +
       (canToggle ? '<button type="button" class="ib lgc-x' + (closed ? ' closed' : '') + '" data-tg="' + M.esc(code) + '" aria-label="' + (closed ? 'Maçları göster' : 'Maçları gizle') + '" aria-expanded="' + !closed + '">' + M.icon('up') + '</button>'

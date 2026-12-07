@@ -60,7 +60,7 @@
     var season = seasonOf(date), base = code + '|' + season + '|' + home + '|' + away;
     var c = M.comp(code);
     if (c.domestic) return (keys[m.key] = Promise.resolve(base));
-    var p = M.text('data/' + (c.euro ? 'euro/' : 'cup/') + season + '/' + code + '.csv').then(function (t) {
+    var p = M.text('data/' + c.dir + season + '/' + code + '.csv').then(function (t) {
       var rows = M.csv(t).filter(function (r) { return isoOf(r.Date) === date; });
       var ha = m.ha != null ? String(m.ha) : null, aa = m.aa != null ? String(m.aa) : null;
       var r = rows.filter(function (x) { return ha && aa && x.HomeId === ha && x.AwayId === aa; })[0] ||

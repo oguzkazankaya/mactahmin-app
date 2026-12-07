@@ -36,6 +36,13 @@ COMPS = [
     ("DFB", "Almanya Kupası (DFB-Pokal)", 81, "cup", GER, "Almanya"),
     ("CIT", "İtalya Kupası (Coppa Italia)", 137, "cup", ITA, "İtalya"),
     ("CDF", "Fransa Kupası (Coupe de France)", 66, "cup", FRA, "Fransa"),
+    # milli takımlar (uygulamada Kind.NATIONAL; hazırlık maçlarının puan durumu yok)
+    ("WC", "Dünya Kupası", 1, "national", None, None),
+    ("EC", "Avrupa Şampiyonası", 4, "national", None, None),
+    ("UNL", "UEFA Uluslar Ligi", 5, "national", None, None),
+    ("WCQ", "Dünya Kupası Avrupa Elemeleri", 32, "national", None, None),
+    ("ECQ", "Avrupa Şampiyonası Elemeleri", 960, "national", None, None),
+    ("FRI", "Hazırlık Maçları", 10, "national", None, None),
 ]
 
 

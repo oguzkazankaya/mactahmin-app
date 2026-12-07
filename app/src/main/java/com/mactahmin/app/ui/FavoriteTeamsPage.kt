@@ -167,6 +167,7 @@ private fun FavoriteCompsTab(
             "Ligler" to all.filter { it.kind == com.mactahmin.app.core.Kind.LEAGUE },
             "Avrupa kupaları" to all.filter { it.kind == com.mactahmin.app.core.Kind.EURO },
             "Yerel kupalar" to all.filter { it.kind == com.mactahmin.app.core.Kind.CUP },
+            "Milli takımlar" to all.filter { it.kind == com.mactahmin.app.core.Kind.NATIONAL },
         ).filter { it.second.isNotEmpty() }
     }
     LazyColumn(
@@ -209,7 +210,11 @@ private fun FavoriteCompsTab(
                                 Modifier.padding(horizontal = 12.dp),
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                             )
-                            CompRow(c, c.code in comps, onToggle = { onToggle(c) }, onClick = { onOpen(c) })
+                            CompRow(
+                                c, c.code in comps, onToggle = { onToggle(c) },
+                                // hazırlık maçlarının puan durumu yok
+                                onClick = if (c == com.mactahmin.app.core.Competition.FRI) null else ({ onOpen(c) }),
+                            )
                         }
                     }
                 }
@@ -219,9 +224,9 @@ private fun FavoriteCompsTab(
 }
 
 @Composable
-private fun CompRow(c: com.mactahmin.app.core.Competition, on: Boolean, onToggle: () -> Unit, onClick: () -> Unit) {
+private fun CompRow(c: com.mactahmin.app.core.Competition, on: Boolean, onToggle: () -> Unit, onClick: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {

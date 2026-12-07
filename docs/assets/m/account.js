@@ -453,7 +453,7 @@
       if (hit) return { day: hit.day, key: hit.m.key, comp: code, kickoff: hit.m.kickoff, predictable: hit.m.predictable !== false };
       var c = M.comp(code);
       var files = c.domestic ? ['data/schedule/' + season + '/' + code + '.csv', 'data/' + season + '/' + code + '.csv']
-        : ['data/' + (c.euro ? 'euro/' : 'cup/') + season + '/' + code + '.csv'];
+        : ['data/' + c.dir + season + '/' + code + '.csv'];
       return Promise.all(files.map(csvRows)).then(function (sets) {
         var r = null;
         sets.some(function (rows) {

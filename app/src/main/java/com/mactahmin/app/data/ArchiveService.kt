@@ -111,6 +111,7 @@ class ArchiveService(context: Context) {
             val path = when {
                 c.domestic -> "$season/${c.code}.csv"
                 c in Competition.EURO -> "euro/$season/${c.code}.csv"
+                c.national -> "national/$season/${c.code}.csv"
                 else -> "cup/$season/${c.code}.csv"
             }
             val list = parsed[path] ?: run {

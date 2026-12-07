@@ -285,6 +285,24 @@ SCRIPT = r"""
       body.innerHTML = league(c);
       return;
     }
+    if (c.national) {
+      // milli turnuva (ui/Table.kt): "Gruplar" (resmi grup tabloları) ve "Eleme turları"; ikisi de varsa sekmeli
+      var nt = (c.ties || []).length > 0, ng = (c.groups || []).length > 0;
+      var nk = tab && ((tab === 'ko' && nt) || (tab === 'gr' && ng)) ? tab : (nt || !ng ? 'ko' : 'gr');
+      document.getElementById('sub').textContent = nk === 'ko' ? 'Eleme turları' : 'Gruplar';
+      if (nt && ng) {
+        tabs.style.display = '';
+        tabs.innerHTML = '<button data-t="gr"' + (nk === 'gr' ? ' class="on"' : '') + '>Gruplar</button><button data-t="ko"' + (nk === 'ko' ? ' class="on"' : '') + '>Eleme turları</button>';
+        tabs.querySelectorAll('button').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); render(); }; });
+      } else tabs.style.display = 'none';
+      if (nk === 'ko') body.innerHTML = nt ? bracket({ ties: c.ties }) : '<p class="note">Eleme turları başlayınca eşleşmeler burada gösterilir.</p>';
+      else body.innerHTML = '<div class="rounds"><div class="round grp">' + c.groups.map(function (g) {
+        var h = '<h5>' + esc(g.name) + '</h5>' + head('');
+        g.rows.forEach(function (x) { h += '<tr>' + cells(x, '') + '</tr>'; });
+        return h + '</table>';
+      }).join('') + '</div></div><p class="leg-note" style="margin-top:8px">Sıralar ve puanlar resmi puan durumundan.</p>';
+      return;
+    }
     // kupa: eleme turları başladıysa turnuva ağacı önce gösterilir, lig aşaması ikinci sekmede
     // gerçek eleme eşleşmeleri varsa onlar, yoksa lig aşamasına göre olası ağaç gösterilir
     var hasKo = (c.ties || []).length > 0 || (c.groups || []).length > 0, hasTable = (c.table || []).length > 0, canTree = hasKo || (c.table || []).length >= 24;
