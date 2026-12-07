@@ -132,3 +132,14 @@ html.mapp[data-dark="0"] .m-dlg .ac-f { --fbg: #fff; }
 
 /* masaüstü style.css'teki .tabs / .tabs button kuralları kabuktaki sekmelere de uyuyor (çizgi, boşluk, kalın yazı,
    seçili sekmede ikinci zemin): sıfırlanır. Kabuğa (app.css) taşınabilir. */
+/* yasal metinler (gizlilik, kullanım koşulları): sitedeki metin uygulamanın yazı düzeniyle */
+.ac-doc { padding: 16px; font-size: 14px; line-height: 21px; letter-spacing: .2px; overflow-wrap: anywhere; }
+.ac-doc .ac-lead { margin: 0 0 12px; color: var(--on-surface-variant); }
+.ac-doc h2 { display: flex; align-items: center; gap: 8px; margin: 20px 0 6px; font-size: 13px; line-height: 18px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--primary); }
+.ac-doc h2::before { content: ''; width: 18px; height: 3px; border-radius: 2px; background: var(--primary); flex: none; }
+.ac-doc h3 { margin: 14px 0 4px; font-size: 14px; line-height: 20px; font-weight: 700; }
+.ac-doc p { margin: 0 0 10px; }
+.ac-doc ul, .ac-doc ol { margin: 0 0 10px; padding-left: 20px; }
+.ac-doc li { margin: 0 0 6px; }
+.ac-doc a { color: var(--primary); font-weight: 600; }
+.ac-doc .muted { color: var(--on-surface-variant); }

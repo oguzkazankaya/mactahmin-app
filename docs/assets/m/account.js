@@ -119,7 +119,7 @@
             '<span class="t-ls c-var">' + (st.remember ? 'Uygulamayı kapatsan da oturumun açık kalır' : 'Uygulama kapanınca çıkış yapılır') + '</span></span></button>';
         } else {
           h += '<div class="ac-chk" role="button" data-a="terms">' + checkbox(st.terms) + '<span class="t-bs">' +
-            '<a class="ac-lnk" href="/forum-kurallari" target="_blank" rel="noopener">Kullanım koşullarını</a> ve <a class="ac-lnk" href="/gizlilik" target="_blank" rel="noopener">gizlilik politikasını</a>' +
+            '<a class="ac-lnk" href="#/belge/forum-kurallari">Kullanım koşullarını</a> ve <a class="ac-lnk" href="#/belge/gizlilik">gizlilik politikasını</a>' +
             ' okudum, kabul ediyorum. Hakaret, nefret söylemi ve uygunsuz içerik kabul edilmez.</span></div>';
         }
         h += errLine(st.error);
@@ -642,6 +642,34 @@
   var NOTEF = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' });
   var NOTEH = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
   var notesP = null;
+
+  // ---------------------------------------------------------------- yasal metinler (gizlilik, kullanım koşulları)
+  // Masaüstü sayfası açılınca ana ekrandan açılmış web uygulamasında geri dönülemiyordu: metin sitedeki sayfadan
+  // alınıp kabuğun içinde, geri oklu kendi sayfasında gösterilir (tek kaynak: tools/site/build.py)
+  var DOCS = { gizlilik: 'Gizlilik politikası', 'forum-kurallari': 'Kullanım koşulları' };
+  var LINKS = { '/gizlilik': '#/belge/gizlilik', '/forum-kurallari': '#/belge/forum-kurallari', '/hesap-sil': '#/uyelik', '/hesap': '#/uyelik' };
+  M.page('belge', {
+    title: function (p) { return DOCS[p.args[0]] || 'Gizlilik ve koşullar'; },
+    render: function (ctx) {
+      var el = ctx.el, slug = DOCS[ctx.p.args[0]] ? ctx.p.args[0] : 'gizlilik';
+      el.innerHTML = '<div class="center" style="height:100%;padding:0">' + progress(40) + '</div>';
+      return M.text('/' + slug + '.html', { maxAge: 3600e3 }).then(function (html) {
+        if (!ctx.alive()) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html'), body = doc.querySelector('.prose');
+        if (!body) throw new Error('metin yok');
+        M.$$('script,style,form,button,input', body).forEach(function (x) { x.parentNode.removeChild(x); });
+        M.$$('a[href]', body).forEach(function (a) {
+          var h = a.getAttribute('href'), k = h.replace(/\.html$/, '').replace(/^https:\/\/santralive\.com/, '');
+          if (LINKS[k]) { a.setAttribute('href', LINKS[k]); a.removeAttribute('target'); }
+          else if (/^https?:/.test(h)) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
+        });
+        var lead = doc.querySelector('.page-head p');
+        el.innerHTML = '<div class="ac-cl"><div class="sc ac-doc">' + (lead ? '<p class="ac-lead">' + M.esc(lead.textContent) + '</p>' : '') + body.innerHTML + '</div></div>';
+      }).catch(function () {
+        if (ctx.alive()) el.innerHTML = '<div class="ac-cl">' + M.infoCard('Metin yüklenemedi. İnternet bağlantını kontrol et.') + '</div>';
+      });
+    },
+  });
 
   M.page('hakkinda', {
     title: function () { return 'Yenilikler'; },

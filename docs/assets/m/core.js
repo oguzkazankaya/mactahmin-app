@@ -416,7 +416,7 @@
   var ROUTES = {
     '': 'list', mac: 'detail', 'mac-bilgi': 'detail', takim: 'team', oyuncu: 'player', td: 'coach', hakem: 'referee', puan: 'table', ara: 'search',
     karne: 'record', gecmis: 'record', favorilerim: 'fav', 'favori-maclar': 'fav', 'takim-sec': 'fav',
-    uyelik: 'account', yorumlarim: 'account', hakkinda: 'account', yonetim: 'admin',
+    uyelik: 'account', yorumlarim: 'account', hakkinda: 'account', belge: 'account', yonetim: 'admin',
   };
   M.ROUTES = ROUTES;
   var defs = {}, loading = {};
@@ -671,7 +671,11 @@
   }
   function legal() {
     M.dialog({ title: 'Gizlilik ve koşullar', body: '<p style="margin:0 0 8px">Kişisel verilerin KVKK kapsamında korunur. Ayrıntılar:</p>' +
-      '<div class="col" style="align-items:flex-start"><a class="btn txt" href="/gizlilik">Gizlilik politikası</a><a class="btn txt" href="/forum-kurallari">Kullanım koşulları ve forum kuralları</a><a class="btn txt" href="/hesap-sil">Hesap ve veri silme</a></div>' });
+      '<div class="col" style="align-items:flex-start"><button type="button" class="btn txt" data-doc="belge/gizlilik">Gizlilik politikası</button><button type="button" class="btn txt" data-doc="belge/forum-kurallari">Kullanım koşulları ve forum kuralları</button><button type="button" class="btn txt" data-doc="uyelik">Hesap ve veri silme</button></div>',
+      // metinler kabuğun içinde açılır (masaüstü sayfası ana ekrandan açılmış web uygulamasında geri dönüşsüz kalıyordu)
+      mount: function (box, close) {
+        M.on(box, 'click', '[data-doc]', function (e, b) { var a = b.getAttribute('data-doc').split('/'); close(); M.go.apply(null, a); });
+      } });
   }
   function themeDialog() {
     var cur = M.theme.get();
