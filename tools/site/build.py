@@ -40,6 +40,10 @@ def M_GO(route):
             "var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);"
             "if((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s){var h=decodeURIComponent((location.hash||'').slice(1));"
             "location.replace('/#/" + route + "'+(h&&/^[A-Za-z0-9]+$/.test(h)&&'" + route + "'==='puan'?'/'+h:''));}})();</script>")
+# telefonda (ya da ana ekrandan açılınca) mobil kopyadaki ekrana geçen masaüstü sayfaları: ana ekrandan açılmış web
+# uygulamasında masaüstü sayfasından geri dönülemiyordu (KVKK bağlantıları); hesap / hesap silme Hesabım'da
+M_ROUTES = {'puan.html': 'puan', 'yorumlarim.html': 'yorumlarim', 'admin.html': 'yonetim', 'hesap.html': 'uyelik', 'hesap-sil.html': 'uyelik',
+            'gizlilik.html': 'belge/gizlilik', 'forum-kurallari.html': 'belge/forum-kurallari'}
 M_BOOT = ('<script>if(document.documentElement.classList.contains("mapp")){document.write(\'<script src="assets/m/meta.js?v=' + _v("m/meta.js") +
           '"><\\/script><script src="assets/m/core.js?v=' + _v("m/core.js") + '"><\\/script>\');}</script>'
           '<script>if(window.M&&M.start)M.start();</script>')
@@ -262,7 +266,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 <script>try{{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
 <script>(function(){{var d=document.documentElement,n=navigator;if(/Mac|iPhone|iPad|iPod/.test(n.platform||''))d.classList.add('apple');if((/iPhone|iPad|iPod/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))&&(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))d.classList.add('ioshome');}})();</script>
 {INTRO_HEAD if fname not in INTRO_SKIP else ''}
-{M_HEAD if fname == 'index.html' else M_GO('puan') if fname == 'puan.html' else M_GO('yorumlarim') if fname == 'yorumlarim.html' else M_GO('yonetim') if fname == 'admin.html' else ''}
+{M_HEAD if fname == 'index.html' else M_GO(M_ROUTES[fname]) if fname in M_ROUTES else ''}
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">

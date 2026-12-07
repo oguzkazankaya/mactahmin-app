@@ -373,7 +373,7 @@
         var now = nowIst(), shown = [];
         var h = head(rec);
         if (!list.length) h += M.infoCard(failed ? 'Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin.' : 'Son 7 günde ve önümüzdeki günlerde bu türde öneri yok.');
-        [['rec', 'Son tahminler', rec, st.allRec], ['up', 'Sıradaki tahminler', up, st.allUp]].forEach(function (sec) {
+        [['rec', 'Geçmiş tahminler', rec, st.allRec], ['up', 'Gelecek tahminler', up, st.allUp]].forEach(function (sec) {
           var items = sec[2];
           if (!items.length) return;
           h += '<div class="rk-sec"><span class="tt">' + M.esc(M.upper(sec[1])) + '</span><span class="tr">' + items.length + '</span></div>';
@@ -387,7 +387,8 @@
                 '<div class="t-bm w6 rk-teams">' + M.esc(x.home + ' - ' + x.away) + '</div><div class="sp4"></div><span class="rk-lbl">' + M.esc(x.label) + '</span></div>' +
                 right + '</div>', { tap: true, attrs: ' role="button" data-i="' + n + '"' }) + '</div>';
           });
-          if (items.length > SECTION_FIRST) h += '<div class="rk-more">' + M.chip(sec[3] ? 'Daha az göster' : 'Tümünü gör (' + items.length + ')', { attrs: ' data-more="' + sec[0] + '"' }) + '</div>';
+          // her bölümün kendi düğmesi, adıyla (RecordHistoryPage.kt SectionMoreButton)
+          if (items.length > SECTION_FIRST) h += '<button type="button" class="rk-more" data-more="' + sec[0] + '"><span class="ell">' + (sec[3] ? 'Daha az göster' : 'Tüm ' + (sec[0] === 'up' ? 'gelecek' : 'geçmiş') + ' tahminleri gör (' + items.length + ')') + '</span>' + M.icon(sec[3] ? 'up' : 'down', 20) + '</button>';
         });
         el.innerHTML = '<div class="list rk-hl">' + h + '</div>';
         M.on(el.firstChild, 'click', '[data-i]', function (e, b) { openMatch(shown[+b.getAttribute('data-i')]); });

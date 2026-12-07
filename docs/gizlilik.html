@@ -12,7 +12,7 @@
 <script>try{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <script>(function(){var d=document.documentElement,n=navigator;if(/Mac|iPhone|iPad|iPod/.test(n.platform||''))d.classList.add('apple');if((/iPhone|iPad|iPod/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))&&(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))d.classList.add('ioshome');})();</script>
 <script>try{if(!sessionStorage.getItem('santra-intro')){sessionStorage.setItem('santra-intro','1');document.documentElement.classList.add('intro');}}catch(e){}</script><script src="/assets/intro.js?v=1958cfb7" defer></script>
-
+<script>(function(){try{if(localStorage.getItem('santra-mobil')==='0')return;}catch(e){}var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s){var h=decodeURIComponent((location.hash||'').slice(1));location.replace('/#/belge/gizlilik'+(h&&/^[A-Za-z0-9]+$/.test(h)&&'belge/gizlilik'==='puan'?'/'+h:''));}})();</script>
 <meta property="og:title" content="Gizlilik politikası — Santra Live">
 <meta property="og:description" content="Santra Live hangi verileri toplar ve nasıl kullanır.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">

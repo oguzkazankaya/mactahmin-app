@@ -466,8 +466,27 @@
     return isoByEn[en] || null;
   }
   /** Ülkenin bayrağı (emoji; PlayerPage.kt nationFlag), bilinmiyorsa null */
-  MT.nationFlag = function (en) {
-    var code = en ? isoOf(en) : null; if (!code) return null;
+  MT.nationFlag = function (en) { return flagOfCode(en ? isoOf(en) : null); };
+  var isoByTr = null;
+  /** Türkçe ülke adının (milli takım adı) bayrağı (PlayerPage.kt flagOfTr), bilinmiyorsa null */
+  MT.trFlag = function (name) {
+    var tr = String(name || '').replace(/ Milli Takımı$/, ''), code;
+    Object.keys(NATION).some(function (k) { if (NATION[k][0] === tr) { code = NATION[k][1] || ''; return true; } return false; });
+    if (code === '') return null;
+    if (!code) {
+      if (!isoByTr) {
+        isoByTr = {};
+        try {
+          var dn = new Intl.DisplayNames(['tr'], { type: 'region' }), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+          for (var i = 0; i < 26; i++) for (var j = 0; j < 26; j++) { var c = A[i] + A[j], n = dn.of(c); if (n && n !== c && !(n in isoByTr)) isoByTr[n] = c; }
+        } catch (e) {}
+      }
+      code = isoByTr[tr];
+    }
+    return flagOfCode(code);
+  };
+  function flagOfCode(code) {
+    if (!code) return null;
     if (code.length === 2) return String.fromCodePoint.apply(null, code.toUpperCase().split('').map(function (c) { return 0x1F1E6 + c.charCodeAt(0) - 65; }));
     return String.fromCodePoint.apply(null, [0x1F3F4].concat(code.toLowerCase().split('').map(function (c) { return 0xE0000 + c.charCodeAt(0); }), [0xE007F]));
   };

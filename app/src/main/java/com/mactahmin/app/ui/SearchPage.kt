@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.mactahmin.app.core.Engine
 import com.mactahmin.app.core.Names
 
-private class TeamHit(val name: String, val display: String, val key: String, val league: String?)
+private class TeamHit(val name: String, val display: String, val key: String, val league: String?, val national: Boolean = false)
 
 /**
  * Takım arama: lig verisindeki ve takvimdeki (kupalar dahil) bütün takımlar; Türkçe karakterlere duyarsız.
@@ -66,10 +66,14 @@ fun SearchPage(
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val names = LinkedHashSet<String>()
             names += engine.knownTeams
+            names += engine.nationalTeams()
             for (ms in engine.calendar.values) for (m in ms) { names += m.home; names += m.away }
             names.map { n ->
                 val d = Names.display(n)
-                TeamHit(n, d, Names.normalize(d) + " " + Names.normalize(n), engine.teamLeague(n)?.label)
+                // milli takım: bayrak + "Milli takım" (ülke adıyla da bulunur)
+                val nat = engine.isNationalTeam(n)
+                val sub = if (nat) listOfNotNull(flagOfTr(n), "Milli takım").joinToString(" ") else engine.teamLeague(n)?.label
+                TeamHit(n, d, Names.normalize(d) + " " + Names.normalize(n) + if (nat) " " + Names.normalize("Milli takımı") else "", sub, nat)
             }.sortedBy { it.display }
         }
     }
@@ -77,8 +81,8 @@ fun SearchPage(
     val hits = remember(q, all) {
         if (q.length < 2) emptyList()
         else all.filter { q in it.key }
-            // adı aranan sözcükle başlayanlar önce
-            .sortedBy { if (Names.normalize(it.display).startsWith(q)) 0 else 1 }
+            // adı aranan sözcükle başlayanlar önce; ülke adı yazılınca milli takım en başta
+            .sortedBy { (if (Names.normalize(it.display).startsWith(q)) 0 else 2) + (if (it.national) 0 else 1) }
             .take(60)
     }
     val playerHits = remember(q, players) {
@@ -103,13 +107,13 @@ fun SearchPage(
                     EmptyState(
                         Icons.Filled.Search,
                         "Sonuç bulunamadı",
-                        "Adın bir kısmını yazmayı dene (ör. \"Gala\" ya da \"United\").",
+                        "Adın bir kısmını yazmayı dene (ör. \"Gala\", \"United\" ya da \"Türkiye\").",
                     )
                 }
             } else if (q.length < 2) {
                 item {
                     Text(
-                        "En az iki harf yaz. Lig ve kupa maçlarında yer alan bütün takımlar ve oyuncular (en az üç harfle) aranır.",
+                        "En az iki harf yaz. Bütün takımlar, milli takımlar (ülke adıyla) ve oyuncular (en az üç harfle) aranır.",
                         Modifier.padding(8.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

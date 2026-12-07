@@ -1,5 +1,10 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,8 +98,8 @@ suspend fun judgeHistoryLive(engine: com.mactahmin.app.core.Engine, live: Map<St
     }
 
 /**
- * Bir tahmin türünün sayfası: üstte son 7 günün isabeti; "Son tahminler" (sonuçlanmış, yeniden eskiye) ve
- * altında "Sıradaki tahminler" (henüz sonuçlanmamış, başlama saatine göre) bölümlerinde ilk 5, kalanı "Tümünü gör" ile. Canlı skorda
+ * Bir tahmin türünün sayfası: üstte son 7 günün isabeti; "Geçmiş tahminler" (sonuçlanmış, yeniden eskiye) ve
+ * altında "Gelecek tahminler" (henüz sonuçlanmamış, başlama saatine göre) bölümlerinde ilk 5, kalanı "Tümünü gör" ile. Canlı skorda
  * biten maçın önerisi veri güncellenmeden sonuçlanır ([judgeLive], [liveKey] değişince yeniden bakılır).
  * Bir maça dokununca o maçın sayfası açılır.
  */
@@ -162,7 +167,7 @@ fun RecordHistoryPage(
         )) {
             if (items.isEmpty()) continue
             item(key = "$sec-title") {
-                HistorySectionTitle(if (sec == "up") "Sıradaki tahminler" else "Son tahminler", "${items.size}")
+                HistorySectionTitle(if (sec == "up") "Gelecek tahminler" else "Geçmiş tahminler", "${items.size}")
             }
             val visible = if (all) items else items.take(SECTION_FIRST)
             itemsIndexed(visible, key = { i, _ -> "$sec-$i" }) { i, h ->
@@ -177,15 +182,37 @@ fun RecordHistoryPage(
                 }
                 HistoryRow(h) { onMatch(h) }
             }
+            // her bölümün kendi düğmesi: bölümün altında, adıyla (marka yeşili zeminli tam genişlik düğme)
             if (items.size > SECTION_FIRST) item(key = "$sec-more") {
-                Box(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-                    SoftChip(
-                        if (all) "Daha az göster" else "Tümünü gör (${items.size})",
-                        { if (sec == "up") allUpcoming = !allUpcoming else allRecent = !allRecent },
-                    )
-                }
+                SectionMoreButton(
+                    if (all) "Daha az göster" else "Tüm ${if (sec == "up") "gelecek" else "geçmiş"} tahminleri gör (${items.size})",
+                    expanded = all,
+                ) { if (sec == "up") allUpcoming = !allUpcoming else allRecent = !allRecent }
             }
         }
+    }
+}
+
+/** Bölümün "tümünü gör / daha az göster" düğmesi: marka yeşilinin açık tonunda, tam genişlik, sağda ok */
+@Composable
+private fun SectionMoreButton(text: String, expanded: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(50))
+            .background(cs.primary.copy(alpha = 0.12f))
+            .border(1.dp, cs.primary.copy(alpha = 0.35f), RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(6.dp))
+        androidx.compose.material3.Icon(
+            if (expanded) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown,
+            contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp),
+        )
     }
 }
 

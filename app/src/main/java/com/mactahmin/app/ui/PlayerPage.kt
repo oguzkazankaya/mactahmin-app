@@ -143,6 +143,20 @@ private val ISO_BY_EN: Map<String, String> by lazy {
 fun nationFlag(en: String?): String? {
     if (en.isNullOrBlank()) return null
     val code = if (en in NATION) NATION[en]?.second else ISO_BY_EN[en]
+    return flagOfCode(code)
+}
+
+/** Türkçe ülke adının (milli takım adı, " Milli Takımı" eki atılır) bayrağı, bilinmiyorsa null */
+fun flagOfTr(name: String): String? {
+    val tr = name.removeSuffix(" Milli Takımı")
+    val code = NATION.values.firstOrNull { it.first == tr }?.let { it.second ?: return null } ?: ISO_BY_TR[tr]
+    return flagOfCode(code)
+}
+private val ISO_BY_TR: Map<String, String> by lazy {
+    Locale.getISOCountries().associateBy { Locale("", it).getDisplayCountry(TR) }
+}
+
+private fun flagOfCode(code: String?): String? {
     code ?: return null
     if (code.length == 2) return code.uppercase(Locale.ROOT).map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
     // alt bölge bayrağı: siyah bayrak + etiket harfleri + bitiş etiketi

@@ -1,4 +1,5 @@
-// Takım ve oyuncu arama (ui/SearchPage.kt): verideki bütün takımlar (ligler ve kupalar) ve bu sezonun oyuncu dizini;
+// Takım ve oyuncu arama (ui/SearchPage.kt): verideki bütün takımlar (ligler, kupalar ve ülke adıyla milli takımlar) ve
+// bu sezonun oyuncu dizini;
 // Türkçe karakterlere duyarsız. Takıma dokununca takım sayfası, oyuncuya dokununca oyuncu sayfası açılır.
 (function () {
   'use strict';
@@ -59,9 +60,21 @@
         list.push({ name: n, display: d, key: norm(d) + ' ' + norm(n), league: c ? (c.country ? c.flag + ' ' + c.country + ' - ' + c.title : c.title) : null });
         if (r.Id && (!byId[r.Id] || (lg && !byId[r.Id].lg))) byId[r.Id] = { name: n, lg: !!lg };
       });
-      list.sort(function (a, b) { return a.display < b.display ? -1 : a.display > b.display ? 1 : 0; });
       var ids = {}; Object.keys(byId).forEach(function (k) { ids[k] = byId[k].name; });
-      return { list: list, byId: ids };
+      // milli takımlar (milli reytingi olanlar; SearchPage.kt engine.nationalTeams): bayrak + "Milli takım"
+      return Promise.all([M.json('data/bulletin/ratings.json', { maxAge: 300e3 }).catch(function () { return {}; }), M.need('team').catch(function () {})]).then(function (r) {
+        var all = r[0] || {};
+        Object.keys(all).forEach(function (n) {
+          if (!all[n] || all[n].n == null) return;
+          var flag = window.MT && window.MT.trFlag ? window.MT.trFlag(n) : null, d = M.team(n);
+          var sub = [flag, 'Milli takım'].filter(Boolean).join(' ');
+          if (seen[n]) { list.forEach(function (t) { if (t.name === n) { t.league = sub; t.nat = true; t.key += ' ' + norm('Milli takımı'); } }); return; }
+          seen[n] = 1;
+          list.push({ name: n, display: d, key: norm(d) + ' ' + norm(n) + ' ' + norm('Milli takımı'), league: sub, nat: true });
+        });
+        list.sort(function (a, b) { return a.display < b.display ? -1 : a.display > b.display ? 1 : 0; });
+        return { list: list, byId: ids };
+      });
     }).catch(function (e) { teamsP = null; throw e; });
     return teamsP;
   }
@@ -95,14 +108,14 @@
       function draw() {
         var q = norm(query.trim());
         var hits = q.length < 2 ? [] : all.filter(function (t) { return t.key.indexOf(q) >= 0; })
-          .map(function (t, i) { return [norm(t.display).indexOf(q) === 0 ? 0 : 1, i, t]; })
+          .map(function (t, i) { return [(norm(t.display).indexOf(q) === 0 ? 0 : 2) + (t.nat ? 0 : 1), i, t]; })
           .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).slice(0, 60).map(function (x) { return x[2]; });
         var phits = q.length < 3 ? [] : pl.filter(function (p) { return p.key.indexOf(q) >= 0; })
           .map(function (p, i) { return [p.key.indexOf(q) === 0 || p.key.indexOf(' ' + q) >= 0 ? 0 : 1, i, p]; })
           .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).slice(0, 40).map(function (x) { return x[2]; });
         var h = '';
-        if (q.length >= 2 && !hits.length && !phits.length) h += M.empty('search', 'Sonuç bulunamadı', 'Adın bir kısmını yazmayı dene (ör. "Gala" ya da "United").');
-        else if (q.length < 2) h += '<div class="sr-hint">En az iki harf yaz. Lig ve kupa maçlarında yer alan bütün takımlar ve oyuncular (en az üç harfle) aranır.</div>';
+        if (q.length >= 2 && !hits.length && !phits.length) h += M.empty('search', 'Sonuç bulunamadı', 'Adın bir kısmını yazmayı dene (ör. "Gala", "United" ya da "Türkiye").');
+        else if (q.length < 2) h += '<div class="sr-hint">En az iki harf yaz. Bütün takımlar, milli takımlar (ülke adıyla) ve oyuncular (en az üç harfle) aranır.</div>';
         hits.forEach(function (t) {
           h += '<button type="button" class="sr-r" data-team="' + esc(t.name) + '">' + M.crest(t.name, 24) +
             '<span class="tx"><span class="nm ell">' + esc(t.display) + '</span>' + (t.league ? '<span class="lg2">' + esc(t.league) + '</span>' : '') + '</span></button><hr class="sr-dv">';

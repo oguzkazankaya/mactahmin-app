@@ -237,6 +237,7 @@ class ScreenshotTest {
             if (gk != null) shot("oyuncu_kaleci") { com.mactahmin.app.ui.PlayerPage(e, gk.getString("id"), "47", gk.getString("name"), {}, {}) }
         }
         shot("arama") { com.mactahmin.app.ui.SearchPage(e, "gala", {}) {} }
+        shot("arama_milli") { com.mactahmin.app.ui.SearchPage(e, "türkiye", {}) {} }
         shot("puan_sl") { StandingsPage(e, Competition.UCL, emptyMap(), onTeam = {}) }
         shot("puan_kupa") { StandingsPage(e, Competition.FAC, emptyMap(), onTeam = {}) }
         shot("puan_dfb") { StandingsPage(e, Competition.DFB, emptyMap(), onTeam = {}) }
