@@ -1584,15 +1584,24 @@
   function stageLabel(s) {
     var L = { 'league-phase': 'Lig Aşaması', 'preliminary-round': 'Ön Tur', 'qualifying-round': 'Eleme Turu', 'first-round': '1. Tur', 'second-round': '2. Tur', 'third-round': '3. Tur', 'fourth-round': '4. Tur',
       'fifth-round': '5. Tur', 'sixth-round': '6. Tur', 'seventh-round': '7. Tur', 'eighth-round': '8. Tur', 'round-of-64': 'Son 64', 'round-of-32': 'Son 32', 'knockout-round-playoffs': 'Play-off Turu',
-      'round-of-16': 'Son 16', quarterfinals: 'Çeyrek Final', semifinals: 'Yarı Final', final: 'Final', '': 'Diğer' };
+      'round-of-16': 'Son 16', quarterfinals: 'Çeyrek Final', semifinals: 'Yarı Final', final: 'Final', 'third-place': 'Üçüncülük Maçı',
+      playoffs: 'Play-off', 'playoff-semifinals': 'Play-off Yarı Final', 'playoff-final': 'Play-off Finali', '': 'Diğer' };
+    // hazırlık maçının turu yok (yarışma adı zaten "Hazırlık Maçları")
+    if (s === 'friendly') return null;
     if (s in L) return L[s];
-    if (s.indexOf('group-') === 0) return M.upper(s.slice(6)) + ' Grubu';
+    if (s.indexOf('group-') === 0) {
+      // Stages.groupLabel: "group-a" -> "A Grubu"; Uluslar Ligi "group-b-c" -> "B Ligi · C Grubu", "group-a-1" -> "A Ligi · 1. Grup"
+      var g = function (x) { return /^\d+$/.test(x) ? x + '. Grup' : M.upper(x) + ' Grubu'; }, p = s.slice(6).split('-');
+      return p.length === 2 ? M.upper(p[0]) + ' Ligi · ' + g(p[1]) : g(p.join('-'));
+    }
     var t = s.replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1);
   }
   /** Stats.headToHead: iki takımın o tarihten önceki son 8 maçı (motorun sezonlarındaki lig, kupa ve Avrupa dosyalarından) */
   function headToHead(m) {
     var c = +CUR.slice(0, 2), seasons = [0, 1, 2, 3].map(function (i) { return pad2(c - i) + pad2(c - i + 1); });
-    var codes = M.comps.map(function (x) { return x.code; });
+    // milli maçta yalnızca milli dosyalar, kulüp maçında yalnızca kulüp dosyaları
+    var nat = !!M.comp(m.comp).national;
+    var codes = M.comps.filter(function (x) { return !!x.national === nat; }).map(function (x) { return x.code; });
     var jobs = [];
     seasons.forEach(function (sc) { codes.forEach(function (code) { jobs.push(csvRows(code, sc).then(function (rows) { return rows.map(function (r) { return { c: code, r: r }; }); })); }); });
     return Promise.all(jobs).then(function (all) {

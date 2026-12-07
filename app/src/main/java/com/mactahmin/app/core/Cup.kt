@@ -71,8 +71,10 @@ class CupView(
         if (m.cup?.stage == Stages.LEAGUE_PHASE) matchdayOfWeek[weekKey(m)] else null
 
     /** Maçın tur etiketi: "Lig Aşaması · 6. hafta", "Son 16 · Rövanş" ... */
-    fun stageLabel(m: Match): String {
+    fun stageLabel(m: Match): String? {
         val c = m.cup ?: return comp.title
+        // hazırlık maçının turu yok (yarışma adı zaten "Hazırlık Maçları")
+        if (c.stage == Stages.FRIENDLY) return null
         val base = Stages.label(c.stage)
         matchday(m)?.let { return "$base · $it. hafta" }
         return when (c.leg) {
