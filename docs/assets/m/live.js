@@ -246,14 +246,15 @@
         if (ev && !q) fxs.push({ k: k, m: w.m, prev: prev, row: row, ev: ev, sig: sigOf(row, ev) });
       }
     });
-    // ekrandaki data-fxk öğelerinde kendiliğinden
+    // önce ekranlar yeni skorla çizilir (sayfayı baştan çizen ekran efekti silmesin), sonra ekrandaki data-fxk öğelerinde
+    // kendiliğinden
+    if (changed.length) subs.slice().forEach(function (fn) { try { fn({ changed: changed }); } catch (e) { console.error(e); } });
     fxs.forEach(function (f) {
       M.$$('[data-fxk]').forEach(function (el) {
         if (el.getAttribute('data-fxk') !== f.k || !visible(el)) return;
         if (playOn(el, f.m, f.row, f.ev, f.sig)) handled[f.k + '|' + f.sig] = 1;
       });
     });
-    if (changed.length) subs.slice().forEach(function (fn) { try { fn({ changed: changed }); } catch (e) { console.error(e); } });
     // golde maç ekranda değilse (abone ekranlar fx() çağırmadıysa) alttan gol tabelası
     fxs.forEach(function (f) {
       if (f.ev.kind !== 'goal' || handled[f.k + '|' + f.sig]) return;

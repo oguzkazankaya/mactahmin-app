@@ -305,7 +305,7 @@
             return M.chip(M.team(t), { lead: M.crest(t, 18), attrs: ' data-team="' + M.esc(t) + '"' });
           }).join('') + '</div><hr class="dv fv-hr">';
         }
-        if (!cal) { root.innerHTML = h + M.spinner(); return; }
+        if (!cal) { root._h = null; root.innerHTML = h + M.spinner(); return; }
         var today = M.date.today(), from = M.date.shift(today, -1);
         rows = [];
         var days = Object.keys(cal).filter(function (d) { return d >= from; }).sort().map(function (d) {
@@ -320,7 +320,9 @@
               x.ms.map(function (m, i) { rows.push({ m: m, d: x.d }); return (i > 0 ? '<hr class="dv ins">' : '') + matchRow(m, rows.length - 1); }).join(''));
           }).join('') + '</div>';
         }
-        root.innerHTML = h;
+        // değişmediyse yeniden çizilmez (canlı efekt katmanı silinmesin)
+        if (root._h === h) return;
+        root._h = h; root.innerHTML = h;
       }
       M.on(root, 'click', '[data-team]', function (e, b) { M.go('takim', b.getAttribute('data-team')); });
       M.on(root, 'click', '[data-i]', function (e, b) {
