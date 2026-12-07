@@ -688,6 +688,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: (
     var info by remember { mutableStateOf<String?>(null) }
     var askDelete by remember { mutableStateOf(false) }
     var reloadStatus by remember { mutableStateOf(0) }
+    val banReloaded = remember { HashSet<java.time.OffsetDateTime>() } // aynı engel bitişi için bir kez (saat kayması döngü yapmasın)
     var status by remember { mutableStateOf<Forum.AccountStatus?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(session.userId, reloadStatus) { status = runCatching { Forum.accountStatus() }.getOrNull() }
@@ -781,13 +782,16 @@ private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: (
         fun date(t: java.time.OffsetDateTime) = if (t.year > 9000) "süresiz" else t.atZoneSameInstant(java.time.ZoneId.systemDefault()).format(fmt)
         st?.bannedUntil?.let { until ->
             Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    (if (until.year > 9000) "Hesabın kalıcı olarak engellendi." else "Hesabın ${date(until)} tarihine kadar engellendi.") +
-                        (st?.banReason?.let { " Sebep: $it" } ?: "") + " Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.",
-                    Modifier.padding(12.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        (if (until.year > 9000) "Hesabın kalıcı olarak engellendi." else "Hesabın ${date(until)} tarihine kadar engellendi.") +
+                            (st?.banReason?.let { " Sebep: " + it.trimEnd() + (if (it.trimEnd().endsWith(".") || it.trimEnd().endsWith("!") || it.trimEnd().endsWith("?")) "" else ".") } ?: "") + " Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    // süreli engelde üye kalan süresini görür; süre dolunca durum yeniden okunur, uyarı kalkar
+                    if (until.year <= 9000) DeleteCountdown(until) { if (banReloaded.add(until)) reloadStatus++ }
+                }
             }
         }
         if (st?.deleteAt != null || st?.deleteRequested == true) {
@@ -998,15 +1002,17 @@ fun BugReportDialog(onDismiss: () -> Unit, onSent: () -> Unit) {
 
 /** Hesabın silinmesine kalan süre (saniye saniye) */
 @Composable
-private fun DeleteCountdown(end: java.time.OffsetDateTime) {
+private fun DeleteCountdown(end: java.time.OffsetDateTime, onDone: () -> Unit = {}) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val endMs = end.toInstant().toEpochMilli()
     LaunchedEffect(end) {
         while (true) {
             now = System.currentTimeMillis()
+            if (now >= endMs) { onDone(); break }
             delay(1_000)
         }
     }
-    val ms = (end.toInstant().toEpochMilli() - now).coerceAtLeast(0)
+    val ms = (endMs - now).coerceAtLeast(0)
     val d = ms / 86_400_000
     val h = ms / 3_600_000 % 24
     val m = ms / 60_000 % 60

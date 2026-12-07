@@ -910,3 +910,4 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 .vid-phone.and video { border-radius: 23px; }
 @media (max-width: 760px) { .vid-wrap { justify-content: center; } .vid-phone { width: 250px; } }
 .adm-role { font-size: 12px; color: var(--muted, #888); text-decoration: underline; }
+.adm-cd { color: #c62828; font-size: 13px; font-variant-numeric: tabular-nums; }

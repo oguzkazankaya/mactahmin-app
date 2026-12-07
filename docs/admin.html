@@ -23,7 +23,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Santra Live">
-<link rel="stylesheet" href="/assets/style.css?v=4329cc4e">
+<link rel="stylesheet" href="/assets/style.css?v=05d6b9ab">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -200,6 +200,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       var until = days === 0 ? 'infinity' : new Date(Date.now() + days * 864e5).toISOString();
       return run(sb.rpc('admin_set_ban', { uid: uid, until: until, reason: reason }), days === 0 ? 'Üye kalıcı olarak engellendi.' : 'Üye ' + days + ' gün engellendi.');
     },
+    // süreli engelde kalan süre (uygulama ve mobil siteyle aynı biçim), saniyede bir güncellenir
+    left: function (ms) {
+      if (ms <= 0) return 'Engel süresi doldu';
+      var s = Math.floor(ms / 1000), d = Math.floor(s / 86400), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return 'Kalan süre: ' + d + ' gün ' + p(Math.floor(s % 86400 / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60);
+    },
     // yanlışlıkla basılmasın: üyenin kullanıcı adı aynen yazılmadan yetki değişmez (uygulama AdminRoleDialog ile aynı)
     admin: function (uid, v) {
       var name = (ADM.names || {})[uid] || '';
@@ -221,6 +227,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     }
   };
   window.ADM = acts;
+  var expired = {};
+  setInterval(function () {
+    var now = Date.now();
+    document.querySelectorAll('.adm-cd').forEach(function (c) {
+      var u = +c.getAttribute('data-until'), t = acts.left(u - now);
+      if (c.textContent !== t) c.textContent = t;
+      if (u <= now && !expired[u]) { expired[u] = 1; draw(); }
+    });
+  }, 1000);
   var swept = false;
   async function sweepOrphans() {
     if (swept) return; swept = true;
@@ -300,16 +315,17 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       var r3 = await sb.rpc('admin_members');
       if (r3.error) return msg(S.tr(r3.error));
       var banned = r3.data.filter(function (m) { return m.banned_until; });
-      el('c-members').textContent = r3.data.length || '';
+      var active = r3.data.filter(function (m) { return !m.banned_until; }); // engelliler yalnızca kendi sekmesinde
+      el('c-members').textContent = active.length || '';
       el('c-banned').textContent = banned.length || '';
-      var rows = tab === 'banned' ? banned : r3.data;
+      var rows = tab === 'banned' ? banned : active;
       ADM.names = {};
       r3.data.forEach(function (m) { ADM.names[m.id] = m.username; });
       function until(m) { return /^infinity/.test(m.banned_until) || new Date(m.banned_until).getFullYear() > 9000 ? 'kalıcı' : when(m.banned_until) + ' tarihine kadar'; }
       if (!rows.length) html = '<p class="note">' + (tab === 'banned' ? 'Engelli üye yok.' : 'Üye yok.') + '</p>';
       else html = '<table class="adm"><tr><th>Kullanıcı</th><th>E-posta</th><th>Kayıt / son giriş</th><th>Yorum</th><th>Durum</th><th>İşlem</th></tr>' + rows.map(function (m) {
         var st = [];
-        if (m.banned_until) st.push('<span class="pill red">Engelli · ' + esc(until(m)) + '</span>' + (m.ban_reason ? '<br><span class="note">' + esc(m.ban_reason) + '</span>' : ''));
+        if (m.banned_until) st.push('<span class="pill red">Engelli · ' + esc(until(m)) + '</span>' + (/kalıcı/.test(until(m)) ? '' : '<br><b class="adm-cd" data-until="' + new Date(m.banned_until).getTime() + '">' + ADM.left(new Date(m.banned_until).getTime() - Date.now()) + '</b>') + (m.ban_reason ? '<br><span class="note">' + esc(m.ban_reason) + '</span>' : ''));
         if (m.delete_scheduled_for) st.push('<span class="pill red">' + esc(when(m.delete_scheduled_for)) + ' silinecek</span>');
         var acts = '';
         if (m.id !== me) {

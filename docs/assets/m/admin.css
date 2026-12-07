@@ -31,3 +31,4 @@
 .ad-more { width: 32px; height: 32px; margin: -6px -8px -6px 0; border: 0; background: none; border-radius: 50%; color: var(--on-surface-variant); display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
 .ad-more:active { background: color-mix(in srgb, var(--on-surface) 10%, transparent); }
 .ad-more svg { fill: currentColor; }
+.ad-cd { font-variant-numeric: tabular-nums; }

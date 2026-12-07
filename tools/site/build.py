@@ -897,8 +897,20 @@ page("hesap.html", "Hesabım — Santra Live", "Santra Live hesabına giriş yap
     var st = await sb.rpc('my_account_status');
     var x = st.data && st.data[0];
     var ban = x && x.banned_until, del = x && (x.delete_scheduled_for || x.delete_requested_at);
-    if (ban) el('m-ban').textContent = (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmt(ban) + ' tarihine kadar engellendi.') + (x.ban_reason ? ' Sebep: ' + x.ban_reason : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.';
+    if (ban) el('m-ban').textContent = (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmt(ban) + ' tarihine kadar engellendi.') + (x.ban_reason ? ' Sebep: ' + x.ban_reason.trim() + (/[.!?]$/.test(x.ban_reason.trim()) ? '' : '.') : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.';
     show('m-ban', !!ban);
+    // süreli engelde üye kalan süresini görür (uygulamayla aynı); süre dolunca uyarı kalkar
+    clearInterval(window._bcd);
+    if (ban && !(/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000)) {
+      var bEnd = new Date(ban).getTime(), bBox = el('m-ban').appendChild(document.createElement('div'));
+      bBox.style.cssText = 'font-size:20px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums';
+      var bTick = function () {
+        var ms = Math.max(0, bEnd - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sn = Math.floor(ms / 1e3) % 60;
+        bBox.textContent = 'Kalan süre: ' + d + ' gün ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sn).padStart(2, '0');
+        if (!ms) { clearInterval(window._bcd); show('m-ban', false); }
+      };
+      bTick(); window._bcd = setInterval(bTick, 1000);
+    }
     if (del) el('m-del-text').textContent = x.delete_scheduled_for ? 'Hesabın ' + fmt(x.delete_scheduled_for) + ' tarihinde kalıcı olarak silinecek.' : 'Hesap silme isteğin e-posta onayı bekliyor.';
     show('m-del', !!del);
     countdown('m-del-count', x && x.delete_scheduled_for);
@@ -2079,6 +2091,12 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
       var until = days === 0 ? 'infinity' : new Date(Date.now() + days * 864e5).toISOString();
       return run(sb.rpc('admin_set_ban', { uid: uid, until: until, reason: reason }), days === 0 ? 'Üye kalıcı olarak engellendi.' : 'Üye ' + days + ' gün engellendi.');
     },
+    // süreli engelde kalan süre (uygulama ve mobil siteyle aynı biçim), saniyede bir güncellenir
+    left: function (ms) {
+      if (ms <= 0) return 'Engel süresi doldu';
+      var s = Math.floor(ms / 1000), d = Math.floor(s / 86400), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return 'Kalan süre: ' + d + ' gün ' + p(Math.floor(s % 86400 / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60);
+    },
     // yanlışlıkla basılmasın: üyenin kullanıcı adı aynen yazılmadan yetki değişmez (uygulama AdminRoleDialog ile aynı)
     admin: function (uid, v) {
       var name = (ADM.names || {})[uid] || '';
@@ -2100,6 +2118,15 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
     }
   };
   window.ADM = acts;
+  var expired = {};
+  setInterval(function () {
+    var now = Date.now();
+    document.querySelectorAll('.adm-cd').forEach(function (c) {
+      var u = +c.getAttribute('data-until'), t = acts.left(u - now);
+      if (c.textContent !== t) c.textContent = t;
+      if (u <= now && !expired[u]) { expired[u] = 1; draw(); }
+    });
+  }, 1000);
   var swept = false;
   async function sweepOrphans() {
     if (swept) return; swept = true;
@@ -2179,16 +2206,17 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
       var r3 = await sb.rpc('admin_members');
       if (r3.error) return msg(S.tr(r3.error));
       var banned = r3.data.filter(function (m) { return m.banned_until; });
-      el('c-members').textContent = r3.data.length || '';
+      var active = r3.data.filter(function (m) { return !m.banned_until; }); // engelliler yalnızca kendi sekmesinde
+      el('c-members').textContent = active.length || '';
       el('c-banned').textContent = banned.length || '';
-      var rows = tab === 'banned' ? banned : r3.data;
+      var rows = tab === 'banned' ? banned : active;
       ADM.names = {};
       r3.data.forEach(function (m) { ADM.names[m.id] = m.username; });
       function until(m) { return /^infinity/.test(m.banned_until) || new Date(m.banned_until).getFullYear() > 9000 ? 'kalıcı' : when(m.banned_until) + ' tarihine kadar'; }
       if (!rows.length) html = '<p class="note">' + (tab === 'banned' ? 'Engelli üye yok.' : 'Üye yok.') + '</p>';
       else html = '<table class="adm"><tr><th>Kullanıcı</th><th>E-posta</th><th>Kayıt / son giriş</th><th>Yorum</th><th>Durum</th><th>İşlem</th></tr>' + rows.map(function (m) {
         var st = [];
-        if (m.banned_until) st.push('<span class="pill red">Engelli · ' + esc(until(m)) + '</span>' + (m.ban_reason ? '<br><span class="note">' + esc(m.ban_reason) + '</span>' : ''));
+        if (m.banned_until) st.push('<span class="pill red">Engelli · ' + esc(until(m)) + '</span>' + (/kalıcı/.test(until(m)) ? '' : '<br><b class="adm-cd" data-until="' + new Date(m.banned_until).getTime() + '">' + ADM.left(new Date(m.banned_until).getTime() - Date.now()) + '</b>') + (m.ban_reason ? '<br><span class="note">' + esc(m.ban_reason) + '</span>' : ''));
         if (m.delete_scheduled_for) st.push('<span class="pill red">' + esc(when(m.delete_scheduled_for)) + ' silinecek</span>');
         var acts = '';
         if (m.id !== me) {

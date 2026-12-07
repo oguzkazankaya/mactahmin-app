@@ -81,6 +81,8 @@ class AdminActions(
     val note: (Long, String) -> Unit = { _, _ -> },
     val deleteBug: (Admin.Bug) -> Unit = {},
     val openUrl: (String) -> Unit = {},
+    /** süreli engelin geri sayımı bitti (anahtar: üye + bitiş): liste bir kez yenilenir, üye Üyeler sekmesine geçer */
+    val banExpired: (String) -> Unit = {},
 )
 
 private val ADMIN_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", java.util.Locale.forLanguageTag("tr"))
@@ -90,6 +92,28 @@ private val IST: ZoneId = ZoneId.of("Europe/Istanbul")
 private fun OffsetDateTime?.adminTime(): String = this?.atZoneSameInstant(IST)?.format(ADMIN_TIME).orEmpty()
 
 private fun permanent(t: OffsetDateTime) = t.year > 9000
+
+/** Süreli engelde kalan süre (site admin.js left ve hesap sayacıyla aynı): "Kalan süre: 2 gün 05:12:33" */
+internal fun banLeft(ms: Long): String {
+    if (ms <= 0) return "Engel süresi doldu"
+    val s = ms / 1000
+    val d = s / 86400
+    return "Kalan süre: $d gün " + String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", s % 86400 / 3600, s % 3600 / 60, s % 60)
+}
+
+@Composable
+private fun BanCountdown(until: OffsetDateTime, onExpired: () -> Unit) {
+    val end = until.toInstant().toEpochMilli()
+    val now by produceState(System.currentTimeMillis(), end) {
+        while (value < end) {
+            delay(1000 - value % 1000)
+            value = System.currentTimeMillis()
+        }
+    }
+    val done = now >= end
+    LaunchedEffect(done) { if (done) onExpired() }
+    Text(banLeft(end - now), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+}
 
 /** Sekmeler (masaüstü admin.html ve site admin.js ile aynı sıra) */
 private val ADMIN_TABS = listOf("Şikâyetler", "İstek, öneri ve hatalar", "Üyeler", "Engelli üyeler", "Son yorumlar")
@@ -145,6 +169,7 @@ fun AdminPage(openUrl: (String) -> Unit) {
         }
     }
     val me = Forum.myId
+    val expiredSeen = remember { HashSet<String>() } // sunucu saati biraz gerideyse aynı engel için yenileme döngüsü olmasın
     val actions = AdminActions(
         hide = { id, v -> run { Admin.setHidden(id, v); if (v) "Yorum gizlendi." else "Yorum yeniden görünür (şikâyetleri de temizlendi)." } },
         deleteComment = { id -> confirm = "Yorum (ve yanıtları) silinsin mi?" to { Admin.deleteComment(id); "Yorum silindi." } },
@@ -157,6 +182,7 @@ fun AdminPage(openUrl: (String) -> Unit) {
         note = { id, n -> run { Admin.setNote(id, n); "Not kaydedildi." } },
         deleteBug = { b -> confirm = "Bildirim (ve fotoğrafları) silinsin mi?" to { Admin.deleteBug(b); "Bildirim silindi." } },
         openUrl = openUrl,
+        banExpired = { key -> if (expiredSeen.add(key)) reload++ },
     )
     AdminContent(data, error, tab, { tab = it }, me, actions, message, onRefresh = { reload++ })
 
@@ -205,7 +231,7 @@ fun AdminContent(
     onRefresh: () -> Unit = {},
 ) {
     val counts = data?.let { d ->
-        listOf(d.reports.size, d.bugs.count { it.status == "yeni" }, d.members.size, d.members.count { it.bannedUntil != null }, 0)
+        listOf(d.reports.size, d.bugs.count { it.status == "yeni" }, d.members.count { it.bannedUntil == null }, d.members.count { it.bannedUntil != null }, 0)
     }
     Column(Modifier.fillMaxSize()) {
         PillTabRow(tab, ADMIN_TABS.mapIndexed { i, t -> counts?.get(i)?.takeIf { it > 0 }?.let { "$t ($it)" } ?: t }, onTab)
@@ -244,7 +270,7 @@ fun AdminContent(
                     val list: List<Any> = when (tab) {
                         0 -> data.reports
                         1 -> data.bugs
-                        2 -> data.members
+                        2 -> data.members.filter { it.bannedUntil == null } // engelliler yalnızca kendi sekmesinde
                         3 -> data.members.filter { it.bannedUntil != null }
                         else -> data.comments
                     }
@@ -439,6 +465,7 @@ private fun MemberCard(m: Admin.Member, me: String?, a: AdminActions) = AdminCar
         }
         m.deleteAt?.let { Pill(it.atZoneSameInstant(IST).format(ADMIN_DAY) + " silinecek", -1) }
     }
+    m.bannedUntil?.takeIf { !permanent(it) }?.let { u -> BanCountdown(u) { a.banExpired(m.id + "@" + u) } }
     m.banReason?.takeIf { m.bannedUntil != null }?.let { Meta("Sebep: $it") }
     if (m.id != me && (m.bannedUntil != null || !m.isAdmin)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

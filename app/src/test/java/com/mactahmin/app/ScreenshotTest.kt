@@ -189,9 +189,11 @@ class ScreenshotTest {
                 members = listOf(
                     com.mactahmin.app.data.Admin.Member("me", "yonetici", "yonetici@ornek.com", t.minusDays(90), true, true, 12, null, null, t, null),
                     com.mactahmin.app.data.Admin.Member("u2", "golcu_10", "golcu@ornek.com", t.minusDays(30), true, false, 41, java.time.OffsetDateTime.MAX, "Tekrarlanan hakaret", t.minusDays(1), null),
+                    com.mactahmin.app.data.Admin.Member("u4", "derbi_ates", "derbi@ornek.com", t.minusDays(40), true, false, 19, java.time.OffsetDateTime.now().plusDays(2).plusHours(5), "Küfürlü yorum", t.minusDays(3), null),
+                    com.mactahmin.app.data.Admin.Member("u3", "taraftar34", "taraftar@ornek.com", t.minusDays(12), true, false, 7, null, null, t.minusDays(2), null),
                 ),
             )
-            for (tab in listOf(0, 1, 2)) for (dark in listOf(false, true)) {
+            for (tab in listOf(0, 1, 2, 3)) for (dark in listOf(false, true)) {
                 shot("yonetim_$tab" + (if (dark) "_koyu" else ""), dark) {
                     com.mactahmin.app.ui.AdminContent(data, null, tab, {}, "me", com.mactahmin.app.ui.AdminActions())
                 }

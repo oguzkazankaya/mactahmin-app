@@ -723,7 +723,7 @@ object Forum {
             "password" in raw && ("6" in raw || "weak" in raw) -> "Şifre en az 6 karakter olmalı"
             "adult_required" in raw -> "Üye olmak için 18 yaşından büyük olmalısın"
             "too_fast" in raw -> "Çok sık gönderiyorsun, biraz bekleyip tekrar dene"
-            "banned" in raw -> "Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin"
+            "banned" in raw -> "Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin. Engelin süresini Hesabım'da görebilirsin"
             "rate limit" in raw || code == 429 -> "Çok fazla deneme yapıldı, biraz sonra tekrar dene"
             "row-level security" in raw || "42501" in raw -> "Bu işlemi şu an yapamazsın; hesabın engellenmiş olabilir"
             code == 401 || code == 403 -> "Bu işlem için yetkin yok, yeniden giriş yap"

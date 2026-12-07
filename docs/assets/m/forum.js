@@ -83,7 +83,7 @@
     if (/repeat_comment/.test(raw)) return 'Aynı yorumu kısa süre önce gönderdin';
     if (code === 409 || /23505/.test(raw)) return 'Bu işlem zaten yapılmış';
     if (/too_fast/.test(raw)) return 'Çok sık gönderiyorsun, biraz bekleyip tekrar dene';
-    if (/banned/.test(raw)) return 'Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin';
+    if (/banned/.test(raw)) return 'Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin. Engelin süresini Hesabım\'da görebilirsin';
     if (/rate limit/.test(raw) || code === 429) return 'Çok fazla deneme yapıldı, biraz sonra tekrar dene';
     if (/row-level security|42501/.test(raw)) return 'Bu işlemi şu an yapamazsın; hesabın engellenmiş olabilir';
     if (code === 401 || code === 403 || /jwt/.test(raw)) return 'Bu işlem için yetkin yok, yeniden giriş yap';

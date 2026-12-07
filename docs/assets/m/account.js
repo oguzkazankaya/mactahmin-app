@@ -32,7 +32,7 @@
     if (/password/.test(raw) && /6|weak/.test(raw)) return 'Şifre en az 6 karakter olmalı';
     if (/adult_required/.test(raw)) return 'Üye olmak için 18 yaşından büyük olmalısın';
     if (/too_fast/.test(raw)) return 'Çok sık gönderiyorsun, biraz bekleyip tekrar dene';
-    if (/banned/.test(raw)) return 'Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin';
+    if (/banned/.test(raw)) return 'Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin. Engelin süresini Hesabım\'da görebilirsin';
     if (/rate limit/.test(raw) || code === 429) return 'Çok fazla deneme yapıldı, biraz sonra tekrar dene';
     if (/row-level security|42501/.test(raw)) return 'Bu işlemi şu an yapamazsın; hesabın engellenmiş olabilir';
     if (code === 401 || code === 403 || /jwt/.test(raw)) return 'Bu işlem için yetkin yok, yeniden giriş yap';
@@ -286,7 +286,8 @@
       var box = el.querySelector('.ac-status'), s = S.status, h = '';
       if (s && s.bannedUntil) {
         h += '<div class="ac-errbox t-bs">' + M.esc((s.bannedUntil === Infinity ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmtDate(s.bannedUntil) + ' tarihine kadar engellendi.') +
-          (s.banReason ? ' Sebep: ' + s.banReason : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.') + '</div>';
+          (s.banReason ? ' Sebep: ' + s.banReason.trim() + (/[.!?]$/.test(s.banReason.trim()) ? '' : '.') : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.') +
+          (s.bannedUntil !== Infinity ? '<div class="t-tm w8 ac-cd ac-bcd">' + countdown(s.bannedUntil) + '</div>' : '') + '</div>';
       }
       if (s && (s.deleteAt || s.deleteRequested)) {
         h += '<div class="ac-errbox"><div class="t-bs">' + M.esc(s.deleteAt ? 'Hesabın ' + fmtDate(s.deleteAt) + ' tarihinde kalıcı olarak silinecek.'
@@ -298,9 +299,14 @@
       }
       box.innerHTML = h;
       clearInterval(timer);
-      if (s && s.deleteAt && s.deleteAt !== Infinity) timer = setInterval(function () {
+      var banEnd = s && s.bannedUntil && s.bannedUntil !== Infinity ? s.bannedUntil : null, delEnd = s && s.deleteAt && s.deleteAt !== Infinity ? s.deleteAt : null;
+      if (banEnd || delEnd) timer = setInterval(function () {
         if (!ctx.alive() || !host.contains(el)) { clearInterval(timer); return; }
-        var c = box.querySelector('.ac-cd'); if (c) c.textContent = countdown(s.deleteAt);
+        var b = box.querySelector('.ac-bcd'), c = box.querySelector('.ac-cd:not(.ac-bcd)');
+        if (b && banEnd) b.textContent = countdown(banEnd);
+        if (c && delEnd) c.textContent = countdown(delEnd);
+        // engel süresi dolunca durum yeniden okunur, uyarı kalkar
+        if (banEnd && banEnd.getTime() <= Date.now()) { if (S.banDone !== banEnd.getTime()) { S.banDone = banEnd.getTime(); loadStatus(); } banEnd = null; }
       }, 1000);
     }
     function loadStatus() {

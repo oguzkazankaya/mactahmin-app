@@ -18,6 +18,12 @@
   function check(r) { if (r && r.error) throw r.error; return r; }
   function matchName(k) { var p = String(k || '').split('|'); return p.length >= 4 ? p[2] + ' - ' + p[3] + ' (' + p[0] + ')' : String(k || ''); }
   function pill(text, tone) { return '<span class="ad-pill' + (tone === 1 ? ' ok' : tone === -1 ? ' bad' : '') + '">' + M.esc(text) + '</span>'; }
+  // süreli engelde kalan süre (AdminPage.kt banLeft ile aynı): "2 gün 05:12:33", bir günden azsa "05:12:33"
+  function left(ms) {
+    if (ms <= 0) return 'Engel süresi doldu';
+    var s = Math.floor(ms / 1000), d = Math.floor(s / 86400), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 'Kalan süre: ' + d + ' gün ' + p(Math.floor(s % 86400 / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60);
+  }
   function meta(text) { return '<div class="t-bs c-var">' + M.esc(text) + '</div>'; }
   function chip(text, act, id, opt) {
     opt = opt || {};
@@ -114,6 +120,7 @@
     var dates = [m.created_at ? 'Kayıt ' + t(m.created_at) : null, m.last_sign_in ? 'son giriş ' + t(m.last_sign_in) : null].filter(Boolean).join(' · ');
     return M.card('<div class="ad-c"><div class="ad-top"><span class="t-ts w7 ell">' + M.esc(m.username) + '</span>' + (m.is_admin ? pill('yönetici', 1) : '') + (m.id === me ? pill('sen') : '') + '<span class="f1"></span>' + more + '</div>' +
       (m.email ? meta(m.email) : '') + (dates ? meta(dates) : '') + '<div class="ad-row">' + st.join('') + '</div>' +
+      (m.banned_until && !permanent(m.banned_until) ? '<div class="t-bs w6 c-err ad-cd" data-until="' + new Date(m.banned_until).getTime() + '">' + left(new Date(m.banned_until).getTime() - Date.now()) + '</div>' : '') +
       (m.ban_reason && m.banned_until ? meta('Sebep: ' + m.ban_reason) : '') + (acts ? '<div class="ad-acts">' + acts + '</div>' : '') + '</div>');
   }
   function commentCard(c) {
@@ -134,7 +141,7 @@
       function me() { var u = M.user(); return u ? u.id : null; }
       function counts() {
         var d = S.data; if (!d) return [0, 0, 0, 0, 0];
-        return [d.reports.length, d.bugs.filter(function (b) { return b.status === 'yeni'; }).length, d.members.length, d.members.filter(function (m) { return m.banned_until; }).length, 0];
+        return [d.reports.length, d.bugs.filter(function (b) { return b.status === 'yeni'; }).length, d.members.filter(function (m) { return !m.banned_until; }).length, d.members.filter(function (m) { return m.banned_until; }).length, 0];
       }
       function drawTabs() {
         var n = counts();
@@ -152,7 +159,7 @@
         var d = S.data, rows, empty, card;
         if (st.tab === 0) { rows = d.reports; empty = 'Şikâyet edilen yorum yok.'; card = function (x) { return reportCard(x, me()); }; }
         else if (st.tab === 1) { rows = d.bugs; empty = 'İstek, öneri ya da hata bildirimi yok.'; card = function (x) { return bugCard(x, d.photos); }; }
-        else if (st.tab === 2) { rows = d.members; empty = 'Üye yok.'; card = function (x) { return memberCard(x, me()); }; }
+        else if (st.tab === 2) { rows = d.members.filter(function (m) { return !m.banned_until; }); empty = 'Üye yok.'; card = function (x) { return memberCard(x, me()); }; }
         else if (st.tab === 3) { rows = d.members.filter(function (m) { return m.banned_until; }); empty = 'Engelli üye yok.'; card = function (x) { return memberCard(x, me()); }; }
         else { rows = d.comments; empty = 'Henüz yorum yok.'; card = commentCard; }
         h += '<div class="ad-head"><span class="t-ll c-var f1">' + rows.length + ' kayıt</span>' + M.chip('Yenile', { attrs: ' data-a="reload"' }) + '</div>';
@@ -271,6 +278,17 @@
       });
       // yöneticilik sonradan doğrulanırsa (oturum yeni açıldı) panel yüklenir
       var off = M.sub('account', function () { if (!ctx.alive()) { off(); return; } if (M.isAdmin && !S.data) refresh(); else draw(); });
+      // geri sayım saniyede bir; süresi dolan engel için liste bir kez yenilenir (üye Üyeler sekmesine geçer)
+      var expired = {};
+      var tick = setInterval(function () {
+        if (!ctx.alive()) { clearInterval(tick); return; }
+        var now = Date.now();
+        Array.prototype.forEach.call(el.querySelectorAll('.ad-cd'), function (c) {
+          var u = +c.getAttribute('data-until'), txt = left(u - now);
+          if (c.textContent !== txt) c.textContent = txt;
+          if (u <= now && !expired[u]) { expired[u] = 1; if (!S.busy) refresh(); }
+        });
+      }, 1000);
       drawTabs(); draw();
       return refresh();
     },
