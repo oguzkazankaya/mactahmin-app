@@ -784,8 +784,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: (
             Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
-                        (if (until.year > 9000) "Hesabın kalıcı olarak engellendi." else "Hesabın ${date(until)} tarihine kadar engellendi.") +
-                            (st?.banReason?.let { " Sebep: " + it.trimEnd() + (if (it.trimEnd().endsWith(".") || it.trimEnd().endsWith("!") || it.trimEnd().endsWith("?")) "" else ".") } ?: "") + " Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.",
+                        banNotice(until, st?.banReason, date(until)) + " Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
@@ -1024,6 +1023,16 @@ private fun DeleteCountdown(end: java.time.OffsetDateTime, onDone: () -> Unit = 
         color = MaterialTheme.colorScheme.onErrorContainer,
         modifier = Modifier.padding(top = 6.dp),
     )
+}
+
+/**
+ * Engel uyarısı (site account.js banNotice / hesap.html ile aynı): "Küfürlü yorum nedeniyle hesabın 10 Aralık 2026 08:10 tarihine kadar engellendi."
+ * Sebep yoksa "Hesabın … engellendi."; sebebin sonundaki noktalama atılır.
+ */
+internal fun banNotice(until: java.time.OffsetDateTime, reason: String?, date: String): String {
+    val r = reason?.trim()?.trimEnd('.', '!', '?', ' ')?.takeIf { it.isNotEmpty() }
+    val tail = if (until.year > 9000) "kalıcı olarak engellendi." else "$date tarihine kadar engellendi."
+    return if (r != null) "$r nedeniyle hesabın $tail" else "Hesabın $tail"
 }
 
 /** Fotoğrafı en uzun kenarı 1600 px olacak şekilde küçültüp JPEG'e çevirir (yön bilgisi korunur) */

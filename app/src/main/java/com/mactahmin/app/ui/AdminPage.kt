@@ -577,6 +577,8 @@ private fun BanDialog(username: String, onDismiss: () -> Unit, onBan: (Int, Stri
                     { reason = it.take(300) },
                     Modifier.fillMaxWidth(),
                     label = { Text("Engel sebebi (üye görür, isteğe bağlı)") },
+                    placeholder = { Text("Küfürlü yorum") },
+                    supportingText = { Text("Üye şöyle görür: \"${reason.trim().trimEnd('.', '!', '?', ' ').ifEmpty { "Küfürlü yorum" }} nedeniyle hesabın … engellendi.\"") },
                 )
             }
         },

@@ -208,7 +208,7 @@
           title: name + ' engellensin',
           body: '<label class="ad-field"><span class="t-ls c-var">Engel süresi (gün)</span><input type="text" inputmode="numeric" maxlength="5" value="7" data-days></label>' +
             '<div class="t-bs c-var">Kalıcı engel için 0 yaz</div>' +
-            '<label class="ad-field"><span class="t-ls c-var">Engel sebebi (üye görür, isteğe bağlı)</span><input type="text" maxlength="300" data-reason></label>',
+            '<label class="ad-field"><span class="t-ls c-var">Engel sebebi (üye görür, isteğe bağlı)</span><input type="text" maxlength="300" placeholder="Küfürlü yorum" data-reason><span class="t-bs c-var">Üye şöyle görür: "… nedeniyle hesabın … engellendi."</span></label>',
           buttons: [{ text: 'Vazgeç' }, {
             text: 'Engelle', cls: 'txt c-err', on: function (close) {
               var box = M.$('.m-dlg'), raw = M.$('[data-days]', box).value.trim(), days = /^\d{1,5}$/.test(raw) ? parseInt(raw, 10) : NaN;

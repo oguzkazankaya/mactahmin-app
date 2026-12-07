@@ -235,7 +235,11 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     var st = await sb.rpc('my_account_status');
     var x = st.data && st.data[0];
     var ban = x && x.banned_until, del = x && (x.delete_scheduled_for || x.delete_requested_at);
-    if (ban) el('m-ban').textContent = (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmt(ban) + ' tarihine kadar engellendi.') + (x.ban_reason ? ' Sebep: ' + x.ban_reason.trim() + (/[.!?]$/.test(x.ban_reason.trim()) ? '' : '.') : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.';
+    if (ban) {
+      // "Küfürlü yorum nedeniyle hesabın … tarihine kadar engellendi." (uygulama ve mobil siteyle aynı)
+      var why = String(x.ban_reason || '').trim().replace(/[\s.!?]+$/, '');
+      el('m-ban').textContent = (why ? why + ' nedeniyle hesabın ' : 'Hesabın ') + (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'kalıcı olarak engellendi.' : fmt(ban) + ' tarihine kadar engellendi.') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.';
+    }
     show('m-ban', !!ban);
     // süreli engelde üye kalan süresini görür (uygulamayla aynı); süre dolunca uyarı kalkar
     clearInterval(window._bcd);

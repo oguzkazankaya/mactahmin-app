@@ -897,7 +897,11 @@ page("hesap.html", "Hesabım — Santra Live", "Santra Live hesabına giriş yap
     var st = await sb.rpc('my_account_status');
     var x = st.data && st.data[0];
     var ban = x && x.banned_until, del = x && (x.delete_scheduled_for || x.delete_requested_at);
-    if (ban) el('m-ban').textContent = (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmt(ban) + ' tarihine kadar engellendi.') + (x.ban_reason ? ' Sebep: ' + x.ban_reason.trim() + (/[.!?]$/.test(x.ban_reason.trim()) ? '' : '.') : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.';
+    if (ban) {
+      // "Küfürlü yorum nedeniyle hesabın … tarihine kadar engellendi." (uygulama ve mobil siteyle aynı)
+      var why = String(x.ban_reason || '').trim().replace(/[\\s.!?]+$/, '');
+      el('m-ban').textContent = (why ? why + ' nedeniyle hesabın ' : 'Hesabın ') + (/^infinity/.test(ban) || new Date(ban).getFullYear() > 9000 ? 'kalıcı olarak engellendi.' : fmt(ban) + ' tarihine kadar engellendi.') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.';
+    }
     show('m-ban', !!ban);
     // süreli engelde üye kalan süresini görür (uygulamayla aynı); süre dolunca uyarı kalkar
     clearInterval(window._bcd);
@@ -2087,7 +2091,7 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
       if (d === null) return;
       var days = parseInt(d, 10);
       if (isNaN(days) || days < 0) return msg('Geçerli bir gün sayısı gir.');
-      var reason = prompt('Engel sebebi (üye görür, isteğe bağlı):', '') || null;
+      var reason = prompt('Engel sebebi (üye görür, isteğe bağlı). Üye şöyle görür: "Küfürlü yorum nedeniyle hesabın … engellendi."', '') || null;
       var until = days === 0 ? 'infinity' : new Date(Date.now() + days * 864e5).toISOString();
       return run(sb.rpc('admin_set_ban', { uid: uid, until: until, reason: reason }), days === 0 ? 'Üye kalıcı olarak engellendi.' : 'Üye ' + days + ' gün engellendi.');
     },

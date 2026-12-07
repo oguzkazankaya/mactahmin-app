@@ -285,8 +285,9 @@
     function status() {
       var box = el.querySelector('.ac-status'), s = S.status, h = '';
       if (s && s.bannedUntil) {
-        h += '<div class="ac-errbox t-bs">' + M.esc((s.bannedUntil === Infinity ? 'Hesabın kalıcı olarak engellendi.' : 'Hesabın ' + fmtDate(s.bannedUntil) + ' tarihine kadar engellendi.') +
-          (s.banReason ? ' Sebep: ' + s.banReason.trim() + (/[.!?]$/.test(s.banReason.trim()) ? '' : '.') : '') + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.') +
+        // "Küfürlü yorum nedeniyle hesabın … tarihine kadar engellendi." (uygulama ForumViews.kt banNotice ile aynı)
+        var why = String(s.banReason || '').trim().replace(/[\s.!?]+$/, ''), tail = s.bannedUntil === Infinity ? 'kalıcı olarak engellendi.' : fmtDate(s.bannedUntil) + ' tarihine kadar engellendi.';
+        h += '<div class="ac-errbox t-bs">' + M.esc((why ? why + ' nedeniyle hesabın ' : 'Hesabın ') + tail + ' Bu sürede yorum yazamaz, beğenemez ve şikâyet edemezsin.') +
           (s.bannedUntil !== Infinity ? '<div class="t-tm w8 ac-cd ac-bcd">' + countdown(s.bannedUntil) + '</div>' : '') + '</div>';
       }
       if (s && (s.deleteAt || s.deleteRequested)) {

@@ -196,7 +196,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       if (d === null) return;
       var days = parseInt(d, 10);
       if (isNaN(days) || days < 0) return msg('Geçerli bir gün sayısı gir.');
-      var reason = prompt('Engel sebebi (üye görür, isteğe bağlı):', '') || null;
+      var reason = prompt('Engel sebebi (üye görür, isteğe bağlı). Üye şöyle görür: "Küfürlü yorum nedeniyle hesabın … engellendi."', '') || null;
       var until = days === 0 ? 'infinity' : new Date(Date.now() + days * 864e5).toISOString();
       return run(sb.rpc('admin_set_ban', { uid: uid, until: until, reason: reason }), days === 0 ? 'Üye kalıcı olarak engellendi.' : 'Üye ' + days + ' gün engellendi.');
     },
