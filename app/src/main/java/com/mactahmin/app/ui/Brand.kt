@@ -549,36 +549,36 @@ fun IntroOverlay(ready: Boolean, settled: Boolean = ready, onStats: (String) -> 
         // monoton saat: telefonun saati düzeltilirse (geri alınırsa) animasyon takılı kalmasın
         val start = android.os.SystemClock.uptimeMillis()
         // logo sistem açılış ekranındakiyle aynı yerde ve boyda: yalnızca zemin, çizgiler ve yazılar gelir
-        launch { reveal.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
-        launch { kotlinx.coroutines.delay(120); lines.animateTo(1f, tween(750, easing = FastOutSlowInEasing)) }
-        launch { kotlinx.coroutines.delay(200); text.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+        launch { reveal.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
+        launch { kotlinx.coroutines.delay(80); lines.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
+        launch { kotlinx.coroutines.delay(140); text.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
         // maçlar hazır olana kadar yörünge döner; hazır olunca turun bitmesi beklenmez
         val spinning = launch { while (true) spin.animateTo(spin.value + 360f, tween(1400, easing = LinearEasing)) }
         androidx.compose.runtime.snapshotFlow { readyState.value }.first { it }
         phase[0] = 1
-        launch { done.animateTo(1f, tween(350, easing = FastOutSlowInEasing)) }
-        // maçlar hazır; ilk canlı skorlar ve logolar da gelsin (ağ yavaşsa en fazla 1,5 sn daha beklenir)
-        kotlinx.coroutines.withTimeoutOrNull(1500) { androidx.compose.runtime.snapshotFlow { settledState.value }.first { it } }
+        launch { done.animateTo(1f, tween(250, easing = FastOutSlowInEasing)) }
+        // maçlar hazır; ilk canlı skorlar ve logolar da gelsin (ağ yavaşsa en fazla 1 sn daha beklenir)
+        kotlinx.coroutines.withTimeoutOrNull(1000) { androidx.compose.runtime.snapshotFlow { settledState.value }.first { it } }
         phase[0] = 2
-        // her şey hazır olduktan sonra yarım saniye daha döner; toplam süre (kaybolma dahil) ortalama 1,5–2 sn:
-        // kaybolma en erken 1,2. saniyede başlar, 0,4 sn sürer
+        // her şey hazır olduktan sonra çeyrek saniye daha döner; toplam süre (kaybolma dahil) ortalama 1,1–1,4 sn
+        // (kullanıcı isteği: hızlandırıldı): kaybolma en erken 0,85. saniyede başlar, 0,3 sn sürer
         val now = android.os.SystemClock.uptimeMillis()
-        val fadeAt = maxOf(start + 1200, now + 500)
+        val fadeAt = maxOf(start + 850, now + 250)
         kotlinx.coroutines.delay(fadeAt - now)
-        // kaybolma, ekran kareleri takılmadan akarken başlasın (arkadaki liste kendini kurarken değil): en az 0,25 sn
-        // akıcı kare görülene kadar en fazla 0,7 sn daha beklenir
-        kotlinx.coroutines.withTimeoutOrNull(700) {
+        // kaybolma, ekran kareleri takılmadan akarken başlasın (arkadaki liste kendini kurarken değil): en az 0,2 sn
+        // akıcı kare görülene kadar en fazla 0,5 sn daha beklenir
+        kotlinx.coroutines.withTimeoutOrNull(500) {
             var last = 0L
             var smoothSince = 0L
             while (true) {
                 val t = androidx.compose.runtime.withFrameNanos { it }
                 if (last == 0L || t - last > 34_000_000L) smoothSince = t
                 last = t
-                if (t - smoothSince >= 250_000_000L) break
+                if (t - smoothSince >= 200_000_000L) break
             }
         }
         phase[0] = 3
-        fade.animateTo(0f, tween(400, easing = FastOutSlowInEasing))
+        fade.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
         spinning.cancel()
         val names = arrayOf("giriş", "bekleme", "dönüş", "kaybolma")
         onStats(

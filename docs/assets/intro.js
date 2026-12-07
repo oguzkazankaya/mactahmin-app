@@ -55,7 +55,7 @@
   function ease(x) { return x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3); }
   function frame(now) {
     if (closed) return;
-    linesP = reduce ? 1 : ease((now - t0 - 120) / 750);
+    linesP = reduce ? 1 : ease((now - t0 - 80) / 520);
     draw();
     if (linesP < 1) requestAnimationFrame(frame);
   }
@@ -69,14 +69,15 @@
     setTimeout(function () {
       root.classList.remove('intro');
       if (box.parentNode) box.parentNode.removeChild(box);
-    }, reduce ? 0 : 420);
+    }, reduce ? 0 : 320);
   }
   function done() {
     if (ready) return;
     ready = true;
     box.classList.add('ready');
-    // en az 1,2 sn görünür (göz açıp kapayıncaya kadar kaybolmasın), hazır olunca çubuk dolar ve 0,35 sn sonra kapanır
-    var wait = Math.max(350, 1200 - (performance.now() - t0));
+    // en az 0,85 sn görünür (göz açıp kapayıncaya kadar kaybolmasın), hazır olunca çubuk dolar ve 0,25 sn sonra kapanır
+    // (uygulamadaki IntroOverlay ile aynı süreler; kullanıcı isteğiyle hızlandırıldı)
+    var wait = Math.max(250, 850 - (performance.now() - t0));
     setTimeout(close, wait);
   }
   setTimeout(done, 4000);
