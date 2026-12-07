@@ -70,7 +70,7 @@
   }
   function rowSig(m) { var r = rowInfo(m); return [r.isLive, r.liveDone, r.postponed, r.clock, r.hs, r.as, r.reds[0], r.reds[1], r.pen, isFav(m)].join('|'); }
   function teamLine(raw, name, logo, em, dim, pen, reds) {
-    return '<span class="mr-tl' + (em ? ' em' : '') + (dim ? ' dim' : '') + '">' + M.crest(raw, 18, logo) + '<span class="nm">' + M.esc(name) + '</span>' +
+    return '<span class="mr-tl' + (em ? ' em' : '') + (dim ? ' dim' : '') + '">' + M.crest(raw, 22, logo) + '<span class="nm">' + M.esc(name) + '</span>' +
       (reds ? redBadge(reds) : '') + (pen ? '<span class="pnb">' + whistle(15) + ' Penaltı</span>' : '') + '</span>';
   }
   function rowInner(m, opt) {

@@ -616,14 +616,14 @@ fun MatchRow(
                     modifier = Modifier.padding(start = 8.dp),
                 ) {
                     Column(
-                        Modifier.width((26f * fs).dp).padding(vertical = 3.dp),
+                        Modifier.width((28f * fs).dp).padding(vertical = 3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for ((v, win) in listOf(hs to (hs > aws), aws to (aws > hs))) {
                             Text(
                                 "$v",
-                                style = TeamType.row.copy(fontWeight = if (win || isLive) FontWeight.ExtraBold else FontWeight.SemiBold),
+                                style = TeamType.list.copy(fontWeight = if (win || isLive) FontWeight.ExtraBold else FontWeight.SemiBold),
                                 color = when {
                                     isLive -> LIVE_RED
                                     finished && !win && hs != aws -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -650,7 +650,7 @@ fun MatchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = timeW + 26.dp, top = 3.dp),
+                modifier = Modifier.padding(start = timeW + 30.dp, top = 3.dp),
             )
         }
     }
@@ -659,17 +659,18 @@ fun MatchRow(
 }
 
 /**
- * Maç satırında bir takım: arma + ad (standart liste ölçüsü). Kazanan yarı kalın, kaybeden soluk;
+ * Maç satırında bir takım: arma (22dp) + ad ([TeamType.list]). Kazanan yarı kalın, kaybeden soluk;
  * bekleyen penaltıda düdük (gol kutlaması satırın üstündeki gol kartında: [GoalOverlay]).
  */
 @Composable
 private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boolean, reds: Int = 0) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TeamLogo(team, 18.dp)
+        TeamLogo(team, 22.dp)
         Spacer(Modifier.width(8.dp))
         TeamNameText(
             team,
             Modifier.weight(1f, fill = false),
+            style = TeamType.list,
             fontWeight = if (emphasis) TeamType.emphasis else null,
             color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
         )

@@ -70,7 +70,7 @@
 .mr-tm { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .mr-tl { display: flex; align-items: center; min-width: 0; }
 .mr-tl > .crest { margin-right: 8px; }
-.mr-tl .nm { flex: 0 1 auto; min-width: 0; font-size: 13px; line-height: 17px; letter-spacing: .5px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-tl .nm { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 19px; letter-spacing: .5px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-tl.em .nm { font-weight: 600; }
 .mr-tl.dim .nm { color: var(--on-surface-variant); }
 /* kırmızı kart (RedCardsBadge): iki ve fazlasında içinde sayı */
@@ -83,13 +83,13 @@
 .pnb .wh { flex: none; }
 @keyframes ml-pen { from { opacity: .35; } to { opacity: 1; } }
 /* skor hapı: iki sayı alt alta; canlıda kırmızımsı */
-.mr-s { flex: none; margin-left: 8px; width: 26px; padding: 3px 0; border-radius: 9px; background: var(--surface-variant); display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.mr-s b { font-size: 13px; line-height: 17px; letter-spacing: .5px; font-weight: 600; color: var(--on-surface); white-space: nowrap; }
+.mr-s { flex: none; margin-left: 8px; width: 28px; padding: 3px 0; border-radius: 9px; background: var(--surface-variant); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mr-s b { font-size: 15px; line-height: 19px; letter-spacing: .5px; font-weight: 600; color: var(--on-surface); white-space: nowrap; }
 .mr-s b.xb { font-weight: 800; }
 .mr-s b.lo { color: var(--on-surface-variant); }
 .mr-s.live { background: rgba(229, 57, 53, .12); }
 .mr-s.live b { color: var(--live); }
-.mr-st { padding: 3px 0 0 70px; font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-st { padding: 3px 0 0 74px; font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-dv { height: 1px; border: 0; margin: 0 12px; background: color-mix(in srgb, var(--outline-variant) 60%, transparent); }
 .mr-dv.fv { background: var(--outline-variant); }
 
