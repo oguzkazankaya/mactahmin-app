@@ -373,7 +373,7 @@
         var now = nowIst(), shown = [];
         var h = head(rec);
         if (!list.length) h += M.infoCard(failed ? 'Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin.' : 'Son 7 günde ve önümüzdeki günlerde bu türde öneri yok.');
-        [['up', 'Sıradaki tahminler', up, st.allUp], ['rec', 'Son tahminler', rec, st.allRec]].forEach(function (sec) {
+        [['rec', 'Son tahminler', rec, st.allRec], ['up', 'Sıradaki tahminler', up, st.allUp]].forEach(function (sec) {
           var items = sec[2];
           if (!items.length) return;
           h += '<div class="rk-sec"><span class="tt">' + M.esc(M.upper(sec[1])) + '</span><span class="tr">' + items.length + '</span></div>';

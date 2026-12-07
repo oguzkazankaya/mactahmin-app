@@ -241,8 +241,25 @@ fun AdminContent(
     val counts = data?.let { d ->
         listOf(d.reports.size, d.bugs.count { it.status == "yeni" }, d.members.count { it.bannedUntil == null }, d.members.count { it.bannedUntil != null }, 0)
     }
+    // sekmeler arası yana kaydırma (maç sayfasındaki gibi HorizontalPager)
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tab.coerceIn(0, ADMIN_TABS.lastIndex)) { ADMIN_TABS.size }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val onTabNow by androidx.compose.runtime.rememberUpdatedState(onTab)
+    androidx.compose.runtime.LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { onTabNow(it) }
+    }
     Column(Modifier.fillMaxSize()) {
-        PillTabRow(tab, ADMIN_TABS.mapIndexed { i, t -> counts?.get(i)?.takeIf { it > 0 }?.let { "$t ($it)" } ?: t }, onTab)
+        PillTabRow(
+            pager.currentPage,
+            ADMIN_TABS.mapIndexed { i, t -> counts?.get(i)?.takeIf { it > 0 }?.let { "$t ($it)" } ?: t },
+            { i -> scope.launch { pager.animateScrollToPage(i) } },
+        )
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.Top,
+            beyondViewportPageCount = 1,
+        ) { tab ->
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(12.dp),
@@ -322,6 +339,7 @@ fun AdminContent(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -153,12 +153,19 @@
       var r = i === sel ? 6 : 4, cx = x(i).toFixed(1), cy = y(g.rating).toFixed(1);
       s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 2) + '" class="rg"/><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" class="dt"/>';
     });
+    // seçili maçın puanı noktanın üstünde (yer yoksa altında) etiket olarak (PlayerPage.kt RatingChart)
+    if (sel >= 0 && sel < games.length) {
+      var tx = fmt1(games[sel].rating), pw = 12 + tx.length * 7.6, ph = 20, scx = x(sel), scy = y(games[sel].rating);
+      var bx = Math.max(0, Math.min(W - pw, scx - pw / 2)), by = scy - 12 - ph; if (by < 0) by = scy + 12;
+      s += '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + pw.toFixed(1) + '" height="' + ph + '" rx="' + ph / 2 + '" class="tp"/>' +
+        '<text x="' + (bx + pw / 2).toFixed(1) + '" y="' + (by + ph / 2).toFixed(1) + '" class="tt">' + tx + '</text>';
+    }
     box.innerHTML = s + '</svg>';
   }
   function selRow(g) {
     var opp = teamOf(g.opp);
     return (opp ? MT.crest(opp, 20) : '<i style="width:20px;flex:none"></i>') + '<span class="f1 col"><span class="pm ell">' + M.esc((g.home ? '' : '@ ') + (opp ? MT.display(opp) + '  ' : '') + g.gf + '-' + g.ga) + '</span>' +
-      '<span class="s">' + MT.ddmm(g.date) + ' · ' + M.esc(MT.compShort(g.comp)) + (g.minutes != null ? ' · ' + g.minutes + ' dk' : '') + '</span></span><b>' + fmt1(g.rating) + '</b>';
+      '<span class="s">' + MT.ddmm(g.date) + ' · ' + M.esc(MT.compShort(g.comp)) + (g.minutes != null ? ' · ' + g.minutes + ' dk' : '') + '</span></span>';
   }
 
   // ---------------------------------------------------------------- ayrıntılı istatistikler (DetailStatsCard)

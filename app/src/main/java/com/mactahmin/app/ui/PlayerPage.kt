@@ -398,6 +398,7 @@ private fun RatingChart(engine: Engine, all: List<PlayerGame>, onGame: (PlayerGa
     val lo = kotlin.math.floor(minOf(5.5, games.minOf { it.rating!! } - 0.2)).toFloat()
     val hi = kotlin.math.ceil(maxOf(8.5, games.maxOf { it.rating!! } + 0.2)).toFloat()
     val labelStyle = MaterialTheme.typography.labelSmall
+    val tipStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     ThemedSection("Maç puanı") {
       Column(Modifier.padding(horizontal = 16.dp)) {
@@ -468,6 +469,16 @@ private fun RatingChart(engine: Engine, all: List<PlayerGame>, onGame: (PlayerGa
                 drawCircle(surface, r + 2.dp.toPx(), c)   // nokta çevresinde yüzey halkası
                 drawCircle(line, r, c)
             }
+            // seçili maçın puanı noktanın üstünde (yer yoksa altında) etiket olarak
+            games.getOrNull(sel)?.let { g ->
+                val t = measurer.measure(fmt1(g.rating!!), tipStyle)
+                val pw = t.size.width + 12.dp.toPx(); val ph = t.size.height + 4.dp.toPx()
+                val cx = x(sel); val cy = y(g.rating!!.toFloat())
+                val bx = (cx - pw / 2).coerceIn(0f, (size.width - pw).coerceAtLeast(0f))
+                val by = (cy - 12.dp.toPx() - ph).let { if (it < 0f) cy + 12.dp.toPx() else it }
+                drawRoundRect(line, androidx.compose.ui.geometry.Offset(bx, by), androidx.compose.ui.geometry.Size(pw, ph), androidx.compose.ui.geometry.CornerRadius(ph / 2))
+                drawText(t, topLeft = androidx.compose.ui.geometry.Offset(bx + 6.dp.toPx(), by + 2.dp.toPx()))
+            }
         }
         Spacer(Modifier.height(6.dp))
         games.getOrNull(sel)?.let { g ->
@@ -488,7 +499,6 @@ private fun RatingChart(engine: Engine, all: List<PlayerGame>, onGame: (PlayerGa
                         style = MaterialTheme.typography.labelSmall, color = ink,
                     )
                 }
-                Text(fmt1(g.rating!!), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         }
         Text(

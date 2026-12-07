@@ -228,6 +228,63 @@
     if (window.ResizeObserver) new ResizeObserver(function () { place(false); }).observe(el);
     return el;
   };
+  /** Sekmeler arası yana kaydırma (uygulamadaki HorizontalPager): içerik parmakla kayar, yarısı geçilince ya da
+   *  hızlı fırlatınca komşu sekmeye geçilir (maç sayfasıyla aynı eşikler); kenardan geri kaydırma kabukta kalır. */
+  M.swipeTabs = function (area, count, getCur, go) {
+    var sx, sy, mode = null, dx = 0, w = 1, t0 = 0, dragged = false, busy = false;
+    function reset(anim) {
+      area.style.transition = anim ? 'transform .3s var(--ease), opacity .3s' : 'none';
+      area.style.transform = ''; area.style.opacity = '';
+    }
+    area.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1 || busy) { mode = 'none'; return; }
+      var t = e.touches[0];
+      sx = t.clientX; sy = t.clientY; dx = 0; w = area.clientWidth || 1; t0 = Date.now(); dragged = false;
+      mode = (sx <= 24 && M.stack.length > 1) || e.target.closest('input,textarea,select,.tabs,[data-noswipe]') ? 'none' : null;
+    }, { passive: true });
+    area.addEventListener('touchmove', function (e) {
+      if (mode === 'none') return;
+      var t = e.touches[0], x = t.clientX - sx, y = t.clientY - sy;
+      if (mode === null) {
+        if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+        if (Math.abs(y) >= Math.abs(x)) { mode = 'none'; return; }
+        mode = 'drag'; dragged = true;
+      }
+      e.preventDefault();
+      dx = x;
+      var cur = getCur(), v = (dx > 0 && cur === 0) || (dx < 0 && cur >= count() - 1) ? dx / 3 : dx;
+      area.style.transition = 'none';
+      area.style.transform = 'translateX(' + v + 'px)';
+      area.style.opacity = String(1 - Math.min(1, Math.abs(v) / w) * 0.5);
+    }, { passive: false });
+    function end() {
+      if (mode !== 'drag') { mode = null; return; }
+      mode = null;
+      var cur = getCur(), v = dx / Math.max(1, Date.now() - t0), to = cur;
+      if (dx < -w * 0.5 || (v < -0.35 && dx < -20)) to = cur + 1;
+      else if (dx > w * 0.5 || (v > 0.35 && dx > 20)) to = cur - 1;
+      to = Math.max(0, Math.min(count() - 1, to));
+      setTimeout(function () { dragged = false; }, 350);
+      if (to === cur) { reset(true); return; }
+      // eski içerik parmak yönünde çıkar, yenisi öbür yandan gelir
+      var s = to > cur ? -1 : 1;
+      busy = true;
+      area.style.transition = 'transform .14s ease-in, opacity .14s';
+      area.style.transform = 'translateX(' + (s * w * 0.6) + 'px)'; area.style.opacity = '0';
+      setTimeout(function () {
+        go(to);
+        area.style.transition = 'none';
+        area.style.transform = 'translateX(' + (-s * w * 0.3) + 'px)'; area.style.opacity = '0.4';
+        void area.offsetWidth;
+        reset(true);
+        busy = false;
+      }, 140);
+    }
+    area.addEventListener('touchend', end);
+    area.addEventListener('touchcancel', end);
+    // sürükleme sonunda tıklama sayılmasın
+    area.addEventListener('click', function (e) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; } }, true);
+  };
   /** FormBadge dizisi ("GBM" ya da ['G','B']) */
   M.formBadges = function (f, size) {
     var s = size ? ' style="width:' + size + 'px;height:' + size + 'px;font-size:' + (size < 20 ? Math.round(size * 0.58) : 11) + 'px;border-radius:' + Math.round(size * 0.32) + 'px"' : '';
@@ -507,6 +564,13 @@
     return ios && (navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches));
   }
   M.iosHome = iosHome;
+  // yakınlaştırma yok (kullanıcı kararı, uygulamadaki gibi): Safari iki parmak hareketini viewport ayarına rağmen
+  // yakınlaştırır; hareket olayları ve çok parmaklı kaydırma engellenir (çift dokunma app.css touch-action ile kapalı)
+  (function noZoom() {
+    var stop = function (e) { e.preventDefault(); };
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, stop, { passive: false }); });
+    document.addEventListener('touchmove', function (e) { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  })();
   function renderTop() {
     var e = stack[stack.length - 1];
     if (!e) return;

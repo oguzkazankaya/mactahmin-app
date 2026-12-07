@@ -46,6 +46,9 @@ html.mapp body > :not(#mroot):not(#intro):not(script):not(.iosx):not(.m-dlg-w):n
 /* kabuğun dışına (body) eklenen kutular, açılır menüler, kısa mesajlar da uygulamanın yazı tipiyle */
 .m-dlg-w, .m-pop-w, .m-snack { font-family: 'Plus Jakarta Sans', 'Noto Color Emoji', 'Apple Color Emoji', system-ui, sans-serif; letter-spacing: .25px; -webkit-tap-highlight-color: transparent; }
 html.mapp, html.mapp body { margin: 0; padding: 0; background: var(--bg); height: 100%; overflow: hidden; }
+/* uygulamadaki gibi yakınlaştırma yok (kullanıcı kararı): çift dokunma ve iki parmak yakınlaştırması kapalı */
+html.mapp { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html.mapp body { touch-action: manipulation; }
 #mroot {
   position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--on-surface);
   font-family: 'Plus Jakarta Sans', 'Noto Color Emoji', 'Apple Color Emoji', system-ui, sans-serif;

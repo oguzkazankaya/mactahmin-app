@@ -62,6 +62,8 @@
 .pchart .ln { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pchart .rg { fill: var(--card); }
 .pchart .dt { fill: var(--primary); }
+.pchart .tp { fill: var(--primary); }
+.pchart .tt { fill: var(--on-primary); font-size: 14px; font-weight: 700; letter-spacing: .1px; text-anchor: middle; dominant-baseline: central; }
 .psel { display: flex; align-items: center; width: 100%; margin-top: 6px; padding: 6px 4px; gap: 8px; border-radius: 10px; text-align: left; }
 .psel:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
 .psel .pm { font-size: 14px; line-height: 20px; letter-spacing: .25px; white-space: pre; }

@@ -136,8 +136,10 @@
       var el = ctx.el, st = ctx.state;
       if (st.tab == null) st.tab = 0;
       var S = { data: null, error: null, msg: null, busy: false }, msgT = null;
-      el.innerHTML = '<div class="ad-tabs"></div><div class="ad-list"></div>';
+      el.innerHTML = '<div class="ad-tabs"></div><div class="ad-sw"><div class="ad-list"></div></div>';
       var tabsEl = null;
+      // sekmeler arası yana kaydırma (AdminPage.kt HorizontalPager)
+      M.swipeTabs(el.querySelector('.ad-list'), function () { return TABS.length; }, function () { return st.tab; }, function (i) { if (tabsEl) tabsEl.select(i); else { st.tab = i; draw(); } });
       function me() { var u = M.user(); return u ? u.id : null; }
       function counts() {
         var d = S.data; if (!d) return [0, 0, 0, 0, 0];

@@ -1,6 +1,8 @@
 /* Yönetim paneli (ui/AdminPage.kt): sekmeler, kartlar, durum etiketleri, not alanı */
 .ad-tabs { padding: 0; }
 .ad-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.ad-sw { overflow: hidden; touch-action: pan-y; }
+.ad-list { min-height: calc(100dvh - 160px); will-change: transform; }
 .ad-head { display: flex; align-items: center; gap: 8px; }
 .ad-c { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .ad-top { display: flex; align-items: center; gap: 6px; min-width: 0; }

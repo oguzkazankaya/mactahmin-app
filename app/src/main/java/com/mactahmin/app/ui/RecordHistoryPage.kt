@@ -93,8 +93,8 @@ suspend fun judgeHistoryLive(engine: com.mactahmin.app.core.Engine, live: Map<St
     }
 
 /**
- * Bir tahmin türünün sayfası: üstte son 7 günün isabeti; "Sıradaki tahminler" (henüz sonuçlanmamış, başlama saatine
- * göre) ve "Son tahminler" (sonuçlanmış, yeniden eskiye) bölümlerinde ilk 5, kalanı "Tümünü gör" ile. Canlı skorda
+ * Bir tahmin türünün sayfası: üstte son 7 günün isabeti; "Son tahminler" (sonuçlanmış, yeniden eskiye) ve
+ * altında "Sıradaki tahminler" (henüz sonuçlanmamış, başlama saatine göre) bölümlerinde ilk 5, kalanı "Tümünü gör" ile. Canlı skorda
  * biten maçın önerisi veri güncellenmeden sonuçlanır ([judgeLive], [liveKey] değişince yeniden bakılır).
  * Bir maça dokununca o maçın sayfası açılır.
  */
@@ -155,10 +155,10 @@ fun RecordHistoryPage(
         else if (list.isEmpty()) item(key = "empty") {
             InfoCard(if (data.isNullOrEmpty()) "Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin." else "Son 7 günde ve önümüzdeki günlerde bu türde öneri yok.")
         }
-        // iki bölüm: sıradaki (başlama saatine göre) ve son (yeniden eskiye); her birinde ilk 5, kalanı "Tümünü gör"
+        // iki bölüm: önce son (yeniden eskiye), sonra sıradaki (başlama saatine göre); her birinde ilk 5, kalanı "Tümünü gör"
         for ((sec, items, all) in listOf(
-            Triple("up", upcoming, allUpcoming),
             Triple("rec", recent, allRecent),
+            Triple("up", upcoming, allUpcoming),
         )) {
             if (items.isEmpty()) continue
             item(key = "$sec-title") {
@@ -169,10 +169,10 @@ fun RecordHistoryPage(
                 if (i == 0 || visible[i - 1].date != h.date) {
                     Text(
                         h.date.format(HISTORY_DAY),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, top = if (i == 0) 0.dp else 6.dp, bottom = 2.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(start = 4.dp, top = if (i == 0) 2.dp else 8.dp, bottom = 2.dp),
                     )
                 }
                 HistoryRow(h) { onMatch(h) }
@@ -192,15 +192,15 @@ fun RecordHistoryPage(
 /** Bölüm başlığı: renkli çizgi + büyük harf (ThemedSection başlığı), sağda sayı */
 @Composable
 private fun HistorySectionTitle(title: String, trailing: String) {
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(18.dp).height(3.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
-        Spacer(Modifier.width(8.dp))
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(22.dp).height(4.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(10.dp))
         Text(
             title.uppercase(Locale.forLanguageTag("tr")), Modifier.weight(1f),
-            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp,
             color = MaterialTheme.colorScheme.primary, maxLines = 1,
         )
-        Text(trailing, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(trailing, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
