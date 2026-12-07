@@ -442,6 +442,8 @@
     'Sao Tome and Principe': ['São Tomé ve Príncipe', 'ST'], 'Chinese Taipei': ['Çin Taipei', 'TW'], 'Macao': ['Makao', 'MO'], 'Palestine': ['Filistin', 'PS'],
     'Timor-Leste': ['Doğu Timor', 'TL'] };
   var isoByEn = null;
+  /** Eski / kaldırılmış kodlar (DD "Almanya", YU, SU …) ters eşlemede DE gibi güncel kodun önüne geçmesin */
+  var OLD_ISO = { DD: 1, YU: 1, CS: 1, SU: 1, ZR: 1, BU: 1, TP: 1, NT: 1, AN: 1, DY: 1, HV: 1, RH: 1, VD: 1, YD: 1, NH: 1, FX: 1, QO: 1, EU: 1, EZ: 1, UN: 1, ZZ: 1 };
   /** İngilizce ülke adı -> Türkçe (PlayerPage.kt nationTr) */
   MT.nation = function (en) {
     if (!en) return null;
@@ -459,7 +461,7 @@
         var dn = new Intl.DisplayNames(['en'], { type: 'region' }), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
         for (var i = 0; i < 26; i++) for (var j = 0; j < 26; j++) {
           var c = A[i] + A[j], n = dn.of(c);
-          if (n && n !== c && !(n in isoByEn)) isoByEn[n] = c;
+          if (n && n !== c && !OLD_ISO[c] && !(n in isoByEn)) isoByEn[n] = c;
         }
       } catch (e) {}
     }
@@ -478,7 +480,7 @@
         isoByTr = {};
         try {
           var dn = new Intl.DisplayNames(['tr'], { type: 'region' }), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-          for (var i = 0; i < 26; i++) for (var j = 0; j < 26; j++) { var c = A[i] + A[j], n = dn.of(c); if (n && n !== c && !(n in isoByTr)) isoByTr[n] = c; }
+          for (var i = 0; i < 26; i++) for (var j = 0; j < 26; j++) { var c = A[i] + A[j], n = dn.of(c); if (n && n !== c && !OLD_ISO[c] && !(n in isoByTr)) isoByTr[n] = c; }
         } catch (e) {}
       }
       code = isoByTr[tr];
