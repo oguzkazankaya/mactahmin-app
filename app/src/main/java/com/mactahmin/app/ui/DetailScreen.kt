@@ -214,7 +214,8 @@ fun DetailScreen(
     val p = a.prediction
     val tabs = remember(a, started) {
         buildList {
-            if (started) add(EVENTS_TAB)
+            // maç olayları hep ilk sekme (maç bilgisi burada; başlamamış maçta yalnızca maç bilgisi)
+            add(EVENTS_TAB)
             if (started) add("İstatistikler")
             add(RECS_TAB)
             if (currentSeason) add("Kadrolar")
@@ -228,7 +229,10 @@ fun DetailScreen(
     // açılış: ilk sekme (başlamış maçta maç olayları, başlamamışta Tahminler; "Yerinde gör" ile gelindiyse forum)
     var selectedTab by rememberSaveable(a.key) { mutableStateOf<String?>(if (focusComment != null) FORUM_TAB else null) }
     // "Yerinde gör" ile gelindiyse sayfa doğrudan Forum sekmesinde açılır
-    val pager = rememberPagerState(initialPage = selectedTab?.let { tabs.indexOf(it) }?.coerceAtLeast(0) ?: 0, pageCount = { tabs.size })
+    val pager = rememberPagerState(
+        initialPage = (selectedTab ?: if (started) null else RECS_TAB)?.let { tabs.indexOf(it) }?.coerceAtLeast(0) ?: 0,
+        pageCount = { tabs.size },
+    )
     val scope = rememberCoroutineScope()
     val tabsNow by rememberUpdatedState(tabs)
     LaunchedEffect(pager) {
@@ -309,7 +313,7 @@ fun DetailScreen(
                 )
                 when (tabs[page]) {
                     EVENTS_TAB -> {
-                        item(key = "events") {
+                        if (started) item(key = "events") {
                             // asistler maç özetinden (skor tabelası verisinde yok)
                             SummaryPoller(m0!!, live?.state, loadSummary) { summary = it; summaryLoaded = true }
                             // oyuncu verisi yalnızca güncel sezonda var: eski sezon maçında oyuncu sayfası açılmaz
@@ -406,16 +410,6 @@ fun DetailScreen(
                             // veride henüz olmayan korner / kart sonuçları canlı verinin maç sonu istatistiklerinden değerlendirilir
                             RecMode.PAST -> info?.takeIf { it.state == "post" }?.let { LiveSim.judge(a.sim.recs, it) } ?: a.sim.recs
                             RecMode.UPCOMING -> (lineupAnalysis ?: a).sim.recs
-                        }
-                        // maç başlamadıysa (maç olayları sekmesi yok) maç bilgisi en üstte
-                        if (!started) {
-                            item(key = "info") {
-                                MatchInfoCard(
-                                    summary?.venue ?: extra?.venue, summary?.city ?: extra?.city, summary?.referee ?: extra?.referee,
-                                    competition = (a.comp.country?.let { "$it - " } ?: "") + a.comp.title.substringBefore(" ("),
-                                    kickoff = m0?.let { if (it.timeTbd) it.kickoff.format(DAY_MONTH) + " (tarih / saat kesinleşmedi)" else it.kickoff.format(INFO_DAY) },
-                                )
-                            }
                         }
                         // tahmin yapılmayan maç ya da ilk 11'e göre güncellenen tahmin notu (olasılık yüzdesi gösterilmez)
                         if (a.limited || (mode == RecMode.UPCOMING && (lineupAnalysis ?: a).lineupXi != null)) item(key = "summary") {

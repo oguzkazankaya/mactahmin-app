@@ -1067,7 +1067,9 @@
     function info() { var lv = D.L && D.L.state !== 'pre' ? D.L : null; return m.played ? D.past || (D.pastLoading ? null : lv) : lv || D.past; }
     function tabList() {
       var t = [];
-      if (started()) { t.push('Maç olayları'); t.push('İstatistikler'); }
+      // maç olayları hep ilk sekme (maç bilgisi burada; başlamamış maçta yalnızca maç bilgisi)
+      t.push('Maç olayları');
+      if (started()) t.push('İstatistikler');
       t.push('Tahminler');
       if (current) t.push('Kadrolar');
       t.push('Karşılaştırma');
@@ -1130,8 +1132,7 @@
       var L = D.L, I = info();
       var mode = m.played || (I && I.state === 'post') ? 'PAST' : L && L.state === 'in' ? 'PAST' : 'UPCOMING';
       var xs = D.summary || {}, ex = D.extra || {};
-      // maç başlamadıysa (maç olayları sekmesi yok) maç bilgisi en üstte
-      var out = started() ? '' : infoHtml();
+      var out = '';
       if (m.limited) out += infoCard(LIMITED_TEXT);
       var LL = I && I.state === 'post' ? D.L || null : null;
       function judged(r) { return r ? Object.assign({}, r, { hit: judgeRec(r, m, LL) }) : null; }
@@ -1155,7 +1156,9 @@
     }
     function eventsHtml() {
       var I = info(), sm = D.summary;
-      // olaylar, en altta maç bilgisi (DetailScreen.kt ile aynı sıra); maçın oyuncusu kadroda altın çerçeveyle
+      // olaylar, en altta maç bilgisi (DetailScreen.kt ile aynı sıra); maçın oyuncusu kadroda altın çerçeveyle.
+      // maç başlamadıysa yalnızca maç bilgisi
+      if (!started()) return infoHtml();
       return eventsCard(m.homeRaw, m.awayRaw, m, I, D.L, D.pastLoading, sm ? sm.assists : {}, current ? sc : null, sm && sm.lineups) + infoHtml();
     }
     function statsHtml() {
@@ -1221,7 +1224,8 @@
       var liveIdx = D.L && D.L.state === 'in' && !m.played ? [names.indexOf('Tahminler')] : [];
       var sig = names.join('|') + '#' + liveIdx.join(',');
       if (tabsEl && tabsEl._sig === sig) return;
-      var keep = tabNames[cur] || S.tab || null;
+      // açılış: başlamış maçta maç olayları, başlamamışta Tahminler (DetailScreen.kt ile aynı)
+      var keep = tabNames[cur] || S.tab || (started() ? null : 'Tahminler');
       tabNames = names;
       var i = keep ? names.indexOf(keep) : -1;
       cur = i >= 0 ? i : 0;
