@@ -1,5 +1,9 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material.icons.filled.DateRange
 import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
@@ -335,9 +339,23 @@ private fun DateBar(engine: Engine, day: LocalDate, onDay: (LocalDate) -> Unit) 
     val prev = engine.calendar.lowerKey(day)
     val next = engine.calendar.higherKey(day)
     val strip = rememberLazyListState()
+    // seçili gün şeridin ortasında (uçlarda şerit kenara dayanır; site list.js placeStrip ile aynı)
     LaunchedEffect(day, days) {
+        if (days.isEmpty()) return@LaunchedEffect
         val i = days.indexOf(day).takeIf { it >= 0 } ?: days.indexOfFirst { it.isAfter(day) }.coerceAtLeast(0)
-        strip.animateScrollToItem((i - 3).coerceAtLeast(0))
+        // ilk açılışta şerit ölçülene kadar beklenir
+        snapshotFlow { strip.layoutInfo.viewportSize.width }.first { it > 0 }
+        fun delta(): Int? = strip.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.let { item ->
+            val info = strip.layoutInfo
+            item.offset + item.size / 2 - (info.viewportStartOffset + info.viewportEndOffset) / 2
+        }
+        val d = delta()
+        if (d != null) {
+            strip.animateScrollBy(d.toFloat())
+        } else {
+            strip.scrollToItem(i)
+            delta()?.let { strip.scrollBy(it.toFloat()) }
+        }
     }
     // tek satırlık kompakt tarih seçici: ‹ [gün şeridi] ›
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).tutorialTarget("days"), verticalAlignment = Alignment.CenterVertically) {

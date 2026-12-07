@@ -208,9 +208,10 @@
       function placeStrip(anim) {
         var i = days.indexOf(st.day);
         if (i < 0) { i = days.findIndex(function (d) { return d > st.day; }); if (i < 0) i = 0; }
-        var b = strip.children[Math.max(0, i - 3)];
+        // seçili gün şeridin ortasında (uçlarda şerit kenara dayanır; MatchesScreen.kt DateBar ile aynı)
+        var b = strip.children[i];
         if (!b) return;
-        strip.scrollTo({ left: b.offsetLeft - strip.offsetLeft, behavior: anim ? 'smooth' : 'auto' });
+        strip.scrollTo({ left: Math.max(0, b.offsetLeft - strip.offsetLeft + b.offsetWidth / 2 - strip.clientWidth / 2), behavior: anim ? 'smooth' : 'auto' });
       }
       function step(dir) {
         var i = days.indexOf(st.day), t = null;

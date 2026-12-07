@@ -238,10 +238,10 @@ html.mapp[data-theme="dark"] .dt-lr .mo { color: #F2C94C; }
 
 /* ---------------------------------------------------------------- karşılaştırma */
 .dt-rl { display: flex; align-items: center; gap: 4px; padding: 5px 0; }
-.dt-rl .d { width: 64px; flex: none; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
+.dt-rl .d { width: 5.34em; flex: none; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
 .dt-rl .tn { font-size: 12px; font-weight: 500; }
 .dt-rl b { font-size: 12px; line-height: 16px; font-weight: 700; white-space: pre; flex: none; }
-.dt-rl .c { width: 32px; flex: none; text-align: right; font-size: 11px; color: var(--on-surface-variant); }
+.dt-rl .c { width: 2.9em; flex: none; white-space: nowrap; text-align: right; font-size: 11px; color: var(--on-surface-variant); }
 .dt-rl .c:empty { width: 0; }
 .dt-tfh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 

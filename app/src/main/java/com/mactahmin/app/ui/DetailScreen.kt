@@ -782,6 +782,8 @@ val LocalOpenMatch = androidx.compose.runtime.staticCompositionLocalOf<((Match) 
 @Composable
 private fun ResultLine(m: Match, result: Char? = null) {
     val open = LocalOpenMatch.current
+    // tarih ve turnuva sütunları yazı boyutuyla genişler, hiç alt satıra kırılmaz ("30.05.2 / 5" olmasın)
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -790,9 +792,11 @@ private fun ResultLine(m: Match, result: Char? = null) {
     ) {
         Text(
             m.kickoff.format(DAY_MONTH),
-            Modifier.width(64.dp),
+            Modifier.width((64f * scale).dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
         )
         TeamNameText(m.home, Modifier.weight(1f), style = TeamType.compact, textAlign = TextAlign.End)
         Text(
@@ -804,7 +808,9 @@ private fun ResultLine(m: Match, result: Char? = null) {
         TeamNameText(m.away, Modifier.weight(1f), style = TeamType.compact)
         Text(
             m.comp.short,
-            Modifier.width(32.dp),
+            Modifier.width((32f * scale).dp),
+            maxLines = 1,
+            softWrap = false,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
