@@ -144,8 +144,11 @@ fun AdminPage(openUrl: (String) -> Unit) {
         try {
             data = loadAdmin()
             error = null
-        } catch (e: ForumException) {
-            error = e.message
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // beklenmedik yanıt panelde hata olarak gösterilir, uygulama kapanmaz
+            error = (e as? ForumException)?.message ?: "Panel yüklenemedi, biraz sonra tekrar dene"
         }
     }
     LaunchedEffect(message) {
@@ -159,13 +162,18 @@ fun AdminPage(openUrl: (String) -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
-            message = try {
-                work() to true
-            } catch (e: ForumException) {
-                (e.message ?: "Bir hata oluştu") to false
+            try {
+                message = try {
+                    work() to true
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ((e as? ForumException)?.message ?: "Bir hata oluştu") to false
+                }
+                reload++
+            } finally {
+                busy = false
             }
-            reload++
-            busy = false
         }
     }
     val me = Forum.myId
@@ -451,12 +459,10 @@ private fun MemberCard(m: Admin.Member, me: String?, a: AdminActions) = AdminCar
         }
     }
     if (m.email.isNotEmpty()) Meta(m.email)
-    Meta(
-        listOfNotNull(
-            m.createdAt?.let { "Kayıt " + it.adminTime() },
-            m.lastSignIn?.let { "son giriş " + it.adminTime() },
-        ).joinToString(" · "),
-    )
+    listOfNotNull(
+        m.createdAt?.let { "Kayıt " + it.adminTime() },
+        m.lastSignIn?.let { "son giriş " + it.adminTime() },
+    ).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Meta(it) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (m.confirmed) Pill("onaylı", 1) else Pill("onaysız")
         Pill("${m.commentCount} yorum")
