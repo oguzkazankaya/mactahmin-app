@@ -179,6 +179,12 @@ object ThemeIcons {
         ).build()
     }
 
+    /** Diğer işlemler (Material "more_vert") */
+    val More: ImageVector by lazy { icon("Diğer", "M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2s0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2z") }
+
+    /** Yenilikler (Material "new_releases") */
+    val News: ImageVector by lazy { icon("Yenilikler", "M23,12l-2.44,-2.78l0.34,-3.68l-3.61,-0.82l-1.89,-3.18L12,3L8.6,1.54L6.71,4.72L3.1,5.53l0.34,3.68L1,12l2.44,2.78l-0.34,3.69l3.61,0.82l1.89,3.18L12,21l3.4,1.46l1.89,-3.18l3.61,-0.82l-0.34,-3.68L23,12zM13,17h-2v-2h2v2zM13,13h-2V7h2v6z") }
+
     val Moon: ImageVector by lazy {
         icon(
             "Ay",

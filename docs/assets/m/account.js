@@ -2,7 +2,7 @@
 //   'uyelik'     giriş / kayıt (ui/ForumViews.kt AuthPage) ve Hesabım (AccountView: şifre değiştirme, Engellenenler
 //                BlockedUsers, çıkış, engel / silme bildirimi, DeleteCountdown, hesap silme)
 //   'yorumlarim' Yorumlarım (ui/MyCommentsPage.kt)
-//   'hakkinda'   Sürüm geçmişi (ui/ChangelogPage.kt, veri data/Changelog.kt: GitHub sürüm notları)
+//   'hakkinda'   Yenilikler / sürüm geçmişi (ui/ChangelogPage.kt, veri data/Changelog.kt: GitHub sürüm notları)
 //   M.bugReport  "İstek, öneri ve hata bildir" penceresi (ForumViews.kt BugReportDialog)
 // Sunucu: Supabase (window.SANTRA.client, docs/assets/sb.js); hesap durumu window.SantraSync (docs/assets/sync.js).
 (function () {
@@ -637,7 +637,7 @@
   var notesP = null;
 
   M.page('hakkinda', {
-    title: function () { return 'Sürüm geçmişi'; },
+    title: function () { return 'Yenilikler'; },
     render: function (ctx) {
       var el = ctx.el, st = ctx.state;
       el.innerHTML = '<div class="center" style="height:100%;padding:0">' + progress(40) + '</div>';
@@ -646,7 +646,7 @@
         if (!ctx.alive()) return;
         var credits = '<div class="t-ls c-var ac-cred">Bildirim sesleri: gol sevinci "Crowd Cheering Sounds" – Gregor Quendel (CC BY 4.0, OpenGameArt), bitiş düdüğü – splicesound (CC0, Freesound). Seslerin kısaltılmış hâlleri kullanılmaktadır.<br>' +
           'Yazı tipi: Plus Jakarta Sans – The Plus Jakarta Sans Project Authors (SIL Open Font License 1.1).</div>';
-        if (!list.length) { el.innerHTML = '<div class="ac-cl">' + M.infoCard('Sürüm geçmişi yüklenemedi. İnternet bağlantını kontrol et.') + credits + '</div>'; return; }
+        if (!list.length) { el.innerHTML = '<div class="ac-cl">' + M.infoCard('Yenilikler yüklenemedi. İnternet bağlantını kontrol et.') + credits + '</div>'; return; }
         el.innerHTML = '<div class="ac-cl"><div class="sc ac-vp"></div><div class="ac-nw"></div>' + credits + '</div>';
         function idx() { var i = -1; list.some(function (n, j) { if (n.version === st.sel) { i = j; return true; } return false; }); return i >= 0 ? i : 0; }
         function picker() {

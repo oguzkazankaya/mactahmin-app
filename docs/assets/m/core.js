@@ -139,6 +139,7 @@
     bell: 'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',
     settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z',
     lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
+    news: 'M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.82-.34-3.68L23 12zm-10 5h-2v-2h2v2zm0-4h-2V7h2v6z',
     info: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
     email: 'M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z',
     home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
@@ -356,7 +357,7 @@
   var ROUTES = {
     '': 'list', mac: 'detail', 'mac-bilgi': 'detail', takim: 'team', oyuncu: 'player', td: 'coach', hakem: 'referee', puan: 'table', ara: 'search',
     karne: 'record', gecmis: 'record', favorilerim: 'fav', 'favori-maclar': 'fav', 'takim-sec': 'fav',
-    uyelik: 'account', yorumlarim: 'account', hakkinda: 'account',
+    uyelik: 'account', yorumlarim: 'account', hakkinda: 'account', yonetim: 'admin',
   };
   M.ROUTES = ROUTES;
   var defs = {}, loading = {};
@@ -508,7 +509,6 @@
     var e = stack[stack.length - 1];
     if (!e) return;
     var home = e.p && e.p.name === '';
-    var dark = M.theme.dark();
     var h = '<div class="bar">';
     if (home) {
       h += '<button type="button" class="home" data-top="today" aria-label="Bugünün maçlarına dön"><span class="logo"><img src="assets/logo.svg" alt=""></span><span class="homett">Santra Live</span></button><span class="sp"></span>';
@@ -523,8 +523,8 @@
     // tek fark (kullanıcı kuralı): ana sayfada arama düğmesinin solunda "Uygulamayı indir"
     if (home) h += (iosHome() ? '' : '<a class="dl" href="' + installHref() + '">' + M.icon('download') + 'Uygulamayı indir</a>') +
       '<button type="button" class="ib" data-top="search" aria-label="Takım ara">' + M.icon('search') + '</button>';
-    h += '<button type="button" class="ib" data-top="theme" aria-label="' + (dark ? 'Koyu tema (açığa geç)' : 'Açık tema (koyuya geç)') + '">' + M.icon(dark ? 'moon' : 'sun') + '</button>' +
-      '<button type="button" class="ib" data-top="menu" aria-label="Menü">' + M.icon('menu') + '</button></div>';
+    // tema üst çubukta değil, yalnızca menüde (App.kt ile aynı)
+    h += '<button type="button" class="ib" data-top="menu" aria-label="Menü">' + M.icon('menu') + '</button></div>';
     topBar.innerHTML = h;
     acts.forEach(function (a, i) {
       var el = topBar.querySelector('[data-ai="' + i + '"]');
@@ -536,7 +536,6 @@
     var k = b.getAttribute('data-top');
     if (k === 'back') return M.back();
     if (k === 'search') return M.go('ara');
-    if (k === 'theme') return M.theme.set(M.theme.dark() ? 'light' : 'dark');
     if (k === 'menu') return openMenu();
     if (k === 'today') return emit('today');
     var i = b.getAttribute('data-ai');
@@ -563,11 +562,11 @@
         : '<button type="button" class="wb" data-m="login">Giriş yap</button>') + '</div></div>';
     var body = '<div class="ms">' +
       sec('Kısayollar', item('star', 'Favorilerim', 'fav') + item('search', 'Takım ve oyuncu ara', 'search') + item('list', 'Puan durumları', 'table') +
-        item('checkCircle', 'Tahmin karnesi', 'record') + (name ? item('edit', 'Yorumlarım', 'comments') : '')) +
+        item('checkCircle', 'Tahmin karnesi', 'record') + (name ? item('edit', 'Yorumlarım', 'comments') : '') + item('news', 'Yenilikler', 'about')) +
       sec('Ayarlar', item('bell', 'Bildirim ayarları', 'notif', { val: 'Uygulamada', valColor: 'var(--on-surface-variant)' }) +
         item(M.theme.dark() ? 'moon' : 'sun', 'Tema', 'theme', { val: M.theme.label() }) +
         item('palette', 'Renk paleti', 'palette', { dis: true, badge: 'Yakında', sw: true }) + (M.isAdmin ? item('settings', 'Yönetim paneli', 'admin') : '')) +
-      sec('KVKK ve hakkında', item('lock', 'KVKK, gizlilik ve koşullar', 'legal') + item('info', 'Hakkında', 'about')) +
+      sec('KVKK', item('lock', 'KVKK, gizlilik ve koşullar', 'legal')) +
       sec('Destek', item('email', 'Hata bildir', 'bug') + item('share', 'Uygulamayı paylaş', 'shareapp') + (iosHome() ? '' : item('download', 'Uygulamayı indir', 'install'))) +
       '</div><div class="ver">Santra Live' + (appVer() ? ' ' + M.esc(appVer()) : '') + '</div>';
     return head + body;
@@ -636,7 +635,7 @@
       case 'comments': return openSection('yorumlarim');
       case 'notif': return M.dialog({ title: 'Bildirimler', body: 'Favori takımlarının gol, kırmızı kart, ilk 11 ve maç sonu bildirimleri Android uygulamasında gelir.', buttons: (iosHome() ? [] : [{ text: 'Uygulamayı indir', on: function () { location.href = installHref(); } }]).concat([{ text: 'Kapat' }]) });
       case 'theme': return themeDialog();
-      case 'admin': location.href = '/admin'; return;
+      case 'admin': return openSection('yonetim');
       case 'legal': return legal();
       case 'about': return openSection('hakkinda');
       case 'bug': return needFile('account').then(function () { M.bugReport && M.bugReport(); });
@@ -853,7 +852,14 @@
       emit('account');
       if (menuEl.classList.contains('open')) menuEl.innerHTML = menuHtml();
       var sb = M.sb(), u = M.user();
-      if (sb && u && !M._adminChecked) { M._adminChecked = true; sb.rpc('is_admin').then(function (r) { M.isAdmin = !!(r && r.data); }); }
+      if (sb && u && !M._adminChecked) {
+        M._adminChecked = true;
+        // yöneticilik sonradan gelir: menü ve açık yönetim paneli (admin.js) yeniden çizilir
+        sb.rpc('is_admin').then(function (r) {
+          var was = M.isAdmin; M.isAdmin = !!(r && r.data);
+          if (was !== M.isAdmin) { emit('account'); if (menuEl.classList.contains('open')) menuEl.innerHTML = menuHtml(); }
+        });
+      }
       if (!u) { M._adminChecked = false; M.isAdmin = false; }
     });
     // giriş / çıkışta menü ve sayfalar yeniden çizilir

@@ -231,6 +231,8 @@ fun BoxScope.SideMenu(
                     MenuItem(Icons.AutoMirrored.Filled.List, "Puan durumları", onClick = onStandings)
                     MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", onClick = onRecord)
                     if (username != null) MenuItem(Icons.Filled.Edit, "Yorumlarım", onClick = onMyComments)
+                    // sürüm notları (eski "Hakkında"; kullanıcı kararı: Yenilikler, kısayollarda)
+                    MenuItem(ThemeIcons.News, "Yenilikler", onClick = onAbout)
                 }
                 MenuSection("Ayarlar") {
                     MenuItem(
@@ -248,9 +250,8 @@ fun BoxScope.SideMenu(
                     )
                     if (isAdmin) MenuItem(Icons.Filled.Settings, "Yönetim paneli", onClick = onAdmin)
                 }
-                MenuSection("KVKK ve hakkında") {
+                MenuSection("KVKK") {
                     MenuItem(Icons.Filled.Lock, "KVKK, gizlilik ve koşullar", onClick = onPrivacy)
-                    MenuItem(Icons.Filled.Info, "Hakkında", onClick = onAbout)
                 }
                 MenuSection("Destek") {
                     MenuItem(Icons.Filled.Email, "Hata bildir", onClick = onBug)

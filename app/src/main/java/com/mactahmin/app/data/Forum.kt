@@ -217,7 +217,7 @@ object Forum {
         val banReason: String?,
     )
 
-    private fun ts(o: JSONObject, k: String): java.time.OffsetDateTime? =
+    internal fun ts(o: JSONObject, k: String): java.time.OffsetDateTime? =
         o.optString(k).takeIf { it.isNotEmpty() && it != "null" }?.let { v ->
             if (v.startsWith("infinity")) java.time.OffsetDateTime.MAX
             else runCatching { java.time.OffsetDateTime.parse(v.replace(" ", "T").let { if (Regex("[+-]\\d\\d$").containsMatchIn(it)) "$it:00" else it }) }.getOrNull()
@@ -390,6 +390,15 @@ object Forum {
     /** Giriş yapan üye yönetici mi (yönetim paneli bağlantısı için) */
     var isAdmin by mutableStateOf(false)
         private set
+
+    /** Yönetim paneli (data/Admin.kt) çağrıları: yönetici oturumuyla; yetkiyi sunucu (RLS / is_admin) denetler */
+    internal suspend fun adminCall(method: String, path: String, body: String?, prefer: String? = null): String =
+        call(method, path, body, token(), prefer)
+
+    internal suspend fun adminArr(method: String, path: String, body: String?): JSONArray = arr(adminCall(method, path, body))
+
+    /** Oturumdaki üyenin kimliği (panelde kendini engelleyemez / yöneticiliğini kaldıramaz) */
+    val myId: String? get() = session?.userId
 
     suspend fun refreshAdmin() {
         isAdmin = session != null && runCatching { call("POST", "/rest/v1/rpc/is_admin", "{}", token()).trim() == "true" }.getOrDefault(false)

@@ -53,7 +53,7 @@ private val NOTE_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", TR)
 private val MENU_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", TR)
 
 /**
- * Sürüm geçmişi: bir seferde tek sürüm. Üstteki seçiciyle (oklar ya da listeden) en yeniden eskiye
+ * Yenilikler (sürüm geçmişi): bir seferde tek sürüm. Üstteki seçiciyle (oklar ya da listeden) en yeniden eskiye
  * sürümler arasında gezilir; açılışta yüklü sürüm (yoksa en yenisi) gösterilir.
  */
 @Composable
@@ -73,7 +73,7 @@ fun ChangelogPage(currentVersion: String, startup: String? = null, load: suspend
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (list.isEmpty()) {
-            item { InfoCard("Sürüm geçmişi yüklenemedi. İnternet bağlantını kontrol et.") }
+            item { InfoCard("Yenilikler yüklenemedi. İnternet bağlantını kontrol et.") }
         } else {
             item(key = "picker") {
                 VersionPicker(list, idx, currentVersion) { selected = list[it].version }

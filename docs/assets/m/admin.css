@@ -1,0 +1,33 @@
+/* Yönetim paneli (ui/AdminPage.kt): sekmeler, kartlar, durum etiketleri, not alanı */
+.ad-tabs { padding: 0; }
+.ad-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.ad-head { display: flex; align-items: center; gap: 8px; }
+.ad-c { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.ad-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ad-top .ell { min-width: 0; }
+.ad-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ad-row, .ad-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ad-acts { gap: 8px; }
+.ad-acts .chip { flex: none; }
+.ad-save[hidden] { display: none; }
+.ad-pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap;
+  color: var(--on-surface-variant); background: color-mix(in srgb, var(--on-surface-variant) 12%, transparent); }
+.ad-pill.ok { color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.ad-pill.bad { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.ad-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--error); display: inline-block; }
+.ad-msg { padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.ad-msg.bad { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.ad-err { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; text-align: center; }
+.ad-pic { width: 72px; height: 72px; border-radius: 10px; overflow: hidden; background: var(--surface-variant); flex: none; }
+.ad-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ad-note, .ad-field { display: flex; flex-direction: column; gap: 4px; }
+.ad-field { margin-bottom: 8px; }
+.ad-note textarea, .ad-field input { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--outline); border-radius: 8px; background: transparent;
+  font: inherit; font-size: 16px; line-height: 22px; color: var(--on-surface); outline: none; caret-color: var(--primary); resize: vertical; -webkit-appearance: none; appearance: none; }
+.ad-note textarea { min-height: 64px; }
+.ad-note textarea:focus, .ad-field input:focus { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.ad-field input.bad { border-color: var(--error); }
+.m-dlg .btn.txt.c-err { color: var(--error); }
+.ad-more { width: 32px; height: 32px; margin: -6px -8px -6px 0; border: 0; background: none; border-radius: 50%; color: var(--on-surface-variant); display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+.ad-more:active { background: color-mix(in srgb, var(--on-surface) 10%, transparent); }
+.ad-more svg { fill: currentColor; }

@@ -129,6 +129,8 @@ sealed interface Page {
     data class Coach(val name: String, val team: String) : Page
     /** Hakem profili ([raw]: kaynaktaki ad, "Ad Soyad, Ülke") */
     data class Referee(val raw: String) : Page
+    /** Yönetim paneli (yalnızca yönetici; menü → AYARLAR) */
+    data object Admin : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -449,7 +451,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.Detail -> "Maç analizi"
                                 is Page.Table -> if (page.comp.kind == com.mactahmin.app.core.Kind.CUP) page.comp.label else "Puan durumları"
                                 is Page.Team -> com.mactahmin.app.core.Names.display(page.name)
-                                is Page.Changelog -> "Sürüm geçmişi"
+                                is Page.Changelog -> "Yenilikler"
                                 is Page.Auth -> "Üyelik"
                                 is Page.MyComments -> "Yorumlarım"
                                 is Page.Info -> "Maç bilgisi"
@@ -462,6 +464,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.RecordHistory -> page.kind.title
                                 is Page.Coach -> page.name
                                 is Page.Referee -> page.raw.substringBefore(',').trim()
+                                is Page.Admin -> "Yönetim paneli"
                                 null -> APP_NAME
                             }
                         )
@@ -552,16 +555,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     if (vm.refreshing && !(vm.state is UiState.Ready && pullable(stack.lastOrNull()))) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Color.White, strokeWidth = 2.dp)
                     }
-                    // tema anahtarı: koyuda ay, açıkta güneş; dokununca diğerine geçer (cihaz varsayılanı menüde)
-                    val dark = isDarkTheme()
-                    IconButton(onClick = { ThemePrefs.set(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) }) {
-                        Crossfade(targetState = dark, label = "tema") { d ->
-                            Icon(
-                                if (d) ThemeIcons.Moon else ThemeIcons.Sun,
-                                contentDescription = if (d) "Koyu tema (açığa geç)" else "Açık tema (koyuya geç)",
-                            )
-                        }
-                    }
+                    // tema üst çubukta değil, yalnızca menüde (AYARLAR → Tema; kullanıcı kararı)
                     // menü: sağdan açılan panel (SideMenu, sayfanın önünde)
                     IconButton(onClick = { menu = true }, modifier = Modifier.tutorialTarget("menu")) {
                         Icon(Icons.Filled.Menu, contentDescription = "Menü")
@@ -793,6 +787,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
                             loadCoaches = { m -> vm.loadCoaches(engine, m) },
                         )
+                        is Page.Admin -> AdminPage { url ->
+                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                        }
                         is Page.Changelog -> ChangelogPage(vm.currentVersion, listOfNotNull(vm.startupInfo, vm.introStats).joinToString("\n").ifEmpty { null }) { vm.loadChangelog() }
                         is Page.Auth -> AuthPage(
                             onMyComments = { if (stack.lastOrNull() == Page.Auth) stack.add(Page.MyComments) },
@@ -962,9 +959,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         onTheme = { menu = false; themeDialog = true },
         onAdmin = {
             menu = false
-            runCatching {
-                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://santralive.com/admin.html")))
-            }
+            // uygulamanın içinde açılır (eskiden sitedeki panel tarayıcıda açılıyordu)
+            openSection({ it == Page.Admin }) { Page.Admin }
         },
         onPrivacy = { menu = false; legalDialog = true },
         onAbout = { menu = false; if (stack.lastOrNull() != Page.Changelog) stack.add(Page.Changelog) },

@@ -173,6 +173,30 @@ class ScreenshotTest {
                 com.mactahmin.app.ui.RefereePage("Michael Oliver, England", { book }) { _, _, _ -> }
             }
         }
+        // yönetim paneli (sahte veri: ağ yok)
+        run {
+            val t = java.time.OffsetDateTime.parse("2026-12-07T18:30:00+03:00")
+
+            val data = com.mactahmin.app.ui.AdminData(
+                reports = listOf(
+                    com.mactahmin.app.data.Admin.Report(1, "T1|2026-12-07|Kasimpasa|Goztep", "u1", "taraftar34", "Hakem maçı sattı, rezalet!", false, t, 3, listOf("hakaret", "spam"), false, false),
+                    com.mactahmin.app.data.Admin.Report(2, "E0|2026-12-06|Arsenal|Chelsea", "u2", "golcu_10", "Bu yorum gizlendi mi?", true, t.minusHours(5), 1, listOf("spam"), true, false),
+                ),
+                bugs = listOf(
+                    com.mactahmin.app.data.Admin.Bug(5, t, "Maç sayfasında tarih iki satıra bölünüyor.", "ornek@ornek.com", "app", "1.2.73", "Samsung SM-A546E (Android 15)", "yeni", null, emptyList(), null),
+                    com.mactahmin.app.data.Admin.Bug(4, t.minusDays(2), "Bildirim gelmedi.", null, "web", null, null, "çözüldü", "v1.2.72'de düzeldi", emptyList(), t.minusDays(1)),
+                ),
+                members = listOf(
+                    com.mactahmin.app.data.Admin.Member("me", "yonetici", "yonetici@ornek.com", t.minusDays(90), true, true, 12, null, null, t, null),
+                    com.mactahmin.app.data.Admin.Member("u2", "golcu_10", "golcu@ornek.com", t.minusDays(30), true, false, 41, java.time.OffsetDateTime.MAX, "Tekrarlanan hakaret", t.minusDays(1), null),
+                ),
+            )
+            for (tab in listOf(0, 1, 2)) for (dark in listOf(false, true)) {
+                shot("yonetim_$tab" + (if (dark) "_koyu" else ""), dark) {
+                    com.mactahmin.app.ui.AdminContent(data, null, tab, {}, "me", com.mactahmin.app.ui.AdminActions())
+                }
+            }
+        }
         shot("favoriler") {
             androidx.compose.runtime.CompositionLocalProvider(
                 com.mactahmin.app.ui.LocalFavorites provides com.mactahmin.app.ui.FavState(setOf(m.home, m.away)),

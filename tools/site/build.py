@@ -262,7 +262,7 @@ def page(fname, title, desc, body, scripts="", head=""):
 <script>try{{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
 <script>(function(){{var d=document.documentElement,n=navigator;if(/Mac|iPhone|iPad|iPod/.test(n.platform||''))d.classList.add('apple');if((/iPhone|iPad|iPod/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))&&(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))d.classList.add('ioshome');}})();</script>
 {INTRO_HEAD if fname not in INTRO_SKIP else ''}
-{M_HEAD if fname == 'index.html' else M_GO('puan') if fname == 'puan.html' else M_GO('yorumlarim') if fname == 'yorumlarim.html' else ''}
+{M_HEAD if fname == 'index.html' else M_GO('puan') if fname == 'puan.html' else M_GO('yorumlarim') if fname == 'yorumlarim.html' else M_GO('yonetim') if fname == 'admin.html' else ''}
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
@@ -287,13 +287,6 @@ def page(fname, title, desc, body, scripts="", head=""):
       <nav class="nav">{links}</nav>
     </div>
     <div class="auth"><a id="nav-login" href="hesap.html#giris">Giriş yap</a><a id="nav-signup" class="cta" href="hesap.html#kayit">Kayıt ol</a><a id="nav-admin" class="hidden{' on' if fname == 'admin.html' else ''}" href="admin.html">Yönetim</a><a id="nav-acc" class="hidden{' on' if fname in ('hesap.html', 'sifre.html', 'hesap-sil.html', 'yorumlarim.html') else ''}" href="hesap.html">Hesabım</a>
-    <div class="theme"><button type="button" id="theme-btn" aria-haspopup="true" aria-expanded="false" title="Tema" aria-label="Tema"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
-        <div class="theme-menu hidden" id="theme-menu" role="menu">
-          <button type="button" data-t="auto" role="menuitemradio"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg> Cihaz varsayılanı</button>
-          <button type="button" data-t="light" role="menuitemradio"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg> Açık</button>
-          <button type="button" data-t="dark" role="menuitemradio"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 0 1 9.4 4a8.5 8.5 0 1 0 10.6 10.6z" fill="currentColor"/></svg> Koyu</button>
-        </div>
-      </div>
     </div>
     <div class="menu-btn"><label for="menu" aria-label="Menü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" fill="currentColor"/></svg></label></div>
   </div>
@@ -321,15 +314,11 @@ window.SANTRA_NAV = function () {{
   }});
 }};
 SANTRA_NAV();
-// tema: cihaz varsayılanı (seçim yok) / açık / koyu; seçim bu tarayıcıda hatırlanır
+// tema: cihaz varsayılanı (seçim yok) / açık / koyu; seçim bu tarayıcıda hatırlanır. Başlıkta düğme yok, yalnızca menüde (uygulamayla aynı)
 (function () {{
-  var btn = document.getElementById('theme-btn'), menu = document.getElementById('theme-menu'), ICON = {{}};
-  menu.querySelectorAll('button').forEach(function (b) {{ ICON[b.getAttribute('data-t')] = b.querySelector('svg').outerHTML; }});
   function cur() {{ try {{ var t = localStorage.getItem('santra-tema'); return t === 'light' || t === 'dark' ? t : 'auto'; }} catch (e) {{ return 'auto'; }} }}
   function apply(t) {{
     if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
-    btn.innerHTML = ICON[t];
-    menu.querySelectorAll('button').forEach(function (b) {{ var on = b.getAttribute('data-t') === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }});
     dt.querySelector('em').textContent = {{ auto: 'Cihaz', light: 'Açık', dark: 'Koyu' }}[t];
   }}
   var dt = document.getElementById('dr-theme');
@@ -340,18 +329,6 @@ SANTRA_NAV();
     apply(t);
   }};
   document.addEventListener('keydown', function (e) {{ if (e.key === 'Escape') document.getElementById('menu').checked = false; }});
-  function close() {{ menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }}
-  btn.onclick = function (e) {{ e.stopPropagation(); var o = menu.classList.toggle('hidden'); btn.setAttribute('aria-expanded', String(!o)); }};
-  menu.querySelectorAll('button').forEach(function (b) {{
-    b.onclick = function () {{
-      var t = b.getAttribute('data-t');
-      try {{ if (t === 'auto') localStorage.removeItem('santra-tema'); else localStorage.setItem('santra-tema', t); localStorage.setItem('santra-tema-at', String(Date.now())); }} catch (e) {{}}
-      if (window.SantraSync) SantraSync.themeChanged(t);
-      apply(t); close();
-    }};
-  }});
-  document.addEventListener('click', function (e) {{ if (!menu.contains(e.target)) close(); }});
-  document.addEventListener('keydown', function (e) {{ if (e.key === 'Escape') close(); }});
   // başka sekmede değiştirilirse bu sekme de uyar
   window.addEventListener('storage', function (e) {{ if (e.key === 'santra-tema') apply(cur()); }});
   // hesaptan gelen tema (uygulamada değiştirildi: assets/sync.js)
@@ -2102,8 +2079,12 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
       var until = days === 0 ? 'infinity' : new Date(Date.now() + days * 864e5).toISOString();
       return run(sb.rpc('admin_set_ban', { uid: uid, until: until, reason: reason }), days === 0 ? 'Üye kalıcı olarak engellendi.' : 'Üye ' + days + ' gün engellendi.');
     },
+    // yanlışlıkla basılmasın: üyenin kullanıcı adı aynen yazılmadan yetki değişmez (uygulama AdminRoleDialog ile aynı)
     admin: function (uid, v) {
-      if (!confirm(v ? 'Bu üye yönetici yapılsın mı? Yöneticiler bu paneli kullanabilir.' : 'Yöneticiliği kaldırılsın mı?')) return;
+      var name = (ADM.names || {})[uid] || '';
+      var typed = prompt((v ? name + ' yönetici olursa bu paneli kullanabilir: yorumları gizleyip silebilir, üyeleri engelleyebilir.' : name + ' artık bu paneli kullanamayacak.') + '\\n\\nOnaylamak için kullanıcı adını yaz:', '');
+      if (typed === null) return;
+      if (!name || typed.trim() !== name) return msg('Kullanıcı adı eşleşmedi, yetki değişmedi.');
       return run(sb.rpc('admin_set_admin', { uid: uid, make: v }), v ? 'Üye yönetici yapıldı.' : 'Yöneticilik kaldırıldı.');
     },
     status: function (id, v) { return run(sb.from('bug_reports').update({ status: v }).eq('id', id), 'Durum güncellendi.'); },
@@ -2201,6 +2182,8 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
       el('c-members').textContent = r3.data.length || '';
       el('c-banned').textContent = banned.length || '';
       var rows = tab === 'banned' ? banned : r3.data;
+      ADM.names = {};
+      r3.data.forEach(function (m) { ADM.names[m.id] = m.username; });
       function until(m) { return /^infinity/.test(m.banned_until) || new Date(m.banned_until).getFullYear() > 9000 ? 'kalıcı' : when(m.banned_until) + ' tarihine kadar'; }
       if (!rows.length) html = '<p class="note">' + (tab === 'banned' ? 'Engelli üye yok.' : 'Üye yok.') + '</p>';
       else html = '<table class="adm"><tr><th>Kullanıcı</th><th>E-posta</th><th>Kayıt / son giriş</th><th>Yorum</th><th>Durum</th><th>İşlem</th></tr>' + rows.map(function (m) {
@@ -2210,9 +2193,10 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
         var acts = '';
         if (m.id !== me) {
           acts += m.banned_until ? b('Engeli kaldır', "ADM.ban('" + m.id + "',false)") : (m.is_admin ? '' : b('Engelle', "ADM.ban('" + m.id + "',true)", 'danger'));
-          acts += b(m.is_admin ? 'Yöneticiliği kaldır' : 'Yönetici yap', "ADM.admin('" + m.id + "'," + !m.is_admin + ')');
         }
-        return '<tr><td><b>' + esc(m.username) + '</b>' + (m.is_admin ? ' <span class="pill green">yönetici</span>' : '') + (m.id === me ? ' <span class="note">(sen)</span>' : '') + '</td><td>' + esc(m.email) + '</td>' +
+        // yetki değişikliği göze batmasın: işlem düğmelerinde değil, kullanıcı adının altında küçük bağlantı
+        var role = m.id === me ? '' : '<br><a href="#" class="note adm-role" onclick="ADM.admin(\\'' + m.id + '\\',' + !m.is_admin + ');return false">' + (m.is_admin ? 'yöneticiliği kaldır' : 'yönetici yap') + '</a>';
+        return '<tr><td><b>' + esc(m.username) + '</b>' + (m.is_admin ? ' <span class="pill green">yönetici</span>' : '') + (m.id === me ? ' <span class="note">(sen)</span>' : '') + role + '</td><td>' + esc(m.email) + '</td>' +
           '<td>' + esc(when(m.created_at)) + (m.last_sign_in ? '<br><span class="note">son giriş ' + esc(when(m.last_sign_in)) + '</span>' : '') + '<br>' + (m.confirmed ? '<span class="pill green">onaylı</span>' : '<span class="pill">onaysız</span>') + '</td>' +
           '<td>' + m.comment_count + '</td><td>' + st.join('<br>') + '</td><td class="adm-actions">' + acts + '</td></tr>';
       }).join('') + '</table>';

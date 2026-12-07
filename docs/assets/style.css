@@ -20,15 +20,6 @@
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { color-scheme: light; } }
 :root[data-theme="light"] { color-scheme: light; }
 /* tema seçici (üst çubuk) */
-.theme { position: relative; margin-left: 4px; }
-.theme > button { background: none; border: 1px solid var(--line); color: var(--text); width: 36px; height: 36px; border-radius: 10px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.theme > button:hover { background: var(--surface2); }
-.theme-menu { position: absolute; right: 0; top: 42px; white-space: nowrap; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; min-width: 200px; box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 20; }
-.theme-menu button { display: flex; width: 100%; gap: 10px; align-items: center; background: none; border: 0; color: var(--text); padding: 9px 10px; border-radius: 8px; font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
-.theme-menu button:hover { background: var(--surface2); }
-.theme-menu button.on { color: var(--accent); font-weight: 700; }
-.theme-menu button.on::after { content: "✓"; margin-left: auto; padding-left: 12px; }
-.theme-menu svg { flex: 0 0 auto; }
 /* uygulamanın yazı tipi: Plus Jakarta Sans (değişken, 200–800; lisans third_party/PlusJakartaSans-OFL.txt) */
 @font-face { font-family: "Jakarta"; src: url("jakarta.woff2?v=1") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
 * { box-sizing: border-box; }
@@ -420,11 +411,10 @@ img.cl { width: 28px; height: 28px; object-fit: contain; vertical-align: middle;
 @keyframes vt-in { from { opacity: 0; transform: translateY(10px) scale(.99); } }
 
 /* kartlar: beyaz, iri köşeli, ince sönük çerçeve ve yeşile çalan yumuşak gölge */
-.card, .box, .step, .league, .league-card, .theme-menu { border-color: var(--soft-line); box-shadow: var(--shadow); }
+.card, .box, .step, .league, .league-card { border-color: var(--soft-line); box-shadow: var(--shadow); }
 .card, .box, .step, .league-card { border-radius: var(--r-lg); }
 .league { border-radius: var(--r-sm); box-shadow: var(--shadow-sm); }
 .card.feat { box-shadow: var(--shadow); }
-.theme-menu { border-radius: var(--r-md); }
 .card, .step, .league, .btn, .share-btn, .datebar button, .nav a, .auth a, .tabs button, .fx, .league-card h3 {
   transition: background-color .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease), box-shadow .3s var(--ease), transform .25s var(--ease);
 }
@@ -919,3 +909,4 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 .vid-phone.and { border-radius: 30px; }
 .vid-phone.and video { border-radius: 23px; }
 @media (max-width: 760px) { .vid-wrap { justify-content: center; } .vid-phone { width: 250px; } }
+.adm-role { font-size: 12px; color: var(--muted, #888); text-decoration: underline; }
