@@ -427,28 +427,49 @@
     if (p.indexOf('CM') === 0 || /CM$/.test(p)) return 'Orta saha';
     return null;
   };
-  var NATION_TR = { 'England': 'İngiltere', 'Scotland': 'İskoçya', 'Wales': 'Galler', 'Northern Ireland': 'Kuzey İrlanda', 'Republic of Ireland': 'İrlanda', 'Ireland': 'İrlanda',
-    'Turkey': 'Türkiye', 'Türkiye': 'Türkiye', 'Ivory Coast': 'Fildişi Sahili', "Côte d'Ivoire": 'Fildişi Sahili', 'Czech Republic': 'Çekya', 'Czechia': 'Çekya',
-    'DR Congo': 'Demokratik Kongo', 'Congo DR': 'Demokratik Kongo', 'Bosnia-Herzegovina': 'Bosna-Hersek', 'Bosnia and Herzegovina': 'Bosna-Hersek',
-    'Cape Verde': 'Yeşil Burun Adaları', 'Cape Verde Islands': 'Yeşil Burun Adaları', 'USA': 'ABD', 'United States': 'ABD', 'Kosovo': 'Kosova', 'Curacao': 'Curaçao',
-    'Korea Republic': 'Güney Kore', 'North Macedonia': 'Kuzey Makedonya', 'The Gambia': 'Gambiya', 'Gambia': 'Gambiya', 'Guinea-Bissau': 'Gine-Bissau' };
+  // İngilizce ülke adı -> [Türkçe ad, bayrak kodu] (PlayerPage.kt NATION; adlar milli takımların adlarıyla aynı)
+  var NATION = { 'England': ['İngiltere', 'gbeng'], 'Scotland': ['İskoçya', 'gbsct'], 'Wales': ['Galler', 'gbwls'], 'Northern Ireland': ['Kuzey İrlanda', null],
+    'Republic of Ireland': ['İrlanda', 'IE'], 'Rep. Of Ireland': ['İrlanda', 'IE'], 'Ireland': ['İrlanda', 'IE'], 'Turkey': ['Türkiye', 'TR'], 'Türkiye': ['Türkiye', 'TR'],
+    'Ivory Coast': ['Fildişi Sahili', 'CI'], "Côte d'Ivoire": ['Fildişi Sahili', 'CI'], 'Czech Republic': ['Çekya', 'CZ'], 'Czechia': ['Çekya', 'CZ'],
+    'DR Congo': ['Demokratik Kongo', 'CD'], 'Congo DR': ['Demokratik Kongo', 'CD'], 'Congo': ['Kongo', 'CG'], 'Bosnia-Herzegovina': ['Bosna-Hersek', 'BA'],
+    'Bosnia and Herzegovina': ['Bosna-Hersek', 'BA'], 'Bosnia & Herzegovina': ['Bosna-Hersek', 'BA'], 'Cape Verde': ['Yeşil Burun Adaları', 'CV'],
+    'Cape Verde Islands': ['Yeşil Burun Adaları', 'CV'], 'USA': ['ABD', 'US'], 'United States': ['ABD', 'US'], 'Kosovo': ['Kosova', 'XK'], 'Curacao': ['Curaçao', 'CW'],
+    'Korea Republic': ['Güney Kore', 'KR'], 'North Macedonia': ['Kuzey Makedonya', 'MK'], 'FYR Macedonia': ['Kuzey Makedonya', 'MK'], 'The Gambia': ['Gambiya', 'GM'],
+    'Gambia': ['Gambiya', 'GM'], 'Guinea-Bissau': ['Gine-Bissau', 'GW'], 'Cyprus': ['Güney Kıbrıs', 'CY'], 'Liechtenstein': ['Lihtenştayn', 'LI'],
+    'Antigua and Barbuda': ['Antigua ve Barbuda', 'AG'], 'St. Kitts and Nevis': ['Saint Kitts ve Nevis', 'KN'], 'Saint Kitts and Nevis': ['Saint Kitts ve Nevis', 'KN'],
+    'St. Vincent / Grenadines': ['Saint Vincent ve Grenadinler', 'VC'], 'Saint Vincent and the Grenadines': ['Saint Vincent ve Grenadinler', 'VC'],
+    'Trinidad and Tobago': ['Trinidad ve Tobago', 'TT'], 'Turks and Caicos': ['Turks ve Caicos Adaları', 'TC'], 'US Virgin Islands': ['ABD Virjin Adaları', 'VI'],
+    'Sao Tome and Principe': ['São Tomé ve Príncipe', 'ST'], 'Chinese Taipei': ['Çin Taipei', 'TW'], 'Macao': ['Makao', 'MO'], 'Palestine': ['Filistin', 'PS'],
+    'Timor-Leste': ['Doğu Timor', 'TL'] };
   var isoByEn = null;
   /** İngilizce ülke adı -> Türkçe (PlayerPage.kt nationTr) */
   MT.nation = function (en) {
     if (!en) return null;
-    if (NATION_TR[en]) return NATION_TR[en];
+    if (NATION[en]) return NATION[en][0];
     try {
-      if (!isoByEn) {
-        isoByEn = {};
+      var iso = isoOf(en); if (!iso) return en;
+      return new Intl.DisplayNames(['tr'], { type: 'region' }).of(iso) || en;
+    } catch (e) { return en; }
+  };
+  function isoOf(en) {
+    if (NATION[en]) return NATION[en][1];
+    if (!isoByEn) {
+      isoByEn = {};
+      try {
         var dn = new Intl.DisplayNames(['en'], { type: 'region' }), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
         for (var i = 0; i < 26; i++) for (var j = 0; j < 26; j++) {
           var c = A[i] + A[j], n = dn.of(c);
           if (n && n !== c && !(n in isoByEn)) isoByEn[n] = c;
         }
-      }
-      var iso = isoByEn[en]; if (!iso) return en;
-      return new Intl.DisplayNames(['tr'], { type: 'region' }).of(iso) || en;
-    } catch (e) { return en; }
+      } catch (e) {}
+    }
+    return isoByEn[en] || null;
+  }
+  /** Ülkenin bayrağı (emoji; PlayerPage.kt nationFlag), bilinmiyorsa null */
+  MT.nationFlag = function (en) {
+    var code = en ? isoOf(en) : null; if (!code) return null;
+    if (code.length === 2) return String.fromCodePoint.apply(null, code.toUpperCase().split('').map(function (c) { return 0x1F1E6 + c.charCodeAt(0) - 65; }));
+    return String.fromCodePoint.apply(null, [0x1F3F4].concat(code.toLowerCase().split('').map(function (c) { return 0xE0000 + c.charCodeAt(0); }), [0xE007F]));
   };
   /** Ad -> baş harfler (PlayerPhoto.kt initialsOf) */
   MT.initials = function (name) {

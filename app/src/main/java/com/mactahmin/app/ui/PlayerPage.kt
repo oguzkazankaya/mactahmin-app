@@ -111,23 +111,49 @@ fun positionLabel(pos: String?): String? {
     }
 }
 
-private val NATION_TR = mapOf(
-    "England" to "İngiltere", "Scotland" to "İskoçya", "Wales" to "Galler", "Northern Ireland" to "Kuzey İrlanda",
-    "Republic of Ireland" to "İrlanda", "Ireland" to "İrlanda", "Turkey" to "Türkiye", "Türkiye" to "Türkiye",
-    "Ivory Coast" to "Fildişi Sahili", "Côte d'Ivoire" to "Fildişi Sahili", "Czech Republic" to "Çekya", "Czechia" to "Çekya",
-    "DR Congo" to "Demokratik Kongo", "Congo DR" to "Demokratik Kongo", "Bosnia-Herzegovina" to "Bosna-Hersek",
-    "Bosnia and Herzegovina" to "Bosna-Hersek", "Cape Verde" to "Yeşil Burun Adaları", "Cape Verde Islands" to "Yeşil Burun Adaları",
-    "USA" to "ABD", "United States" to "ABD", "Kosovo" to "Kosova", "Curacao" to "Curaçao", "Korea Republic" to "Güney Kore",
-    "North Macedonia" to "Kuzey Makedonya", "The Gambia" to "Gambiya", "Gambia" to "Gambiya", "Guinea-Bissau" to "Gine-Bissau",
+/**
+ * API'nin İngilizce ülke adı -> (Türkçe ad, bayrak kodu). Türkçe adlar milli takımların adlarıyla aynı (veri deposundaki
+ * national_names.py): uyruktan milli takım sayfasına geçilebilsin. Listede olmayanlar sistemin ülke adlarından çevrilir.
+ */
+private val NATION: Map<String, Pair<String, String?>> = mapOf(
+    "England" to ("İngiltere" to "gbeng"), "Scotland" to ("İskoçya" to "gbsct"), "Wales" to ("Galler" to "gbwls"),
+    "Northern Ireland" to ("Kuzey İrlanda" to null), "Republic of Ireland" to ("İrlanda" to "IE"), "Rep. Of Ireland" to ("İrlanda" to "IE"),
+    "Ireland" to ("İrlanda" to "IE"), "Turkey" to ("Türkiye" to "TR"), "Türkiye" to ("Türkiye" to "TR"),
+    "Ivory Coast" to ("Fildişi Sahili" to "CI"), "Côte d'Ivoire" to ("Fildişi Sahili" to "CI"), "Czech Republic" to ("Çekya" to "CZ"),
+    "Czechia" to ("Çekya" to "CZ"), "DR Congo" to ("Demokratik Kongo" to "CD"), "Congo DR" to ("Demokratik Kongo" to "CD"),
+    "Congo" to ("Kongo" to "CG"), "Bosnia-Herzegovina" to ("Bosna-Hersek" to "BA"), "Bosnia and Herzegovina" to ("Bosna-Hersek" to "BA"),
+    "Bosnia & Herzegovina" to ("Bosna-Hersek" to "BA"), "Cape Verde" to ("Yeşil Burun Adaları" to "CV"),
+    "Cape Verde Islands" to ("Yeşil Burun Adaları" to "CV"), "USA" to ("ABD" to "US"), "United States" to ("ABD" to "US"),
+    "Kosovo" to ("Kosova" to "XK"), "Curacao" to ("Curaçao" to "CW"), "Korea Republic" to ("Güney Kore" to "KR"),
+    "North Macedonia" to ("Kuzey Makedonya" to "MK"), "FYR Macedonia" to ("Kuzey Makedonya" to "MK"),
+    "The Gambia" to ("Gambiya" to "GM"), "Gambia" to ("Gambiya" to "GM"), "Guinea-Bissau" to ("Gine-Bissau" to "GW"),
+    "Cyprus" to ("Güney Kıbrıs" to "CY"), "Liechtenstein" to ("Lihtenştayn" to "LI"),
+    "Antigua and Barbuda" to ("Antigua ve Barbuda" to "AG"), "St. Kitts and Nevis" to ("Saint Kitts ve Nevis" to "KN"),
+    "Saint Kitts and Nevis" to ("Saint Kitts ve Nevis" to "KN"), "St. Vincent / Grenadines" to ("Saint Vincent ve Grenadinler" to "VC"),
+    "Saint Vincent and the Grenadines" to ("Saint Vincent ve Grenadinler" to "VC"), "Trinidad and Tobago" to ("Trinidad ve Tobago" to "TT"),
+    "Turks and Caicos" to ("Turks ve Caicos Adaları" to "TC"), "US Virgin Islands" to ("ABD Virjin Adaları" to "VI"),
+    "Sao Tome and Principe" to ("São Tomé ve Príncipe" to "ST"), "Chinese Taipei" to ("Çin Taipei" to "TW"),
+    "Macao" to ("Makao" to "MO"), "Palestine" to ("Filistin" to "PS"), "Timor-Leste" to ("Doğu Timor" to "TL"),
 )
 private val ISO_BY_EN: Map<String, String> by lazy {
     Locale.getISOCountries().associateBy { Locale("", it).getDisplayCountry(Locale.ENGLISH) }
 }
 
+/** Ülkenin bayrağı (emoji); İngiltere / İskoçya / Galler alt bölge bayrağıyla, bilinmiyorsa null */
+fun nationFlag(en: String?): String? {
+    if (en.isNullOrBlank()) return null
+    val code = if (en in NATION) NATION[en]?.second else ISO_BY_EN[en]
+    code ?: return null
+    if (code.length == 2) return code.uppercase(Locale.ROOT).map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
+    // alt bölge bayrağı: siyah bayrak + etiket harfleri + bitiş etiketi
+    return String(Character.toChars(0x1F3F4)) + code.lowercase(Locale.ROOT).map { String(Character.toChars(0xE0000 + it.code)) }.joinToString("") +
+        String(Character.toChars(0xE007F))
+}
+
 /** İngilizce ülke adı -> Türkçe (bilinmiyorsa olduğu gibi) */
 fun nationTr(en: String?): String? {
     if (en.isNullOrBlank()) return null
-    NATION_TR[en]?.let { return it }
+    NATION[en]?.let { return it.first }
     val iso = ISO_BY_EN[en] ?: return en
     return Locale("", iso).getDisplayCountry(TR).ifBlank { en }
 }
@@ -197,7 +223,7 @@ private fun PlayerContent(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item(key = "head") { PlayerHeader(p, teamName, onTeam) }
+        item(key = "head") { PlayerHeader(p, teamName, onTeam, nationalTeamOf(engine, p.nation)) }
         item(key = "status") { PlayerStatus(engine, p) }
         item(key = "season") { SeasonCard(engine, p) }
         if (games.count { it.rating != null } >= 2) item(key = "rating") { RatingChart(engine, games) { g -> open(g) } }
@@ -235,7 +261,7 @@ private fun PlayerContent(
 }
 
 @Composable
-private fun PlayerHeader(p: PlayerInfo, teamName: String?, onTeam: (String) -> Unit) {
+private fun PlayerHeader(p: PlayerInfo, teamName: String?, onTeam: (String) -> Unit, nationalTeam: String? = null) {
     SoftCard(Modifier.fillMaxWidth()) {
         // üst bant (takım ve teknik direktör sayfalarındaki gibi): fotoğraf, forma numarası, mevki, ad, takım
         Row(
@@ -296,19 +322,25 @@ private fun PlayerHeader(p: PlayerInfo, teamName: String?, onTeam: (String) -> U
             p.age?.let { Triple("Yaş", "$it", p.dob?.format(DateTimeFormatter.ofPattern("d MMM yyyy", TR))) },
             p.heightCm?.let { Triple("Boy", "$it cm", null) },
             p.weightKg?.let { Triple("Kilo", "$it kg", null) },
-            nationTr(p.nation)?.let { Triple("Uyruk", it, null) },
+            nationTr(p.nation)?.let { Triple("Uyruk", listOfNotNull(nationFlag(p.nation), it).joinToString(" "), null) },
         )
         if (facts.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 facts.forEach { (label, value, sub) ->
+                    // uyruk: milli takımı verideyse dokununca milli takım sayfası açılır
+                    val link = if (label == "Uyruk") nationalTeam else null
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(if (label == "Uyruk") 1.4f else 1f),
+                        modifier = Modifier.weight(if (label == "Uyruk") 1.4f else 1f)
+                            .then(if (link != null) Modifier.clip(RoundedCornerShape(10.dp)).clickable { onTeam(link) } else Modifier),
                     ) {
                         Column(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = if (link != null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                            )
                             sub?.let { Text(it, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
                         }
                     }
@@ -316,6 +348,12 @@ private fun PlayerHeader(p: PlayerInfo, teamName: String?, onTeam: (String) -> U
             }
         }
     }
+}
+
+/** Oyuncunun uyruğuna karşılık gelen milli takım (verideki milli maçlarda oynamışsa), yoksa null */
+private fun nationalTeamOf(engine: Engine, nation: String?): String? {
+    val tr = nationTr(nation) ?: return null
+    return listOf(tr, "$tr Milli Takımı").firstOrNull { engine.isNationalTeam(it) }
 }
 
 /** yeşil bant üzerindeki beyaz rozetlerin yazı rengi (koyu yeşil) */

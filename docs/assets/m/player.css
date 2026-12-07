@@ -27,6 +27,9 @@
 .pfact { min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 10px; background: var(--sc-high); padding: 8px 4px; }
 .pfact .l { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); white-space: nowrap; }
 .pfact b { max-width: 100%; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; }
+.pfact.pnat { border: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pfact.pnat b { color: var(--primary); }
+.pfact.pnat:active { background: color-mix(in srgb, var(--on-surface) 10%, var(--sc-high)); }
 .pfact .s { font-size: 10px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); white-space: nowrap; }
 
 /* sıradaki maç uyarısı */

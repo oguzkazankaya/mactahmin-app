@@ -68,7 +68,7 @@
   function d(g, i) { var v = g.detail && g.detail[i]; return v == null || v < 0 ? null : v; }
 
   // ---------------------------------------------------------------- başlık kartı (PlayerHeader)
-  function header(p, teamName) {
+  function header(p, teamName, natTeam) {
     var label = MT.initials(p.name);
     var h = '<div class="sc phead"><div class="pband"><div class="pavw">' +
       MT.avatar(p.photo, label, 72, { ring: 'rgba(255,255,255,.85)', bg: 'rgba(255,255,255,.16)', fg: '#fff' }) +
@@ -82,10 +82,12 @@
     if (p.age) facts.push(['Yaş', String(p.age), p.dob && /^\d{4}-\d{2}-\d{2}/.test(p.dob) ? dShort(p.dob) : null]);
     if (p.h) facts.push(['Boy', p.h + ' cm']);
     if (p.w) facts.push(['Kilo', p.w + ' kg']);
-    var nat = MT.nation(p.nation); if (nat) facts.push(['Uyruk', nat]);
+    var nat = MT.nation(p.nation); if (nat) facts.push(['Uyruk', [MT.nationFlag(p.nation), nat].filter(Boolean).join(' ')]);
     if (facts.length) {
       h += '<div class="pfacts">' + facts.map(function (f) {
-        return '<div class="pfact" style="flex:' + (f[0] === 'Uyruk' ? 1.4 : 1) + ' 1 0"><span class="l">' + f[0] + '</span><b class="ell">' + M.esc(f[1]) + '</b>' + (f[2] ? '<span class="s">' + M.esc(f[2]) + '</span>' : '') + '</div>';
+        // uyruk: milli takımı verideyse dokununca milli takım sayfası (PlayerPage.kt PlayerHeader)
+        var link = f[0] === 'Uyruk' && natTeam, tag = link ? 'button' : 'div';
+        return '<' + tag + (link ? ' type="button" data-team="' + M.esc(natTeam) + '"' : '') + ' class="pfact' + (link ? ' pnat' : '') + '" style="flex:' + (f[0] === 'Uyruk' ? 1.4 : 1) + ' 1 0"><span class="l">' + f[0] + '</span><b class="ell">' + M.esc(f[1]) + '</b>' + (f[2] ? '<span class="s">' + M.esc(f[2]) + '</span>' : '') + '</' + tag + '>';
       }).join('') + '</div>';
     }
     return h + '</div>';
@@ -270,8 +272,14 @@
               return;
             }
             ctx.setTitle(p.name);
-            data = { p: p, season: season, team: teamOf(teamId), status: null };
+            data = { p: p, season: season, team: teamOf(teamId), status: null, nat: null };
             draw();
+            // uyruğun milli takımı (verideki milli maçlarda oynamışsa: milli reytingi olan takımlar)
+            var nt = MT.nation(p.nation);
+            if (nt) M.json('data/bulletin/ratings.json', { maxAge: 300e3 }).then(function (all) {
+              var hitN = [nt, nt + ' Milli Takımı'].filter(function (k) { return all && all[k] && all[k].n != null; })[0];
+              if (hitN && ctx.alive()) { data.nat = hitN; draw(); }
+            }, function () {});
             // sıradaki maçta eksik mi (maç bilgisi dosyası)
             MT.matchInfo(season).then(function (all) {
               if (!ctx.alive()) return;
@@ -288,7 +296,7 @@
       function rated() { return data.p.games.filter(function (g) { return g.rating != null; }).slice(-15); }
       function draw() {
         var p = data.p, games = p.games, y = el.scrollTop;
-        var h = '<div class="ppg">' + header(p, data.team) + '<div class="pstw">' + (data.status ? statusCard(data.status[0], data.status[1]) : '') + '</div>' + seasonCard(data.season, p);
+        var h = '<div class="ppg">' + header(p, data.team, data.nat) + '<div class="pstw">' + (data.status ? statusCard(data.status[0], data.status[1]) : '') + '</div>' + seasonCard(data.season, p);
         if (games.filter(function (g) { return g.rating != null; }).length >= 2) h += chartCard(games);
         if (games.some(function (g) { return g.detail; })) h += detailCard(p, !!st.all);
         if (games.length) {
@@ -335,7 +343,7 @@
           chart(); return;
         }
         var t = e.target.closest('button'); if (!t || !el.contains(t)) return;
-        if (t.classList.contains('pteam')) return M.go('takim', t.getAttribute('data-team'));
+        if (t.classList.contains('pteam') || t.classList.contains('pnat')) return M.go('takim', t.getAttribute('data-team'));
         if (t.classList.contains('psel')) { var gs2 = rated(); if (gs2[st.sel]) openGame(gs2[st.sel]); return; }
         if (t.classList.contains('pgame')) { var g = data.p.games[+t.getAttribute('data-g')]; if (g) openGame(g); return; }
         if (t.classList.contains('pall')) {
