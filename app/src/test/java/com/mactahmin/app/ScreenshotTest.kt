@@ -785,6 +785,10 @@ class ScreenshotTest {
         for (dark in listOf(false, true)) shot("oneri_gecmisi" + if (dark) "_koyu" else "", dark) {
             com.mactahmin.app.ui.RecordHistoryPage(com.mactahmin.app.ui.TrackKind.IDEAL, { mapOf("ideal" to hist) }) {}
         }
+        // başlıktaki − ile daraltılmış "Geçmiş tahminler" (başlıkta +)
+        for (dark in listOf(false, true)) shot("oneri_gecmisi_dar" + if (dark) "_koyu" else "", dark) {
+            com.mactahmin.app.ui.RecordHistoryPage(com.mactahmin.app.ui.TrackKind.IDEAL, { mapOf("ideal" to hist) }, initialFold = setOf("rec")) {}
+        }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
     }
 

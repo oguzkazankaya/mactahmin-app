@@ -376,7 +376,10 @@
         [['rec', 'Geçmiş tahminler', rec, st.allRec], ['up', 'Gelecek tahminler', up, st.allUp]].forEach(function (sec) {
           var items = sec[2];
           if (!items.length) return;
-          h += '<div class="rk-sec"><span class="tt">' + M.esc(M.upper(sec[1])) + '</span><span class="tr">' + items.length + '</span></div>';
+          // başlığa dokununca bölüm daralır / açılır: soldaki çizgi açıkken "−", kapalıyken "+" (RecordHistoryPage.kt HistorySectionTitle)
+          var fold = !!(st.fold && st.fold[sec[0]]);
+          h += '<button type="button" class="rk-sec' + (fold ? ' fold' : '') + '" data-fold="' + sec[0] + '" aria-expanded="' + !fold + '"><i></i><span class="tt">' + M.esc(M.upper(sec[1])) + '</span><span class="tr">' + items.length + '</span></button>';
+          if (fold) return;
           var vis = sec[3] ? items : items.slice(0, SECTION_FIRST);
           vis.forEach(function (x, i) {
             var first = i === 0 || vis[i - 1].date !== x.date, n = shown.length;
@@ -392,6 +395,12 @@
         });
         el.innerHTML = '<div class="list rk-hl">' + h + '</div>';
         M.on(el.firstChild, 'click', '[data-i]', function (e, b) { openMatch(shown[+b.getAttribute('data-i')]); });
+        M.on(el.firstChild, 'click', '[data-fold]', function (e, b) {
+          st.fold = st.fold || {};
+          var f = b.getAttribute('data-fold');
+          st.fold[f] = !st.fold[f];
+          draw();
+        });
         M.on(el.firstChild, 'click', '[data-more]', function (e, b) {
           if (b.getAttribute('data-more') === 'up') st.allUp = !st.allUp; else st.allRec = !st.allRec;
           draw();

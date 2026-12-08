@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,6 +110,8 @@ fun RecordHistoryPage(
     load: suspend () -> Map<String, List<HistoryItem>>?,
     liveKey: Any? = null,
     judgeLive: suspend (HistoryItem) -> Boolean? = { null },
+    /** başta daraltılmış bölümler ("rec" / "up"; ekran görüntüsü testi) */
+    initialFold: Set<String> = emptySet(),
     onMatch: (HistoryItem) -> Unit,
 ) {
     val data by produceState<Map<String, List<HistoryItem>>?>(null, kind) { value = load() ?: emptyMap() }
@@ -130,6 +133,9 @@ fun RecordHistoryPage(
     val hits = recent.count { it.hit == true }
     var allUpcoming by rememberSaveable(kind) { mutableStateOf(false) }
     var allRecent by rememberSaveable(kind) { mutableStateOf(false) }
+    // başlıktaki − / + ile daraltılan bölümler (kullanıcı isteği)
+    var foldUpcoming by rememberSaveable(kind) { mutableStateOf("up" in initialFold) }
+    var foldRecent by rememberSaveable(kind) { mutableStateOf("rec" in initialFold) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -166,9 +172,13 @@ fun RecordHistoryPage(
             Triple("up", upcoming, allUpcoming),
         )) {
             if (items.isEmpty()) continue
+            val folded = if (sec == "up") foldUpcoming else foldRecent
             item(key = "$sec-title") {
-                HistorySectionTitle(if (sec == "up") "Gelecek tahminler" else "Geçmiş tahminler", "${items.size}")
+                HistorySectionTitle(if (sec == "up") "Gelecek tahminler" else "Geçmiş tahminler", "${items.size}", folded) {
+                    if (sec == "up") foldUpcoming = !foldUpcoming else foldRecent = !foldRecent
+                }
             }
+            if (folded) continue
             val visible = if (all) items else items.take(SECTION_FIRST)
             itemsIndexed(visible, key = { i, _ -> "$sec-$i" }) { i, h ->
                 if (i == 0 || visible[i - 1].date != h.date) {
@@ -218,9 +228,20 @@ private fun SectionMoreButton(text: String, expanded: Boolean, onClick: () -> Un
 
 /** Bölüm başlığı: renkli çizgi + büyük harf (ThemedSection başlığı), sağda sayı */
 @Composable
-private fun HistorySectionTitle(title: String, trailing: String) {
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(22.dp).height(4.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+private fun HistorySectionTitle(title: String, trailing: String, folded: Boolean, onToggle: () -> Unit) {
+    // başlığın tamamına dokununca bölüm daralır / açılır; soldaki çizgi açıkken "−", kapalıyken dikey çizgisiyle "+"
+    val plus by androidx.compose.animation.core.animateFloatAsState(if (folded) 1f else 0f, androidx.compose.animation.core.tween(Motion.SHORT), label = "arti")
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = if (folded) "Aç" else "Daralt", onClick = onToggle)
+            .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(22.dp).height(4.dp).background(cs.primary, RoundedCornerShape(2.dp)))
+            Box(Modifier.width(4.dp).height(22.dp).graphicsLayer { scaleY = plus }.background(cs.primary, RoundedCornerShape(2.dp)))
+        }
         Spacer(Modifier.width(10.dp))
         Text(
             title.uppercase(Locale.forLanguageTag("tr")), Modifier.weight(1f),

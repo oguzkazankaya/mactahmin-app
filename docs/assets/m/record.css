@@ -91,8 +91,14 @@
 .rk-date { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; color: var(--on-surface); padding: 8px 0 2px 4px; }
 .rk-date.first { padding-top: 2px; }
 /* bölüm başlığı (RecordHistoryPage.kt HistorySectionTitle): renkli çizgi + büyük harf, sağda sayı */
-.rk-sec { display: flex; align-items: center; gap: 10px; padding: 14px 4px 4px; }
-.rk-sec::before { content: ''; width: 22px; height: 4px; border-radius: 2px; background: var(--primary); flex: none; }
+.rk-sec { display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0 0; padding: 4px; border: 0; border-radius: 12px; background: none; text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rk-sec:active { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+/* − / +: yatay çizgi hep, dikey çizgi kapalıyken */
+.rk-sec i { position: relative; width: 22px; height: 22px; flex: none; }
+.rk-sec i::before, .rk-sec i::after { content: ''; position: absolute; border-radius: 2px; background: var(--primary); }
+.rk-sec i::before { left: 0; top: 9px; width: 22px; height: 4px; }
+.rk-sec i::after { left: 9px; top: 0; width: 4px; height: 22px; transform: scaleY(0); transition: transform .26s var(--ease); }
+.rk-sec.fold i::after { transform: scaleY(1); }
 .rk-sec .tt { flex: 1 1 0; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 800; letter-spacing: 1px; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk-sec .tr { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--on-surface-variant); }
 .rk-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 4px 0 8px; padding: 11px 16px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent); background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font: inherit; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
