@@ -101,6 +101,26 @@ object Forum {
         else -> null
     }
 
+    /**
+     * Sunucudaki kullanıcı adı denetimi (supabase/forum_v47.sql username_check): alınmış, küfürlü, yönetici / site adına
+     * benzeyen ya da yalnızca takım adından oluşan ad. Sunucuda fonksiyon yoksa eski "alınmış mı" sorusu.
+     */
+    private suspend fun usernameProblem(u: String): String? {
+        val body = JSONObject().put("u", u).toString()
+        val why = try {
+            call("POST", "/rest/v1/rpc/username_check", body).trim().trim('"')
+        } catch (e: ForumException) {
+            if (call("POST", "/rest/v1/rpc/username_available", body).trim() == "false") "taken" else "null"
+        }
+        return when (why) {
+            "taken" -> "Bu kullanıcı adı alınmış"
+            "team" -> "Yalnızca takım adından oluşan kullanıcı adı alınamaz"
+            "profane" -> "Bu kullanıcı adı uygun değil"
+            "reserved" -> "Bu kullanıcı adı alınamaz"
+            else -> null
+        }
+    }
+
     private const val ONAY_URL = "https://santralive.com/onay.html"
     private val REDIRECT = "redirect_to=" + URLEncoder.encode(ONAY_URL, "UTF-8")
 
@@ -118,8 +138,7 @@ object Forum {
         usernameError(u)?.let { throw ForumException(it) }
         emailError(e)?.let { throw ForumException(it) }
         if (password.length < 6) throw ForumException("Şifre en az 6 karakter olmalı")
-        val free = call("POST", "/rest/v1/rpc/username_available", JSONObject().put("u", u).toString()).trim()
-        if (free == "false") throw ForumException("Bu kullanıcı adı alınmış")
+        usernameProblem(u)?.let { throw ForumException(it) }
         val body = JSONObject()
             .put("email", e)
             .put("password", password)

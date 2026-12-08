@@ -635,6 +635,7 @@ page("forum-kurallari.html", "Forum kuralları ve kullanım koşulları — Sant
   <ul>
     <li>Üye olmak için <b>18 yaşından büyük</b> olmalısın.</li>
     <li>Kullanıcı adın yorumlarında herkese görünür; e-posta adresin diğer üyelere gösterilmez.</li>
+    <li>Küfürlü, yöneticileri ya da Santra Live'ı taklit eden ve yalnızca bir takım adından oluşan kullanıcı adları (ör. “Fenerbahce”, “RealMadrid”) alınamaz; takım adına sayı ya da başka bir kelime ekleyebilirsin (ör. “fenerbahce1907”).</li>
     <li>Hesabının güvenliğinden sen sorumlusun; şifreni kimseyle paylaşma.</li>
   </ul>
 
@@ -962,8 +963,12 @@ page("hesap.html", "Hesabım — Santra Live", "Santra Live hesabına giriş yap
   el('age-yes').onclick = async function () {
     var f = el('f-signup'); busy(f, true);
     var u = el('s-user').value.trim(), email = el('s-email').value.trim().toLowerCase();
-    var free = await sb.rpc('username_available', { u: u });
-    if (free.data === false) { busy(f, false); show('age', false); show('s-btn', true); return msg('Bu kullanıcı adı alınmış.'); }
+    // kullanıcı adı denetimi (supabase/forum_v47.sql username_check; sunucuda yoksa eski "alınmış mı" sorusu)
+    var chk = await sb.rpc('username_check', { u: u }), why = chk.data;
+    if (chk.error) { var free = await sb.rpc('username_available', { u: u }); why = free.data === false ? 'taken' : null; }
+    var bad = { taken: 'Bu kullanıcı adı alınmış.', team: 'Yalnızca takım adından oluşan kullanıcı adı alınamaz.',
+      profane: 'Bu kullanıcı adı uygun değil.', reserved: 'Bu kullanıcı adı alınamaz.' }[why];
+    if (bad) { busy(f, false); show('age', false); show('s-btn', true); return msg(bad); }
     var r = await sb.auth.signUp({ email: email, password: el('s-pw').value,
       options: { data: { username: u, adult: true }, emailRedirectTo: REDIRECT } });
     busy(f, false); show('age', false); show('s-btn', true);

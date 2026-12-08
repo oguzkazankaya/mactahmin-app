@@ -292,8 +292,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   el('age-yes').onclick = async function () {
     var f = el('f-signup'); busy(f, true);
     var u = el('s-user').value.trim(), email = el('s-email').value.trim().toLowerCase();
-    var free = await sb.rpc('username_available', { u: u });
-    if (free.data === false) { busy(f, false); show('age', false); show('s-btn', true); return msg('Bu kullanıcı adı alınmış.'); }
+    // kullanıcı adı denetimi (supabase/forum_v47.sql username_check; sunucuda yoksa eski "alınmış mı" sorusu)
+    var chk = await sb.rpc('username_check', { u: u }), why = chk.data;
+    if (chk.error) { var free = await sb.rpc('username_available', { u: u }); why = free.data === false ? 'taken' : null; }
+    var bad = { taken: 'Bu kullanıcı adı alınmış.', team: 'Yalnızca takım adından oluşan kullanıcı adı alınamaz.',
+      profane: 'Bu kullanıcı adı uygun değil.', reserved: 'Bu kullanıcı adı alınamaz.' }[why];
+    if (bad) { busy(f, false); show('age', false); show('s-btn', true); return msg(bad); }
     var r = await sb.auth.signUp({ email: email, password: el('s-pw').value,
       options: { data: { username: u, adult: true }, emailRedirectTo: REDIRECT } });
     busy(f, false); show('age', false); show('s-btn', true);

@@ -48,6 +48,17 @@
     if (!USERNAME.test(u)) return 'Yalnızca harf (Türkçe karakter hariç), rakam, nokta ve alt çizgi kullanılabilir';
     return null;
   }
+  /** Sunucudaki kullanıcı adı denetimi (supabase/forum_v47.sql username_check; uygulama Forum.usernameProblem) */
+  function nameProblem(u) {
+    return sb().rpc('username_check', { u: u }).then(function (r) {
+      if (!r.error) return r.data;
+      return sb().rpc('username_available', { u: u }).then(check).then(function (r2) { return r2.data === false ? 'taken' : null; });
+    }).then(function (why) {
+      var m = { taken: 'Bu kullanıcı adı alınmış', team: 'Yalnızca takım adından oluşan kullanıcı adı alınamaz',
+        profane: 'Bu kullanıcı adı uygun değil', reserved: 'Bu kullanıcı adı alınamaz' }[why];
+      if (m) throw Fail(m);
+    });
+  }
   function emailError(e) { return EMAIL.test(e.trim()) ? null : 'Geçerli bir e-posta adresi gir'; }
 
   // ---------------------------------------------------------------- form parçaları (Material 3 OutlinedTextField, Checkbox)
@@ -205,8 +216,7 @@
       function signUp() {
         var u = st.username.trim(), e = st.email.trim().toLowerCase(), pw = st.password;
         act(function () {
-          return sb().rpc('username_available', { u: u }).then(check).then(function (r) {
-            if (r.data === false) throw Fail('Bu kullanıcı adı alınmış');
+          return nameProblem(u).then(function () {
             return sb().auth.signUp({ email: e, password: pw, options: { data: { username: u, adult: true }, emailRedirectTo: ONAY } });
           }).then(check).then(function (r) {
             markNewAccount(e);
