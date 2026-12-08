@@ -146,6 +146,23 @@
     return { hits: out, sig: sig.join(',') };
   }
 
+  /**
+   * Sayfa yeniden çizilirken kaydırma yeri korunur: iPhone Safari'de dokunulan düğme silinip içerik yeniden yazılınca sayfa
+   * en üste atlıyordu. [anchor] verilirse o öğe ekranda aynı yerde kalır; yoksa kaydırma aynı kalır. Safari sıfırlamayı
+   * sonradan yapabildiği için bir sonraki karede de bakılır.
+   */
+  function keepScroll(el, anchor, draw) {
+    var sc = el.closest('.m-page');
+    if (!sc) { draw(); return; }
+    var top = sc.scrollTop, a = anchor && el.querySelector(anchor), y = a ? a.getBoundingClientRect().top : 0;
+    if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
+    draw();
+    var b = anchor && el.querySelector(anchor), want = b ? top + b.getBoundingClientRect().top - y : top;
+    sc.scrollTop = want;
+    var got = sc.scrollTop;
+    requestAnimationFrame(function () { if (sc.scrollTop !== got && sc.scrollTop < 2) sc.scrollTop = want; });
+  }
+
   // ---------------------------------------------------------------- Tahmin karnesi
   M.page('karne', {
     title: function () { return 'Tahmin karnesi'; },
@@ -197,14 +214,14 @@
         M.live.start();
         var off = M.live.on(function () {
           if (!ctx.alive()) { off(); return; }
-          if (loaded && hist && KINDS.map(function (k) { return judgeLive(hist[k.key], k.key, days).sig; }).join('|') !== liveSig) draw();
+          if (loaded && hist && KINDS.map(function (k) { return judgeLive(hist[k.key], k.key, days).sig; }).join('|') !== liveSig) keepScroll(el, null, draw);
         });
-        if (loaded) draw();
+        if (loaded) keepScroll(el, null, draw);
       }).catch(function () {});
       return Promise.all([M.bulletin.record().catch(function () { return null; }), loadHistory(), loadDays(today).catch(function () { return []; }), M.need('detail').catch(function () {})]).then(function (r) {
         if (!ctx.alive()) return;
         rec = r[0] && r[0].gold ? r[0] : null; hist = r[1]; days = r[2]; loaded = true;
-        draw();
+        keepScroll(el, null, draw);
       });
     },
   });
@@ -253,6 +270,11 @@
       }
       var raw = null, failed = false, liveSig = '';
       function liveHits() { return judgeLive(raw, k.key, st.days); }
+      /**
+       * Yeniden çizimde kaydırma yeri korunur (içerik bir an boşalınca tarayıcı sayfayı en üste atıyordu). [anchor] verilirse
+       * o öğe ekranda aynı yerde kalır (bölüm başlığı daraltılınca, "Daha az göster"de düğme); yoksa kaydırma aynı kalır.
+       */
+      function redraw(anchor) { keepScroll(el, anchor, draw); }
       function draw() {
         var lh = liveHits();
         liveSig = lh.sig;
@@ -289,11 +311,13 @@
           st.fold = st.fold || {};
           var f = b.getAttribute('data-fold');
           st.fold[f] = !st.fold[f];
-          draw();
+          redraw('[data-fold="' + f + '"]');
         });
         M.on(el.firstChild, 'click', '[data-more]', function (e, b) {
-          if (b.getAttribute('data-more') === 'up') st.allUp = !st.allUp; else st.allRec = !st.allRec;
-          draw();
+          var f = b.getAttribute('data-more'), open = f === 'up' ? st.allUp : st.allRec;
+          if (f === 'up') st.allUp = !st.allUp; else st.allRec = !st.allRec;
+          // açınca kaydırma yerinde kalır (yeni satırlar aşağıda); kapatınca düğme parmağın altında kalır
+          redraw(open ? '[data-more="' + f + '"]' : null);
         });
       }
       // maç bittikçe bitmemiş öneriler canlı sonuca göre sonuçlanır (canlı skor güncellemesinde imza değişince)
@@ -302,9 +326,9 @@
         M.live.start();
         var off = M.live.on(function () {
           if (!ctx.alive()) { off(); return; }
-          if (raw && liveHits().sig !== liveSig) draw();
+          if (raw && liveHits().sig !== liveSig) redraw();
         });
-        if (raw) draw();
+        if (raw) redraw();
       }).catch(function () {});
       return Promise.all([loadHistory(), loadDays(today).catch(function () { return []; }), M.need('detail').catch(function () {}), M.bulletin.record().catch(function () { return null; })]).then(function (r) {
         if (!ctx.alive()) return;
@@ -314,7 +338,7 @@
         var all = hist || (days.length ? historyFromDays(days, today) : null);
         raw = all ? all[k.key] : [];
         failed = !all;
-        draw();
+        redraw();
       });
       // maça dokununca: bültende varsa maç sayfası (App.kt: motorun verisindeyse açılır)
       function openMatch(x) {
