@@ -77,7 +77,15 @@
   }
   /** TeamNameText kuralı: tam ad tek satırda, sığmazsa kısa ad (takım kütüphanesinden, MT.shortest), o da sığmazsa sonu "…" */
   var shortReady = null, fitT = 0;
-  window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(function () { if (window.MT && MT.L) fitNames(document); }, 150); });
+  function refit() { clearTimeout(fitT); fitT = setTimeout(function () { if (window.MT && MT.L) fitNames(document); }, 150); }
+  window.addEventListener('resize', refit);
+  // yazı tipi sonradan yüklenince adlar genişler: yeniden sığdırılır
+  if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(refit); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refit); }
+  // yazının gerçek genişliği kutudan geniş mi (scrollWidth tam sayıya yuvarlanır, yarım piksel taşma "…" gösterir)
+  function over(el) {
+    var rg = document.createRange(); rg.selectNodeContents(el);
+    return rg.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.25;
+  }
   function fitNames(root) {
     if (!window.MT || !MT.L || !MT.shortest) {
       if (!shortReady) shortReady = M.need('team').then(function () { return MT.lib(); }).then(function () { fitNames(document); }).catch(function () { shortReady = null; });
@@ -88,7 +96,7 @@
       el.setAttribute('data-f', full);
       if (!el.offsetParent) return; // gizli bölüm: açılınca sığdırılır
       el.textContent = full;
-      if (el.scrollWidth > el.clientWidth + 1 && short && short !== full) el.textContent = short;
+      if (short && short !== full && over(el)) el.textContent = short;
     });
   }
   function rowInner(m, opt) {

@@ -72,7 +72,7 @@
 .mr-tl.h { justify-content: flex-end; text-align: right; }
 .mr-tl.h > .crest { margin: 0 0 0 6px; }
 .mr-tl.h .rcb, .mr-tl.h .pnb { margin: 0 6px 0 0; }
-.mr-tl .nm { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 19px; letter-spacing: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-tl .nm { flex: 0 1 auto; min-width: 0; font-size: 14px; line-height: 18px; letter-spacing: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-tl.em .nm { font-weight: 600; }
 .mr-tl.dim .nm { color: var(--on-surface-variant); }
 /* kırmızı kart (RedCardsBadge): iki ve fazlasında içinde sayı */
@@ -87,9 +87,9 @@
 /* orta (MatchRow): skor hapı ("2 - 1", canlıda kırmızımsı) ya da "v" */
 .mr-s { flex: none; margin: 0 3px; min-width: 36px; display: flex; justify-content: center; align-items: center; }
 .mr-s .pl { display: flex; align-items: center; padding: 2px 6px; border-radius: 9px; background: var(--surface-variant); }
-.mr-s .pl i { font-style: normal; font-size: 15px; line-height: 19px; color: var(--on-surface-variant); white-space: pre; }
-.mr-s .v { font-size: 15px; line-height: 19px; font-weight: 600; color: var(--on-surface-variant); }
-.mr-s b { font-size: 15px; line-height: 19px; letter-spacing: 0; font-weight: 600; color: var(--on-surface); white-space: nowrap; }
+.mr-s .pl i { font-style: normal; font-size: 14px; line-height: 18px; color: var(--on-surface-variant); white-space: pre; }
+.mr-s .v { font-size: 14px; line-height: 18px; font-weight: 600; color: var(--on-surface-variant); }
+.mr-s b { font-size: 14px; line-height: 18px; letter-spacing: 0; font-weight: 600; color: var(--on-surface); white-space: nowrap; }
 .mr-s b.xb { font-weight: 800; }
 .mr-s b.lo { color: var(--on-surface-variant); }
 .mr-s.live .pl { background: rgba(229, 57, 53, .12); }
