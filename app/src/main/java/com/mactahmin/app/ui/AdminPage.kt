@@ -774,7 +774,8 @@ private fun BanDialog(username: String, onDismiss: () -> Unit, onBan: (Int, Stri
 }
 
 /**
- * Roller tablosu (yalnızca Supervisor): satırlarda yetkiler, sütunlarda roller (rengiyle), altta kaç yöneticide olduğu.
+ * Roller tablosu (yalnızca Admin): satırlarda yetkiler, sütunlarda roller (rengiyle). Kaç kişide olduğu Yetkililer
+ * sekmesinin başında, Supervisor'ın verip veremeyeceği yalnızca rol düzenleme penceresinde (kullanıcı kararı).
  * Rol başlığına dokununca düzenlenir. Çok rol olursa tablo yana kayar.
  */
 @Composable
@@ -804,12 +805,6 @@ private fun RolesTable(roles: List<Admin.Role>, onEdit: (Admin.Role) -> Unit) {
                             Text(p.label, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
-                    Box(Modifier.height(28.dp), contentAlignment = Alignment.CenterStart) {
-                        Text("Supervisor verebilir", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                    }
-                    Box(Modifier.height(28.dp), contentAlignment = Alignment.CenterStart) {
-                        Text("Kaç kişide", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                    }
                 }
                 Row(Modifier.horizontalScroll(hs)) {
                     roles.forEach { r ->
@@ -835,13 +830,6 @@ private fun RolesTable(roles: List<Admin.Role>, onEdit: (Admin.Role) -> Unit) {
                                     if (p.key in r.perms) Text("✓", color = cs.primary, fontWeight = FontWeight.Black)
                                     else Text("—", color = cs.onSurfaceVariant.copy(alpha = 0.45f))
                                 }
-                            }
-                            Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) {
-                                if (r.assignable) Text("✓", color = cs.primary, fontWeight = FontWeight.Black)
-                                else Text("—", color = cs.onSurfaceVariant.copy(alpha = 0.45f))
-                            }
-                            Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) {
-                                Text("${r.members} kişi", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                             }
                         }
                     }
@@ -872,6 +860,19 @@ private fun StaffTeams(staff: List<Admin.Staff>, roles: List<Admin.Role>, onOpen
         @Composable
         fun divider() = androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = cs.outlineVariant.copy(alpha = 0.5f))
         top.forEach { a -> SoftCard(Modifier.fillMaxWidth()) { StaffRow(a) { onOpen(a) } } }
+        // rollere göre kaç kişi (en yetkili rol başta); Admin tek kişi, sayılmaz
+        val counted = active.filter { !it.isTop }
+        if (roles.isNotEmpty()) ThemedSection("Rollere göre", padding = 6.dp, trailing = "${counted.size} yetkili") {
+            roles.sortedByDescending { it.perms.size }.forEachIndexed { i, r ->
+                if (i > 0) divider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FrameDot(r.frame, 22.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(r.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text("${counted.count { it.roleName == r.name }} kişi", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         leads.forEach { l ->
             val mods = teams[l.id].orEmpty()
             ThemedSection("${l.username} ekibi", padding = 6.dp, trailing = "${mods.size} moderatör") {

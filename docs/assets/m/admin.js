@@ -196,7 +196,7 @@
     var x = M.FRAMES[f]; if (!x) return '';
     return '<span class="ad-dot2" style="width:' + size + 'px;height:' + size + 'px;background:linear-gradient(135deg,' + x[1] + ',' + x[2] + ');color:' + x[3] + '">' + M.SHIELD + '</span>';
   }
-  // satırlarda yetkiler, sütunlarda roller (dokununca düzenlenir); en altta Supervisor'ın verip veremeyeceği ve kaç kişide olduğu
+  // satırlarda yetkiler, sütunlarda roller (dokununca düzenlenir); kaç kişide olduğu Yetkililer sekmesinde, Supervisor'ın verip veremeyeceği rol penceresinde
   function rolesTable(roles) {
     var tick = function (on) { return on ? '<span class="ad-ok">✓</span>' : '<span class="ad-no">—</span>'; };
     var h = '<div class="ad-lock t-ls c-var">🔒 Bu tabloyu yalnızca Admin görür</div>';
@@ -207,8 +207,6 @@
     M.PERMS.forEach(function (p) {
       h += '<tr><td class="ad-rk">' + M.esc(p[1]) + '</td>' + roles.map(function (r) { return '<td>' + tick((r.perms || []).indexOf(p[0]) >= 0) + '</td>'; }).join('') + '</tr>';
     });
-    h += '<tr class="ad-sm"><td class="ad-rk">Supervisor verebilir</td>' + roles.map(function (r) { return '<td>' + tick(r.assignable) + '</td>'; }).join('') + '</tr>';
-    h += '<tr class="ad-sm"><td class="ad-rk">Kaç kişide</td>' + roles.map(function (r) { return '<td>' + (r.members | 0) + ' kişi</td>'; }).join('') + '</tr>';
     return M.card('<div class="ad-c">' + h + '</tbody></table></div></div>') +
       '<button type="button" class="ad-new" data-a="role" data-id="">+ Yeni rol</button>';
   }
@@ -227,6 +225,12 @@
     var leads = act.filter(function (x) { return !x.is_supervisor && lead[x.role_name]; }), ids = {};
     leads.forEach(function (l) { ids[l.id] = 1; });
     var h = act.filter(function (x) { return x.is_supervisor; }).map(function (a) { return M.card(staffRow(a)); }).join('');
+    // rollere göre kaç kişi (en yetkili rol başta); Admin tek kişi, sayılmaz
+    var counted = act.filter(function (x) { return !x.is_supervisor; });
+    if (roles.length) h += M.section('Rollere göre', roles.slice().sort(function (a, b) { return (b.perms || []).length - (a.perms || []).length; }).map(function (r, i) {
+      var n = counted.filter(function (x) { return x.role_name === r.name; }).length;
+      return (i ? '<div class="ad-hr"></div>' : '') + '<div class="ad-rc">' + frameDot(r.frame, 22) + '<span class="f1 t-bm w6 ell">' + M.esc(r.name) + '</span><b class="t-bm">' + n + ' kişi</b></div>';
+    }).join(''), { pad: 6, trailing: counted.length + ' yetkili', flush: true });
     leads.forEach(function (l) {
       var mods = act.filter(function (x) { return x.appointed_by === l.id; });
       h += M.section(l.username + ' ekibi', staffRow(l) + mods.map(function (m) { return '<div class="ad-hr"></div>' + staffRow(m, true); }).join('') +
