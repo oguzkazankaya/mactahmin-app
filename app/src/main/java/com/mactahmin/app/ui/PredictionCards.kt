@@ -285,7 +285,7 @@ private fun Divider(s: PredictionStyle) {
 }
 
 /** "1 Ocak 2026'dan": sayacın başladığı gün (sayaç gelmediyse tahminlerin başladığı gün) */
-private fun sinceText(d: java.time.LocalDate?): String {
+internal fun sinceText(d: java.time.LocalDate?): String {
     val day = d ?: com.mactahmin.app.core.Engine.PREDICTIONS_SINCE.toLocalDate()
     val y = day.year.toString()
     return day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM ", java.util.Locale.forLanguageTag("tr"))) + y +

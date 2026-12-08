@@ -6,7 +6,6 @@
 .rk-list { gap: 12px; }
 .rk-hl { gap: 8px; }
 .rk-body { display: flex; flex-direction: column; gap: 12px; }
-.rk-tabs .tabs { margin: 0; }
 
 .rk-card {
   --g0: #A0700F; --g1: #E3B03C; --g2: #FAE39A; --g3: #D9A12A; --g4: #A8741A;
@@ -66,25 +65,24 @@
 .rk-hv { font-size: 36px; line-height: 44px; font-weight: 700; color: var(--ink); }
 .rk-hs { font-size: 14px; line-height: 20px; letter-spacing: .25px; color: var(--ink); opacity: .9; }
 
-/* tutma çubuğu (HitBar) */
-.rk-bar { border-radius: 99px; background: var(--surface-variant); overflow: hidden; }
-.rk-bar > i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--primary); transition: width .42s cubic-bezier(.4, 0, .2, 1); }
 /* yükleme çubuğu (LinearProgressIndicator, belirsiz) */
 .rk-prog { height: 4px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--primary) 22%, transparent); position: relative; flex: none; }
 .rk-prog > i { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 99px; background: var(--primary); animation: rk-prog 1.5s cubic-bezier(.4, 0, .2, 1) infinite; }
 @keyframes rk-prog { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 
-.rk-sum { padding: 16px; }
-.rk-pair { display: flex; gap: 12px; }
-.rk-pair > .sc { flex: 1 1 0; min-width: 0; }
-.rk-mini { padding: 14px; }
-.rk-crow { display: flex; align-items: center; padding: 7px 0; min-width: 0; }
-.rk-crow .rk-ht { margin-left: 8px; white-space: nowrap; }
-.rk-crow .rk-sh { min-width: 44px; margin-left: 10px; text-align: right; }
-.rk-dv { opacity: .5; }
 .rk-dt { padding: 4px 0 0 4px; }
-.rk-day { display: flex; align-items: center; padding: 12px 14px; }
-.rk-dr { display: flex; flex-direction: column; align-items: flex-end; }
+/* günlere göre (RecordPage.kt DayCard): gün adı + her türün "tutan / sayılan" sayısı, türün simgesiyle (yüzde yok) */
+.rk-day { padding: 12px 14px; }
+.rk-dh { display: flex; align-items: center; min-width: 0; color: var(--on-surface-variant); }
+.rk-dh .t-bm { color: var(--on-surface); }
+.rk-dk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
+.rk-dk > span { display: flex; align-items: center; min-width: 0; }
+.rk-dk .rk-badge { width: 20px; height: 20px; margin-right: 6px; }
+.rk-dk b { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .25px; white-space: nowrap; }
+.rk-dk .gold { --accent: #4A3205; --on-accent: #FAE39A; }
+.rk-dk .ideal { --accent: #B6F5DA; --on-accent: #053B2C; }
+.rk-dk .surprise { --accent: #1F2A37; --on-accent: #F4F7FA; }
+.rk-dk .joker { --accent: #C6FF3D; --on-accent: #0E0B1F; }
 .rk-note { padding: 4px; }
 
 /* öneri geçmişi */

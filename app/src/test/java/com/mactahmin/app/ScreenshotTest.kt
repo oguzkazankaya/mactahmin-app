@@ -313,11 +313,6 @@ class ScreenshotTest {
         // yeni kupaların gelecek maçı (varsa): tahmin ekranı
         e.calendar.values.flatten().firstOrNull { it.comp == Competition.CIT && !it.played }?.let { cm -> shot("detay_cit") { DetailScreen(e, e.analyze(cm)) } }
         e.calendar.values.flatten().firstOrNull { it.comp == Competition.CDF && !it.played }?.let { cm -> shot("detay_cdf") { DetailScreen(e, e.analyze(cm)) } }
-        run {
-            val t0 = System.currentTimeMillis()
-            (0L..6L).forEach { e.dayAnalyses(today.minusDays(it)) }
-            println("karne 7 gün hesap: ${System.currentTimeMillis() - t0} ms")
-        }
         shot("karne") { com.mactahmin.app.ui.RecordPage(e) {} }
         shot("auth") { com.mactahmin.app.ui.AuthPage {} }
         shot("iskelet") {
@@ -751,6 +746,7 @@ class ScreenshotTest {
         com.mactahmin.app.ui.TrackRecordState.stats = com.mactahmin.app.core.TrackStats(
             java.time.LocalDate.of(2026, 1, 1), com.mactahmin.app.core.TrackTally(101, 70),
             com.mactahmin.app.core.TrackTally(2073, 809), com.mactahmin.app.core.TrackTally(1298, 376),
+            com.mactahmin.app.core.TrackTally(3538, 1903),
         )
         // emin tahmin rozeti: büyük kartta (1.) ve küçük kartta; emin olmayan kart rozetsiz
         val recs = listOf(
@@ -788,6 +784,16 @@ class ScreenshotTest {
         // başlıktaki − ile daraltılmış "Geçmiş tahminler" (başlıkta +)
         for (dark in listOf(false, true)) shot("oneri_gecmisi_dar" + if (dark) "_koyu" else "", dark) {
             com.mactahmin.app.ui.RecordHistoryPage(com.mactahmin.app.ui.TrackKind.IDEAL, { mapOf("ideal" to hist) }, initialFold = setOf("rec")) {}
+        }
+        // karne: türlerin yüzdesi maç kartlarıyla aynı sayaçtan, altında gün gün tür sayımı (yüzdesiz)
+        val t = engine.today
+        val kindDays = mapOf(
+            t to mapOf("ideal" to intArrayOf(6, 10), "surprise" to intArrayOf(6, 10), "joker" to intArrayOf(5, 10)),
+            t.minusDays(1) to mapOf("gold" to intArrayOf(1, 1), "ideal" to intArrayOf(23, 37), "surprise" to intArrayOf(15, 37), "joker" to intArrayOf(4, 36)),
+            t.minusDays(2) to mapOf("gold" to intArrayOf(0, 1), "ideal" to intArrayOf(29, 55), "surprise" to intArrayOf(25, 55), "joker" to intArrayOf(18, 55)),
+        )
+        for (dark in listOf(false, true)) shot("karne_turler" + if (dark) "_koyu" else "", dark) {
+            com.mactahmin.app.ui.RecordPage(engine, { kindDays to emptyMap() }) {}
         }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
     }

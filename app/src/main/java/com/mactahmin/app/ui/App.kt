@@ -734,7 +734,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             }
                         }
                         is Page.RecordHistory -> RecordHistoryPage(
-                            page.kind, { vm.trackHistory() },
+                            page.kind, { vm.refreshTrackRecord(); vm.trackHistory() },
                             // canlı skorda biten maçların kümesi değişince bitmemiş öneriler yeniden değerlendirilir
                             liveKey = vm.live.filterValues { it.state == "post" }.keys,
                             judgeLive = { h -> judgeHistoryLive(engine, vm.live, page.kind, h) },
@@ -745,7 +745,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             }
                             if (m != null) openMatch(engine, m, null)
                         }
-                        is Page.Record -> RecordPage(engine, vm.live, { vm.trackKarne() }, onKind = { stack.add(Page.RecordHistory(it)) }) { d ->
+                        is Page.Record -> RecordPage(
+                            engine, { vm.refreshTrackRecord(); vm.trackKarne() },
+                            // canlı skorda biten maçların kümesi değişince günlerin sayımı yeniden bakılır
+                            liveKey = vm.live.filterValues { it.state == "post" }.keys,
+                            judgeLive = { k, h -> judgeHistoryLive(engine, vm.live, k, h) },
+                            onKind = { stack.add(Page.RecordHistory(it)) },
+                        ) { d ->
                             // o günün maç listesi: ana sayfaya dönülür
                             onlyLive = false
                             matchDay = d.toString()

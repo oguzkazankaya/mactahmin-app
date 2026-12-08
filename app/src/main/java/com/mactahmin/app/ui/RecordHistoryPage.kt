@@ -99,7 +99,7 @@ suspend fun judgeHistoryLive(engine: com.mactahmin.app.core.Engine, live: Map<St
     }
 
 /**
- * Bir tahmin türünün sayfası: üstte son 7 günün isabeti; "Geçmiş tahminler" (sonuçlanmış, yeniden eskiye) ve
+ * Bir tahmin türünün sayfası: üstte türün bugüne kadarki isabeti (maç kartları ve karneyle aynı sayı); "Geçmiş tahminler" (sonuçlanmış, yeniden eskiye) ve
  * altında "Gelecek tahminler" (henüz sonuçlanmamış, başlama saatine göre) bölümlerinde ilk 5, kalanı "Tümünü gör" ile. Canlı skorda
  * biten maçın önerisi veri güncellenmeden sonuçlanır ([judgeLive], [liveKey] değişince yeniden bakılır).
  * Bir maça dokununca o maçın sayfası açılır.
@@ -129,8 +129,6 @@ fun RecordHistoryPage(
     val list = raw.map { h -> liveHits[h]?.let { h.copy(hit = it) } ?: h }
     val upcoming = list.filter { it.hit == null }.sortedWith(compareBy({ it.kickoff ?: it.date.atStartOfDay() }, { it.comp }, { it.home }))
     val recent = list.filter { it.hit != null }.sortedWith(compareByDescending<HistoryItem> { it.kickoff ?: it.date.atStartOfDay() }.thenBy { it.comp }.thenBy { it.home })
-    val judged = recent.size
-    val hits = recent.count { it.hit == true }
     var allUpcoming by rememberSaveable(kind) { mutableStateOf(false) }
     var allRecent by rememberSaveable(kind) { mutableStateOf(false) }
     // başlıktaki − / + ile daraltılan bölümler (kullanıcı isteği)
@@ -151,12 +149,11 @@ fun RecordHistoryPage(
                         Text(kind.title.uppercase(Locale.forLanguageTag("tr")), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = s.accent)
                     }
                     Spacer(Modifier.height(6.dp))
+                    // maç kartlarındaki ve karnedeki yüzdeyle aynı sayı (1 Ocak 2026'dan bu yana; kullanıcı kuralı)
+                    val t = TrackRecordState.stats?.let { trackTally(it, kind) }
+                    Text(trackPercent(t, kind), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = s.ink)
                     Text(
-                        if (judged == 0) "" else "%${Math.round(100.0 * hits / judged)}",
-                        style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = s.ink,
-                    )
-                    Text(
-                        if (judged == 0) "Son 7 günde henüz sonuç yok" else "Son 7 günde $judged tahminin $hits tanesi tuttu.",
+                        sinceText(TrackRecordState.stats?.since) + " itibaren" + trackCount(t).let { if (it.isEmpty()) "." else " $it." },
                         style = MaterialTheme.typography.bodyMedium, color = s.ink.copy(alpha = 0.9f),
                     )
                 }

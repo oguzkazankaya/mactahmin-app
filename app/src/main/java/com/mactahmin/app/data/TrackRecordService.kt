@@ -51,13 +51,13 @@ fun parseKindDays(text: String): Map<java.time.LocalDate, Map<String, IntArray>>
 
 /**
  * Tahmin türlerinin bugüne kadarki isabeti (data/bulletin/record.json, veri güncellemesi yazar; site de okur).
- * 3 saatte bir indirilir; internet yoksa son kopya.
+ * 15 dakikada bir indirilir (öneri geçmişiyle aynı); internet yoksa son kopya.
  */
 class TrackRecordService(context: Context) {
     private val cache = File(context.filesDir, "isabet.json")
 
     suspend fun load(): TrackStats? = withContext(Dispatchers.IO) {
-        val fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < 3L * 60 * 60 * 1000
+        val fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < 15L * 60 * 1000
         val text = (if (fresh) null else runCatching { download(DataRepository.BASE + "bulletin/record.json") }.getOrNull())
             ?.takeIf { TrackStats.parse(it) != null }
             ?.also { t -> runCatching { cache.writeText(t) } }

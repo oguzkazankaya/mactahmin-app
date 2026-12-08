@@ -1011,6 +1011,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Bu sezonun hakemleri (hakem profili açılınca indirilir) */
     suspend fun referees(): com.mactahmin.app.data.RefereeBook? = runCatching { refereeService.load() }.getOrNull()
 
+    /**
+     * Tahmin türlerinin bugüne kadarki isabeti (maç kartlarında, karnede, öneri geçmişinde aynı sayı): veri yenilenince ve
+     * karne / öneri geçmişi açılınca (dosya 15 dakikada bir indirilir)
+     */
+    fun refreshTrackRecord() {
+        viewModelScope.launch { runCatching { trackRecord.load() }.getOrNull()?.let { TrackRecordState.stats = it } }
+    }
+
     /** Tahmin türlerinin öneri geçmişi (karnede türe dokununca açılan sayfa) */
     suspend fun trackHistory(): Map<String, List<com.mactahmin.app.data.HistoryItem>>? =
         runCatching { trackRecord.loadHistory() }.getOrNull()
@@ -1022,7 +1030,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadLogos(engine: Engine) {
         lastLogoEngine = engine
         // tahmin türlerinin bugüne kadarki isabeti (kartlarda); veri her yenilendiğinde yeniden bakılır
-        viewModelScope.launch { runCatching { trackRecord.load() }.getOrNull()?.let { TrackRecordState.stats = it } }
+        refreshTrackRecord()
         viewModelScope.launch {
             try {
                 runCatching { logoService.load(engine.knownTeams, engine.data.teamInfo) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { logos = it }
