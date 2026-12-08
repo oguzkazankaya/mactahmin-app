@@ -127,8 +127,6 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
         }
         return
     }
-    // forum yalnızca üyelere açık (kullanıcı kararı)
-    if (session == null) { ForumMembersOnly(onLogin); return }
     // açıkken 15 saniyede bir yenilenir
     LaunchedEffect(key, reload, session?.userId) {
         while (true) {
@@ -160,7 +158,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
         val order = roots0.flatMap { listOf(it) + rep0[it.id].orEmpty() }
         val i = order.indexOfFirst { it.id == focus }
         if (i < 0) { info = "Bu yorum artık forumda yok."; return@LaunchedEffect }
-        list.scrollToItem(i + 1) // en üstte sabit kurallar kartı
+        list.scrollToItem(i + 2) // en üstte sabit kurallar kartı ve ortak forum bağlantısı
         delay(4_000)
         highlight = null
     }
@@ -182,7 +180,18 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
     val replies = visible.filter { it.parentId != null }.groupBy { it.parentId }
     // forum öğreticisi (son adımı kuralları okutur): foruma ilk girişte, yorumlar yüklenince
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(comments != null) { if (comments != null) ForumTutorial.request(ctx) }
+    // maç forumu üyeliksiz okunur; öğretici (kuralları onaylatır) üyeye gösterilir
+    LaunchedEffect(comments != null, session?.userId) { if (comments != null && session != null) ForumTutorial.request(ctx) }
+    // arka arkaya yorum sınırı: molada geri sayım (forum_v47.sql)
+    val cooldown = Forum.cooldownUntil
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(cooldown) {
+        while (cooldown != null) {
+            now = System.currentTimeMillis()
+            if (now >= cooldown) { Forum.cooldownUntil = null; break }
+            delay(1_000)
+        }
+    }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(
@@ -193,6 +202,8 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
         ) {
             // kurallar her forumun en üstünde sabit (kullanıcı kararı)
             item(key = "kurallar") { ForumRulesCard(Modifier.tutorialTarget("f_rules")) }
+            // ortak foruma geçiş (orada üyelik gerekir)
+            item(key = "ortak") { ForumFeedLink() }
             when {
                 comments == null && error == null -> item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -281,6 +292,8 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
                 )
                 Button(onClick = onLogin) { Text("Giriş yap") }
             }
+        } else if (cooldown != null && cooldown > now) {
+            CooldownBar(cooldown - now, Modifier.tutorialTarget("f_write"))
         } else {
             replyTo?.let { r ->
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -316,7 +329,8 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
                                 replyTo = null
                                 reload++
                             } catch (e: ForumException) {
-                                error = e.message
+                                // molada uyarı yorum alanının yerinde (CooldownBar)
+                                error = if (Forum.cooldownUntil != null) null else e.message
                             } finally {
                                 sending = false
                             }
@@ -330,6 +344,38 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
         }
     }
     member?.let { m -> stats[m.userId]?.let { st -> MemberCardDialog(m.username, st) { member = null } } }
+    if (Forum.spamWarning) SpamWarningDialog { Forum.spamWarning = false }
+}
+
+/** Yazma molası: yorum alanının yerinde, kalan süreyle (forum_v47.sql comment_timeouts) */
+@Composable
+internal fun CooldownBar(leftMs: Long, modifier: Modifier = Modifier) {
+    val sec = (leftMs + 999) / 1000
+    val left = if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec / 60 % 60, sec % 60) else "%02d:%02d".format(sec / 60, sec % 60)
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(Forum.COOLDOWN_TEXT, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+        Text(
+            "Kalan süre: $left",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+/** Kısa sürede çok yorum: kısıtlamadan önce uyarı (kullanıcı isteği) */
+@Composable
+internal fun SpamWarningDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Biraz yavaşla") },
+        text = { Text(Forum.SPAM_WARNING) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Anladım") } },
+    )
 }
 
 @Composable

@@ -403,7 +403,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     val openPlayer: (String, String?, String) -> Unit = remember(stack) { { id, teamId, name -> stack.add(Page.Player(id, teamId, name)) } }
     val openCoach: (String, String) -> Unit = remember(stack) { { name, team -> stack.add(Page.Coach(name, team)) } }
     val openReferee: (String) -> Unit = remember(stack) { { raw -> stack.add(Page.Referee(raw)) } }
-    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach, LocalOpenReferee provides openReferee, LocalMatchAlerts provides vm.alerts) {
+    // maç forumundan ortak foruma (yığında varsa oraya geri dönülür)
+    val openForum: () -> Unit = remember(stack) { { openSection({ it == Page.ForumFeed }) { Page.ForumFeed } } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach, LocalOpenReferee provides openReferee, LocalOpenForum provides openForum, LocalMatchAlerts provides vm.alerts) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {

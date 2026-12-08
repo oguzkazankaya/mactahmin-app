@@ -659,13 +659,42 @@ object Forum {
         }
     }
 
+    /**
+     * Arka arkaya yorum sınırı (forum_v47.sql): mola bitişi (epoch ms; molada değilse null) ve
+     * "böyle devam edersen kısıtlanacak" uyarısı. Mola, reddedilen yorumun hatasından ya da yorumdan sonra sorulan durumdan gelir.
+     */
+    var cooldownUntil by mutableStateOf<Long?>(null)
+    var spamWarning by mutableStateOf(false)
+    const val SPAM_WARNING = "Kısa sürede çok fazla yorum gönderdin. Böyle devam edersen bir süre yorum yazman kısıtlanacak."
+    const val COOLDOWN_TEXT = "Kısa sürede çok fazla yorum gönderdiğin için yorum yazman kısıtlandı."
+
+    private fun parseInstant(s: String): Long? =
+        runCatching { java.time.OffsetDateTime.parse(s.replace(" ", "T")).toInstant().toEpochMilli() }.getOrNull()
+            ?: runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()
+
+    /** Yorumdan sonra: mola başladı mı, uyarı gerekiyor mu (sunucuda fonksiyon yoksa sessizce geçilir) */
+    private suspend fun refreshCommentStatus() {
+        val js = runCatching { obj(call("POST", "/rest/v1/rpc/my_comment_status", "{}", token())) }.getOrNull() ?: return
+        val until = js.optString("until").takeIf { !js.isNull("until") && it.isNotBlank() }?.let(::parseInstant)
+        cooldownUntil = until?.takeIf { it > System.currentTimeMillis() }
+        spamWarning = cooldownUntil == null && js.optBoolean("warn")
+    }
+
     suspend fun post(matchKey: String, text: String, parentId: Long? = null) {
         val t = text.trim()
         if (t.isEmpty()) return
         if (t.length > 1000) throw ForumException("Yorum en fazla 1000 karakter olabilir")
         val body = JSONObject().put("match_key", matchKey).put("body", t)
         if (parentId != null) body.put("parent_id", parentId)
-        call("POST", "/rest/v1/comments", body.toString(), token(), prefer = "return=minimal")
+        cooldownUntil?.let { if (it > System.currentTimeMillis()) throw ForumException(COOLDOWN_TEXT) }
+        try {
+            call("POST", "/rest/v1/comments", body.toString(), token(), prefer = "return=minimal")
+        } catch (e: ForumException) {
+            // molada: sunucu bitiş zamanını hatayla bildirir
+            if (e.message == COOLDOWN_TEXT) cooldownUntil = lastCooldown
+            throw e
+        }
+        refreshCommentStatus()
     }
 
     suspend fun delete(id: Long) {
@@ -796,10 +825,17 @@ object Forum {
     private fun arr(text: String): JSONArray =
         try { JSONArray(text) } catch (e: org.json.JSONException) { throw ForumException("Sunucu yanıtı okunamadı, biraz sonra tekrar dene") }
 
+    private var lastCooldown: Long? = null
+
     private fun errorText(code: Int, body: String): String {
         val js = runCatching { JSONObject(body) }.getOrNull()
         val raw = listOfNotNull(js?.optString("msg"), js?.optString("message"), js?.optString("error_description"), js?.optString("error_code"))
             .joinToString(" ").lowercase()
+        if ("comment_timeout" in raw) {
+            lastCooldown = Regex("comment_timeout\\s+(\\S+)").find(raw)?.groupValues?.get(1)?.uppercase()?.let(::parseInstant)
+                ?: (System.currentTimeMillis() + 60_000)
+            return COOLDOWN_TEXT
+        }
         return when {
             "same_password" in raw || "should be different" in raw -> "Yeni şifre eskisiyle aynı olamaz"
             "bad_parent" in raw -> "Yanıtlanan yorum bulunamadı"

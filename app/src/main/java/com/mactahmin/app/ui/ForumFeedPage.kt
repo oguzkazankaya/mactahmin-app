@@ -150,7 +150,27 @@ fun ForumRulesCard(modifier: Modifier = Modifier) {
     }
 }
 
-/** Forum yalnızca üyelere açık (kullanıcı kararı; sunucuda da yorumları yalnızca üyeler okur, supabase/forum_v47.sql) */
+/** Maç forumundan ortak foruma geçiş (App.kt verir) */
+val LocalOpenForum = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Maç forumunda kurallar kartının altında: ortak foruma geç (girişsizken orada üyelik istenir) */
+@Composable
+fun ForumFeedLink(modifier: Modifier = Modifier) {
+    val open = LocalOpenForum.current ?: return
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = open)
+            .background(cs.primary.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(ThemeIcons.Forum, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("Bütün maçların yorumları", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Foruma geç ›", style = MaterialTheme.typography.labelLarge, color = cs.primary, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Ortak forum yalnızca üyelere açık (kullanıcı kararı); maç forumları maç sayfasında üyeliksiz okunur */
 @Composable
 fun ForumMembersOnly(onLogin: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
@@ -165,7 +185,8 @@ fun ForumMembersOnly(onLogin: () -> Unit, modifier: Modifier = Modifier) {
         Text("Forum yalnızca üyelere açık", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Maç forumlarını okumak, yorum yazmak, beğenmek ve seviye atlamak için üye ol ya da giriş yap. " +
+            "Bütün maçların yorumlarını burada görmek, yorum yazmak, beğenmek ve seviye atlamak için üye ol ya da giriş yap. " +
+                "Bir maçın yorumlarını maç sayfasının Forum sekmesinde üye olmadan da okuyabilirsin. " +
                 "Üyelik ücretsiz; e-posta adresinle bir dakikada açılır.",
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,

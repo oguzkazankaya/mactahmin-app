@@ -1,4 +1,4 @@
--- Forum v47: kullanıcı adı süzgeci + ortak forum (bütün maçların yorumları tek akışta)
+-- Forum v47: kullanıcı adı süzgeci, ortak forum, profil fotoğrafı, şikâyet seçenekleri, arka arkaya yorum sınırı
 -- Supabase > SQL Editor > New query: bu dosyanın tamamını yapıştırıp "Run" deyin. (push_v31.sql'deki forum_norm / forum_profane gerekir.)
 
 -- 1) Ortak forum: yorumlar en yeniden eskiye, 50'şer 50'şer istenir (created_at < son görülen).
@@ -275,12 +275,88 @@ end; $$;
 revoke all on function public.admin_reset_username(uuid) from public;
 grant execute on function public.admin_reset_username(uuid) to authenticated;
 
--- 5) Forum yalnızca üyelere açık (kullanıcı kararı): yorumları ve beğenileri yalnızca giriş yapmış üyeler okur.
---    (Uygulama ve site girişsiz kullanıcıya "Forum yalnızca üyelere açık" ekranını gösterir.)
-drop policy if exists "yorumlar herkese açık" on public.comments;
-drop policy if exists "yorumlar üyelere açık" on public.comments;
-create policy "yorumlar üyelere açık" on public.comments for select to authenticated
-  using (not hidden or user_id = auth.uid() or public.is_admin());
-drop policy if exists "beğeniler herkese açık" on public.comment_likes;
-drop policy if exists "beğeniler üyelere açık" on public.comment_likes;
-create policy "beğeniler üyelere açık" on public.comment_likes for select to authenticated using (true);
+-- 5) Arka arka yorum sınırı (kullanıcı kararı; spam): maç forumları herkese açık kalır (yalnızca ortak forum
+--    ekranı üyelere açık; o da uygulama / sitede, veri zaten maç forumlarında açık).
+--    - 2 dakikada 3 ya da 10 dakikada 9 yorum: uygulama / site uyarır ("Arka arkaya çok fazla yorum yazıyorsun ...").
+--    - 2 dakikada 5 ya da 10 dakikada 12 yorum: yazma molası; her ihlalde uzar: 5 dk, 15 dk, 1 saat, 6 saat, 24 saat.
+--    - İhlal sayısı her pazartesi 00:00'da (Türkiye) sıfırlanır. Moladan önceki yorumlar sonraki hesaba katılmaz.
+--    Mola, sınırı aşan yorum kaydedildikten sonra başlar (istisna fırlatan tetikleyici kaydı geri alırdı); molada
+--    gönderilen yorum 'comment_timeout <bitiş>' hatasıyla reddedilir (eski sürümler de geçemez).
+create table if not exists public.comment_timeouts (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  week date not null,
+  strikes int not null default 0,
+  until timestamptz
+);
+alter table public.comment_timeouts enable row level security;
+revoke all on public.comment_timeouts from anon, authenticated;
+
+create or replace function public.comment_timeout_len(n int) returns interval
+language sql immutable set search_path = '' as $$
+  select case when n <= 1 then interval '5 minutes' when n = 2 then interval '15 minutes'
+              when n = 3 then interval '1 hour' when n = 4 then interval '6 hours' else interval '24 hours' end;
+$$;
+
+-- Bu haftanın başı (pazartesi, Türkiye saati)
+create or replace function public.comment_week() returns date
+language sql stable set search_path = '' as $$
+  select date_trunc('week', now() at time zone 'Europe/Istanbul')::date;
+$$;
+
+-- Son moladan sonraki yorum sayıları (2 ve 10 dakika)
+create or replace function public.comment_burst(uid uuid, out n2 int, out n10 int)
+language sql stable security definer set search_path = '' as $$
+  select count(*) filter (where c.created_at > now() - interval '2 minutes')::int,
+         count(*)::int
+  from public.comments c
+  where c.user_id = uid and c.created_at > now() - interval '10 minutes'
+    and c.created_at > coalesce((select t.until from public.comment_timeouts t where t.user_id = uid), '-infinity');
+$$;
+revoke all on function public.comment_burst(uuid) from public, anon, authenticated;
+
+-- Molada yazılan yorum reddedilir (ad sırasıyla comments_before_insert'ten sonra, comments_filter'dan önce çalışır)
+create or replace function public.comments_cooldown() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare u timestamptz;
+begin
+  u := (select t.until from public.comment_timeouts t where t.user_id = new.user_id);
+  if u is not null and u > now() then
+    raise exception 'comment_timeout %', to_char(u at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  end if;
+  return new;
+end; $$;
+drop trigger if exists comments_cooldown on public.comments;
+create trigger comments_cooldown before insert on public.comments
+  for each row execute function public.comments_cooldown();
+
+-- Kaydedilen yorum sınırı aştıysa mola başlar
+create or replace function public.comments_spam_check() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare b record; wk date := public.comment_week(); n int;
+begin
+  b := public.comment_burst(new.user_id);
+  if b.n2 >= 5 or b.n10 >= 12 then
+    n := coalesce((select t.strikes from public.comment_timeouts t where t.user_id = new.user_id and t.week = wk), 0) + 1;
+    insert into public.comment_timeouts as t (user_id, week, strikes, until)
+      values (new.user_id, wk, n, now() + public.comment_timeout_len(n))
+      on conflict (user_id) do update set week = excluded.week, strikes = excluded.strikes, until = excluded.until;
+  end if;
+  return null;
+end; $$;
+drop trigger if exists comments_spam_check on public.comments;
+create trigger comments_spam_check after insert on public.comments
+  for each row execute function public.comments_spam_check();
+
+-- Uygulama / site yorumdan sonra sorar: { "until": mola bitişi ya da null, "warn": uyarı gösterilsin mi }
+create or replace function public.my_comment_status() returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare u timestamptz; b record;
+begin
+  if auth.uid() is null then return json_build_object('until', null, 'warn', false); end if;
+  u := (select t.until from public.comment_timeouts t where t.user_id = auth.uid());
+  if u is not null and u > now() then return json_build_object('until', u, 'warn', false); end if;
+  b := public.comment_burst(auth.uid());
+  return json_build_object('until', null, 'warn', b.n2 >= 3 or b.n10 >= 9);
+end; $$;
+revoke all on function public.my_comment_status() from public, anon;
+grant execute on function public.my_comment_status() to authenticated;
