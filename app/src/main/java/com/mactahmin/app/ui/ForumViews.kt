@@ -349,7 +349,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
 
 /** Yazma molası: yorum alanının yerinde, kalan süreyle (forum_v47.sql comment_timeouts) */
 @Composable
-internal fun CooldownBar(leftMs: Long, modifier: Modifier = Modifier) {
+internal fun CooldownBar(leftMs: Long, modifier: Modifier = Modifier, nextMin: Int? = Forum.nextCooldownMin) {
     val sec = (leftMs + 999) / 1000
     val left = if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec / 60 % 60, sec % 60) else "%02d:%02d".format(sec / 60, sec % 60)
     Column(
@@ -364,8 +364,20 @@ internal fun CooldownBar(leftMs: Long, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onErrorContainer,
             modifier = Modifier.padding(top = 2.dp),
         )
+        // bir sonraki molanın süresi (supabase/forum_v49.sql my_comment_status "next"; site forum.js aynı)
+        nextMin?.let {
+            Text(
+                "Bir dahakine: " + cooldownLength(it),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
+
+/** Mola süresi: "5 dakika", "30 dakika", "3 saat", "24 saat" */
+internal fun cooldownLength(min: Int): String = if (min < 60 || min % 60 != 0) "$min dakika" else "${min / 60} saat"
 
 /** Kısa sürede çok yorum: kısıtlamadan önce uyarı (kullanıcı isteği) */
 @Composable

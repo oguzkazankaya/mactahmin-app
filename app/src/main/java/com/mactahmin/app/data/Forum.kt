@@ -672,6 +672,9 @@ object Forum {
      */
     var cooldownUntil by mutableStateOf<Long?>(null)
     var spamWarning by mutableStateOf(false)
+    /** bir sonraki yazma molasının süresi (dakika; sunucu bildirmezse null), mola ekranında "Bir dahakine" satırı */
+    var nextCooldownMin by mutableStateOf<Int?>(null)
+    const val REPEAT_TEXT = "Bu mesajı daha önce gönderdin; aynı mesaj tekrar yayınlanmaz"
     const val SPAM_WARNING = "Kısa sürede çok fazla yorum gönderdin. Böyle devam edersen bir süre yorum yazman kısıtlanacak."
     const val COOLDOWN_TEXT = "Kısa sürede çok fazla yorum gönderdiğin için yorum yazman kısıtlandı."
 
@@ -679,12 +682,17 @@ object Forum {
         runCatching { java.time.OffsetDateTime.parse(s.replace(" ", "T")).toInstant().toEpochMilli() }.getOrNull()
             ?: runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()
 
-    /** Yorumdan sonra: mola başladı mı, uyarı gerekiyor mu (sunucuda fonksiyon yoksa sessizce geçilir) */
-    private suspend fun refreshCommentStatus() {
-        val js = runCatching { obj(call("POST", "/rest/v1/rpc/my_comment_status", "{}", token())) }.getOrNull() ?: return
+    /**
+     * Yorumdan sonra: mola başladı mı, uyarı gerekiyor mu, yorum yayınlandı mı (supabase/forum_v49.sql: sunucu tekrar ya da
+     * hızlı yorumu hata vermeden kaydetmez, sebebini "rejected" ile bildirir). Dönüş: "flood" / "repeat" / null.
+     */
+    private suspend fun refreshCommentStatus(): String? {
+        val js = runCatching { obj(call("POST", "/rest/v1/rpc/my_comment_status", "{}", token())) }.getOrNull() ?: return null
         val until = js.optString("until").takeIf { !js.isNull("until") && it.isNotBlank() }?.let(::parseInstant)
         cooldownUntil = until?.takeIf { it > System.currentTimeMillis() }
         spamWarning = cooldownUntil == null && js.optBoolean("warn")
+        nextCooldownMin = js.optInt("next", 0).takeIf { it > 0 }
+        return js.optString("rejected").takeIf { !js.isNull("rejected") && it.isNotEmpty() }
     }
 
     suspend fun post(matchKey: String, text: String, parentId: Long? = null) {
@@ -698,10 +706,16 @@ object Forum {
             call("POST", "/rest/v1/comments", body.toString(), token(), prefer = "return=minimal")
         } catch (e: ForumException) {
             // molada: sunucu bitiş zamanını hatayla bildirir
-            if (e.message == COOLDOWN_TEXT) cooldownUntil = lastCooldown
+            if (e.message == COOLDOWN_TEXT) {
+                cooldownUntil = lastCooldown
+                refreshCommentStatus()
+            }
             throw e
         }
-        refreshCommentStatus()
+        when (refreshCommentStatus()) {
+            "repeat" -> throw ForumException(REPEAT_TEXT)
+            "flood" -> throw ForumException(COOLDOWN_TEXT)
+        }
     }
 
     suspend fun delete(id: Long) {
@@ -848,7 +862,7 @@ object Forum {
             "bad_parent" in raw -> "Yanıtlanan yorum bulunamadı"
             "profanity" in raw -> "Yorumunda uygunsuz bir ifade var; düzenleyip tekrar gönderebilirsin"
             "no_links" in raw -> "Yorumlarda bağlantı paylaşılamaz (santralive.com bağlantıları hariç)"
-            "repeat_comment" in raw -> "Aynı yorumu kısa süre önce gönderdin"
+            "repeat_comment" in raw -> "Bu mesajı daha önce gönderdin; aynı mesaj tekrar yayınlanmaz"
             // yönetici seviyeleri (supabase/admin_v48.sql)
             "target_supervisor" in raw -> "Supervisor hesabına işlem yapılamaz"
             "target_admin" in raw -> "Yöneticilere yalnızca Supervisor işlem yapabilir"

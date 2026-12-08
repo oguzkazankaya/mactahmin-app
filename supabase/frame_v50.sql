@@ -1,4 +1,4 @@
--- v49: yöneticilerin ad çerçeveleri (kullanıcı kararı). admin_v48.sql'den sonra çalıştırılır.
+-- v50 (TASLAK, henüz uygulanmadı): yöneticilerin ad çerçeveleri (kullanıcı kararı). forum_v49.sql'den sonra çalıştırılır.
 --   - Supervisor'ın ve yöneticilerin adı forumda ve üye kartında renkli çerçeve (rozet) içinde görünür:
 --     Supervisor'da taç, yöneticide kalkan simgesi (uygulama ui/LevelViews.kt NameFrames, site core.js M.FRAMES).
 --   - Çerçeveyi yalnızca Supervisor seçer (yönetim paneli → üye kartı ⋮ → Ad çerçevesi), kendisininki dahil.
@@ -63,42 +63,3 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.admin_members() from public;
 grant execute on function public.admin_members() to authenticated;
-
--- Arka arkaya yorum sınırı (kullanıcı kararı, forum_v47.sql'deki "2 dakikada 5 / 10 dakikada 12" yerine):
---   yalnızca 15 saniye kuralı: 15 saniyede 3 yorumda uyarı, 4 yorumda yazma molası (10 dakika kuralı kaldırıldı).
---   Mola süreleri aynı (5 dk → 15 dk → 1 sa → 6 sa → 24 sa, pazartesi sıfırlanır).
-drop function if exists public.comment_burst(uuid);
--- son 15 saniyedeki (ve son moladan sonraki) yorum sayısı
-create or replace function public.comment_burst(uid uuid) returns int
-language sql stable security definer set search_path = '' as $$
-  select count(*)::int
-  from public.comments c
-  where c.user_id = uid and c.created_at > now() - interval '15 seconds'
-    and c.created_at > coalesce((select t.until from public.comment_timeouts t where t.user_id = uid), '-infinity');
-$$;
-revoke all on function public.comment_burst(uuid) from public, anon, authenticated;
-
-create or replace function public.comments_spam_check() returns trigger
-language plpgsql security definer set search_path = '' as $$
-declare wk date := public.comment_week(); n int;
-begin
-  if public.comment_burst(new.user_id) >= 4 then
-    n := coalesce((select t.strikes from public.comment_timeouts t where t.user_id = new.user_id and t.week = wk), 0) + 1;
-    insert into public.comment_timeouts as t (user_id, week, strikes, until)
-      values (new.user_id, wk, n, now() + public.comment_timeout_len(n))
-      on conflict (user_id) do update set week = excluded.week, strikes = excluded.strikes, until = excluded.until;
-  end if;
-  return null;
-end; $$;
-
-create or replace function public.my_comment_status() returns json
-language plpgsql stable security definer set search_path = '' as $$
-declare u timestamptz;
-begin
-  if auth.uid() is null then return json_build_object('until', null, 'warn', false); end if;
-  u := (select t.until from public.comment_timeouts t where t.user_id = auth.uid());
-  if u is not null and u > now() then return json_build_object('until', u, 'warn', false); end if;
-  return json_build_object('until', null, 'warn', public.comment_burst(auth.uid()) >= 3);
-end; $$;
-revoke all on function public.my_comment_status() from public, anon;
-grant execute on function public.my_comment_status() to authenticated;

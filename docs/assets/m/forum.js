@@ -2,7 +2,7 @@
 // ortak forum sayfası 'forum' (ui/ForumFeedPage.kt). Maç forumu detay ekranının Forum sekmesinden açılır, üyeliksiz okunur;
 // ortak forum yalnızca üyelere açık. Her ikisinin en üstünde sabit kurallar kartı; foruma ilk girişte (üye) forum öğreticisi
 // (core.js M.forumTour, son adımı kuralları "Okudum, anladım" ile onaylatır). Arka arkaya yorumda uyarı ve artan yazma molası
-// (supabase/forum_v47.sql my_comment_status / comment_timeout).
+// (supabase/forum_v49.sql my_comment_status / comment_timeout; tekrar ve hızlı yorum hata vermeden yayınlanmaz, sebebi 'rejected').
 //
 // Arayüz:
 //   M.need('forum').then(function () { M.forum.mount(el, m, ctx); });
@@ -27,7 +27,9 @@
   // arka arkaya yorum sınırı (data/Forum.kt SPAM_WARNING / COOLDOWN_TEXT ile aynı)
   var SPAM_WARNING = 'Kısa sürede çok fazla yorum gönderdin. Böyle devam edersen bir süre yorum yazman kısıtlanacak.';
   var COOLDOWN_TEXT = 'Kısa sürede çok fazla yorum gönderdiğin için yorum yazman kısıtlandı.';
-  var CD = { until: 0 }; // mola bitişi (ms), sayfalar arası ortak
+  var REPEAT_TEXT = 'Bu mesajı daha önce gönderdin; aynı mesaj tekrar yayınlanmaz';
+  var CD = { until: 0, next: 0 }; // mola bitişi (ms) ve bir sonraki molanın süresi (dk), sayfalar arası ortak
+  function lenText(m) { return m < 60 || m % 60 ? m + ' dakika' : m / 60 + ' saat'; }
   function cooling() { return CD.until > Date.now(); }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function leftText(ms) {
@@ -35,14 +37,19 @@
     return s >= 3600 ? Math.floor(s / 3600) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60) : pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
   }
   function warnDialog() { M.dialog({ title: 'Biraz yavaşla', body: M.esc(SPAM_WARNING), buttons: [{ text: 'Anladım' }] }); }
-  /** Yorumdan sonra: mola başladı mı, uyarı gerekiyor mu (sunucuda fonksiyon yoksa sessizce geçilir) */
+  /**
+   * Yorumdan sonra: mola başladı mı, uyarı gerekiyor mu, yorum yayınlandı mı (data/Forum.kt refreshCommentStatus).
+   * Promise<'flood' | 'repeat' | null>; sunucuda fonksiyon yoksa sessizce null.
+   */
   function commentStatus(sb) {
     return sb.rpc('my_comment_status').then(function (r) {
-      if (!r || r.error || !r.data) return;
+      if (!r || r.error || !r.data) return null;
       var d = r.data, u = d.until ? Date.parse(d.until) : 0;
       CD.until = u > Date.now() ? u : 0;
-      if (!CD.until && d.warn) warnDialog();
-    }, function () {});
+      CD.next = d.next > 0 ? d.next : 0;
+      if (!CD.until && d.warn && !d.rejected) warnDialog();
+      return d.rejected || null;
+    }, function () { return null; });
   }
   /** Sabit kurallar kartı (ForumFeedPage.kt ForumRulesCard); dokununca açılır / kapanır */
   function rulesCard(open) {
@@ -124,7 +131,7 @@
     if (/bad_parent/.test(raw)) return 'Yanıtlanan yorum bulunamadı';
     if (/profanity/.test(raw)) return 'Yorumunda uygunsuz bir ifade var; düzenleyip tekrar gönderebilirsin';
     if (/no_links/.test(raw)) return 'Yorumlarda bağlantı paylaşılamaz (santralive.com bağlantıları hariç)';
-    if (/repeat_comment/.test(raw)) return 'Aynı yorumu kısa süre önce gönderdin';
+    if (/repeat_comment/.test(raw)) return REPEAT_TEXT;
     if (/comment_timeout/.test(raw)) {
       var mm = /comment_timeout\s+(\S+)/.exec(raw), u = mm ? Date.parse(mm[1].toUpperCase()) : NaN;
       CD.until = isNaN(u) ? Date.now() + 60000 : u;
@@ -324,7 +331,8 @@
       clearInterval(cdT); cdT = null;
       if (u && cooling()) {
         // yazma molası: yorum alanının yerinde kalan süre (ForumViews.kt CooldownBar)
-        inEl.innerHTML = '<div class="fo-cd"><div class="t-bm">' + M.esc(COOLDOWN_TEXT) + '</div><b>Kalan süre: <span>' + leftText(CD.until - Date.now()) + '</span></b></div>';
+        inEl.innerHTML = '<div class="fo-cd"><div class="t-bm">' + M.esc(COOLDOWN_TEXT) + '</div><b>Kalan süre: <span>' + leftText(CD.until - Date.now()) + '</span></b>' +
+          (CD.next ? '<div class="fo-cdn">Bir dahakine: ' + lenText(CD.next) + '</div>' : '') + '</div>';
         ta = sendBtn = replyEl = null;
         var sp = inEl.querySelector('.fo-cd span');
         cdT = setInterval(function () {
@@ -448,12 +456,17 @@
       if (S.replyTo) body.parent_id = S.replyTo.id;
       S.sending = true; syncSend();
       sb.from('comments').insert(body).then(check).then(function () {
+        // sunucu tekrar / hızlı yorumu hata vermeden kaydetmez: önce sebebi sorulur (forum_v49.sql)
+        return commentStatus(sb);
+      }).then(function (rejected) {
         if (!alive()) return;
+        if (rejected === 'repeat') throw { message: REPEAT_TEXT };
+        if (rejected === 'flood') return;
         ta.value = ''; store().text = ''; grow();
         M.dropStats((M.user() || {}).id);
         S.replyTo = null; renderReply();
         S.reload++;
-        return Promise.all([fetchNow(), commentStatus(sb)]);
+        return fetchNow();
       }).catch(function (e) { if (alive()) { if (cooling()) S.error = null; else setError(fail(e)); } }).then(function () {
         S.sending = false;
         if (!alive()) return;

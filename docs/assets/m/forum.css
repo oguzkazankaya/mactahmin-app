@@ -78,6 +78,7 @@
 /* yazma molası (CooldownBar) */
 .fo-cd { margin: 8px 12px; padding: 10px 14px; border-radius: 14px; background: var(--error-container); color: var(--on-error-container); } /* uygulamada errorContainer */
 .fo-cd b { display: block; margin-top: 2px; font-size: 14px; line-height: 20px; font-weight: 700; }
+.fo-cdn { margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; } /* ForumViews.kt CooldownBar "Bir dahakine" */
 /* ortak forum sayfası (ForumFeedPage.kt) */
 .ff { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .ff .fo-rules, .ff .fo-fl { margin-bottom: 0; }

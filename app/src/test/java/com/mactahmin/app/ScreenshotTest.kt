@@ -375,7 +375,7 @@ class ScreenshotTest {
                         )
                     }
                 }
-                if (cooldown) com.mactahmin.app.ui.CooldownBar(4 * 60_000L + 32_000L, Modifier.tutorialTarget("f_write"))
+                if (cooldown) com.mactahmin.app.ui.CooldownBar(4 * 60_000L + 32_000L, Modifier.tutorialTarget("f_write"), nextMin = 30)
                 else Surface(Modifier.fillMaxWidth().tutorialTarget("f_write"), color = MaterialTheme.colorScheme.surfaceContainer) {
                     androidx.compose.material3.Text("kanarya.sari olarak yorum yaz…", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
