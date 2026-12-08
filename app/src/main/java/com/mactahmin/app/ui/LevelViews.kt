@@ -209,8 +209,8 @@ fun MyLevelCard(userId: String, username: String, preview: MemberStats? = null, 
             MemberSummary(username, s)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Yorum yazdığın her saat 1 puan, yorumlarına gelen her beğeni 1 puan. Her seviye bir öncekinden " +
-                    "daha fazla puan ister; rozetin her ${Levels.PER_TIER} seviyede değişir. Seviyeni forumda bütün üyeler görür.",
+                "Yorum yaparak ve beğeni toplayarak seviye atlayabilirsin. Rozetin her ${Levels.PER_TIER} seviyede " +
+                    "değişir; seviyeni forumda bütün üyeler görür.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

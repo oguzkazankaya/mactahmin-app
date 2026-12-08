@@ -326,8 +326,8 @@
       if (!s) { box.innerHTML = ''; return; }
       var L = M.levels, P = L.PER, cur = Math.floor((L.level(s.points) - 1) / P);
       box.innerHTML = '<div class="sc ac-bc"><div class="ac-bh"><i></i><span class="f1">SEVİYEM</span></div>' + M.memberSummary(name, s) +
-        '<div class="t-bs c-var ac-lvh">Yorum yazdığın her saat 1 puan, yorumlarına gelen her beğeni 1 puan. Her seviye bir öncekinden daha fazla puan ister; ' +
-        'rozetin her ' + P + ' seviyede değişir. Seviyeni forumda bütün üyeler görür.</div>' +
+        '<div class="t-bs c-var ac-lvh">Yorum yaparak ve beğeni toplayarak seviye atlayabilirsin. Rozetin her ' + P + ' seviyede ' +
+        'değişir; seviyeni forumda bütün üyeler görür.</div>' +
         '<div><button type="button" class="btn txt ac-tb ac-lvt" data-a="levels">' + (lvAll ? 'Rozetleri gizle' : 'Bütün rozetler') + '</button></div>' +
         (lvAll ? '<div class="ac-lvs">' + L.TIERS.map(function (t, i) {
           return '<div class="ac-lvr"><span class="ac-lvb">' + L.tierBadge(t) + '</span><span class="ac-lvp">Seviye ' + (i * P + 1) + '–' + (i * P + P) + '</span>' +
