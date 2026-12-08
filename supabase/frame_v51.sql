@@ -1,4 +1,4 @@
--- v50 (TASLAK, henüz uygulanmadı): yöneticilerin ad çerçeveleri (kullanıcı kararı). forum_v49.sql'den sonra çalıştırılır.
+-- v51 (TASLAK, henüz uygulanmadı): yöneticilerin ad çerçeveleri (kullanıcı kararı). forum_v50.sql'den sonra çalıştırılır.
 --   - Supervisor'ın ve yöneticilerin adı forumda ve üye kartında renkli çerçeve (rozet) içinde görünür:
 --     Supervisor'da taç, yöneticide kalkan simgesi (uygulama ui/LevelViews.kt NameFrames, site core.js M.FRAMES).
 --   - Çerçeveyi yalnızca Supervisor seçer (yönetim paneli → üye kartı ⋮ → Ad çerçevesi), kendisininki dahil.
