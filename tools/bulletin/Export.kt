@@ -55,6 +55,29 @@ fun main(args: Array<String>) {
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
     }
+    // sezonun geçmiş günleri (uygulamadaki gün şeridi gibi sitede de bütün sezon açılır): bir kez yazılır, maçların
+    // sonucu / saati değişmedikçe önceki dosya aynen kalır (her güncellemede yeniden yazılıp depoyu şişirmesin);
+    // index.json "past" alanında (ayrı alan: "days"i dolaşan eski sayfalar yüzlerce dosya istemesin)
+    val past = ArrayList<Map<String, Any?>>()
+    for (day in engine.calendar.headMap(days.first(), false).keys) {
+        val list = engine.calendar[day].orEmpty()
+        if (list.isEmpty()) continue
+        val sig = pastSig(list)
+        val file = File(outDir, "$day.json")
+        val old = File(dataDir, "bulletin/$day.json").takeIf { it.isFile }?.readText()
+        val kept = old?.let { t -> runCatching { Json.parse(t) as? Map<*, *> }.getOrNull()?.takeIf { it["sig"] == sig } }
+        val count = if (kept != null) {
+            file.writeText(old)
+            (kept["matches"] as? List<*>)?.size ?: list.size
+        } else {
+            val matches = engine.dayAnalyses(day).sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a ->
+                matchJson(engine, a, logos, venues)
+            }
+            file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "sig" to sig, "matches" to matches)))
+            matches.size
+        }
+        past += mapOf("date" to day.toString(), "count" to count)
+    }
     // tahmin türlerinin bugüne kadarki isabeti (kullanıcıyla açıkça paylaşılır): uygulama ve site aynı dosyayı okur
     try {
         val rec = TrackRecordExport.run(data, engine, dataDir, today)
@@ -102,10 +125,14 @@ fun main(args: Array<String>) {
     val missing = shown.filter { it !in logos }.sorted()
     if (missing.isNotEmpty()) System.err.println("UYARI logosu olmayan takımlar (${missing.size}): ${missing.joinToString()}")
     File(outDir, "index.json").writeText(
-        Json.write(mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "updated" to data.updated, "days" to index)),
+        Json.write(mapOf("generated" to OffsetDateTime.now(ISTANBUL).toString(), "updated" to data.updated, "days" to index, "past" to past)),
     )
-    println("Bülten yazıldı: ${index.joinToString { "${it["date"]}(${it["count"]})" }}")
+    println("Bülten yazıldı: ${index.joinToString { "${it["date"]}(${it["count"]})" }}; geçmiş ${past.size} gün")
 }
+
+/** Geçmiş gün dosyasının imzası: maçlar, saatleri ve sonuçları aynıysa dosya yeniden yazılmaz (sürüm öneki artırılırsa hepsi yenilenir) */
+private fun pastSig(list: List<com.mactahmin.app.core.Match>): String =
+    "1-" + list.joinToString(";") { "${it.key}|${it.kickoff}|${it.played}|${it.homeGoals}|${it.awayGoals}" }.hashCode().toUInt().toString(16)
 
 /** Takım adı (verideki ad) -> logo adresi: takım kütüphanesindeki kaynak kimliğinden (uygulamanın LogoService'iyle aynı). */
 /** Takım adı -> logo: veri deposunun logo önbelleğinde varsa oradan, yoksa veri kaynağının görsel sunucusundan */

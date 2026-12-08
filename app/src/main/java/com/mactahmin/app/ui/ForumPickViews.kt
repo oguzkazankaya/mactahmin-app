@@ -182,8 +182,10 @@ fun PickPicker(home: String, away: String, initial: String?, onPick: (String?) -
         )
     }
     val chosen = ForumPick.code(sel)
+    // seçenekler kaydırılır, önizleme + düğmeler altta sabit ("Ekle" hep görünür; site forum.js pickSheet .fo-pft)
+    Column(Modifier.fillMaxWidth()) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(),
+        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column {
@@ -206,7 +208,7 @@ fun PickPicker(home: String, away: String, initial: String?, onPick: (String?) -
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     g.options.forEach { o ->
                         val on = sel[gi] == o.code
-                        // piyasada olmayan birleşik (ör. ÇŞ X-2 & 2,5 ALT) ya da birlikte gerçekleşemeyecek seçenek
+                        // İddaa'da açılmayan birleşik (ör. ÇŞ X-2 & 2,5 ALT) ya da birlikte gerçekleşemeyecek seçenek
                         // (ör. 1,5 ALT varken KG VAR) soluk ve seçilemez
                         val others = sel.filterKeys { it != gi }.values.mapNotNull { ForumPick.parts(it)?.first() }
                         val ok = on || (ForumPick.market(others.map { it.code } + o.code) && ForumPick.possible(others + o))
@@ -219,14 +221,20 @@ fun PickPicker(home: String, away: String, initial: String?, onPick: (String?) -
                 }
             }
         }
+    }
+    Column(
+        Modifier.fillMaxWidth().background(cs.background).padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 16.dp).navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         // önizleme kendi satırında (üç parçalı tahmin de kesilmeden sığar), altında düğmeler
         val label = ForumPick.label(chosen)
         if (label != null) PickHeader(PickView(label, null))
-        else Text("Tek seçenek ya da birleşik: MS & KG, MS & 1,5 / 2,5 Alt-Üst, 2,5 Alt-Üst & KG", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        else Text("Yalnızca İddaa'da açılan tahminler: tek seçenek ya da MS & KG, MS & 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst & KG", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (chosen != null) TextButton(onClick = { sel = emptyMap() }) { Text("Temizle") }
             Spacer(Modifier.width(8.dp))
             Button(onClick = { onPick(chosen) }, enabled = chosen != null || initial != null) { Text("Ekle") }
         }
+    }
     }
 }

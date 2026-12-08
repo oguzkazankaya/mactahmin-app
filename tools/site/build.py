@@ -2021,9 +2021,14 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   }
 
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  // sezonun geçmiş günleri (index.json "past") şeridin başına: uygulamadaki gibi bütün sezon
+  function withPast(ix) {
+    if (ix && ix.days && ix.past) { var have = {}; ix.days.forEach(function (d) { have[d.date] = 1; }); ix.days = ix.past.filter(function (d) { return !have[d.date]; }).concat(ix.days); }
+    return ix;
+  }
   async function getIndex() {
     for (var i = 0; ; i++) {
-      try { return await getJson(BASE + 'index.json'); }
+      try { return withPast(await getJson(BASE + 'index.json')); }
       catch (e) { if (i >= 2) throw e; await wait(1500 * (i + 1)); }
     }
   }
@@ -2032,8 +2037,8 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     setTimeout(async function () {
       if (!fallback) return;
       try { var ix = await getJson(BASE + 'index.json'); } catch (e) { retryIndex(); return; }
-      fallback = false; index = ix; updated = ix.updated;
-      if (!index.days.some(function (d) { return d.date === sel; })) sel = index.days.some(function (d) { return d.date === today; }) ? today : index.days[0].date;
+      fallback = false; index = withPast(ix); updated = ix.updated;
+      if (!index.days.some(function (d) { return d.date === sel; })) sel = plainDay(index.days.map(function (d) { return d.date; }));
       dates(); loadDay(true);
     }, 120000);
   }

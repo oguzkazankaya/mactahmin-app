@@ -194,11 +194,17 @@
         '<div class="ml-strip" role="tablist"></div><button type="button" class="ml-ar" data-dir="1" aria-label="Sonraki gün">' + M.icon('right') + '</button></div>' +
         '<div class="ml-dim"><div class="ml-drag"><div class="ml-list">' + [3, 2, 3].map(function (n) { return M.skeleton(n); }).join('') + '</div></div></div>';
       var strip = M.$('.ml-strip', el), dim = M.$('.ml-dim', el), drag = M.$('.ml-drag', el), listEl = M.$('.ml-list', el), ptr = M.$('.ml-ptr', el);
-      var index = null, days = [], today = M.date.today(), data = null, gen = 0, lastDay = null, structSig = '', sigs = {}, prevRows = {};
+      var index = null, days = [], all = [], today = M.date.today(), data = null, gen = 0, lastDay = null, structSig = '', sigs = {}, prevRows = {};
       var collapsed = readJson(KAPALI, []);
       var offs = [];
       function alive() { if (ctx.alive()) return true; offs.forEach(function (f) { f(); }); offs = []; return false; }
 
+      // bülten günleri (-2..+7) ve sezonun geçmiş günleri (index.json "past"): gün şeridi uygulamadaki gibi bütün sezon
+      function setIndex(ix) {
+        index = ix;
+        days = ((ix && ix.days) || []).map(function (x) { return x.date; });
+        all = ((ix && ix.past) || []).map(function (x) { return x.date; }).filter(function (d) { return days.indexOf(d) < 0; }).concat(days);
+      }
       function defaultDay() {
         if (days.indexOf(today) >= 0) return today;
         for (var i = 0; i < days.length; i++) if (days[i] > today) return days[i];
@@ -224,7 +230,7 @@
       // ---------------------------------------------------------- gün şeridi (DateBar, DayChip)
       function drawStrip(anim) {
         var day = st.day;
-        strip.innerHTML = days.map(function (d) {
+        strip.innerHTML = all.map(function (d) {
           var on = d === day, td = d === today, n = M.date.noon(d);
           return '<button type="button" class="dc' + (on ? ' on' : '') + (td ? ' td' : '') + '" role="tab" aria-selected="' + on + '" data-d="' + d + '" aria-label="' +
             M.esc((td ? 'Bugün, ' : '') + M.date.dayMonthLong(n) + ' ' + M.date.long(n).split(' ').pop()) + '"><span class="w">' + M.esc(td ? 'Bugün' : M.date.weekday(n)) +
@@ -234,22 +240,22 @@
         arrows();
       }
       function arrows() {
-        var i = days.indexOf(st.day);
-        M.$('[data-dir="-1"]', el).disabled = !(i > 0 || (i < 0 && days.some(function (d) { return d < st.day; })));
-        M.$('[data-dir="1"]', el).disabled = !(i >= 0 ? i < days.length - 1 : days.some(function (d) { return d > st.day; }));
+        var i = all.indexOf(st.day);
+        M.$('[data-dir="-1"]', el).disabled = !(i > 0 || (i < 0 && all.some(function (d) { return d < st.day; })));
+        M.$('[data-dir="1"]', el).disabled = !(i >= 0 ? i < all.length - 1 : all.some(function (d) { return d > st.day; }));
       }
       function placeStrip(anim) {
-        var i = days.indexOf(st.day);
-        if (i < 0) { i = days.findIndex(function (d) { return d > st.day; }); if (i < 0) i = 0; }
+        var i = all.indexOf(st.day);
+        if (i < 0) { i = all.findIndex(function (d) { return d > st.day; }); if (i < 0) i = 0; }
         // seçili gün şeridin ortasında (uçlarda şerit kenara dayanır; MatchesScreen.kt DateBar ile aynı)
         var b = strip.children[i];
         if (!b) return;
         strip.scrollTo({ left: Math.max(0, b.offsetLeft - strip.offsetLeft + b.offsetWidth / 2 - strip.clientWidth / 2), behavior: anim ? 'smooth' : 'auto' });
       }
       function step(dir) {
-        var i = days.indexOf(st.day), t = null;
-        if (i >= 0) t = days[i + dir];
-        else t = dir > 0 ? days.filter(function (d) { return d > st.day; })[0] : days.filter(function (d) { return d < st.day; }).pop();
+        var i = all.indexOf(st.day), t = null;
+        if (i >= 0) t = all[i + dir];
+        else t = dir > 0 ? all.filter(function (d) { return d > st.day; })[0] : all.filter(function (d) { return d < st.day; }).pop();
         return t || null;
       }
       function changeDay(d, auto) {
@@ -275,7 +281,7 @@
         var y = M.date.shift(today, -1);
         var opt = quiet ? { maxAge: 0 } : null;
         // bültende olmayan gün: maç yok (uygulamada takvimde olmayan gün)
-        var p1 = days.indexOf(d) < 0 ? Promise.resolve({ matches: [] }) : quiet ? M.json('data/bulletin/' + d + '.json', opt) : M.bulletin.day(d);
+        var p1 = all.indexOf(d) < 0 ? Promise.resolve({ matches: [] }) : quiet ? M.json('data/bulletin/' + d + '.json', opt) : M.bulletin.day(d);
         var p2 = carries(d) ? (quiet ? M.json('data/bulletin/' + y + '.json', opt) : M.bulletin.day(y)).catch(function () { return null; }) : Promise.resolve(null);
         return Promise.all([p1, p2]).then(function (r) {
           if (g !== gen || !alive()) return;
@@ -566,7 +572,7 @@
       function refresh() {
         var d = st.day;
         return Promise.all([
-          M.json('data/bulletin/index.json', { maxAge: 0 }).then(function (ix) { if (ix && ix.days) { index = ix; days = ix.days.map(function (x) { return x.date; }); } }).catch(function () {}),
+          M.json('data/bulletin/index.json', { maxAge: 0 }).then(function (ix) { if (ix && ix.days) setIndex(ix); }).catch(function () {}),
           L() ? L().refresh() : null,
         ]).then(function () { if (alive() && st.day === d) { drawStrip(false); return go(d, true); } });
       }
@@ -575,7 +581,7 @@
         if (D.hidden) return;
         // gece yarısı geçtiyse: bugün seçiliyse (ya da gün kendiliğinden seçildiyse) yeni gün seçilir; dünün maçları sürüyorsa dünde kalınır
         var now = M.date.today();
-        if (now !== today) { var was = st.day === today; today = now; if (was || st.auto) { M.bulletin.index().then(function (ix) { index = ix; days = ix.days.map(function (x) { return x.date; }); return autoDay(); }).then(function (d) { if (alive()) changeDay(d, true); }); return; } drawStrip(false); }
+        if (now !== today) { var was = st.day === today; today = now; if (was || st.auto) { M.bulletin.index().then(function (ix) { setIndex(ix); return autoDay(); }).then(function (d) { if (alive()) changeDay(d, true); }); return; } drawStrip(false); }
         // dünde bekleniyorsa: son maç bitince bugüne geçilir
         if (st.auto && data && data.day === st.day && st.day === M.date.shift(today, -1) && !data.matches.some(unfinished)) changeDay(defaultDay(), true);
         if (Date.now() - (st.dataAt || 0) >= 300e3) { st.dataAt = Date.now(); refresh(); }
@@ -602,7 +608,7 @@
         return M.bulletin.index();
       }).then(function (ix) {
         if (!alive()) return;
-        index = ix; days = (ix.days || []).map(function (x) { return x.date; });
+        setIndex(ix);
         var first = M.initialDay; M.initialDay = null;
         st.dataAt = Date.now();
         if (window.SantraSync && window.SantraSync.on) window.SantraSync.on(function () { if (alive()) render(false); });

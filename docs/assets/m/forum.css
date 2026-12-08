@@ -120,6 +120,16 @@ html.mapp[data-theme="dark"] .fo-pk.no { --t: #FF8A7A; }
 .fo-pka .ib { flex: none; width: 36px; height: 36px; color: var(--on-surface-variant); }
 .fo-pka .ib svg { width: 18px; height: 18px; fill: currentColor; }
 .fo-ps { padding: 0 4px 4px; }
+/* tahmin seçici paneli (ModalBottomSheet): kendi kuralları (detail.css yüklenmemiş ortak forumda da), seçenekler
+   kaydırılır, önizleme + düğmeler altta sabit; yükseklik görünen alana göre (iPhone araç çubuğu altında kalmasın) */
+.m-dlg-w.fo-sheet { align-items: flex-end; padding: 0; }
+.m-dlg-w.fo-sheet .m-dlg { max-width: 640px; border-radius: 28px 28px 0 0; padding: 0 16px; max-height: 88vh; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: var(--bg); animation: fo-up .32s var(--ease-dec) both; transition: transform .25s var(--ease); }
+.m-dlg-w.fo-sheet .m-dlg .db { color: var(--on-surface); }
+.m-dlg-w.fo-sheet .m-dlg .da { display: none; }
+@keyframes fo-up { from { transform: translateY(100%); } }
+.fo-grab { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); opacity: .6; margin: 12px auto 14px; }
+.fo-pft { position: sticky; bottom: 0; z-index: 1; margin: 10px -16px 0; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -10px 12px -10px rgba(0,0,0,.18); }
+html.mapp[data-dark="0"] .fo-pft { background: #fff; }
 .fo-pst { font-size: 22px; line-height: 28px; font-weight: 700; color: var(--on-surface); }
 .fo-psm { font-size: 14px; line-height: 20px; letter-spacing: .25px; color: var(--on-surface-variant); }
 .fo-psg { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .8px; color: var(--on-surface-variant); }
@@ -127,6 +137,6 @@ html.mapp[data-theme="dark"] .fo-pk.no { --t: #FF8A7A; }
 .fo-psc { display: flex; flex-wrap: wrap; gap: 8px; }
 .fo-psc .chip.off { opacity: .35; cursor: default; }
 .fo-psc .chip.off:active { transform: none; }
-.fo-psp { margin-top: 14px; }
+.fo-psp { margin: 0; }
 .fo-psp .fo-pk { margin: 0; }
-.fo-psf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.fo-psf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }

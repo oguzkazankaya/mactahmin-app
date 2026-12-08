@@ -177,15 +177,15 @@
   }
   function pickLabel(code) { var p = pickParts(code); return p ? p.map(function (x) { return x.label; }).join(' & ') : null; }
   /**
-   * Piyasada olan tahmin mi (ForumPick.kt market; kullanıcı kuralı): tek seçenek ya da MS (1 / X / 2) & 1,5 / 2,5 Alt-Üst,
-   * MS & KG, 2,5 Alt-Üst & KG. Çifte şans ve 3,5 hiçbir şeyle birleşmez; üçlü yok.
+   * İddaa'da açılan tahmin mi (ForumPick.kt market; kullanıcı kuralı): tek seçenek ya da MS (1 / X / 2) & 1,5 / 2,5 / 3,5
+   * Alt-Üst, MS & KG, 2,5 Alt-Üst & KG. Çifte şans hiçbir şeyle birleşmez; üçlü yok.
    */
   function pickMarket(codes) {
     if (codes.length <= 1) return true;
     if (codes.length > 2) return false;
     function has(list) { return codes.some(function (c) { return list.indexOf(c) >= 0; }); }
     var ms = has(['1', 'X', '2']), kg = has(['BY', 'BN']);
-    return (ms && has(['U1.5', 'O1.5', 'U2.5', 'O2.5'])) || (ms && kg) || (kg && has(['U2.5', 'O2.5']));
+    return (ms && has(['U1.5', 'O1.5', 'U2.5', 'O2.5', 'U3.5', 'O3.5'])) || (ms && kg) || (kg && has(['U2.5', 'O2.5']));
   }
   function pickPossible(parts) {
     for (var h = 0; h <= 10; h++) for (var a = 0; a <= 10; a++) if (parts.every(function (x) { return x.test(h, a); })) return true;
@@ -237,7 +237,8 @@
       });
       var lb = pickLabel(chosen);
       // önizleme kendi satırında (üç parçalı tahmin de kesilmeden sığar), altında düğmeler
-      h += '<div class="fo-psp">' + (lb ? pickHtml({ label: lb, hit: null }) : '<span class="t-bs c-var">Tek seçenek ya da birleşik: MS &amp; KG, MS &amp; 1,5 / 2,5 Alt-Üst, 2,5 Alt-Üst &amp; KG</span>') + '</div>' +
+      // önizleme ve düğmeler panelin altında sabit (seçenekler kaydırılırken "Ekle" hep görünür)
+      h += '</div><div class="fo-pft"><div class="fo-psp">' + (lb ? pickHtml({ label: lb, hit: null }) : '<span class="t-bs c-var">Yalnızca İddaa\'da açılan tahminler: tek seçenek ya da MS &amp; KG, MS &amp; 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst &amp; KG</span>') + '</div>' +
         '<div class="fo-psf">' + (chosen ? '<button type="button" class="btn txt" data-pclear>Temizle</button>' : '') +
         '<button type="button" class="btn" data-pok' + (chosen || initial ? '' : ' disabled') + '>Ekle</button></div></div>';
       return h;
@@ -246,8 +247,8 @@
       body: '<div class="fo-psw">' + body() + '</div>',
       buttons: [],
       mount: function (dlg, close) {
-        dlg.parentNode.classList.add('dt-sheet');
-        dlg.insertAdjacentHTML('afterbegin', '<div class="dt-grab"></div>');
+        dlg.parentNode.classList.add('fo-sheet');
+        dlg.insertAdjacentHTML('afterbegin', '<div class="fo-grab"></div>');
         var box = dlg.querySelector('.fo-psw');
         dlg.addEventListener('click', function (e) {
           var b = e.target.closest('button'); if (!b) return;

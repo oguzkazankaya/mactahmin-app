@@ -23,10 +23,10 @@ begin
     if g is null or g = any(seen) or (array_length(seen, 1) > 0 and g < seen[array_length(seen, 1)]) then return false; end if;
     seen := seen || g;
   end loop;
-  -- piyasada olan birleşikler (ör. "ÇŞ X-2 & 2,5 Alt" yok)
+  -- yalnızca İddaa'da açılan birleşikler: MS ve 1,5 / 2,5 / 3,5 A/Ü, MS ve KG, 2,5 A/Ü ve KG (ör. "ÇŞ X-2 & 2,5 Alt" yok)
   if array_length(parts, 1) = 3 then return false; end if;
   if array_length(parts, 1) = 2 and not (
-    (parts[1] in ('1', 'X', '2') and parts[2] in ('U1.5', 'O1.5', 'U2.5', 'O2.5'))
+    (parts[1] in ('1', 'X', '2') and parts[2] in ('U1.5', 'O1.5', 'U2.5', 'O2.5', 'U3.5', 'O3.5'))
     or (parts[1] in ('1', 'X', '2') and parts[2] in ('BY', 'BN'))
     or (parts[1] in ('U2.5', 'O2.5') and parts[2] in ('BY', 'BN'))
   ) then return false; end if;

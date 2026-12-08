@@ -60,9 +60,9 @@ object ForumPick {
         GROUPS.indices.mapNotNull { selected[it] }.takeIf { it.isNotEmpty() }?.joinToString("&")
 
     /**
-     * Seçim piyasada olan bir tahmin mi (kullanıcı kuralı: "ÇŞ X-2 & 2,5 Alt" diye bir seçenek yok): tek seçenek ya da
-     * oran verisindeki birleşik pazarlar (core/MarketFit.kt MarketBook: 1Y.., 1O1.5 / 1O2.5.., YO2.5..):
-     * MS (1 / X / 2) & 1,5 / 2,5 Alt-Üst, MS & KG, 2,5 Alt-Üst & KG. Çifte şans ve 3,5 hiçbir şeyle birleşmez; üçlü yok.
+     * Seçim Türkiye'de yasal bahiste (İddaa) açılan bir tahmin mi (kullanıcı kuralları: "ÇŞ X-2 & 2,5 Alt" diye bir seçenek
+     * yok; yalnızca İddaa'da açılan seçenekler): tek seçenek ya da İddaa'nın birleşik pazarları: Maç Sonucu ve 1,5 / 2,5 /
+     * 3,5 Alt-Üst, Maç Sonucu ve Karşılıklı Gol, 2,5 Alt-Üst ve Karşılıklı Gol. Çifte şans hiçbir şeyle birleşmez; üçlü yok.
      */
     fun market(codes: List<String>): Boolean {
         if (codes.size <= 1) return true
@@ -73,7 +73,7 @@ object ForumPick {
     }
 
     private val MS = setOf("1", "X", "2")
-    private val MS_GOALS = setOf("U1.5", "O1.5", "U2.5", "O2.5")
+    private val MS_GOALS = setOf("U1.5", "O1.5", "U2.5", "O2.5", "U3.5", "O3.5")
     private val KG = setOf("BY", "BN")
     private val KG_GOALS = setOf("U2.5", "O2.5")
 
