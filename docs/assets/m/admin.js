@@ -16,6 +16,7 @@
     ['comments', 'Son yorumlar', canComments],
     ['roles', 'Roller', function () { return M.isSupervisor; }],
     ['staff', 'Yetkililer', function () { return M.isSupervisor; }],
+    ['media', 'Görseller', function () { return M.isSupervisor; }],
   ];
   function visibleTabs() { return TABDEFS.filter(function (t) { return t[2](); }); }
   // işlem kaydı (data/Admin.kt AdminAction aynı): anahtar → [fiil, kutucuk grubu]
@@ -25,6 +26,7 @@
     yetki_ver: ['Yetki verdi', 2], rol_degistir: ['Rolünü değiştirdi', 2], yetki_kaldir: ['Yetkisini kaldırdı', 2],
     istek_durum: ['Bildirimin durumunu değiştirdi', 3], istek_not: ['Bildirime not yazdı', 3], istek_sil: ['Bildirimi sildi', 3],
     rol_ekle: ['Rol ekledi', 2], rol_duzenle: ['Rolü düzenledi', 2], rol_sil: ['Rolü sildi', 2],
+    gorsel_ac: ['Görselleri açtı', 2], gorsel_kapat: ['Görselleri kapattı', 2],
   };
   var GROUPS = ['Yorum işlemi', 'Üye işlemi', 'Yetki işlemi', 'İstek işlemi'];
   var TIME = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
@@ -63,6 +65,8 @@
       // roles_v51.sql uygulanmadan önce bu fonksiyonlar yok: panelin geri kalanı yine açılır
       M.can('atama') ? c.rpc('admin_roles_list').then(check).catch(function () { return { data: [] }; }) : none,
       M.isSupervisor ? c.rpc('admin_staff').then(check).catch(function () { return { data: [] }; }) : none,
+      // görsel anahtarları (supabase/media_v52.sql; yoksa açık sayılır)
+      M.isSupervisor ? c.from('app_flags').select('key,enabled').then(check).catch(function () { return { data: [] }; }) : none,
     ]).then(function (rs) {
       var bugs = rs[1], paths = [];
       bugs.forEach(function (b) { (b.attachments || []).forEach(function (p) { paths.push(p); }); });
@@ -73,7 +77,7 @@
       var authors = M.memberStats((rs[0].data || []).map(function (x) { return x.user_id; }), true).catch(function () { return {}; });
       return Promise.all([photos, authors]).then(function (x) {
         return { reports: rs[0].data || [], bugs: bugs, members: rs[2].data || [], comments: rs[3].data || [], photos: x[0], authors: x[1] || {},
-          roles: rs[4].data || [], staff: rs[5].data || [] };
+          roles: rs[4].data || [], staff: rs[5].data || [], flags: flagsOf(rs[6].data) };
       });
     });
   }
@@ -216,6 +220,17 @@
     return '<a class="ad-sr' + (indent ? ' in' : '') + '" href="' + M.href('yetkili', x.id, x.username) + '"><span class="f1 col">' +
       M.namePlate(x.username, frame, x.is_supervisor, 't-ll w7') + (sub ? '<span class="t-bs c-var ell">' + M.esc(sub) + '</span>' : '') + '</span>' +
       '<span class="ad-n"><b>' + (x.last30 | 0) + '</b><span>işlem / 30 gün</span></span><span class="ad-chev">›</span></a>';
+  }
+  function flagsOf(rows) { var f = { logos: true, photos: true }; (rows || []).forEach(function (x) { if (x.key in f) f[x.key] = x.enabled !== false; }); return f; }
+  // Görseller sekmesi (AdminPage.kt MediaSwitches): API'den gelen resmi görseller sürüm çıkarmadan gizlenir / açılır
+  function mediaSwitches(f) {
+    var sw = function (on) { return '<span class="ad-tsw' + (on ? ' on' : '') + '"><i></i></span>'; };
+    var rows = [['logos', 'Takım ve lig logoları', 'Gizli: takımlarda baş harfli arma'], ['photos', 'Oyuncu fotoğrafları', 'Gizli: baş harfler']];
+    return M.section('Resmi görseller', rows.map(function (r, i) {
+      var on = f[r[0]];
+      return (i ? '<div class="ad-hr"></div>' : '') + '<button type="button" class="ad-tg ad-mr" data-a="media" data-id="' + r[0] + '" aria-pressed="' + on + '"><span class="col f1"><span class="t-bl w6">' + r[1] + '</span>' +
+        '<span class="t-bs ' + (on ? 'c-var' : 'c-err') + '">' + (on ? 'Gösteriliyor' : r[2]) + '</span></span>' + sw(on) + '</button>';
+    }).join(''), { pad: 6, flush: true }) + M.infoCard('Uygulamada ve sitede sürüm çıkarmadan, birkaç dakika içinde değişir. Üyelerin profil fotoğrafları etkilenmez.');
   }
   // ekipler: Admin, her Supervisor ("atama" yetkili rol) kendi kartında moderatörleriyle, Admin tarafından seçilenler, eski yetkililer
   function staffTeams(staff, roles) {
@@ -371,6 +386,7 @@
         if (!M.isSupervisor && !M.PERMS.every(function (p) { return M.can(p[0]); })) h += M.infoCard('Yetkilerin: ' + M.permSummary(M.adminPerms).toLocaleLowerCase('tr') + '. Diğer işleri Admin açabilir.');
         if (key === 'roles') { list.innerHTML = h + rolesTable(d.roles); return; }
         if (key === 'staff') { list.innerHTML = h + staffTeams(d.staff, d.roles); return; }
+        if (key === 'media') { list.innerHTML = h + mediaSwitches(d.flags); return; }
         if (key === 'reports') { rows = d.reports; empty = 'Şikâyet edilen yorum yok.'; card = function (x) { return reportCard(x, me(), d.authors); }; }
         else if (key === 'bugs') { rows = d.bugs; empty = 'İstek, öneri ya da hata bildirimi yok.'; card = function (x) { return bugCard(x, d.photos); }; }
         else if (key === 'members') { rows = d.members.filter(function (m) { return !m.banned_until; }); empty = 'Üye yok.'; card = function (x) { return memberCard(x, me(), d.roles); }; }
@@ -455,6 +471,17 @@
           if (!m.is_admin || choices.some(function (r) { return r.id !== m.role_id; })) items.push({ text: m.is_admin ? 'Rolünü değiştir' : 'Yetki ver', fn: function () { assignDialog(m, choices, run); } });
           if (m.is_admin) items.push({ html: '<span class="c-err">Yetkisini kaldır</span>', fn: function () { removeDialog(m, run); } });
           M.dropdown(b, items);
+        },
+        // görsel anahtarı: sunucuya yazılır, tarayıcıdaki değer güncellenip sayfa yenilenir (uygulama birkaç dakikada uyar)
+        media: function (k) {
+          var on = !S.data.flags[k];
+          run(function () {
+            return sb().rpc('admin_set_flag', { k: k, v: on }).then(check).then(function () {
+              S.data.flags[k] = on;
+              setTimeout(function () { if (window.MEDIA) window.MEDIA.set(); }, 1200);
+              return (k === 'logos' ? 'Takım ve lig logoları' : 'Oyuncu fotoğrafları') + (on ? ' açıldı.' : ' gizlendi.');
+            });
+          });
         },
         role: function (id) {
           var r = id === '' || id == null ? null : (S.data.roles.filter(function (x) { return x.id === id; })[0] || null);

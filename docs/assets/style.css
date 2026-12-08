@@ -912,3 +912,9 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 @media (max-width: 760px) { .vid-wrap { justify-content: center; } .vid-phone { width: 250px; } }
 .adm-role { font-size: 12px; color: var(--muted, #888); text-decoration: underline; }
 .adm-cd { color: #c62828; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* görsel anahtarları (comps.py window.MEDIA): Admin kapatınca resmi logolar / oyuncu fotoğrafları hiçbir yerde görünmez
+   (yardımcılar zaten çizmez; bu kural gözden kaçan bir görsel için güvence). Üye fotoğrafları (Supabase) etkilenmez. */
+html.nologo img[src*="/logos/t/"], html.nologo img[src*="/logos/l/"],
+html.nologo img[src*="api-sports.io/football/teams/"], html.nologo img[src*="api-sports.io/football/leagues/"],
+html.nophoto img[src*="api-sports.io/football/players/"], html.nophoto img[src*="api-sports.io/football/coachs/"] { display: none !important; }

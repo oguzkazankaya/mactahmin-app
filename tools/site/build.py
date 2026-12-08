@@ -1978,6 +1978,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   // kupa logoları: lisanslı veri kaynağının lig logoları
   var CUPLOGO = __COMP_CUPLOGO__;
   function cupLogo(c) {
+    if (!MEDIA.logos) return '';
     return '<img class="cl" loading="lazy" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + CUPLOGO[c] + '.png">';
   }
   var LAND = __COMP_LAND__;

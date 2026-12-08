@@ -12,7 +12,7 @@
 <script>try{var t=localStorage.getItem('santra-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <script>(function(){var d=document.documentElement,n=navigator;if(/Mac|iPhone|iPad|iPod/.test(n.platform||''))d.classList.add('apple');if((/iPhone|iPad|iPod/.test(n.userAgent)||(n.platform==='MacIntel'&&n.maxTouchPoints>1))&&(n.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))d.classList.add('ioshome');})();</script>
 <script>try{if(!sessionStorage.getItem('santra-intro')){sessionStorage.setItem('santra-intro','1');document.documentElement.classList.add('intro');}}catch(e){}</script><script src="/assets/intro.js?v=1958cfb7" defer></script>
-<script>(function(){var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);var on=true;try{var q=/[?&]mobil=([01])/.exec(location.search);if(q)localStorage.setItem('santra-mobil',q[1]);on=localStorage.getItem('santra-mobil')!=='0';}catch(e){}if(on&&((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s)){document.documentElement.classList.add('mapp');document.write('<link rel="stylesheet" href="/assets/m/app.css?v=0ffb9b0f">');}})();</script>
+<script>(function(){var s=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);var on=true;try{var q=/[?&]mobil=([01])/.exec(location.search);if(q)localStorage.setItem('santra-mobil',q[1]);on=localStorage.getItem('santra-mobil')!=='0';}catch(e){}if(on&&((window.matchMedia&&matchMedia('(max-width: 760px)').matches)||s)){document.documentElement.classList.add('mapp');document.write('<link rel="stylesheet" href="/assets/m/app.css?v=77fc5d68">');}})();</script>
 <meta property="og:title" content="Santra Live — Canlı Skor ve Tahminler">
 <meta property="og:description" content="Günün maçları, canlı skorlar ve tahminler: Süper Lig, Avrupa'nın üst ve ikinci ligleri, UEFA kupaları ve yerel kupalar.">
 <meta property="og:image" content="https://santralive.com/assets/logo.svg">
@@ -23,8 +23,31 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Santra Live">
-<link rel="stylesheet" href="/assets/style.css?v=fb7ea3e7">
+<link rel="stylesheet" href="/assets/style.css?v=d15e6794">
 <script>
+// Görsel anahtarları (supabase/media_v52.sql app_flags; uygulamada data/MediaSwitch.kt): Admin resmi takım / lig logolarını
+// ve oyuncu fotoğraflarını sürüm çıkarmadan gizler. Son bilinen değer tarayıcıda (santra-gorsel); sayfa açılınca, sekmeye
+// dönülünce ve 3 dakikada bir sunucudan okunur, değişmişse sayfa yenilenir. Üyelerin profil fotoğrafları etkilenmez.
+window.MEDIA = (function () {
+  var d = document.documentElement, st = { logos: true, photos: true }, last = 0;
+  try { var s = JSON.parse(localStorage.getItem('santra-gorsel') || 'null'); if (s) st = { logos: s.logos !== false, photos: s.photos !== false }; } catch (e) {}
+  d.classList.toggle('nologo', !st.logos); d.classList.toggle('nophoto', !st.photos);
+  function check() {
+    if (Date.now() - last < 30000 || !window.fetch) return; last = Date.now();
+    fetch('https://pvthsrzrurautohnwhnn.supabase.co/rest/v1/app_flags?select=key,enabled', { headers: { apikey: 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ' } })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+        if (!rows || !rows.length) return;
+        var n = { logos: true, photos: true };
+        rows.forEach(function (x) { if (x.key in n) n[x.key] = x.enabled !== false; });
+        if (n.logos === st.logos && n.photos === st.photos) return;
+        try { localStorage.setItem('santra-gorsel', JSON.stringify(n)); } catch (e) { return; }
+        location.reload();
+      }, function () {});
+  }
+  setTimeout(check, 0); setInterval(check, 180000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  return { logos: st.logos, photos: st.photos, check: check, set: function () { last = 0; check(); } };
+})();
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
   var SKIP = { fc: 1, cf: 1, cd: 1, ud: 1, sd: 1, ad: 1, sc: 1, ac: 1, afc: 1, sv: 1, fk: 1, sk: 1, club: 1, de: 1, la: 1, el: 1 };
@@ -44,7 +67,7 @@ window.CREST = (function () {
   }
   // logo varsa görsel (yüklenemezse armaya döner), yoksa doğrudan arma
   function img(url, name, key, cls) {
-    if (!url || !/^https:\/\//.test(url)) return html(name, key, cls);
+    if (!url || !/^https:\/\//.test(url) || !window.MEDIA.logos) return html(name, key, cls);
     return '<img' + (cls ? ' class="' + q(cls) + '"' : '') + ' src="' + q(url) + '" alt="" loading="lazy" data-n="' + q(name || '') +
       '" data-k="' + q(key || '') + '" onerror="CREST.swap(this)">';
   }
@@ -917,6 +940,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // kupa logoları: lisanslı veri kaynağının lig logoları
   var CUPLOGO = {"UCL": 2, "UEL": 3, "UECL": 848, "TKF": 206, "FAC": 45, "EFL": 48, "CDR": 143, "DFB": 81, "CIT": 137, "CDF": 66, "WC": 1, "EC": 4, "UNL": 5, "WCQ": 32, "ECQ": 960, "FRI": 10};
   function cupLogo(c) {
+    if (!MEDIA.logos) return '';
     return '<img class="cl" loading="lazy" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + CUPLOGO[c] + '.png">';
   }
   var LAND = {"T1": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E0": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP1": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D1": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I1": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F1": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "T2": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E1": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP2": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D2": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I2": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F2": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "TKF": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "FAC": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "EFL": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "CDR": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "DFB": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "CIT": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "CDF": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"]};
@@ -1005,7 +1029,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     });
   })();
 })();
-</script><script src="/assets/supabase.min.js?v=2.45.4"></script><script src="/assets/sb.js?v=e78ec65e"></script><script src="/assets/sync.js?v=8ff02fa6"></script><script>if(document.documentElement.classList.contains("mapp")){document.write('<script src="/assets/m/meta.js?v=ea2dd74f"><\/script><script src="/assets/m/core.js?v=5f8117dc"><\/script>');}</script><script>if(window.M&&M.start)M.start();</script>
+</script><script src="/assets/supabase.min.js?v=2.45.4"></script><script src="/assets/sb.js?v=c38d5906"></script><script src="/assets/sync.js?v=8ff02fa6"></script><script>if(document.documentElement.classList.contains("mapp")){document.write('<script src="/assets/m/meta.js?v=c4034270"><\/script><script src="/assets/m/core.js?v=37998c22"><\/script>');}</script><script>if(window.M&&M.start)M.start();</script>
 <script>
 (function () {
   var NAMES = {"T1": "S\u00fcper Lig", "E0": "Premier Lig", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1", "T2": "1. Lig", "E1": "Championship", "SP2": "LaLiga 2", "D2": "2. Bundesliga", "I2": "Serie B", "F2": "Ligue 2", "UCL": "UEFA \u015eampiyonlar Ligi", "UEL": "UEFA Avrupa Ligi", "UECL": "UEFA Konferans Ligi", "TKF": "T\u00fcrkiye Kupas\u0131", "FAC": "FA Cup", "EFL": "Lig Kupas\u0131 (Carabao Cup)", "CDR": "Kral Kupas\u0131 (Copa del Rey)", "DFB": "Almanya Kupas\u0131 (DFB-Pokal)", "CIT": "\u0130talya Kupas\u0131 (Coppa Italia)", "CDF": "Fransa Kupas\u0131 (Coupe de France)", "WC": "D\u00fcnya Kupas\u0131", "EC": "Avrupa \u015eampiyonas\u0131", "UNL": "UEFA Uluslar Ligi", "WCQ": "D\u00fcnya Kupas\u0131 Avrupa Elemeleri", "ECQ": "Avrupa \u015eampiyonas\u0131 Elemeleri", "FRI": "Haz\u0131rl\u0131k Ma\u00e7lar\u0131"}, LANDS = {"T1": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E0": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP1": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D1": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I1": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F1": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "T2": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "E1": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "SP2": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "D2": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "I2": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "F2": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"], "TKF": ["\ud83c\uddf9\ud83c\uddf7", "T\u00fcrkiye"], "FAC": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "EFL": ["\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f", "\u0130ngiltere"], "CDR": ["\ud83c\uddea\ud83c\uddf8", "\u0130spanya"], "DFB": ["\ud83c\udde9\ud83c\uddea", "Almanya"], "CIT": ["\ud83c\uddee\ud83c\uddf9", "\u0130talya"], "CDF": ["\ud83c\uddeb\ud83c\uddf7", "Fransa"]};

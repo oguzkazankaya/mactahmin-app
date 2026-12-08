@@ -312,7 +312,7 @@
     var lb = initials(name), bw = Math.max(1.5, size / 22);
     return '<span class="pt-avt" style="width:' + size + 'px;height:' + size + 'px' + (ring ? ';border:' + bw + 'px solid ' + ring + ';padding:' + bw + 'px' : '') + '">' +
       '<span class="in"><span class="ab" style="font-size:' + (size * (lb.length >= 3 ? 0.30 : 0.38)).toFixed(1) + 'px">' + esc(lb) + '</span>' +
-      (id ? '<img alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + encodeURIComponent(id) + '.png" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()">' : '') + '</span></span>';
+      (id && M.photosOn() ? '<img alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + encodeURIComponent(id) + '.png" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()">' : '') + '</span></span>';
   }
   function leadersHtml(list, st, byId) {
     var cats = CATS.filter(function (c) { return list.some(function (l) { return c.value(l) > 0; }); });
@@ -348,7 +348,7 @@
   function pickerHtml(c, canPick) {
     var title = c.country ? M.compTitle(c.code, { logo: 22 }) : esc(c.title.split(' (')[0]);
     return '<div class="sc pt-pick' + (canPick ? ' tap' : '') + '"' + (canPick ? ' role="button" tabindex="0"' : '') + '>' +
-      (c.country ? '' : '<img class="pt-lg" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.style.visibility=\'hidden\'">') +
+      (c.country || !M.logosOn() ? '' : '<img class="pt-lg" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.style.visibility=\'hidden\'">') +
       '<span class="f1 ttl">' + title + '</span>' + (canPick ? '<span class="pt-chev cl c-pri">' + M.icon('up') + '</span>' : '') + '</div>';
   }
   function openPicker(anchor, cur, comps, onPick) {
@@ -361,7 +361,7 @@
       items.push({ html: '<span class="gh">' + g[0] + '</span>', fn: function () {} });
       g[1].forEach(function (c) {
         items.push({
-          html: (c.country ? '' : '<img class="crest" style="width:22px;height:22px" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.style.visibility=\'hidden\'">') +
+          html: (c.country || !M.logosOn() ? '' : '<img class="crest" style="width:22px;height:22px" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.style.visibility=\'hidden\'">') +
             '<span class="' + (c.code === cur ? 'w7' : 'w4') + '">' + M.compTitle(c.code) + '</span>',
           fn: function () { onPick(c); },
         });

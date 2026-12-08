@@ -439,7 +439,7 @@
     var w = String(name || '').split(/[ -]/).filter(function (x) { return x && /\p{L}/u.test(x[0]); });
     return M.upper(w.length === 0 ? '' : w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[w.length - 1][0]);
   }
-  function photoOf(id) { return id ? 'https://media.api-sports.io/football/players/' + id + '.png' : null; }
+  function photoOf(id) { return id && M.photosOn() ? 'https://media.api-sports.io/football/players/' + id + '.png' : null; }
   function avatar(id, label, size, bg, fg, ring, extra) {
     var rw = ring ? Math.max(1.5, size / 22) : 0;
     var url = photoOf(id);

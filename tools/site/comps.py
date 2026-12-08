@@ -93,6 +93,29 @@ def fill(text):
 # Logosu olmayan / logosu yüklenemeyen takım için arma (uygulamadaki MonogramCrest ile aynı renkler ve baş harfler:
 # renk takımın veri adının Java hashCode'una göre seçilir, böylece bir takım uygulamada ve sitede aynı renkte görünür).
 CREST_JS = r"""<script>
+// Görsel anahtarları (supabase/media_v52.sql app_flags; uygulamada data/MediaSwitch.kt): Admin resmi takım / lig logolarını
+// ve oyuncu fotoğraflarını sürüm çıkarmadan gizler. Son bilinen değer tarayıcıda (santra-gorsel); sayfa açılınca, sekmeye
+// dönülünce ve 3 dakikada bir sunucudan okunur, değişmişse sayfa yenilenir. Üyelerin profil fotoğrafları etkilenmez.
+window.MEDIA = (function () {
+  var d = document.documentElement, st = { logos: true, photos: true }, last = 0;
+  try { var s = JSON.parse(localStorage.getItem('santra-gorsel') || 'null'); if (s) st = { logos: s.logos !== false, photos: s.photos !== false }; } catch (e) {}
+  d.classList.toggle('nologo', !st.logos); d.classList.toggle('nophoto', !st.photos);
+  function check() {
+    if (Date.now() - last < 30000 || !window.fetch) return; last = Date.now();
+    fetch('https://pvthsrzrurautohnwhnn.supabase.co/rest/v1/app_flags?select=key,enabled', { headers: { apikey: 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ' } })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+        if (!rows || !rows.length) return;
+        var n = { logos: true, photos: true };
+        rows.forEach(function (x) { if (x.key in n) n[x.key] = x.enabled !== false; });
+        if (n.logos === st.logos && n.photos === st.photos) return;
+        try { localStorage.setItem('santra-gorsel', JSON.stringify(n)); } catch (e) { return; }
+        location.reload();
+      }, function () {});
+  }
+  setTimeout(check, 0); setInterval(check, 180000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  return { logos: st.logos, photos: st.photos, check: check, set: function () { last = 0; check(); } };
+})();
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
   var SKIP = { fc: 1, cf: 1, cd: 1, ud: 1, sd: 1, ad: 1, sc: 1, ac: 1, afc: 1, sv: 1, fk: 1, sk: 1, club: 1, de: 1, la: 1, el: 1 };
@@ -112,7 +135,7 @@ window.CREST = (function () {
   }
   // logo varsa görsel (yüklenemezse armaya döner), yoksa doğrudan arma
   function img(url, name, key, cls) {
-    if (!url || !/^https:\/\//.test(url)) return html(name, key, cls);
+    if (!url || !/^https:\/\//.test(url) || !window.MEDIA.logos) return html(name, key, cls);
     return '<img' + (cls ? ' class="' + q(cls) + '"' : '') + ' src="' + q(url) + '" alt="" loading="lazy" data-n="' + q(name || '') +
       '" data-k="' + q(key || '') + '" onerror="CREST.swap(this)">';
   }

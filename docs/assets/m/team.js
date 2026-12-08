@@ -510,7 +510,7 @@
     var fs = size * (label.length >= 3 ? 0.30 : 0.38);
     return '<span class="pav' + (opt.cls ? ' ' + opt.cls : '') + '" style="width:' + size + 'px;height:' + size + 'px;' + (ring ? 'border:' + ring + 'px solid ' + opt.ring + ';padding:' + ring + 'px;' : '') + '">' +
       '<span class="in" style="' + (opt.bg ? 'background:' + opt.bg + ';' : '') + (opt.fg ? 'color:' + opt.fg + ';' : '') + 'font-size:' + fs.toFixed(1) + 'px">' + M.esc(label) +
-      (photo ? '<img src="' + M.esc(photo) + '" alt="" loading="lazy" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()">' : '') + '</span></span>';
+      (photo && M.photosOn() ? '<img src="' + M.esc(photo) + '" alt="" loading="lazy" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()">' : '') + '</span></span>';
   };
 
   // ---------------------------------------------------------------- maç bilgisi: eksikler (data/MatchData.kt)
@@ -808,14 +808,14 @@
         if (codes.length > 1) {
           var oc = st.only;
           h += '<div class="tfilt">' + M.chip(oc ? M.comp(oc).title.replace(/^UEFA /, '') + ' (' + groups[oc].length + ')' : 'Tümü (' + ms.length + ')', {
-            lead: oc ? '<img class="crest" style="width:18px;height:18px" src="' + M.leagueLogo(M.comp(oc).apiId) + '" alt="" onerror="this.remove()">' : null,
+            lead: oc && M.logosOn() ? '<img class="crest" style="width:18px;height:18px" src="' + M.leagueLogo(M.comp(oc).apiId) + '" alt="" onerror="this.remove()">' : null,
             trail: M.icon('down'), attrs: ' data-filt="1" aria-label="Turnuva seç"' }) + '</div>';
         }
         codes.filter(function (c) { return !st.only || c === st.only; }).forEach(function (code) {
           var c = M.comp(code), list = groups[code], closed = !!st.closed[code];
           var played = list.filter(function (m) { return scoreOf(m); }).length;
           h += '<div class="cgrp' + (closed ? ' closed' : '') + '"><button type="button" class="chd' + (c.domestic ? '' : ' eu') + '" data-c="' + code + '">' +
-            (c.country ? '' : '<img class="crest" style="width:20px;height:20px;margin-right:6px" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.remove()">') +
+            (c.country || !M.logosOn() ? '' : '<img class="crest" style="width:20px;height:20px;margin-right:6px" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.remove()">') +
             '<span class="f1 col"><span class="ct ell">' + M.compTitle(code, { logo: 18 }) + '</span><span class="cn">' + list.length + ' maç · ' + played + ' oynandı</span></span>' +
             MT.chev(closed) + '</button><div class="crows"><div class="cin">' + list.map(function (m) { return MT.seasonRow(m, team, data.live[m.key]); }).join('') + '</div></div></div>';
         });
@@ -854,7 +854,7 @@
           ms.forEach(function (m) { (groups[m.comp] = groups[m.comp] || []).push(m); });
           var codes = Object.keys(groups).sort(function (a, b) { return M.comp(a).ordinal - M.comp(b).ordinal; });
           M.dropdown(t, [{ text: 'Tümü (' + ms.length + ')', html: '<span' + (!st.only ? ' style="font-weight:700"' : '') + '>Tümü (' + ms.length + ')</span>', fn: function () { st.only = null; drawList(); } }].concat(codes.map(function (c) {
-            return { html: '<img class="crest" style="width:22px;height:22px" src="' + M.leagueLogo(M.comp(c).apiId) + '" alt="" onerror="this.style.visibility=\'hidden\'"><span' + (st.only === c ? ' style="font-weight:700"' : '') + '>' +
+            return { html: (M.logosOn() ? '<img class="crest" style="width:22px;height:22px" src="' + M.leagueLogo(M.comp(c).apiId) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '') + '<span' + (st.only === c ? ' style="font-weight:700"' : '') + '>' +
               M.esc(M.comp(c).title.replace(/^UEFA /, '') + ' (' + groups[c].length + ')') + '</span>', fn: function () { st.only = c; drawList(); } };
           })));
           return;

@@ -23,8 +23,31 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Santra Live">
-<link rel="stylesheet" href="/assets/style.css?v=fb7ea3e7">
+<link rel="stylesheet" href="/assets/style.css?v=d15e6794">
 <script>
+// Görsel anahtarları (supabase/media_v52.sql app_flags; uygulamada data/MediaSwitch.kt): Admin resmi takım / lig logolarını
+// ve oyuncu fotoğraflarını sürüm çıkarmadan gizler. Son bilinen değer tarayıcıda (santra-gorsel); sayfa açılınca, sekmeye
+// dönülünce ve 3 dakikada bir sunucudan okunur, değişmişse sayfa yenilenir. Üyelerin profil fotoğrafları etkilenmez.
+window.MEDIA = (function () {
+  var d = document.documentElement, st = { logos: true, photos: true }, last = 0;
+  try { var s = JSON.parse(localStorage.getItem('santra-gorsel') || 'null'); if (s) st = { logos: s.logos !== false, photos: s.photos !== false }; } catch (e) {}
+  d.classList.toggle('nologo', !st.logos); d.classList.toggle('nophoto', !st.photos);
+  function check() {
+    if (Date.now() - last < 30000 || !window.fetch) return; last = Date.now();
+    fetch('https://pvthsrzrurautohnwhnn.supabase.co/rest/v1/app_flags?select=key,enabled', { headers: { apikey: 'sb_publishable_l12kiNmhEIgm8R8c6f3iIw_ArDiXGBJ' } })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+        if (!rows || !rows.length) return;
+        var n = { logos: true, photos: true };
+        rows.forEach(function (x) { if (x.key in n) n[x.key] = x.enabled !== false; });
+        if (n.logos === st.logos && n.photos === st.photos) return;
+        try { localStorage.setItem('santra-gorsel', JSON.stringify(n)); } catch (e) { return; }
+        location.reload();
+      }, function () {});
+  }
+  setTimeout(check, 0); setInterval(check, 180000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  return { logos: st.logos, photos: st.photos, check: check, set: function () { last = 0; check(); } };
+})();
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
   var SKIP = { fc: 1, cf: 1, cd: 1, ud: 1, sd: 1, ad: 1, sc: 1, ac: 1, afc: 1, sv: 1, fk: 1, sk: 1, club: 1, de: 1, la: 1, el: 1 };
@@ -44,7 +67,7 @@ window.CREST = (function () {
   }
   // logo varsa görsel (yüklenemezse armaya döner), yoksa doğrudan arma
   function img(url, name, key, cls) {
-    if (!url || !/^https:\/\//.test(url)) return html(name, key, cls);
+    if (!url || !/^https:\/\//.test(url) || !window.MEDIA.logos) return html(name, key, cls);
     return '<img' + (cls ? ' class="' + q(cls) + '"' : '') + ' src="' + q(url) + '" alt="" loading="lazy" data-n="' + q(name || '') +
       '" data-k="' + q(key || '') + '" onerror="CREST.swap(this)">';
   }
@@ -289,6 +312,7 @@ html.apple .flag { font-family: "Apple Color Emoji", sans-serif; }
   var KIND = {"T1": "league", "E0": "league", "SP1": "league", "D1": "league", "I1": "league", "F1": "league", "T2": "league", "E1": "league", "SP2": "league", "D2": "league", "I2": "league", "F2": "league", "UCL": "euro", "UEL": "euro", "UECL": "euro", "TKF": "cup", "FAC": "cup", "EFL": "cup", "CDR": "cup", "DFB": "cup", "CIT": "cup", "CDF": "cup", "WC": "national", "EC": "national", "UNL": "national", "WCQ": "national", "ECQ": "national", "FRI": "national"};
   // kupa logosu: lisanslı veri kaynağının lig logosu
   function cupLogo(c) {
+    if (!MEDIA.logos) return '';
     return '<img class="cl" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + CUPLOGO[c] + '.png">';
   }
   var URL_L = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/players/';
@@ -528,7 +552,7 @@ html.apple .flag { font-family: "Apple Color Emoji", sans-serif; }
       var id = /^\d+$/.test(p.Team || '') ? p.Team : '', t = byId[id], tn = t ? t.team : (p.TeamName || '');
       var note = cat[4](p);
       var pid = /^\d+$/.test(p.Player || '') ? p.Player : '';
-      var ph = pid ? '<img class="ph" alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + pid + '.png" onerror="this.outerHTML=\'<span class=ph>' + esc(initials(p.Name)).replace(/'/g, '') + '</span>\'">' : '<span class="ph">' + esc(initials(p.Name)) + '</span>';
+      var ph = pid && MEDIA.photos ? '<img class="ph" alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + pid + '.png" onerror="this.outerHTML=\'<span class=ph>' + esc(initials(p.Name)).replace(/'/g, '') + '</span>\'">' : '<span class="ph">' + esc(initials(p.Name)) + '</span>';
       h += '<li' + (rank === 1 ? ' class="top"' : '') + '><span class="rk">' + (rank === i + 1 ? rank : '') + '</span>' + ph +
         '<span class="who"><b>' + esc(p.Name) + '</b><small>' + (id ? logo(t ? t.logo : 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/t/' + id + '.png', tn, t ? t.raw : tn) : '') + esc(tn) +
         ' · ' + n(p.Games) + ' maç' + (note ? ' · ' + note : '') + '</small></span><span class="v">' + (rate ? v.toFixed(2).replace('.', ',') : v) + '</span></li>';

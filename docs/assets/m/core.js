@@ -116,7 +116,10 @@
   /** Takımın ekranda gösterilen adı (core/Names.kt DISPLAY) */
   M.team = function (raw) { return META.names[raw] || raw; };
   M.leagueLogo = function (apiId) { return M.url('logos/l/' + apiId + '.png'); };
-  M.teamLogo = function (raw) { return M.logos[raw] || null; };
+  /** görsel anahtarları (comps.py window.MEDIA, uygulamada data/MediaSwitch.kt): Admin resmi görselleri gizleyebilir */
+  M.logosOn = function () { return !window.MEDIA || window.MEDIA.logos; };
+  M.photosOn = function () { return !window.MEDIA || window.MEDIA.photos; };
+  M.teamLogo = function (raw) { return M.logosOn() && M.logos[raw] || null; };
 
   // ---------------------------------------------------------------- simgeler (Material Icons, 24 birim)
   var P = {
@@ -310,11 +313,11 @@
     var c = M.comp(code), title = c.title.split(' (')[0];
     if (!c.country) return M.esc(title);
     return '<span class="flag">' + c.flag + '</span> ' + M.esc(c.country) + ' - ' +
-      (opt.logo ? '<img class="crest" style="height:' + (opt.logo) + 'px;max-width:' + Math.round(opt.logo * 2.6) + 'px;display:inline-block;vertical-align:-3px;margin-right:4px" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.remove()">' : '') +
+      (opt.logo && M.logosOn() ? '<img class="crest" style="height:' + (opt.logo) + 'px;max-width:' + Math.round(opt.logo * 2.6) + 'px;display:inline-block;vertical-align:-3px;margin-right:4px" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.remove()">' : '') +
       M.esc(title);
   };
   /** Kupa / Avrupa logosu (lig ise boş) */
-  M.cupLogo = function (code, size) { var c = M.comp(code); return c.domestic ? '' : '<img class="crest" style="width:' + size + 'px;height:' + size + 'px" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.remove()">'; };
+  M.cupLogo = function (code, size) { var c = M.comp(code); return c.domestic || !M.logosOn() ? '' : '<img class="crest" style="width:' + size + 'px;height:' + size + 'px" src="' + M.leagueLogo(c.apiId) + '" alt="" onerror="this.remove()">'; };
   /** Favori yıldızı (data-star ile bağlanır) */
   M.star = function (on, size, attrs, offColor) {
     return '<button type="button" class="star' + (on ? ' on' : '') + '" aria-label="' + (on ? 'Favorilerden çıkar' : 'Favorilerime ekle') + '"' +

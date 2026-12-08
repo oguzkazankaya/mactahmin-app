@@ -91,7 +91,7 @@
   function avatar(id, name, size) {
     var lb = initials(name);
     return '<span class="sr-avt" style="width:' + size + 'px;height:' + size + 'px"><span class="ab" style="font-size:' + (size * (lb.length >= 3 ? 0.30 : 0.38)).toFixed(1) + 'px">' + esc(lb) + '</span>' +
-      '<img alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + encodeURIComponent(id) + '.png" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()"></span>';
+      (M.photosOn() ? '<img alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + encodeURIComponent(id) + '.png" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()">' : '') + '</span>';
   }
 
   M.page('ara', {

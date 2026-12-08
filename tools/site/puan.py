@@ -147,6 +147,7 @@ SCRIPT = r"""
   var KIND = __COMP_KIND__;
   // kupa logosu: lisanslı veri kaynağının lig logosu
   function cupLogo(c) {
+    if (!MEDIA.logos) return '';
     return '<img class="cl" alt="" src="https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/l/' + CUPLOGO[c] + '.png">';
   }
   var URL_L = 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/data/players/';
@@ -386,7 +387,7 @@ SCRIPT = r"""
       var id = /^\d+$/.test(p.Team || '') ? p.Team : '', t = byId[id], tn = t ? t.team : (p.TeamName || '');
       var note = cat[4](p);
       var pid = /^\d+$/.test(p.Player || '') ? p.Player : '';
-      var ph = pid ? '<img class="ph" alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + pid + '.png" onerror="this.outerHTML=\'<span class=ph>' + esc(initials(p.Name)).replace(/'/g, '') + '</span>\'">' : '<span class="ph">' + esc(initials(p.Name)) + '</span>';
+      var ph = pid && MEDIA.photos ? '<img class="ph" alt="" loading="lazy" src="https://media.api-sports.io/football/players/' + pid + '.png" onerror="this.outerHTML=\'<span class=ph>' + esc(initials(p.Name)).replace(/'/g, '') + '</span>\'">' : '<span class="ph">' + esc(initials(p.Name)) + '</span>';
       h += '<li' + (rank === 1 ? ' class="top"' : '') + '><span class="rk">' + (rank === i + 1 ? rank : '') + '</span>' + ph +
         '<span class="who"><b>' + esc(p.Name) + '</b><small>' + (id ? logo(t ? t.logo : 'https://raw.githubusercontent.com/oguzkazankaya/mactahmin-data/main/logos/t/' + id + '.png', tn, t ? t.raw : tn) : '') + esc(tn) +
         ' · ' + n(p.Games) + ' maç' + (note ? ' · ' + note : '') + '</small></span><span class="v">' + (rate ? v.toFixed(2).replace('.', ',') : v) + '</span></li>';
