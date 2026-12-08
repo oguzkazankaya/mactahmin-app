@@ -306,3 +306,28 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 .m-top .pt-star.on { color: #FFD54F; }
 .m-top .pt-star.pop svg { animation: pt-bounce .5s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes pt-bounce { from { transform: scale(.6); } to { transform: none; } }
+
+/* ---------------------------------------------------------------- üyelik seviyeleri (ui/LevelViews.kt LevelBadge / MemberSummary) */
+.lvb { display: inline-flex; align-items: stretch; flex: none; border-radius: 99px; overflow: hidden; font-size: 10px; line-height: 13px; letter-spacing: .2px; white-space: nowrap; }
+.lvb > b { font-weight: 800; letter-spacing: 0; padding: 1px 4px 1px 6px; background: rgba(0,0,0,.2); }
+.lvb > span { font-weight: 700; padding: 1px 6px 1px 4px; }
+.lvb > span:only-child { padding: 1px 6px 1px 4px; }
+.lvb.lg { font-size: 12px; line-height: 16px; }
+.lvb.lg > b { padding: 2px 6px 2px 8px; }
+.lvb.lg > span { padding: 2px 8px 2px 6px; }
+.lv-sum { color: var(--on-surface); text-align: left; }
+.lv-top { display: flex; align-items: center; }
+.lv-av { width: 52px; height: 52px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 28px; font-weight: 700; margin-right: 12px; }
+.lv-who { flex: 1 1 0; min-width: 0; }
+.lv-name { font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: .15px; }
+.lv-lr { display: flex; align-items: center; margin-top: 4px; }
+.lv-n, .lv-nx { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
+.lv-n { margin-left: 8px; }
+.lv-bar { height: 8px; border-radius: 4px; background: var(--sc); margin-top: 14px; overflow: hidden; }
+.lv-bar i { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
+.lv-nx { margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-tiles { display: flex; gap: 8px; margin-top: 12px; }
+.lv-tile { flex: 1 1 0; min-width: 0; border-radius: 14px; background: var(--sc); padding: 8px 0; display: flex; flex-direction: column; align-items: center; }
+.lv-tile b { font-size: 16px; line-height: 24px; font-weight: 800; }
+.lv-tile span { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .8px; color: var(--on-surface-variant); }
+.lv-since { margin-top: 10px; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }

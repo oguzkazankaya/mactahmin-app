@@ -533,6 +533,36 @@ object Forum {
         return list.map { if (it.id in mine) it.copy(likedByMe = true) else it }
     }
 
+    /** Üye seviyeleri: kimlik -> (sayılar, alındığı an). 2 dakikadan eski olanlar yeniden istenir. */
+    private val statsCache = java.util.concurrent.ConcurrentHashMap<String, Pair<MemberStats, Long>>()
+
+    /** Üyelerin seviye sayıları (supabase/level_v46.sql member_stats); alınamazsa elde olanlar (sunucuda yoksa boş) */
+    suspend fun memberStats(ids: Collection<String>, fresh: Boolean = false): Map<String, MemberStats> {
+        val now = System.currentTimeMillis()
+        val want = ids.filter { it.isNotBlank() }.distinct()
+        val stale = want.filter { id -> fresh || statsCache[id]?.let { now - it.second > 120_000 } ?: true }.take(200)
+        if (stale.isNotEmpty()) runCatching {
+            val body = JSONObject().put("uids", org.json.JSONArray(stale)).toString()
+            val a = arr(call("POST", "/rest/v1/rpc/member_stats", body, tokenOrNull()))
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val id = o.optString("user_id")
+                if (id.isEmpty()) continue
+                statsCache[id] = MemberStats(
+                    userId = id,
+                    comments = o.optInt("comments"),
+                    likes = o.optInt("likes"),
+                    points = o.optInt("points"),
+                    since = o.optString("since").takeIf { it.isNotEmpty() && it != "null" },
+                ) to now
+            }
+        }
+        return want.mapNotNull { id -> statsCache[id]?.first?.let { id to it } }.toMap()
+    }
+
+    /** Yorum yazınca kendi sayıları bir sonraki istekte yeniden alınır */
+    fun dropStats(id: String) { statsCache.remove(id) }
+
     /** Üyenin kendi yorumu (Yorumlarım sayfası) */
     data class MyComment(
         val id: Long,

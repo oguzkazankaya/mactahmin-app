@@ -412,6 +412,85 @@
   M.sb = function () { return window.SANTRA && window.SANTRA.client; };
   M.isAdmin = false;
 
+  // ---------------------------------------------------------------- üyelik seviyeleri (data/Levels.kt, ui/LevelViews.kt ile birebir)
+  // puan sunucuda (supabase/level_v46.sql member_stats): yorum yazılan her saat 1, başkasından gelen her beğeni 1.
+  // Eşikler katlanarak: ilk adım 1, her adım bir öncekinden %5 (en az 1) fazla (toplam 2: 1, 3: 3, 10: 45, 50: 1.892,
+  // 100: 28.482); rozet her 10 seviyede değişir,
+  // en yüksek seviye rozet sayısı × 10 (sınırı büyütmek için TIERS'e satır eklenir; Levels.kt ile aynı liste).
+  M.levels = {
+    PER: 10,
+    TIERS: [
+      { name: 'Çaylak', from: '#66737C', to: '#66737C', ink: '#FFFFFF' },
+      { name: 'Altyapı', from: '#2F8A43', to: '#2F8A43', ink: '#FFFFFF' },
+      { name: 'Yedek', from: '#0F7F70', to: '#0F7F70', ink: '#FFFFFF' },
+      { name: 'As oyuncu', from: '#2B6CC4', to: '#2B6CC4', ink: '#FFFFFF' },
+      { name: 'Kaptan', from: '#7046C2', to: '#7046C2', ink: '#FFFFFF' },
+      { name: 'Yıldız', from: '#F2C14E', to: '#D08E1A', ink: '#3F2800' },
+      { name: 'Süperstar', from: '#DCE3E8', to: '#9DA9B3', ink: '#1E2A33' },
+      { name: 'Maestro', from: '#C22F45', to: '#7A1430', ink: '#FFFFFF' },
+      { name: 'Efsane', from: '#3A1670', to: '#0B5162', ink: '#5CFFB2' },
+      { name: 'Ölümsüz', from: '#2A2A2A', to: '#0D0D0D', ink: '#F2C14E' },
+    ],
+    max: function () { return M.levels.TIERS.length * M.levels.PER; },
+    GROWTH: 5,
+    table: null,
+    minPoints: function (n) {
+      var L = M.levels, mx = L.max();
+      if (!L.table || L.table.length !== mx) { // tam sayıyla, Levels.kt ile birebir
+        var t = [0], step = 1;
+        for (var i = 1; i < mx; i++) { t.push(t[i - 1] + step); step += Math.max(1, Math.ceil(step * L.GROWTH / 100)); }
+        L.table = t;
+      }
+      return L.table[Math.max(1, Math.min(mx, n)) - 1];
+    },
+    level: function (p) { var n = 1, mx = M.levels.max(); while (n < mx && M.levels.minPoints(n + 1) <= p) n++; return n; },
+    tier: function (n) { var L = M.levels; return L.TIERS[Math.floor((Math.max(1, Math.min(L.max(), n)) - 1) / L.PER)]; },
+    bg: function (t) { return t.from === t.to ? t.from : 'linear-gradient(90deg,' + t.from + ',' + t.to + ')'; },
+    /** "34 Kaptan": solda koyu bölmede seviye numarası (LevelBadge) */
+    badge: function (n, large) {
+      var t = M.levels.tier(n);
+      return '<span class="lvb' + (large ? ' lg' : '') + '" style="background:' + M.levels.bg(t) + ';color:' + t.ink + '"><b>' + n + '</b><span>' + M.esc(t.name) + '</span></span>';
+    },
+    /** yalnızca rozet adı (Bütün rozetler listesi, TierBadge) */
+    tierBadge: function (t) { return '<span class="lvb" style="background:' + M.levels.bg(t) + ';color:' + t.ink + '"><span>' + M.esc(t.name) + '</span></span>'; },
+  };
+  // kimlik -> {s: sayılar, t: alındığı an}; 2 dakikadan eskiler yeniden istenir (Forum.memberStats)
+  var statsCache = {};
+  /** Üyelerin seviye sayıları: Promise<{id: {userId, comments, likes, points, since}}>; sunucuda yoksa boş */
+  M.memberStats = function (ids, fresh) {
+    var now = Date.now(), want = [], seen = {};
+    (ids || []).forEach(function (id) { if (id && !seen[id]) { seen[id] = 1; want.push(id); } });
+    var stale = want.filter(function (id) { var c = statsCache[id]; return fresh || !c || now - c.t > 120000; }).slice(0, 200);
+    var sb = M.sb();
+    var p = stale.length && sb ? sb.rpc('member_stats', { uids: stale }).then(function (r) {
+      if (r.error || !Array.isArray(r.data)) return;
+      r.data.forEach(function (o) {
+        if (!o || !o.user_id) return;
+        statsCache[o.user_id] = { t: now, s: { userId: o.user_id, comments: o.comments | 0, likes: o.likes | 0, points: o.points | 0, since: o.since || null } };
+      });
+    }, function () {}) : Promise.resolve();
+    return p.then(function () { var out = {}; want.forEach(function (id) { if (statsCache[id]) out[id] = statsCache[id].s; }); return out; });
+  };
+  M.dropStats = function (id) { delete statsCache[id]; };
+  var monthYearF = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
+  /** Üye kartının içeriği (ui/LevelViews.kt MemberSummary) */
+  M.memberSummary = function (username, s) {
+    var L = M.levels, n = L.level(s.points), t = L.tier(n), top = n >= L.max();
+    var lo = L.minPoints(n), hi = L.minPoints(n + 1);
+    var frac = top ? 1 : Math.max(0, Math.min(1, (s.points - lo) / (hi - lo)));
+    var since = s.since ? new Date(s.since) : null;
+    function tile(label, v) { return '<div class="lv-tile"><b>' + M.num(v) + '</b><span>' + label + '</span></div>'; }
+    return '<div class="lv-sum"><div class="lv-top"><span class="lv-av" style="background:' + L.bg(t) + ';color:' + t.ink + '">' + M.esc(M.upper(String(username || '').charAt(0))) + '</span>' +
+      '<div class="lv-who"><div class="lv-name ell">' + M.esc(username) + '</div><div class="lv-lr">' + L.badge(n, true) +
+      '<span class="lv-n">Seviye ' + n + ' / ' + L.max() + '</span></div></div></div>' +
+      '<div class="lv-bar"><i style="width:' + (frac * 100).toFixed(1) + '%"></i></div>' +
+      '<div class="lv-nx">' + M.esc(top ? 'En yüksek seviye' : 'Sonraki seviyeye ' + M.num(hi - s.points) + ' puan') + '</div>' +
+      '<div class="lv-tiles">' + tile('PUAN', s.points) + tile('YORUM', s.comments) + tile('BEĞENİ', s.likes) + '</div>' +
+      (since && !isNaN(since) ? '<div class="lv-since">Üyelik: ' + M.esc(monthYearF.format(since)) + '</div>' : '') + '</div>';
+  };
+  /** Forumda üyenin adına dokununca açılan kart (MemberCardDialog) */
+  M.memberCard = function (username, s) { return M.dialog({ body: M.memberSummary(username, s), buttons: [{ text: 'Kapat' }] }); };
+
   // ---------------------------------------------------------------- sayfalar
   var ROUTES = {
     '': 'list', mac: 'detail', 'mac-bilgi': 'detail', takim: 'team', oyuncu: 'player', td: 'coach', hakem: 'referee', puan: 'table', ara: 'search',

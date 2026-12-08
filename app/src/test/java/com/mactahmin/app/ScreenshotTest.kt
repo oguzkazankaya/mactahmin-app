@@ -309,6 +309,40 @@ class ScreenshotTest {
     }
 
     /** Takım adı standardı: oynanmış maçlar (kazanan vurgulu), normal ve büyük sistem yazı boyutu */
+    /** Üyelik seviyeleri: forumda rozetler, üye kartı, Hesabım > Seviyem (açık ve koyu) */
+    @Test
+    fun levels() {
+        val names = listOf("ali_1907", "kanarya.sari", "Karakartal_34", "trabzonlu61", "uzunbirkullaniciadi20", "efsane_taraftar", "gs.aslan", "bjk")
+        val pts = listOf(3, 60, 250, 700, 1400, 2500, 7000, 30000)
+        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] * 2 / 3, pts[i] - pts[i] * 2 / 3, pts[i], "2026-03-14T10:00:00+00:00") }
+        for (dark in listOf(false, true)) {
+            shot("seviye_forum" + if (dark) "_koyu" else "", dark) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    names.forEachIndexed { i, n ->
+                        com.mactahmin.app.ui.CommentBubble(
+                            c = com.mactahmin.app.data.Comment(i.toLong(), "u$i", n, "Bu maçta orta saha çok iyi, ikinci yarı gol gelir.", "2026-12-07T19:${10 + i}:00Z", parentId = if (i == 3) 2L else null, likes = i),
+                            mine = i == 1, reply = i == 3, onLike = {}, onReply = {}, onReport = {}, onDelete = {}, stats = stats["u$i"],
+                        )
+                    }
+                }
+            }
+            shot("seviye_kart" + if (dark) "_koyu" else "", dark) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    for (i in listOf(0, 4, 7)) {
+                        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
+                            com.mactahmin.app.ui.MemberSummary(names[i], stats.getValue("u$i"), Modifier.padding(24.dp))
+                        }
+                    }
+                }
+            }
+            shot("seviye_hesap" + if (dark) "_koyu" else "", dark) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
+                    com.mactahmin.app.ui.MyLevelCard("u3", names[3], preview = stats.getValue("u3"), showAll = true)
+                }
+            }
+        }
+    }
+
     @Test
     fun changelog() {
         // sürüm geçmişi: GitHub sürüm listesi (SANTRA_RELEASES, api.github.com/.../releases yanıtı)

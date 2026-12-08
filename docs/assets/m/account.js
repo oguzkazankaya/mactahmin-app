@@ -245,7 +245,7 @@
     var el = host.appendChild(M.h('<div class="ac-accw"></div>'));
     el.innerHTML = '<div class="ac-acc"><span class="ac-av">' + M.esc(M.upper(name.charAt(0))) + '</span>' +
       '<div class="t-hs w7 ac-name">' + M.esc(name) + '</div>' + (email ? '<div class="t-bm c-var">' + M.esc(email) + '</div>' : '') +
-      '<div class="ac-info"></div><div class="ac-sp"></div>' +
+      '<div class="ac-lvl"></div><div class="ac-info"></div><div class="ac-sp"></div>' +
       '<button type="button" class="btn out ac-wide" data-a="mine">Yorumlarım</button><div class="ac-pw"></div><div class="ac-blk"></div>' +
       '<button type="button" class="btn out ac-wide" data-a="logout">Çıkış yap</button><div class="ac-sp2"></div><div class="ac-status"></div></div>';
     var timer = null;
@@ -319,6 +319,23 @@
         status();
       }, function () {});
     }
+    // Seviyem (ui/LevelViews.kt MyLevelCard): sayılar alınamazsa hiç çizilmez
+    var lvAll = false, lvStats = null;
+    function level() {
+      var box = el.querySelector('.ac-lvl'), s = lvStats;
+      if (!s) { box.innerHTML = ''; return; }
+      var L = M.levels, P = L.PER, cur = Math.floor((L.level(s.points) - 1) / P);
+      box.innerHTML = '<div class="sc ac-bc"><div class="ac-bh"><i></i><span class="f1">SEVİYEM</span></div>' + M.memberSummary(name, s) +
+        '<div class="t-bs c-var ac-lvh">Yorum yazdığın her saat 1 puan, yorumlarına gelen her beğeni 1 puan. Her seviye bir öncekinden daha fazla puan ister; ' +
+        'rozetin her ' + P + ' seviyede değişir. Seviyeni forumda bütün üyeler görür.</div>' +
+        '<div><button type="button" class="btn txt ac-tb ac-lvt" data-a="levels">' + (lvAll ? 'Rozetleri gizle' : 'Bütün rozetler') + '</button></div>' +
+        (lvAll ? '<div class="ac-lvs">' + L.TIERS.map(function (t, i) {
+          return '<div class="ac-lvr"><span class="ac-lvb">' + L.tierBadge(t) + '</span><span class="ac-lvp">Seviye ' + (i * P + 1) + '–' + (i * P + P) + '</span>' +
+            (i === cur ? '<span class="ac-lvme">Sen</span>' : '') + '<span class="f1"></span><span class="ac-lvp">' + M.num(L.minPoints(i * P + 1)) + ' puan</span></div>';
+        }).join('') + '</div>' : '') + '</div>';
+    }
+    if (u) M.memberStats([u.id], true).then(function (m) { if (!ctx.alive() || !host.contains(el)) return; lvStats = m[u.id] || null; level(); });
+    M.on(el, 'click', '[data-a="levels"]', function () { lvAll = !lvAll; level(); });
     info(); pw(); blocked(); status(); loadStatus();
     if (SS() && SS().refresh) try { SS().refresh(); } catch (e) {}
     var off = M.sub('account', function () { if (!ctx.alive() || !host.contains(el)) { off(); clearInterval(timer); return; } blocked(); });

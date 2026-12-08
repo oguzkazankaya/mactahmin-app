@@ -111,6 +111,9 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
     var reload by remember { mutableStateOf(0) }
     /** bu oturumda şikâyet edilip gizlenen yorumlar */
     var reported by rememberSaveable(key) { mutableStateOf(setOf<Long>()) }
+    /** yazanların seviye sayıları (sunucuda yoksa boş: rozet çizilmez) ve dokunulup kartı açılan yorum */
+    var stats by remember(key) { mutableStateOf<Map<String, com.mactahmin.app.data.MemberStats>>(emptyMap()) }
+    var member by remember(key) { mutableStateOf<Comment?>(null) }
     val list = rememberLazyListState()
     val session = Forum.session
 
@@ -128,6 +131,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
                 val grew = (comments?.size ?: 0) < c.size
                 comments = c
                 error = null
+                stats = Forum.memberStats(c.map { it.userId })
                 if (grew && c.isNotEmpty() && reload > 0) list.animateScrollToItem(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1)
             } catch (e: ForumException) {
                 error = e.message
@@ -199,6 +203,8 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
                             mine = session?.userId == cm.userId,
                             reply = cm.parentId != null,
                             highlight = cm.id == highlight,
+                            stats = stats[cm.userId],
+                            onMember = { member = cm },
                             onLike = {
                                 if (!requireLogin()) {
                                     val like = !cm.likedByMe
@@ -292,6 +298,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
                         scope.launch {
                             try {
                                 Forum.post(key, text, replyTo?.id)
+                                Forum.dropStats(session.userId)
                                 text = ""
                                 replyTo = null
                                 reload++
@@ -309,10 +316,11 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
             }
         }
     }
+    member?.let { m -> stats[m.userId]?.let { st -> MemberCardDialog(m.username, st) { member = null } } }
 }
 
 @Composable
-private fun CommentBubble(
+internal fun CommentBubble(
     c: Comment,
     mine: Boolean,
     reply: Boolean,
@@ -322,6 +330,8 @@ private fun CommentBubble(
     onDelete: () -> Unit,
     highlight: Boolean = false,
     onBlock: () -> Unit = {},
+    stats: com.mactahmin.app.data.MemberStats? = null,
+    onMember: () -> Unit = {},
 ) {
     var askDelete by remember { mutableStateOf(false) }
     var askBlock by remember { mutableStateOf(false) }
@@ -350,12 +360,25 @@ private fun CommentBubble(
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    c.username + if (mine) " (sen)" else "",
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                // ad ve seviye rozeti; dokununca üye kartı
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = stats != null, onClick = onMember),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        c.username + if (mine) " (sen)" else "",
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    if (stats != null) {
+                        Spacer(Modifier.width(6.dp))
+                        LevelBadge(stats.level)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(timeText(c.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Box {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
@@ -711,6 +734,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: (
         if (session.email.isNotEmpty()) {
             Text(session.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        MyLevelCard(session.userId, session.username)
         info?.let {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
                 Text(it, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)

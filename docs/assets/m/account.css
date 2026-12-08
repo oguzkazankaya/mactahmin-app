@@ -143,3 +143,14 @@ html.mapp[data-dark="0"] .m-dlg .ac-f { --fbg: #fff; }
 .ac-doc li { margin: 0 0 6px; }
 .ac-doc a { color: var(--primary); font-weight: 600; }
 .ac-doc .muted { color: var(--on-surface-variant); }
+
+/* Seviyem kartı (ui/LevelViews.kt MyLevelCard) */
+.ac-lvl { align-self: stretch; }
+.ac-lvl:empty { display: none; }
+.ac-lvh { margin-top: 4px; }
+.btn.txt.ac-lvt { padding-left: 0; padding-right: 0; min-width: 0; }
+.ac-lvs { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
+.ac-lvr { display: flex; align-items: center; }
+.ac-lvb { width: 96px; flex: none; display: flex; }
+.ac-lvme { margin-left: 8px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--primary); }
+.ac-lvp { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); }

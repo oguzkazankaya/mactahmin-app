@@ -140,6 +140,7 @@
     var S = {
       key: null, comments: null, error: null, info: null, replyTo: null, sending: false, reload: 0,
       highlight: ctx.focus != null ? +ctx.focus : null, scrolled: false, uid: (M.user() || {}).id || null,
+      stats: {}, // yazanların seviye sayıları (sunucuda yoksa boş: rozet çizilmez)
     };
     var dead = false, timer = null, infoT = null, unsub = null, inflight = 0, lastHtml = null, ro = null;
     el.innerHTML = '<div class="fo"><div class="fo-list">' + spinner() + '</div><div class="fo-bar"><hr class="fo-dv"><div class="fo-msg hide"></div><div class="fo-in"></div></div></div>';
@@ -168,10 +169,11 @@
     }
 
     function bubble(c, me) {
-      var mine = me && me === c.userId, reply = c.parentId != null;
+      var mine = me && me === c.userId, reply = c.parentId != null, st = S.stats[c.userId];
       return '<div class="fo-c' + (reply ? ' rep' : '') + (c.id === S.highlight ? ' hl' : '') + '" data-id="' + c.id + '">' +
         '<div class="fo-h"><span class="fo-av">' + M.esc(M.upper(c.username.charAt(0))) + '</span>' +
-        '<span class="fo-u ell">' + M.esc(c.username + (mine ? ' (sen)' : '')) + '</span>' +
+        '<span class="fo-uw"' + (st ? ' data-member' : '') + '><span class="fo-u ell">' + M.esc(c.username + (mine ? ' (sen)' : '')) + '</span>' +
+        (st ? M.levels.badge(M.levels.level(st.points)) : '') + '</span>' +
         '<span class="fo-t">' + M.esc(timeText(c.createdAt)) + '</span>' +
         '<button type="button" class="fo-mo" data-more aria-label="Seçenekler">' + svg('more', 18) + '</button></div>' +
         (c.hidden ? '<div class="fo-hid">Bu yorum şikâyetler nedeniyle diğer üyelerden gizlendi.</div>' : '') +
@@ -248,6 +250,10 @@
         if (mine !== inflight || !alive()) return;
         S.comments = c; S.error = null;
         renderList();
+        M.memberStats(c.map(function (x) { return x.userId; })).then(function (m) {
+          if (mine !== inflight || !alive()) return;
+          S.stats = m; renderList();
+        });
         if (c.length > before && c.length && rl > 0) scrollToLast();
         focusOnce();
       }, function (e) {
@@ -318,6 +324,7 @@
       sb.from('comments').insert(body).then(check).then(function () {
         if (!alive()) return;
         ta.value = ''; store().text = ''; grow();
+        M.dropStats((M.user() || {}).id);
         S.replyTo = null; renderReply();
         S.reload++;
         return fetchNow();
@@ -390,6 +397,12 @@
 
     // ------------------------------------------------ olaylar
     root.addEventListener('click', function (e) {
+      var mb = e.target.closest('[data-member]');
+      if (mb && root.contains(mb)) {
+        var mc = byId(+mb.closest('.fo-c').getAttribute('data-id')), ms = mc && S.stats[mc.userId];
+        if (ms) M.memberCard(mc.username, ms);
+        return;
+      }
       var b = e.target.closest('button'); if (!b || !root.contains(b)) return;
       if (b.hasAttribute('data-login')) return M.go('uyelik');
       if (b.hasAttribute('data-send')) return send();

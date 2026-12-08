@@ -14,7 +14,9 @@
 .fo-h { display: flex; align-items: center; min-width: 0; }
 .fo-av { width: 24px; height: 24px; border-radius: 50%; background: var(--primary-container); color: var(--on-primary-container); display: inline-flex; align-items: center; justify-content: center; flex: none; margin-right: 8px; font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 700; }
 .fo-c.rep .fo-av { width: 20px; height: 20px; }
-.fo-u { flex: 1 1 0; font-size: 14px; line-height: 20px; letter-spacing: .1px; font-weight: 600; }
+.fo-uw { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; padding-right: 6px; }
+.fo-uw[data-member] { cursor: pointer; }
+.fo-u { flex: 0 1 auto; font-size: 14px; line-height: 20px; letter-spacing: .1px; font-weight: 600; }
 .fo-t { flex: none; font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--on-surface-variant); }
 .fo-mo { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; position: relative; }
 .fo-mo svg { width: 18px; height: 18px; fill: currentColor; }

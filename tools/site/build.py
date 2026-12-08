@@ -647,6 +647,9 @@ page("forum-kurallari.html", "Forum kuralları ve kullanım koşulları — Sant
     <li>Her maçın forumu ayrıdır; yorumunu ilgili maçın forumuna yaz.</li>
   </ul>
 
+  <h2>Üyelik seviyeleri</h2>
+  <p>Her üyenin forumda 1 ile 100 arasında bir seviyesi vardır ve kullanıcı adının yanında rozetiyle herkese görünür; ada dokununca seviye, puan, yorum ve aldığı beğeni sayısı açılır. Puan: yorum yazdığın her saat 1 puan (bir saatte kaç yorum yazarsan yaz), yorumlarına başka üyelerden gelen her beğeni 1 puan; kendi yorumunu beğenmek, şikâyetle gizlenen ya da silinen yorumlar sayılmaz. Eşikler katlanarak artar: her seviye atlamak bir öncekinden %5 daha fazla puan ister (2. seviye 1 puan, 3. seviye 3, 10. seviye 45, 50. seviye 1.892, 100. seviye 28.482 puan). Rozet her 10 seviyede değişir: Çaylak (1–10), Altyapı, Yedek, As oyuncu, Kaptan, Yıldız, Süperstar, Maestro, Efsane, Ölümsüz (91–100). Kendi seviyeni <b>Hesabım → Seviyem</b> bölümünde görürsün. Puan toplamak için anlamsız yorum yazmak ya da beğeni alışverişi yapmak yasaktır.</p>
+
   <h2>Şikâyet, engelleme ve moderasyon</h2>
   <p>Santra Live'da hakaret, nefret söylemi, taciz, müstehcen ve yasa dışı içeriğe <b>hiçbir şekilde izin verilmez</b>.</p>
   <ul>
@@ -676,6 +679,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
     <li><b>E-posta adresi:</b> yalnızca giriş, hesap onayı, şifre sıfırlama ve hesap silme onayı için kullanılır; diğer üyelere gösterilmez, kimseyle paylaşılmaz, pazarlama e-postası gönderilmez.</li>
     <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
+    <li><b>Üyelik seviyesi:</b> yorum ve aldığın beğeni sayılarından hesaplanır (ayrıca bilgi toplanmaz); seviyen, puanın, yorum ve beğeni sayın ile üyelik başlangıç ayın forumda diğer üyelere görünür.</li>
     <li><b>Engellediğin kullanıcılar:</b> engel listen yalnızca sana gösterilir; engellenen kişiye bildirilmez.</li>
     <li><b>Favori takımlar ve favori maçlar:</b> favoriler için üyelik gerekmez; üye değilsen yalnızca cihazında / tarayıcında tutulur. Giriş yaparsan hangi cihazdan girersen gir aynı listeyi görmen ve bildirimlerini alabilmen için hesabında saklanır (cihazındaki favoriler girişte hesabına eklenir); favori takımlarının yaklaşan maçları da bu amaçla kaydedilir.</li>
     <li><b>Favori ligler, tema seçimi:</b> uygulamayla sitenin aynı kalması için hesabının ayarlarında (son değişiklik zamanıyla) saklanır; üye değilsen yalnızca cihazında / tarayıcında tutulur.</li>
