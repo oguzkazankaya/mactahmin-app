@@ -1,7 +1,9 @@
 -- Forumda tahmin paylaşma (kullanıcı isteği): üye yorumuna maç tahmini ekler ("MS 1 & KG VAR"), yorumun başında başlık olarak görünür.
 -- Kurallar: yalnızca maç başlamadan, yalnızca ana yorumda (yanıtta değil), maç başına üye başına bir tahmin.
--- Kodlar uygulamadaki data/ForumPick.kt ve site forum.js PICK ile aynı: her gruptan en fazla bir seçenek, gruplar sırasıyla "&" ile:
+-- Kodlar uygulamadaki data/ForumPick.kt ve site forum.js PICK ile aynı: gruplar sırasıyla "&" ile:
 --   maç sonucu 1 X 2 1X 12 X2 | toplam gol U1.5 O1.5 U2.5 O2.5 U3.5 O3.5 | karşılıklı gol BY BN
+-- Yalnızca piyasada olan tahmin (kullanıcı kuralı): tek seçenek ya da MS (1 / X / 2) & 1,5 / 2,5 Alt-Üst, MS & KG,
+-- 2,5 Alt-Üst & KG; çifte şans ve 3,5 hiçbir şeyle birleşmez, üçlü yok. Dosya yeniden çalıştırılabilir.
 -- Uygulama ve site sütun yokken + düğmesini göstermez; bu dosya uygulanınca kendiliğinden açılır.
 
 create or replace function public.forum_pick_ok(p text) returns boolean
@@ -21,6 +23,13 @@ begin
     if g is null or g = any(seen) or (array_length(seen, 1) > 0 and g < seen[array_length(seen, 1)]) then return false; end if;
     seen := seen || g;
   end loop;
+  -- piyasada olan birleşikler (ör. "ÇŞ X-2 & 2,5 Alt" yok)
+  if array_length(parts, 1) = 3 then return false; end if;
+  if array_length(parts, 1) = 2 and not (
+    (parts[1] in ('1', 'X', '2') and parts[2] in ('U1.5', 'O1.5', 'U2.5', 'O2.5'))
+    or (parts[1] in ('1', 'X', '2') and parts[2] in ('BY', 'BN'))
+    or (parts[1] in ('U2.5', 'O2.5') and parts[2] in ('BY', 'BN'))
+  ) then return false; end if;
   -- seçenekler birlikte gerçekleşebilmeli (ör. 1,5 Alt & KG Var olamaz)
   for h in 0..10 loop
     for a in 0..10 loop

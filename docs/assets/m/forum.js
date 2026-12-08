@@ -176,6 +176,17 @@
     return p;
   }
   function pickLabel(code) { var p = pickParts(code); return p ? p.map(function (x) { return x.label; }).join(' & ') : null; }
+  /**
+   * Piyasada olan tahmin mi (ForumPick.kt market; kullanıcı kuralı): tek seçenek ya da MS (1 / X / 2) & 1,5 / 2,5 Alt-Üst,
+   * MS & KG, 2,5 Alt-Üst & KG. Çifte şans ve 3,5 hiçbir şeyle birleşmez; üçlü yok.
+   */
+  function pickMarket(codes) {
+    if (codes.length <= 1) return true;
+    if (codes.length > 2) return false;
+    function has(list) { return codes.some(function (c) { return list.indexOf(c) >= 0; }); }
+    var ms = has(['1', 'X', '2']), kg = has(['BY', 'BN']);
+    return (ms && has(['U1.5', 'O1.5', 'U2.5', 'O2.5'])) || (ms && kg) || (kg && has(['U2.5', 'O2.5']));
+  }
   function pickPossible(parts) {
     for (var h = 0; h <= 10; h++) for (var a = 0; a <= 10; a++) if (parts.every(function (x) { return x.test(h, a); })) return true;
     return false;
@@ -220,13 +231,13 @@
       PICK.forEach(function (g, gi) {
         var others = Object.keys(sel).filter(function (k) { return +k !== gi; }).map(function (k) { return PICK_BY[sel[k]]; });
         h += '<div class="fo-psg"><i></i>' + g.title + '</div><div class="fo-psc">' + g.options.map(function (o) {
-          var on = sel[gi] === o[0], ok = on || pickPossible(others.concat([PICK_BY[o[0]]]));
+          var on = sel[gi] === o[0], ok = on || (pickMarket(others.map(function (x) { return x.code; }).concat([o[0]])) && pickPossible(others.concat([PICK_BY[o[0]]])));
           return '<button type="button" class="chip' + (on ? ' on' : '') + (ok ? '' : ' off') + '" data-pc="' + o[0] + '"' + (ok ? '' : ' aria-disabled="true"') + '>' + M.esc(o[1]) + '</button>';
         }).join('') + '</div>';
       });
       var lb = pickLabel(chosen);
       // önizleme kendi satırında (üç parçalı tahmin de kesilmeden sığar), altında düğmeler
-      h += '<div class="fo-psp">' + (lb ? pickHtml({ label: lb, hit: null }) : '<span class="t-bs c-var">Her gruptan bir seçenek seçebilirsin</span>') + '</div>' +
+      h += '<div class="fo-psp">' + (lb ? pickHtml({ label: lb, hit: null }) : '<span class="t-bs c-var">Tek seçenek ya da birleşik: MS &amp; KG, MS &amp; 1,5 / 2,5 Alt-Üst, 2,5 Alt-Üst &amp; KG</span>') + '</div>' +
         '<div class="fo-psf">' + (chosen ? '<button type="button" class="btn txt" data-pclear>Temizle</button>' : '') +
         '<button type="button" class="btn" data-pok' + (chosen || initial ? '' : ' disabled') + '>Ekle</button></div></div>';
       return h;

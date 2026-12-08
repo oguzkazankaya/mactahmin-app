@@ -206,9 +206,10 @@ fun PickPicker(home: String, away: String, initial: String?, onPick: (String?) -
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     g.options.forEach { o ->
                         val on = sel[gi] == o.code
-                        // diğer seçimlerle birlikte gerçekleşemeyecek seçenek soluk ve seçilemez (ör. 1,5 ALT varken KG VAR)
+                        // piyasada olmayan birleşik (ör. ÇŞ X-2 & 2,5 ALT) ya da birlikte gerçekleşemeyecek seçenek
+                        // (ör. 1,5 ALT varken KG VAR) soluk ve seçilemez
                         val others = sel.filterKeys { it != gi }.values.mapNotNull { ForumPick.parts(it)?.first() }
-                        val ok = on || ForumPick.possible(others + o)
+                        val ok = on || (ForumPick.market(others.map { it.code } + o.code) && ForumPick.possible(others + o))
                         Box(Modifier.alpha(if (ok) 1f else 0.35f)) {
                             SoftChip(o.label, onClick = {
                                 if (ok) sel = if (on) sel - gi else sel + (gi to o.code)
@@ -221,7 +222,7 @@ fun PickPicker(home: String, away: String, initial: String?, onPick: (String?) -
         // önizleme kendi satırında (üç parçalı tahmin de kesilmeden sığar), altında düğmeler
         val label = ForumPick.label(chosen)
         if (label != null) PickHeader(PickView(label, null))
-        else Text("Her gruptan bir seçenek seçebilirsin", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        else Text("Tek seçenek ya da birleşik: MS & KG, MS & 1,5 / 2,5 Alt-Üst, 2,5 Alt-Üst & KG", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (chosen != null) TextButton(onClick = { sel = emptyMap() }) { Text("Temizle") }
             Spacer(Modifier.width(8.dp))

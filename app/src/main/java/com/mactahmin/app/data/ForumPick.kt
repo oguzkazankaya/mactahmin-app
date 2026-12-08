@@ -2,7 +2,8 @@ package com.mactahmin.app.data
 
 /**
  * Forumda paylaşılan maç tahmini (supabase/forum_v54.sql `forum_pick_ok`, site forum.js `PICK` ile aynı kodlar).
- * Üye yorum kutusundaki + düğmesiyle her gruptan en fazla bir seçenek seçer ("MS 1 & KG VAR"); yalnızca maç başlamadan,
+ * Üye yorum kutusundaki + düğmesiyle tek seçenek ya da piyasada gerçekten olan birleşik seçeneklerden birini seçer
+ * ([market]: MS & KG, MS & 1,5 / 2,5 Alt-Üst, 2,5 Alt-Üst & KG; çifte şans tek başına; kullanıcı kuralı); yalnızca maç başlamadan,
  * yalnızca ana yorumda, maç başına bir kez. Kod gruplar sırasıyla "&" ile birleşir: "1&BY", "X2&O2.5".
  */
 object ForumPick {
@@ -57,6 +58,24 @@ object ForumPick {
     /** Seçimin (her gruptan en fazla bir) kodu, gruplar sırasıyla; boşsa null */
     fun code(selected: Map<Int, String>): String? =
         GROUPS.indices.mapNotNull { selected[it] }.takeIf { it.isNotEmpty() }?.joinToString("&")
+
+    /**
+     * Seçim piyasada olan bir tahmin mi (kullanıcı kuralı: "ÇŞ X-2 & 2,5 Alt" diye bir seçenek yok): tek seçenek ya da
+     * oran verisindeki birleşik pazarlar (core/MarketFit.kt MarketBook: 1Y.., 1O1.5 / 1O2.5.., YO2.5..):
+     * MS (1 / X / 2) & 1,5 / 2,5 Alt-Üst, MS & KG, 2,5 Alt-Üst & KG. Çifte şans ve 3,5 hiçbir şeyle birleşmez; üçlü yok.
+     */
+    fun market(codes: List<String>): Boolean {
+        if (codes.size <= 1) return true
+        if (codes.size > 2) return false
+        val set = codes.toSet()
+        val ms = set.any { it in MS }
+        return (ms && set.any { it in MS_GOALS }) || (ms && set.any { it in KG }) || (set.any { it in KG } && set.any { it in KG_GOALS })
+    }
+
+    private val MS = setOf("1", "X", "2")
+    private val MS_GOALS = setOf("U1.5", "O1.5", "U2.5", "O2.5")
+    private val KG = setOf("BY", "BN")
+    private val KG_GOALS = setOf("U2.5", "O2.5")
 
     /** Seçenekler birlikte gerçekleşebilir mi (ör. "1,5 ALT & KG VAR" olamaz) */
     fun possible(parts: List<Option>): Boolean =

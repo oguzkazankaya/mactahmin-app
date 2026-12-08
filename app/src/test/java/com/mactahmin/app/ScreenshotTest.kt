@@ -406,7 +406,7 @@ class ScreenshotTest {
         val rows = listOf(
             Triple("1&BY", null as Boolean?, "Ev sahibi formda ama savunma her maç gol yiyor, iki takım da atar."),
             Triple("O2.5", true, "Son beş maçın dördünde 3 ve üstü gol vardı."),
-            Triple("X2&U2.5", false, "Deplasman kapalı oynar, az gollü bir maç bekliyorum."),
+            Triple("U2.5&BN", false, "Deplasman kapalı oynar, az gollü bir maç bekliyorum."),
             Triple(null, null, "Bu maçta orta saha çok iyi, ikinci yarı gol gelir."),
         )
         for (dark in listOf(false, true)) {
@@ -440,7 +440,7 @@ class ScreenshotTest {
                     }
                 }
             }
-            for ((name, initial) in listOf("forum_tahmin_secici" to "X2&O2.5&BY", "forum_tahmin_secici_alt" to "U1.5")) {
+            for ((name, initial) in listOf("forum_tahmin_secici" to "1&O2.5", "forum_tahmin_secici_alt" to "X2")) {
                 shot("$name$sfx", dark) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
