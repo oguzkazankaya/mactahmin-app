@@ -551,7 +551,7 @@
         });
         if (!r) return null;
         var k2 = london(r.Date, r.Time); if (!k2) return null;
-        return { day: M.date.ymd(k2.at), key: code + '|' + k2.date + '|' + home + '|' + away, comp: code, kickoff: k2.at.toISOString(), predictable: k2.date >= '2026-01-01' };
+        return { day: M.date.ymd(k2.at), key: code + '|' + k2.date + '|' + home + '|' + away, comp: code, kickoff: k2.at.toISOString(), predictable: k2.date >= '2026-12-01' };
       });
     }).catch(function () { return null; });
   }

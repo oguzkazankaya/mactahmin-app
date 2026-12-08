@@ -15,10 +15,10 @@ data class HistoryItem(
     val kickoff: java.time.LocalDateTime? = null,
 )
 
-/** record_list.json (son 7 gün + bitmemiş maçlar): {"gold":[["2026-12-05","T1","Galatasaray","Fenerbahçe","MS 1 · ...",1|0|null,"2026-12-05T20:00"], ...], ...} */
+/** record_list.json (1 Aralık 2026'dan bu yana + bitmemiş maçlar): {"gold":[["2026-12-05","T1","Galatasaray","Fenerbahçe","MS 1 · ...",1|0|null,"2026-12-05T20:00"], ...], ...} */
 fun parseHistory(text: String): Map<String, List<HistoryItem>>? = runCatching {
     val o = org.json.JSONObject(text)
-    // tür listesi (son 7 gün, dün ve bugünün bitmemişleri) + "next" alanındaki önümüzdeki günler
+    // tür listesi (1 Aralık 2026'dan bu yana, dün ve bugünün bitmemişleri) + "next" alanındaki önümüzdeki günler
     val next = o.optJSONObject("next")
     listOf("gold", "ideal", "surprise", "joker").associateWith { k ->
         listOfNotNull(o.optJSONArray(k), next?.optJSONArray(k)).flatMap { arr -> (0 until arr.length()).mapNotNull { i ->
@@ -35,7 +35,7 @@ fun parseHistory(text: String): Map<String, List<HistoryItem>>? = runCatching {
 }.getOrNull()
 
 /**
- * record_list.json "days": türlerin gün gün isabeti (son 14 gün; karne): gün -> tür ("gold", "ideal", "surprise",
+ * record_list.json "days": türlerin gün gün isabeti (1 Aralık 2026'dan bu yana; karne): gün -> tür ("gold", "ideal", "surprise",
  * "joker") -> [tutan, sayılan]. Eski dosyada alan yoksa null.
  */
 fun parseKindDays(text: String): Map<java.time.LocalDate, Map<String, IntArray>>? = runCatching {

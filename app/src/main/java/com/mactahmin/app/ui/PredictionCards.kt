@@ -118,6 +118,12 @@ class PredictionStyle(
 
 private val CardShape = RoundedCornerShape(24.dp)
 
+/** Tahmin kartına dokununca o türün sayfası (öneri geçmişi, [RecordHistoryPage]); App.kt verir */
+val LocalOpenTrackKind = androidx.compose.runtime.staticCompositionLocalOf<((TrackKind) -> Unit)?> { null }
+
+@Composable
+private fun openKind(k: TrackKind): (() -> Unit)? = LocalOpenTrackKind.current?.let { o -> { o(k) } }
+
 /** Kart gövdesi: çok renkli degrade zemin, parıltılar, arkada soluk simge, degrade çerçeve, renkli gölge */
 @Composable
 fun PredictionCardFrame(
@@ -203,7 +209,7 @@ private fun CardBody(style: PredictionStyle, r: Rec, rate: Double) {
 @Composable
 fun SureCard(r: Rec, modifier: Modifier = Modifier) {
     val s = PredictionStyle.GOLD
-    PredictionCardFrame(s, modifier, watermark = { checkMark(s.ink.copy(alpha = 0.07f)) }) {
+    PredictionCardFrame(s, modifier, watermark = { checkMark(s.ink.copy(alpha = 0.07f)) }, onClick = openKind(TrackKind.GOLD)) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "ALTIN TAHMİN", r.hit) { SealIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
@@ -219,7 +225,7 @@ fun SureCard(r: Rec, modifier: Modifier = Modifier) {
 @Composable
 fun IdealCard(r: Rec, modifier: Modifier = Modifier) {
     val s = PredictionStyle.IDEAL
-    PredictionCardFrame(s, modifier, watermark = { target(Color.White.copy(alpha = 0.07f)) }) {
+    PredictionCardFrame(s, modifier, watermark = { target(Color.White.copy(alpha = 0.07f)) }, onClick = openKind(TrackKind.IDEAL)) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "İDEAL TAHMİN", r.hit) { TargetIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
@@ -251,13 +257,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.target(c: Color) {
 /**
  * Sürpriz tahmin kartı ([com.mactahmin.app.core.Surprise]): oranı yüksek seçenekler içinde gerçekleşme olasılığı en
  * yüksek olan. Olasılığı %30 ve üstüyse "Sürpriz tahmin", altındaysa "Joker" kartı. Oran ve olasılık gösterilmez
- * (motorda kalır); türün bugüne kadarki isabeti ("1 Ocak 2026'dan itibaren %39 başarılı olmuştur.") yazar.
+ * (motorda kalır); türün bugüne kadarki isabeti ("1 Aralık 2026'dan itibaren %39 başarılı olmuştur.") yazar.
  */
 @Composable
 fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
     if (r.prob < com.mactahmin.app.core.Surprise.MIN_PROB) return JokerCard(r, modifier)
     val s = PredictionStyle.SURPRISE
-    PredictionCardFrame(s, modifier, watermark = { bolt(s.ink.copy(alpha = 0.07f)) }) {
+    PredictionCardFrame(s, modifier, watermark = { bolt(s.ink.copy(alpha = 0.07f)) }, onClick = openKind(TrackKind.SURPRISE)) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "SÜRPRİZ TAHMİN", r.hit) { BoltIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
@@ -270,7 +276,7 @@ fun SurpriseCard(r: Rec, modifier: Modifier = Modifier) {
 @Composable
 fun JokerCard(r: Rec, modifier: Modifier = Modifier) {
     val s = PredictionStyle.JOKER
-    PredictionCardFrame(s, modifier, watermark = { sparkle(Color.White.copy(alpha = 0.07f)) }) {
+    PredictionCardFrame(s, modifier, watermark = { sparkle(Color.White.copy(alpha = 0.07f)) }, onClick = openKind(TrackKind.JOKER)) {
         Column(Modifier.padding(16.dp)) {
             CardHeader(s, "JOKER", r.hit) { SparkleIcon(s.onAccent, 15.dp) }
             Spacer(Modifier.height(12.dp))
@@ -284,7 +290,7 @@ private fun Divider(s: PredictionStyle) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(s.ink.copy(alpha = 0.14f)))
 }
 
-/** "1 Ocak 2026'dan": sayacın başladığı gün (sayaç gelmediyse tahminlerin başladığı gün) */
+/** "1 Aralık 2026'dan": sayacın başladığı gün (sayaç gelmediyse tahminlerin başladığı gün) */
 internal fun sinceText(d: java.time.LocalDate?): String {
     val day = d ?: com.mactahmin.app.core.Engine.PREDICTIONS_SINCE.toLocalDate()
     val y = day.year.toString()
@@ -309,7 +315,7 @@ internal fun numAblative(text: String): String {
 }
 
 /**
- * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Ocak 2026'dan itibaren %69 başarılı olmuştur." satırı. Sayaç henüz
+ * Tahmin, türün bugüne kadarki isabeti (halka) ve "1 Aralık 2026'dan itibaren %69 başarılı olmuştur." satırı. Sayaç henüz
  * yüklenmediyse ilk sayımdaki oran ([TrackRecord]).
  */
 @Composable

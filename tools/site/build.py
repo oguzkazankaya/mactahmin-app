@@ -616,8 +616,8 @@ page("nasil-calisir.html", "Nasıl çalışır — Santra Live", "Tahmin motorum
     <li><b>Sürpriz tahmin</b>: piyasa oranı <b>en az 2,20</b> olan seçenekler (kombineler, takım golleri, korner ve kart dahil) arasında gerçekleşme olasılığı en yüksek olan (en az %30). Risklidir: geçmiş sezonlarda her 5 sürprizden yaklaşık 2'si tuttu.</li>
     <li><b>Joker</b>: aynı seçeneklerden olasılığı %25-30 arasında olanların en olasısı; her 10 jokerden yaklaşık 3'ü tutar. Olasılıklar ölçümde gerçekleşenle örtüştü.</li>
     <li>Kartlar birbiriyle çelişmez (altın tahmin "MS 1" ise joker "beraberlik" olamaz); uygun aday yoksa o kart çıkmaz. Bir maçta hiç kart çıkmayabilir, birkaç kart da çıkabilir: seçim tamamen <b>tahmin motorumuzun</b>. Bir maçta en fazla bir altın, bir ideal, bir sürpriz ve bir joker olur; sıra hep altın, ideal, sürpriz, joker.</li>
-    <li>Maçın kendi olasılığı tahmin motorumuzda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar (1 Ocak 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
-    <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde. Karnede bir türe dokununca son 7 günün ve bugünün önerileri tek tek görünür.</li>
+    <li>Maçın kendi olasılığı tahmin motorumuzda kalır; kartlarda her türün <b>şimdiye kadarki isabeti</b> açıkça yazar (1 Aralık 2026'dan bu yana biten bütün maçlar, her veri güncellemesinde yenilenir).</li>
+    <li>Tahminler maç başlayana kadar güncellenir, başlama düdüğüyle <b>kilitlenir</b> ve bir daha değişmez. Biten maçta bu kilitli tahmin gösterilir, tutup tutmadığı ✓ / ✗ ile işaretlenir; bütün sonuçlar uygulamadaki <b>Tahmin karnesi</b>'nde. Karnede bir türe dokununca 1 Aralık 2026'dan bu yana bütün önerileri tek tek görünür.</li>
   </ul>
 
   <h2>7. Canlı maçta</h2>
@@ -1261,9 +1261,9 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   var autoSel = false;
   function yesterday() { var d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  // "1 Ocak 2026'dan": isabet sayacının başladığı gün; yılın ayrılma eki okunuşuna göre (2024'ten, 2026'dan, 2027'den)
+  // "1 Aralık 2026'dan": isabet sayacının başladığı gün; yılın ayrılma eki okunuşuna göre (2024'ten, 2026'dan, 2027'den)
   function sinceText(s) {
-    var d = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s || '') ? s : '2026-01-01', y = +d.slice(0, 4);
+    var d = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s || '') ? s : '2026-12-01', y = +d.slice(0, 4);
     var w = y % 10 ? ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'][y % 10]
       : y % 100 ? ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'][Math.floor(y / 10) % 10] : 'bin';
     var v = w.replace(/[^aeıioöuü]/g, '').slice(-1), back = /[aıou]/.test(v), hard = /[çfhkpsşt]$/.test(w);
@@ -1758,11 +1758,11 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     // sıra hep: altın, ideal, sürpriz, joker
     if (sures.length || idl || sp || jk) {
       out += '<div class="recs" style="margin-top:14px">' + sures.map(function (r) {
-        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'gold', 69);
+        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'gold', 50);
       }).join('') +
-        (idl ? specCard(' ideal', '◎', 'İDEAL TAHMİN', idl, 'ideal', 54) : '') +
-        (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'surprise', 39) : '') +
-        (jk ? specCard(' joker', '✦', 'JOKER', jk, 'joker', 29) : '') + '</div>';
+        (idl ? specCard(' ideal', '◎', 'İDEAL TAHMİN', idl, 'ideal', 59) : '') +
+        (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'surprise', 44) : '') +
+        (jk ? specCard(' joker', '✦', 'JOKER', jk, 'joker', 27) : '') + '</div>';
     }
     // "Diğer tahminler" listesi yok (kullanıcı kararı): yalnızca altın, ideal, sürpriz, joker
     else if (!m.limited) out += '<p class="note" style="margin-top:14px">Bu maç için öne çıkan bir tahmin yok.</p>';

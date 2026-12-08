@@ -88,7 +88,7 @@ data class TrackStats(
     val ideal: TrackTally? = null,
 ) {
     companion object {
-        /** record.json: {"since":"2026-01-01","gold":{"n":57,"hit":38},"surprise":{...},"joker":{...}} */
+        /** record.json: {"since":"2026-12-01","gold":{"n":57,"hit":38},"surprise":{...},"joker":{...}} */
         fun parse(text: String): TrackStats? = runCatching {
             fun num(obj: String, key: String): Int {
                 val o = Regex("\"$obj\"\\s*:\\s*\\{([^}]*)\\}").find(text)!!.groupValues[1]
@@ -105,13 +105,12 @@ data class TrackStats(
 }
 
 /**
- * Sayaç (data/bulletin/record.json) henüz gelmediyse kartlardaki isabet: 1 Ocak 2026 - 5 Aralık 2026 arası biten
- * maçlarda (TrackRecordExport ilk çalışması) altın 101 tahminde %69,3, sürpriz 2073'te %39,0, joker 1298'de %29,0.
+ * Sayaç (data/bulletin/record.json) henüz gelmediyse kartlardaki isabet: 1 Aralık 2026 - 8 Aralık 2026 arası biten maçlar
+ * (tahminlerin yeni başlangıcından sonraki ilk sayım): altın 4 tahminde %50, sürpriz 136'da %44, joker 143'te %27, ideal 148'de %59.
  */
 object TrackRecord {
-    const val GOLD = 0.69
-    const val SURPRISE = 0.39
-    const val JOKER = 0.29
-    /** İdeal tahmin: backtest (2025-26 + 2026-27) 3476 maçta %53,7 (beklenen %52,7) */
-    const val IDEAL = 0.54
+    const val GOLD = 0.50
+    const val SURPRISE = 0.44
+    const val JOKER = 0.27
+    const val IDEAL = 0.59
 }

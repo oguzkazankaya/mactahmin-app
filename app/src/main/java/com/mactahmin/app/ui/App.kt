@@ -407,7 +407,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     val openReferee: (String) -> Unit = remember(stack) { { raw -> stack.add(Page.Referee(raw)) } }
     // maç forumundan ortak foruma (yığında varsa oraya geri dönülür)
     val openForum: () -> Unit = remember(stack) { { openSection({ it == Page.ForumFeed }) { Page.ForumFeed } } }
-    androidx.compose.runtime.CompositionLocalProvider(LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach, LocalOpenReferee provides openReferee, LocalOpenForum provides openForum, LocalMatchAlerts provides vm.alerts) {
+    // maçtaki tahmin kartına dokununca o türün sayfası (öneri geçmişi)
+    val openTrackKind: (TrackKind) -> Unit = remember(stack) { { k -> stack.add(Page.RecordHistory(k)) } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalOpenTrackKind provides openTrackKind, LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach, LocalOpenReferee provides openReferee, LocalOpenForum provides openForum, LocalMatchAlerts provides vm.alerts) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {

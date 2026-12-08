@@ -149,7 +149,7 @@ fun RecordHistoryPage(
                         Text(kind.title.uppercase(Locale.forLanguageTag("tr")), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = s.accent)
                     }
                     Spacer(Modifier.height(6.dp))
-                    // maç kartlarındaki ve karnedeki yüzdeyle aynı sayı (1 Ocak 2026'dan bu yana; kullanıcı kuralı)
+                    // maç kartlarındaki ve karnedeki yüzdeyle aynı sayı (1 Aralık 2026'dan bu yana; kullanıcı kuralı)
                     val t = TrackRecordState.stats?.let { trackTally(it, kind) }
                     Text(trackPercent(t, kind), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = s.ink)
                     Text(
@@ -161,7 +161,7 @@ fun RecordHistoryPage(
         }
         if (data == null) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         else if (list.isEmpty()) item(key = "empty") {
-            InfoCard(if (data.isNullOrEmpty()) "Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin." else "Son 7 günde ve önümüzdeki günlerde bu türde öneri yok.")
+            InfoCard(if (data.isNullOrEmpty()) "Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin." else "Bu türde henüz öneri yok.")
         }
         // iki bölüm: önce son (yeniden eskiye), sonra sıradaki (başlama saatine göre); her birinde ilk 5, kalanı "Tümünü gör"
         for ((sec, items, all) in listOf(

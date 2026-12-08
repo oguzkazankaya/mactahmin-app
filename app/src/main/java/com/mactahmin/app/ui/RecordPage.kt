@@ -50,8 +50,8 @@ private class Tally {
 
 /**
  * Tahmin karnesi: dört türün (altın, ideal, sürpriz, joker) isabeti, maç kartlarındaki halkayla aynı sayı (kullanıcı kuralı:
- * bir türün yüzdesi her yerde aynı): [TrackRecordState] (record.json, 1 Ocak 2026'dan bu yana biten bütün maçlar).
- * Altında son 14 günün gün gün tür sayımı (record_list.json "days", yüzdesiz "tutan / sayılan"); canlı skorda biten,
+ * bir türün yüzdesi her yerde aynı): [TrackRecordState] (record.json, 1 Aralık 2026'dan bu yana biten bütün maçlar).
+ * Altında tahminlerin başladığı günden bu yana gün gün tür sayımı (record_list.json "days", yüzdesiz "tutan / sayılan"); canlı skorda biten,
  * veride henüz sonucu olmayan öneriler o güne hemen eklenir ([judgeLive], [liveKey] değişince yeniden bakılır).
  * Bir türe dokununca öneri geçmişi, bir güne dokununca o günün maç listesi açılır.
  */

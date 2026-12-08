@@ -100,7 +100,7 @@ fun MatchInfoScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (archived) "Arşiv maçı: tahmin yapılmaz." else "2026 öncesi maç: tahmin yapılmaz, yalnızca modele veri olarak kullanılır.",
+                        if (archived) "Arşiv maçı: tahmin yapılmaz." else "1 Aralık 2026 öncesi maç: tahmin yapılmaz, yalnızca modele veri olarak kullanılır.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

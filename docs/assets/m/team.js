@@ -631,7 +631,7 @@
   /** Tahmin yapılan maç (Engine.predictable) maç sayfasında, eskisi maç bilgisi sayfasında açılır */
   MT.openMatch = function (m) {
     var day = MT.day(m);
-    var predictable = seasonKey(m.season) >= seasonKey(MT.prev) && day >= '2026-01-01';
+    var predictable = seasonKey(m.season) >= seasonKey(MT.prev) && day >= '2026-12-01';
     M.go(predictable ? 'mac' : 'mac-bilgi', day, m.key);
   };
 

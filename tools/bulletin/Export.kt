@@ -132,7 +132,7 @@ fun main(args: Array<String>) {
 
 /** Geçmiş gün dosyasının imzası: maçlar, saatleri ve sonuçları aynıysa dosya yeniden yazılmaz (sürüm öneki artırılırsa hepsi yenilenir) */
 private fun pastSig(list: List<com.mactahmin.app.core.Match>): String =
-    "1-" + list.joinToString(";") { "${it.key}|${it.kickoff}|${it.played}|${it.homeGoals}|${it.awayGoals}" }.hashCode().toUInt().toString(16)
+    "2-" + list.joinToString(";") { "${it.key}|${it.kickoff}|${it.played}|${it.homeGoals}|${it.awayGoals}" }.hashCode().toUInt().toString(16)
 
 /** Takım adı (verideki ad) -> logo adresi: takım kütüphanesindeki kaynak kimliğinden (uygulamanın LogoService'iyle aynı). */
 /** Takım adı -> logo: veri deposunun logo önbelleğinde varsa oradan, yoksa veri kaynağının görsel sunucusundan */
@@ -433,7 +433,10 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>, v
         "ideal" to a.sim.ideal?.let { r ->
             linkedMapOf("family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit, "kind" to r.kind, "t" to testTable(r))
         },
-    )
+    ).also { o ->
+        // tahminlerin başladığı günden (1 Aralık 2026) önceki maçta tahmin hiçbir yerde yok (kullanıcı kararı)
+        if (o["predictable"] == false) { o["pred"] = null; o["recs"] = emptyList<Any?>(); o["surprise"] = null; o["joker"] = null; o["ideal"] = null }
+    }
 }
 
 /** Küçük JSON okuyucu / yazıcı (ek kütüphane gerektirmesin diye) */
@@ -550,6 +553,9 @@ internal object Prematch {
         for (c in Competition.entries) File(dir, "${c.code}.csv").takeIf { it.isFile }?.let { f ->
             locked[c] = java.util.TreeMap(F.parse(f.readText()))
         }
+        // tahminlerin başladığı günden önceki kilitli kayıtlar silinir (kullanıcı kararı: önceki tahminler hiçbir yerde yok)
+        val since = Engine.PREDICTIONS_SINCE.toLocalDate().toString()
+        for (map in locked.values) map.keys.removeIf { k -> k.split('|').getOrNull(1).let { it != null && it < since } }
         val prevOpen = File(dir, "${F.OPEN}.csv").takeIf { it.isFile }?.let { F.parse(it.readText()) }.orEmpty()
         val infos = readInfos(File(dataDir, "prematch/$cur.csv"))
         val matches = (data.league.values.flatten() + data.fixtures + data.euro + data.cup).filter { it.season == cur }
@@ -580,7 +586,10 @@ internal object Prematch {
             }
         }
         dir.mkdirs()
-        for ((c, map) in locked) if (map.isNotEmpty()) writeIfChanged(File(dir, "${c.code}.csv"), F.write(map))
+        for ((c, map) in locked) {
+            val f = File(dir, "${c.code}.csv")
+            if (map.isNotEmpty()) writeIfChanged(f, F.write(map)) else f.delete()
+        }
         writeIfChanged(File(dir, "${F.OPEN}.csv"), F.write(open))
         return "Maç öncesi motoru: $kept kilitli, $lockedNow yeni kilitlendi, $updated yaklaşan maç " +
             "($withLate son oranla, $withXi ilk 11 ile)"
@@ -647,17 +656,11 @@ internal object TrackRecordExport {
     /** Türler (record.json ve record_list.json anahtarları), sayaç satırındaki sırasıyla */
     val KINDS = listOf("gold", "surprise", "joker", "ideal")
 
-    /** Öneri geçmişinin kapsadığı gün sayısı (bugün dahil) */
-    const val HISTORY_DAYS = 7L
-
     /** Sıradaki tahminlerin kapsadığı gün sayısı (bugünden sonra; bültenle aynı) */
     const val UPCOMING_DAYS = 7L
 
     /** Satırın 7. alanı: başlama zamanı (Türkiye saati, "2026-12-07T20:00"); sıralama ve saat için */
     private val KICK = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
-
-    /** Karnenin gün gün tür sayımının kapsadığı gün sayısı (bugün dahil; karnede "Son 14 gün") */
-    const val KARNE_DAYS = 14L
 
     /** Bir maçın sayaç kaydı: türlere göre (tuttu mu, öneri) */
     private class Row(val marks: List<String>, val labels: List<String>) {
@@ -694,13 +697,14 @@ internal object TrackRecordExport {
             .groupBy { it.key }.values.map { it.first() }
             .sortedWith(compareByDescending<com.mactahmin.app.core.Match> { it.kickoff }.thenBy { it.key })
         val n = IntArray(4); val hit = IntArray(4)
-        // öneri geçmişi (karnede türe dokununca): son 7 gün + bitmemiş maçlar (dünden bültenin son gününe);
+        // öneri geçmişi (karnede türe dokununca): tahminlerin başladığı günden bu yana hepsi (kullanıcı kuralı: "son 7 gün" gibi
+        // dönem yok, tek dönem 1 Aralık 2026'dan beri) + bitmemiş maçlar (dünden bültenin son gününe);
         // [tarih, yarışma, ev, deplasman, öneri, tuttu 1 / tutmadı 0 / bekliyor null, başlama "2026-12-07T20:00"]
         val history = KINDS.map { ArrayList<List<Any?>>() }
         val next = KINDS.map { ArrayList<List<Any?>>() }
-        val historyFrom = today.minusDays(HISTORY_DAYS - 1)
+        val historyFrom = Engine.PREDICTIONS_SINCE.toLocalDate()
         // karne: türlerin gün gün isabeti (sayaçla aynı kayıttan; kilitli kayıtta tür işareti olmayan günler de)
-        val karneFrom = today.minusDays(KARNE_DAYS - 1)
+        val karneFrom = Engine.PREDICTIONS_SINCE.toLocalDate()
         val perDay = java.util.TreeMap<LocalDate, Array<IntArray>>(compareByDescending { it })
         // bitmemiş maçlar: dünden (gece süren / sonucu henüz gelmemiş) bültenin son gününe kadar (karnede "Sıradaki tahminler")
         // sonucu olan maçın eski fikstür satırı bekleyen sayılmaz (aynı maç iki bölümde görünmesin)
@@ -753,7 +757,10 @@ internal object TrackRecordExport {
                     history[i] += listOf(m.kickoff.toLocalDate().toString(), m.comp.code, Names.display(m.home), Names.display(m.away), row.labels[i], if (v == "1") 1 else 0, KICK.format(m.kickoff))
             }
         }
-        if (added > 0) {
+        // tahminlerin başladığı günden önceki yeniden değerlendirmeler silinir (anahtar "KOD|tarih|ev|dep")
+        val sinceDay = Engine.PREDICTIONS_SINCE.toLocalDate().toString()
+        if (base.keys.removeIf { k -> k.split('|').getOrNull(1).let { it != null && it < sinceDay } }) added++
+        if (added > 0 || (baseFile.isFile && base.isEmpty())) {
             baseFile.parentFile.mkdirs()
             baseFile.writeText("Key,Row\n" + base.entries.joinToString("") { "${it.key},${it.value}\n" })
         }

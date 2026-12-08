@@ -468,10 +468,10 @@
 
   // ------------------------------------------------------------------------------------------------ tahmin kartları (PredictionCards.kt)
   var STYLES = {
-    gold: { bg: ['#A0700F', '#E3B03C', '#FAE39A', '#D9A12A', '#A8741A'], glows: [['#FFF8DC', 1], ['#8A5A00', 0]], accent: '#4A3205', ring: ['#6B4708', '#3E2803', '#8A5A0A', '#6B4708'], onAccent: '#FAE39A', ink: '#3B2604', border: ['#FFF3C4', '#B8860B', '#FFF3C4'], title: 'ALTIN TAHMİN', fb: 0.69 },
-    ideal: { bg: ['#053B2C', '#0A6B4F', '#12906A', '#0B5E57', '#06363F'], glows: [['#7CFFCB', 1], ['#00B3A4', 0]], accent: '#B6F5DA', ring: ['#B6F5DA', '#FFFFFF', '#4FE3B0', '#B6F5DA'], onAccent: '#053B2C', ink: '#FFFFFF', border: ['#B6F5DA', '#0A6B4F', '#B6F5DA'], title: 'İDEAL TAHMİN', fb: 0.54 },
-    surprise: { bg: ['#7D8A99', '#C9D2DC', '#F4F7FA', '#B7C1CC', '#7A8796'], glows: [['#FFFFFF', 1], ['#5A697D', 0]], accent: '#1F2A37', ring: ['#3A4757', '#1F2A37', '#5B6B7D', '#3A4757'], onAccent: '#F4F7FA', ink: '#1F2A37', border: ['#FFFFFF', '#7A8796', '#FFFFFF'], title: 'SÜRPRİZ TAHMİN', fb: 0.39 },
-    joker: { bg: ['#0E0B1F', '#22124A', '#0A4157'], glows: [['#FF2E93', 0], ['#00E5FF', 1]], accent: '#C6FF3D', ring: ['#C6FF3D', '#00E5FF', '#FF2E93', '#C6FF3D'], onAccent: '#0E0B1F', ink: '#FFFFFF', border: [], title: 'JOKER', fb: 0.29 },
+    gold: { bg: ['#A0700F', '#E3B03C', '#FAE39A', '#D9A12A', '#A8741A'], glows: [['#FFF8DC', 1], ['#8A5A00', 0]], accent: '#4A3205', ring: ['#6B4708', '#3E2803', '#8A5A0A', '#6B4708'], onAccent: '#FAE39A', ink: '#3B2604', border: ['#FFF3C4', '#B8860B', '#FFF3C4'], title: 'ALTIN TAHMİN', fb: 0.50 },
+    ideal: { bg: ['#053B2C', '#0A6B4F', '#12906A', '#0B5E57', '#06363F'], glows: [['#7CFFCB', 1], ['#00B3A4', 0]], accent: '#B6F5DA', ring: ['#B6F5DA', '#FFFFFF', '#4FE3B0', '#B6F5DA'], onAccent: '#053B2C', ink: '#FFFFFF', border: ['#B6F5DA', '#0A6B4F', '#B6F5DA'], title: 'İDEAL TAHMİN', fb: 0.59 },
+    surprise: { bg: ['#7D8A99', '#C9D2DC', '#F4F7FA', '#B7C1CC', '#7A8796'], glows: [['#FFFFFF', 1], ['#5A697D', 0]], accent: '#1F2A37', ring: ['#3A4757', '#1F2A37', '#5B6B7D', '#3A4757'], onAccent: '#F4F7FA', ink: '#1F2A37', border: ['#FFFFFF', '#7A8796', '#FFFFFF'], title: 'SÜRPRİZ TAHMİN', fb: 0.44 },
+    joker: { bg: ['#0E0B1F', '#22124A', '#0A4157'], glows: [['#FF2E93', 0], ['#00E5FF', 1]], accent: '#C6FF3D', ring: ['#C6FF3D', '#00E5FF', '#FF2E93', '#C6FF3D'], onAccent: '#0E0B1F', ink: '#FFFFFF', border: [], title: 'JOKER', fb: 0.27 },
   };
   STYLES.joker.border = STYLES.joker.ring;
   function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
@@ -499,11 +499,21 @@
   }
   var MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   function sinceText(since) {
-    var d = /^\d{4}-\d{2}-\d{2}$/.test(since || '') ? since : '2026-01-01';
+    var d = /^\d{4}-\d{2}-\d{2}$/.test(since || '') ? since : '2026-12-01';
     var y = d.slice(0, 4);
     return (+d.slice(8, 10)) + ' ' + MONTHS[+d.slice(5, 7) - 1] + ' ' + y + H.numAblative(y);
   }
   var uidN = 0;
+  // tür -> öneri geçmişi sayfasının adresi (#/gecmis/<slug>, record.js KINDS)
+  var GK = { gold: 'altin', ideal: 'ideal', surprise: 'surpriz', joker: 'joker' };
+  document.addEventListener('click', function (e) {
+    var c = e.target && e.target.closest && e.target.closest('.dt-pc[data-gk]');
+    if (c) M.go('gecmis', c.getAttribute('data-gk'));
+  });
+  document.addEventListener('keydown', function (e) {
+    var c = (e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest && e.target.closest('.dt-pc[data-gk]');
+    if (c) { e.preventDefault(); M.go('gecmis', c.getAttribute('data-gk')); }
+  });
   function predCard(kind, r, hit, rec) {
     var st = STYLES[kind];
     var t = rec && rec[kind], rate = t && t.n > 0 ? t.hit / t.n : st.fb;
@@ -512,7 +522,8 @@
     var bd = st.border.map(function (c) { return rgba(c, 0.8); }).join(',');
     var style = 'background:' + glows + ' padding-box,linear-gradient(128.7deg,' + bgStops + ') padding-box,linear-gradient(135deg,' + bd + ') border-box;' +
       'box-shadow:0 6px 16px ' + rgba(st.bg[st.bg.length - 1], 0.42) + ';color:' + st.ink;
-    return '<div class="dt-pc dt-in" style="' + style + '">' + watermark(kind, st.ink) +
+    // dokununca türün sayfası (öneri geçmişi; uygulamadaki LocalOpenTrackKind)
+    return '<div class="dt-pc dt-in" role="button" tabindex="0" data-gk="' + GK[kind] + '" aria-label="' + esc(st.title + ': ' + r.label) + '" style="' + style + '">' + watermark(kind, st.ink) +
       '<div class="ch"><span class="bdg" style="background:' + st.accent + '">' + cardIcon(kind, st.onAccent, 15) + '</span><span class="ti" style="color:' + st.accent + '">' + st.title + '</span>' +
       (hit != null ? '<span class="hc">' + hitIcon(hit, 24) + '</span>' : '') + '</div>' +
       '<div class="cb"><div class="f1"><div class="lb">' + esc(r.label) + '</div><span class="fam" style="background:' + rgba(st.ink, 0.14) + '">' + esc(r.family || '') + '</span></div>' + ring(rate, st, ++uidN) + '</div>' +
@@ -1556,7 +1567,7 @@
         }
         var head = '<div class="sc dt-hd dt-ihd"><div class="in"><div class="top">' + M.leagueTag(code) + '<span class="t-lm c-var">' + esc(sub) + '</span></div>' +
           '<div class="mrow ctr">' + team(m.homeRaw, st.coaches && st.coaches[0]) + '<div class="mid"><div class="sc2">' + (m.played ? m.hg + ' - ' + m.ag : '') + '</div>' + (m.played ? '<div class="sub">MS</div>' : '') + '</div>' +
-          team(m.awayRaw, st.coaches && st.coaches[1]) + '</div>' + (archived ? '<div class="cn">Arşiv maçı: tahmin yapılmaz.</div>' : m.date < '2026-01-01' ? '<div class="cn">2026 öncesi maç: tahmin yapılmaz, yalnızca modele veri olarak kullanılır.</div>' : '') + '</div></div>';
+          team(m.awayRaw, st.coaches && st.coaches[1]) + '</div>' + (archived ? '<div class="cn">Arşiv maçı: tahmin yapılmaz.</div>' : m.date < '2026-12-01' ? '<div class="cn">1 Aralık 2026 öncesi maç: tahmin yapılmaz, yalnızca modele veri olarak kullanılır.</div>' : '') + '</div></div>';
         var I = st.info, sm = st.summary;
         var out = head + eventsCard(m.homeRaw, m.awayRaw, m, I, null, st.loading, sm ? sm.assists : {}, null, sm && sm.lineups);
         var rows = sm && sm.stats.length ? sm.stats : csvStats(m.csv);

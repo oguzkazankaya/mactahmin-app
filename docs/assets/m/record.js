@@ -1,6 +1,6 @@
 // Santra Live mobil site: Tahmin karnesi (ui/RecordPage.kt) ve tahmin türünün öneri geçmişi (ui/RecordHistoryPage.kt).
 // Bir türün yüzdesi her yerde aynı (kullanıcı kuralı): maç kartlarındaki halkayla aynı sayaç (data/bulletin/record.json,
-// 1 Ocak 2026'dan bu yana). Karnede altında son 14 günün gün gün tür sayımı (record_list.json "days", yüzdesiz); canlı skorda
+// 1 Aralık 2026'dan bu yana). Karnede altında tahminlerin başladığı günden bu yana gün gün tür sayımı (record_list.json "days", yüzdesiz); canlı skorda
 // biten maçlar veri güncellenmeden hemen sayılır (detail.js M.liveJudge). Maçın olasılık yüzdesi ve oran hiç gösterilmez.
 (function () {
   'use strict';
@@ -8,10 +8,10 @@
   // ---------------------------------------------------------------- tahmin türleri (RecordHistoryPage.kt TrackKind)
   // adres parçası (M.href('gecmis', 'altin')) -> record_list.json anahtarı, başlık, kart görünümü
   var KINDS = [
-    { slug: 'altin', key: 'gold', title: 'Altın tahminler', cls: 'gold', icon: 'seal', fb: 0.69 },
-    { slug: 'ideal', key: 'ideal', title: 'İdeal tahminler', cls: 'ideal', icon: 'target', fb: 0.54 },
-    { slug: 'surpriz', key: 'surprise', title: 'Sürpriz tahminler', cls: 'surprise', icon: 'bolt', fb: 0.39 },
-    { slug: 'joker', key: 'joker', title: 'Jokerler', cls: 'joker', icon: 'sparkle', fb: 0.29 },
+    { slug: 'altin', key: 'gold', title: 'Altın tahminler', cls: 'gold', icon: 'seal', fb: 0.50 },
+    { slug: 'ideal', key: 'ideal', title: 'İdeal tahminler', cls: 'ideal', icon: 'target', fb: 0.59 },
+    { slug: 'surpriz', key: 'surprise', title: 'Sürpriz tahminler', cls: 'surprise', icon: 'bolt', fb: 0.44 },
+    { slug: 'joker', key: 'joker', title: 'Jokerler', cls: 'joker', icon: 'sparkle', fb: 0.27 },
   ];
   function kindOf(slug) {
     for (var i = 0; i < KINDS.length; i++) if (KINDS[i].slug === slug || KINDS[i].key === slug) return KINDS[i];
@@ -37,9 +37,9 @@
   /** "102 tahminin 71'inde tuttu" (sayaç yoksa boş) */
   function count(k, rec) { var t = rec && rec[k.key]; return t && t.n > 0 ? t.n + ' tahminin ' + t.hit + "'" + suffix(t.hit) + ' tuttu' : ''; }
   var MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-  /** "1 Ocak 2026'dan" (PredictionCards.kt sinceText; ek detail.js'teki gibi) */
+  /** "1 Aralık 2026'dan" (PredictionCards.kt sinceText; ek detail.js'teki gibi) */
   function since(rec) {
-    var d = /^\d{4}-\d{2}-\d{2}$/.test(rec && rec.since || '') ? rec.since : '2026-01-01', y = +d.slice(0, 4);
+    var d = /^\d{4}-\d{2}-\d{2}$/.test(rec && rec.since || '') ? rec.since : '2026-12-01', y = +d.slice(0, 4);
     var u = ['sıfır', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'], t = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
     var w = y % 10 ? u[y % 10] : Math.floor(y / 10) % 10 ? t[Math.floor(y / 10) % 10] : y % 1000 ? 'yüz' : 'bin';
     var v = 'a'; for (var i = w.length - 1; i >= 0; i--) if ('aeıioöuü'.indexOf(w[i]) >= 0) { v = w[i]; break; }
@@ -176,7 +176,7 @@
         // türler: maç kartlarındaki halkayla aynı sayı
         var h = KINDS.map(function (k) { return tallyCard(k, rec); }).join('');
         if (!loaded) { body.innerHTML = h + progress() + note(); return; }
-        // gün gün tür sayımı (son 14 gün) + canlı skorda biten maçlar
+        // gün gün tür sayımı (1 Aralık 2026'dan bu yana) + canlı skorda biten maçlar
         var from = M.date.shift(today, -13), per = {};
         function slot(d) { return per[d] || (per[d] = { gold: tally(), ideal: tally(), surprise: tally(), joker: tally() }); }
         Object.keys(hist && hist.days || {}).forEach(function (d) {
@@ -261,7 +261,7 @@
       var k = kindOf(ctx.p.args[0]), el = ctx.el, today = M.date.today(), st = ctx.state;
       var rec = null;
       el.innerHTML = '<div class="list rk-hl">' + head() + progress() + '</div>';
-      // maç kartlarındaki ve karnedeki yüzdeyle aynı sayı (1 Ocak 2026'dan bu yana; kullanıcı kuralı)
+      // maç kartlarındaki ve karnedeki yüzdeyle aynı sayı (1 Aralık 2026'dan bu yana; kullanıcı kuralı)
       function head() {
         var c = count(k, rec);
         return '<div class="rk-card ' + k.cls + '"><div class="rk-in"><div class="rk-hd">' + kindIcon(k, 13) + '<span class="tt">' + M.esc(M.upper(k.title)) + '</span></div>' +
@@ -284,7 +284,7 @@
         var rec = list.filter(function (h) { return h.hit != null; }).sort(function (a, b) { return kickOf(a) > kickOf(b) ? -1 : kickOf(a) < kickOf(b) ? 1 : tie(a, b); });
         var now = nowIst(), shown = [];
         var h = head();
-        if (!list.length) h += M.infoCard(failed ? 'Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin.' : 'Son 7 günde ve önümüzdeki günlerde bu türde öneri yok.');
+        if (!list.length) h += M.infoCard(failed ? 'Öneri geçmişi yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yeniden açabilirsin.' : 'Bu türde henüz öneri yok.');
         [['rec', 'Geçmiş tahminler', rec, st.allRec], ['up', 'Gelecek tahminler', up, st.allUp]].forEach(function (sec) {
           var items = sec[2];
           if (!items.length) return;

@@ -71,6 +71,8 @@ html.mapp[data-dark="1"] .dt, html.mapp[data-dark="1"] .dt-info { --pa: 22%; --h
 .dt-rh .dt-hit { flex: none; }
 
 .dt-pc { position: relative; overflow: hidden; border-radius: 24px; border: 1.2px solid transparent; padding: 16px 18px 16px; isolation: isolate; }
+.dt-pc[data-gk] { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s; }
+.dt-pc[data-gk]:active { transform: scale(.985); }
 .dt-pc .wm { position: absolute; z-index: -1; pointer-events: none; }
 .dt-pc .ch { display: flex; align-items: center; gap: 8px; }
 .dt-pc .bdg { width: 26px; height: 26px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; }

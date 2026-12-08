@@ -122,8 +122,12 @@ class Engine(
     val useRecords: Boolean = true,
 ) {
     companion object {
-        /** Tahminler bu andan (Türkiye saati) sonra başlayan maçlar için yapılır; öncesi hiç hesaplanmaz, yalnızca skor gösterilir */
-        val PREDICTIONS_SINCE: java.time.LocalDateTime = java.time.LocalDateTime.of(2026, 1, 1, 0, 0)
+        /**
+         * Tahminler bu andan (Türkiye saati) sonra başlayan maçlar için yapılır; öncesi hiç hesaplanmaz, yalnızca skor
+         * gösterilir (kullanıcı kararı: tahminler ve önerilerle ilgili her şey 1 Aralık 2026'dan başlar, önceki kayıtlar
+         * silindi; isabet sayacı da bu günden)
+         */
+        val PREDICTIONS_SINCE: java.time.LocalDateTime = java.time.LocalDateTime.of(2026, 12, 1, 0, 0)
     }
 
     val currentSeason = Seasons.current(today)
