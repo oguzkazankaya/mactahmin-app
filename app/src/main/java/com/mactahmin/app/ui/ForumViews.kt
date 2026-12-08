@@ -103,7 +103,7 @@ private val REPORT_REASONS = listOf("Hakaret / küfür", "Spam / reklam", "Yanı
 
 /** Detay sayfasındaki Forum sekmesi: yorumlar (yanıtlarıyla), beğeni, şikâyet ve en altta yazma kutusu */
 @Composable
-fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
+fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: Boolean = true) {
     val key = remember(a) { forumKey(a) }
     val scope = rememberCoroutineScope()
     var comments by remember(key) { mutableStateOf<List<Comment>?>(null) }
@@ -181,7 +181,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
     // forum öğreticisi (son adımı kuralları okutur): foruma ilk girişte, yorumlar yüklenince
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // maç forumu üyeliksiz okunur; öğretici (kuralları onaylatır) üyeye gösterilir
-    LaunchedEffect(comments != null, session?.userId) { if (comments != null && session != null) ForumTutorial.request(ctx) }
+    LaunchedEffect(comments != null, session?.userId, onScreen) { if (onScreen && comments != null && session != null) ForumTutorial.request(ctx) }
     // arka arkaya yorum sınırı: molada geri sayım (forum_v47.sql)
     val cooldown = Forum.cooldownUntil
     var now by remember { mutableStateOf(System.currentTimeMillis()) }

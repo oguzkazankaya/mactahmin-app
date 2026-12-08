@@ -128,10 +128,11 @@
     var st = (authors || {})[c.user_id], why = c.reasons || [];
     // yönetici, yöneticilerin ve Supervisor'ın yorumlarına / hesabına dokunamaz (Supervisor dokunur)
     var touch = canTouch(c.user_id, me, c.author_admin, c.author_supervisor);
-    var mine = touch || c.user_id === me, acts = '';
-    if (mine && M.can('gizle')) acts += chip(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden });
-    if (mine && M.can('sil')) acts += chip('Sil', 'delc', c.id, { danger: true });
-    if (M.can('gizle')) acts += chip('Şikâyetleri temizle', 'clr', c.id);
+    // gizleme / şikâyet temizleme kendi yorumunda da yalnızca Admin'e (sunucuda yetkili yorumuna yalnızca Admin)
+    var own = c.user_id === me, hide = (touch || (own && M.isSupervisor)) && M.can('gizle'), acts = '';
+    if (hide) acts += chip(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden });
+    if (own || (touch && M.can('sil'))) acts += chip('Sil', 'delc', c.id, { danger: true });
+    if (hide) acts += chip('Şikâyetleri temizle', 'clr', c.id);
     // uygunsuz profil fotoğrafı / ad şikâyetleri (forum_v47.sql admin_clear_avatar / admin_reset_username)
     if (touch && M.can('foto') && why.indexOf('Uygunsuz profil fotoğrafı') >= 0 && st && st.avatar) acts += chip('Fotoğrafı kaldır', 'avatar', c.user_id);
     if (touch && M.can('ad') && why.indexOf('Uygunsuz ad') >= 0) acts += chip('Adı değiştir', 'rename', c.user_id, { v: c.username });
@@ -189,7 +190,7 @@
     (members || []).some(function (m) { if (m.id === c.user_id) { a = m; return true; } return false; });
     // yetkililerin ve Admin'in yorumlarına yalnızca Admin dokunur (kendi yorumu hariç)
     var touch = c.user_id === me || !a || canTouch(c.user_id, me, a.is_admin, a.is_supervisor);
-    var acts = touch ? (M.can('gizle') ? chip(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden }) : '') + (M.can('sil') ? chip('Sil', 'delc', c.id, { danger: true }) : '') : '';
+    var acts = touch ? (M.can('gizle') && (c.user_id !== me || M.isSupervisor) ? chip(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden }) : '') + (M.can('sil') ? chip('Sil', 'delc', c.id, { danger: true }) : '') : '';
     return M.card('<div class="ad-c"><div class="ad-top"><span class="t-ts w7 ell">' + M.esc(c.username) + '</span>' + (c.parent_id != null ? pill('yanıt') : '') +
       (c.hidden ? pill('Gizli', -1) : pill('Görünür', 1)) + '</div>' + meta(matchName(c.match_key) + ' · ' + t(c.created_at)) +
       '<div class="t-bm ad-body">' + M.esc(c.body) + '</div>' + (acts ? '<div class="ad-acts">' + acts + '</div>' : '') + '</div>');

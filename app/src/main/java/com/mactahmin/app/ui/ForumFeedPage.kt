@@ -262,7 +262,8 @@ fun ForumFeedPage(engine: Engine, onOpen: (Match, Long?) -> Unit, onLogin: () ->
         try {
             val more = Forum.feed(cur.last().createdAt)
             if (more.size < Forum.FEED_PAGE) end = true
-            items = (cur + more).distinctBy { it.id }
+            // bu arada yenileme üste yeni yorum eklemiş olabilir: o anki listeye eklenir
+            items = (items.orEmpty() + more).distinctBy { it.id }
             loadStats(more)
         } catch (e: ForumException) {
             error = e.message

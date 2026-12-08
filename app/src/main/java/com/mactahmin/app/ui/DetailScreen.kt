@@ -295,7 +295,8 @@ fun DetailScreen(
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
             // her maçın kendi forumu: yorum listesi ve altta yazma kutusu
             if (tabs[page] == FORUM_TAB) {
-                ForumPane(a, onLogin, focusComment)
+                // forum öğreticisi yalnızca Forum sekmesi ekranda yerleşmişken (yan sayfa olarak çizilirken değil)
+                ForumPane(a, onLogin, focusComment, onScreen = pager.settledPage == page)
                 return@HorizontalPager
             }
             LazyColumn(

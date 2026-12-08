@@ -398,7 +398,7 @@
       timer = setInterval(function () {
         if (!alive()) return destroy();
         // görünmeyen sekmede / arka plandaki sayfada istek atılmaz
-        if (document.hidden || !el.getClientRects().length) return;
+        if (document.hidden || !el.getClientRects().length || el.closest('.m-page.below')) return;
         fetchNow();
       }, 15000);
     }
@@ -642,7 +642,8 @@
       // sona yaklaşınca devamı
       function nearEnd() {
         if (!alive() || S.end || S.more || !S.items || !S.items.length) return;
-        if (el.getBoundingClientRect().bottom - window.innerHeight > 900) return;
+        // sayfanın kendisi kayan kutu (.m-page); alttaki (başka sayfanın arkasındaki) forum yüklemez
+        if (el.classList.contains('below') || el.scrollHeight - el.scrollTop - el.clientHeight > 900) return;
         S.more = true; draw();
         feed(sb, S.items[S.items.length - 1].createdAt).then(function (more) {
           if (!alive()) return;
@@ -738,7 +739,7 @@
       refresh();
       timer = setInterval(function () {
         if (!alive()) { clearInterval(timer); return; }
-        if (document.hidden || !el.getClientRects().length) return;
+        if (document.hidden || !el.getClientRects().length || el.closest('.m-page.below')) return;
         refresh();
       }, 30000);
     },

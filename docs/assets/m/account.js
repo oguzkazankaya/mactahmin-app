@@ -339,17 +339,19 @@
         'değişir; seviyeni forumda bütün üyeler görür.</div></div>';
     }
     // profil fotoğrafı (ForumViews.kt AccountAvatar): çerçeve seviyenin renginde; dokununca fotoğraf seçilir
-    var avBusy = false, avErr = null;
+    // seviye bilgisi gelene kadar seçici kapalı (gelince alan yeniden çizilir, açık seçicinin dosyası kaybolurdu; uygulamada da öyle)
+    var avBusy = false, avErr = null, avReady = false;
     function avatar() {
-      var box = el.querySelector('.ac-avw'), has = !!(lvStats && lvStats.avatar);
+      var box = el.querySelector('.ac-avw'), has = !!(lvStats && lvStats.avatar), off = avBusy || !avReady;
       box.innerHTML = '<button type="button" class="ac-avb" data-a="avpick" aria-label="Profil fotoğrafı">' + M.avatar(name, lvStats, 96) + (avBusy ? '<span class="ac-avs">' + progress(24) + '</span>' : '') + '</button>' +
-        '<div class="ac-avr"><button type="button" class="btn txt ac-tb" data-a="avpick"' + (avBusy ? ' disabled' : '') + '>' + (has ? 'Fotoğrafı değiştir' : 'Profil fotoğrafı ekle') + '</button>' +
+        '<div class="ac-avr"><button type="button" class="btn txt ac-tb" data-a="avpick"' + (off ? ' disabled' : '') + '>' + (has ? 'Fotoğrafı değiştir' : 'Profil fotoğrafı ekle') + '</button>' +
         (has ? '<button type="button" class="btn txt ac-tb c-err" data-a="avdel"' + (avBusy ? ' disabled' : '') + '>Kaldır</button>' : '') + '</div>' + errLine(avErr) +
         '<input type="file" accept="image/*" class="hide" data-avf>';
     }
     function reloadStats() {
       if (!u) return Promise.resolve();
-      return M.memberStats([u.id], true).then(function (m) { if (!ctx.alive() || !host.contains(el)) return; lvStats = m[u.id] || null; level(); avatar(); });
+      return M.memberStats([u.id], true).then(function (m) { if (!ctx.alive() || !host.contains(el)) return; lvStats = m[u.id] || null; avReady = true; level(); avatar(); },
+        function () { if (!ctx.alive() || !host.contains(el)) return; avReady = true; avatar(); });
     }
     /** Kare kırpılıp 256 piksel JPEG'e küçültülür (en fazla ~190 KB; uygulamadaki avatarPhoto ile aynı) */
     function shrink(file) {
@@ -392,7 +394,7 @@
         avErr = /not found|404|does not exist|bucket/i.test(m) ? 'Profil fotoğrafı henüz etkin değil' : /banned/i.test(m) ? 'Hesabın engelliyken fotoğraf ekleyemezsin' : 'Fotoğraf kaydedilemedi, biraz sonra tekrar dene';
       }).then(function () { avBusy = false; if (ctx.alive() && host.contains(el)) avatar(); });
     }
-    M.on(el, 'click', '[data-a="avpick"]', function () { if (!avBusy) el.querySelector('[data-avf]').click(); });
+    M.on(el, 'click', '[data-a="avpick"]', function () { if (!avBusy && avReady) el.querySelector('[data-avf]').click(); });
     M.on(el, 'change', '[data-avf]', function (e, inp) {
       var f = inp.files && inp.files[0]; inp.value = '';
       if (!f) return;

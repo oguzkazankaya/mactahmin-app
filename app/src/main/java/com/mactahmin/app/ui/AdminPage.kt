@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -549,9 +550,11 @@ private fun ReportCard(c: Admin.Report, me: String?, a: AdminActions, author: co
         val s = LocalAdminScope.current
         val touch = Admin.canTouch(c.userId, c.authorAdmin, c.authorSupervisor, me)
         val own = c.userId == me
-        if ((touch || own) && s.can("gizle")) SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
+        // gizleme / şikâyet temizleme yetkilinin kendi yorumunda da yalnızca Admin'e (sunucuda "yönetici yorum gizler": yetkili yorumuna yalnızca Admin)
+        val hide = (touch || (own && s.supervisor)) && s.can("gizle")
+        if (hide) SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
         if (own || (touch && s.can("sil"))) DangerChip("Sil") { a.deleteComment(c.id) }
-        if (s.can("gizle")) SoftChip("Şikâyetleri temizle", { a.clearReports(c.id) })
+        if (hide) SoftChip("Şikâyetleri temizle", { a.clearReports(c.id) })
         if (touch && s.can("foto") && REPORT_PHOTO in c.reasons && author?.avatar != null) DangerChip("Fotoğrafı kaldır") { a.clearAvatar(c.userId) }
         if (touch && s.can("ad") && REPORT_NAME in c.reasons) DangerChip("Adı değiştir") { a.resetName(c.userId, c.username) }
         if (touch && s.can("engel")) {
@@ -686,7 +689,7 @@ private fun CommentCard(c: Admin.AdminComment, a: AdminActions, author: Admin.Me
     val own = c.userId == Forum.myId
     if (own || author == null || Admin.canTouch(c.userId, author.isAdmin, author.isSupervisor)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (s.can("gizle")) SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
+            if (s.can("gizle") && (!own || s.supervisor)) SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
             if (own || s.can("sil")) DangerChip("Sil") { a.deleteComment(c.id) }
         }
     }
@@ -806,6 +809,9 @@ private fun RolesTable(roles: List<Admin.Role>, onEdit: (Admin.Role) -> Unit) {
                 return@Column
             }
             val hs = androidx.compose.foundation.rememberScrollState()
+            // rol çok olunca da yetki adlarına en az 120dp kalır (kaydırılan sütunlar önce ölçülür)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val maxCols = (maxWidth - 120.dp).coerceAtLeast(colW)
             Row {
                 // yetki adları sabit, rol sütunları yana kayar
                 Column(Modifier.weight(1f)) {
@@ -818,7 +824,7 @@ private fun RolesTable(roles: List<Admin.Role>, onEdit: (Admin.Role) -> Unit) {
                         }
                     }
                 }
-                Row(Modifier.horizontalScroll(hs)) {
+                Row(Modifier.widthIn(max = maxCols).horizontalScroll(hs)) {
                     roles.forEach { r ->
                         Column(
                             Modifier.width(colW).clip(RoundedCornerShape(12.dp)).clickable { onEdit(r) },
@@ -846,6 +852,7 @@ private fun RolesTable(roles: List<Admin.Role>, onEdit: (Admin.Role) -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
     }

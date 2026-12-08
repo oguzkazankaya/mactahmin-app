@@ -144,7 +144,13 @@
       var sg = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
       (sg.data || []).forEach(function (o) { if (o.signedUrl) photos[o.path] = o.signedUrl; });
     }
-    return { reports: rs[0].data || [], bugs: bugs, photos: photos, members: rs[2].data || [], comments: rs[3].data || [], roles: rs[4].data || [], staff: rs[5].data || [], flags: flags };
+    // şikâyet edilen üyelerin profil fotoğrafı var mı ("Fotoğrafı kaldır" yalnızca fotoğrafı olana)
+    var avatars = {}, ids = (rs[0].data || []).map(function (x) { return x.user_id; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    if (ids.length) {
+      var ms = await sb.rpc('member_stats', { uids: ids });
+      (ms.data || []).forEach(function (x) { if (x.avatar) avatars[x.user_id] = x.avatar; });
+    }
+    return { reports: rs[0].data || [], bugs: bugs, photos: photos, avatars: avatars, members: rs[2].data || [], comments: rs[3].data || [], roles: rs[4].data || [], staff: rs[5].data || [], flags: flags };
   }
   // kapatılalı 7 günü geçen bildirimlerin fotoğrafları silinir; hiçbir bildirime bağlı olmayan 2 günden eski fotoğraflar süpürülür
   async function maintain(list) {
@@ -214,11 +220,13 @@
   function reportsHtml() {
     if (!D.reports.length) return '<p class="note">Şikâyet edilen yorum yok.</p>';
     return '<table class="adm"><tr><th>Yorum</th><th>Şikâyet</th><th>Durum</th><th>İşlem</th></tr>' + D.reports.map(function (c) {
-      var why = c.reasons || [], touch = canTouch(c.user_id, c.author_admin, c.author_supervisor), mine = touch || c.user_id === me, a = '';
-      if (mine && can('gizle')) a += btn(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden });
-      if (mine && can('sil')) a += btn('Sil', 'delc', c.id, { danger: true });
-      if (can('gizle')) a += btn('Şikâyetleri temizle', 'clr', c.id);
-      if (touch && can('foto') && why.indexOf('Uygunsuz profil fotoğrafı') >= 0) a += btn('Fotoğrafı kaldır', 'avatar', c.user_id);
+      var why = c.reasons || [], touch = canTouch(c.user_id, c.author_admin, c.author_supervisor), own = c.user_id === me, a = '';
+      // gizleme / şikâyet temizleme kendi yorumunda da yalnızca Admin'e (sunucuda yetkili yorumuna yalnızca Admin)
+      var hide = (touch || (own && SUP)) && can('gizle');
+      if (hide) a += btn(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden });
+      if (own || (touch && can('sil'))) a += btn('Sil', 'delc', c.id, { danger: true });
+      if (hide) a += btn('Şikâyetleri temizle', 'clr', c.id);
+      if (touch && can('foto') && why.indexOf('Uygunsuz profil fotoğrafı') >= 0 && D.avatars[c.user_id]) a += btn('Fotoğrafı kaldır', 'avatar', c.user_id);
       if (touch && can('ad') && why.indexOf('Uygunsuz ad') >= 0) a += btn('Adı değiştir', 'rename', c.user_id, { v: c.username });
       if (touch && can('engel')) a += c.banned ? btn('Engeli kaldır', 'unban', c.user_id) : btn('Üyeyi engelle', 'ban', c.user_id, { danger: true, v: c.username });
       return '<tr><td><b>' + esc(c.username) + '</b> · ' + esc(matchName(c.match_key)) + ' · ' + esc(when(c.created_at)) + '<br>' + esc(c.body) + '</td>' +
@@ -278,7 +286,7 @@
     var by = {}; D.members.forEach(function (m) { by[m.id] = m; });
     return '<table class="adm"><tr><th>Yorum</th><th>Maç</th><th>Durum</th><th></th></tr>' + D.comments.map(function (c) {
       var a = by[c.user_id], touch = c.user_id === me || !a || canTouch(c.user_id, a.is_admin, a.is_supervisor);
-      var acts = touch ? (can('gizle') ? btn(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden }) : '') + (can('sil') ? btn('Sil', 'delc', c.id, { danger: true }) : '') : '';
+      var acts = touch ? (can('gizle') && (c.user_id !== me || SUP) ? btn(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden }) : '') + (can('sil') ? btn('Sil', 'delc', c.id, { danger: true }) : '') : '';
       return '<tr><td><b>' + esc(c.username) + '</b> · ' + esc(when(c.created_at)) + (c.parent_id != null ? ' · <span class="note">yanıt</span>' : '') + '<br>' + esc(c.body) + '</td>' +
         '<td>' + esc(matchName(c.match_key)) + '</td><td>' + (c.hidden ? pill('Gizli', 'red') : pill('Görünür', 'green')) + '</td>' +
         '<td><div class="adm-actions">' + acts + '</div></td></tr>';
