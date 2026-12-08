@@ -348,7 +348,7 @@ fun TeamPage(
                         // Avrupa kupası: logo + ad; ülke yarışması: "bayrak Ülke - logo Lig"; sayılar alt satırda (başlık kısalmasın)
                         if (comp.country == null) {
                             CompLogo(comp, 20.dp)
-                            if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(6.dp))
+                            if (com.mactahmin.app.data.MediaSwitch.logos) Spacer(Modifier.width(6.dp))
                         }
                         Column(Modifier.weight(1f)) {
                             CompTitle(comp, style = MaterialTheme.typography.titleSmall)

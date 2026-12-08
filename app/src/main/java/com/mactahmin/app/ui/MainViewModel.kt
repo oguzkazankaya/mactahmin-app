@@ -1061,7 +1061,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun startAccountSync() {
         if (accountJob?.isActive == true) return
         accountJob = viewModelScope.launch {
+            var tick = 0
             while (true) {
+                // görsel anahtarları (data/MediaSwitch.kt): ön plana gelince ve ön plandayken 3 dakikada bir
+                if (tick++ % 3 == 0) runCatching { com.mactahmin.app.data.MediaSwitch.refresh() }
                 if (com.mactahmin.app.data.Forum.session != null) safeSyncAccount()
                 kotlinx.coroutines.delay(60_000)
             }

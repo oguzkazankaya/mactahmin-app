@@ -88,7 +88,7 @@ private val failedLogos = java.util.Collections.newSetFromMap(java.util.concurre
  */
 @Composable
 fun TeamLogo(team: String, size: Dp, modifier: Modifier = Modifier) {
-    val url = if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) LocalLogos.current[team] else null
+    val url = if (com.mactahmin.app.data.MediaSwitch.logos) LocalLogos.current[team] else null
     var failed by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(url == null || url in failedLogos) }
     if (failed) {
         MonogramCrest(team, size, modifier)
@@ -173,7 +173,7 @@ fun CompLogo(
     /** yatay logolar (ör. Süper Lig) yüksekliği koruyarak en çok bu kat genişler */
     wide: Float = 1f,
 ) {
-    if (!com.mactahmin.app.BuildConfig.TEAM_LOGOS) return
+    if (!com.mactahmin.app.data.MediaSwitch.logos) return
     AsyncImage(
         model = com.mactahmin.app.core.Media.leagueMirror(comp.apiId),
         contentDescription = null,
@@ -209,7 +209,7 @@ fun CompTitle(
         androidx.compose.material3.Text(
             "${comp.flag} ${comp.country} - ", style = style, fontWeight = fontWeight, maxLines = 1, softWrap = false,
         )
-        if (showLogo && com.mactahmin.app.BuildConfig.TEAM_LOGOS) {
+        if (showLogo && com.mactahmin.app.data.MediaSwitch.logos) {
             CompLogo(comp, logo, wide = 2.6f)
             androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
         }

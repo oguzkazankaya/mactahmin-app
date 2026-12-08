@@ -451,7 +451,7 @@ private fun LeagueSection(
                     // Avrupa kupası: logo + ad; ülke yarışması: "bayrak Ülke - Lig" (lig logosu yok)
                     if (comp.country == null) {
                         CupLogo(comp, 20.dp)
-                        if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(6.dp))
+                        if (com.mactahmin.app.data.MediaSwitch.logos) Spacer(Modifier.width(6.dp))
                     }
                     // üstte lig adı (yer kaplayan hafta / maç sayısı altta küçük, böylece ad kesilmez)
                     Column(Modifier.weight(1f)) {

@@ -601,7 +601,7 @@ private fun CompPicker(comp: Competition, comps: List<Competition>, onPick: (Com
             ) {
                 if (comp.country == null) {
                     CompLogo(comp, 24.dp)
-                    if (com.mactahmin.app.BuildConfig.TEAM_LOGOS) Spacer(Modifier.width(8.dp))
+                    if (com.mactahmin.app.data.MediaSwitch.logos) Spacer(Modifier.width(8.dp))
                 }
                 CompTitle(comp, Modifier.weight(1f), MaterialTheme.typography.titleMedium, logo = 22.dp)
                 if (canPick) {

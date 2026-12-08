@@ -130,6 +130,7 @@ private object LogoCache {
         if (installed) return
         installed = true
         com.mactahmin.app.ui.PhotoMisses.load(context)
+        com.mactahmin.app.data.MediaSwitch.load(context)
         val http = okhttp3.OkHttpClient.Builder()
             .addNetworkInterceptor { chain ->
                 val res = chain.proceed(chain.request())

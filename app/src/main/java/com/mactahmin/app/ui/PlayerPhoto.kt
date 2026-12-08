@@ -93,17 +93,18 @@ fun PlayerAvatar(
     /** fotoğraf ekrana geldiğinde (rozet / çerçeve fotoğrafa göre değişsin diye) */
     onShown: () -> Unit = {},
 ) {
-    var url by remember(photo) {
+    val allowed = com.mactahmin.app.data.MediaSwitch.photos
+    var url by remember(photo, allowed) {
         mutableStateOf(
             when {
-                !com.mactahmin.app.BuildConfig.PLAYER_PHOTOS -> null // Play sürümü: lisanssız fotoğraf yok
+                !allowed -> null // Play sürümü ya da Admin fotoğrafları kapattı (data/MediaSwitch.kt)
                 photo == null || photo in PhotoMisses -> null // sunucuda yok: asıl dosya da denenmez
                 blocked(photo) -> null
                 else -> photo
             },
         )
     }
-    var loaded by remember(photo) { mutableStateOf(false) }
+    var loaded by remember(photo, allowed) { mutableStateOf(false) }
     Box(
         modifier
             .size(size)

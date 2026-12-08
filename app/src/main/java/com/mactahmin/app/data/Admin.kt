@@ -200,6 +200,11 @@ object Admin {
     }
 
     /** Yönetici yap / rolünü değiştir ([roleId]) ya da yöneticiliği al (null) */
+    /** Görsel anahtarı (yalnızca Admin; supabase/media_v52.sql): key "logos" / "photos" */
+    suspend fun setFlag(key: String, on: Boolean) {
+        Forum.adminCall("POST", "/rest/v1/rpc/admin_set_flag", JSONObject().put("k", key).put("v", on).toString())
+    }
+
     suspend fun setRole(uid: String, roleId: Long?) {
         Forum.adminCall("POST", "/rest/v1/rpc/admin_set_role", JSONObject().put("uid", uid).put("rid", roleId ?: JSONObject.NULL).toString())
         Forum.dropStats(uid)
@@ -364,7 +369,9 @@ enum class AdminAction(val key: String, val verb: String, val group: Int) {
     BUG_DELETE("istek_sil", "Bildirimi sildi", 3),
     ROLE_ADD("rol_ekle", "Rol ekledi", 2),
     ROLE_EDIT("rol_duzenle", "Rolü düzenledi", 2),
-    ROLE_DELETE("rol_sil", "Rolü sildi", 2);
+    ROLE_DELETE("rol_sil", "Rolü sildi", 2),
+    MEDIA_ON("gorsel_ac", "Görselleri açtı", 2),
+    MEDIA_OFF("gorsel_kapat", "Görselleri kapattı", 2);
 
     companion object {
         private val byKey = entries.associateBy { it.key }
