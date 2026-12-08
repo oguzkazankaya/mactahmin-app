@@ -109,6 +109,9 @@ class MatchModels(val goals: LeagueModel?, val corners: RateModel?, val cards: R
 /** Kupa modellerinin kurulduğu sezon sayısı (bu sezon dahil); veride tutulan kupa arşivi bundan uzun olabilir. */
 const val KNOCKOUT_MODEL_SEASONS = 3
 
+/** Türk takımlarının ülke adı ([Competition.country]) */
+const val TURKEY = "Türkiye"
+
 class Engine(
     val data: DataSet,
     val today: LocalDate,
@@ -432,6 +435,10 @@ class Engine(
 
     /** Takımın bu sezon oynadığı lig */
     fun teamLeague(team: String): Competition? = currentLeagues[team]
+
+    /** Avrupa kupası maçında Türk takımı (bu sezon Türkiye liglerinde oynayan) var mı: maç listesinde "Türk takımları" bölümü */
+    fun turkishEuro(a: Analysis): Boolean =
+        a.comp.euro && (teamLeague(a.home)?.country == TURKEY || teamLeague(a.away)?.country == TURKEY)
 
     /** takım -> bu sezon oynadığı lig (bir kez kurulur; arama sayfası yüzlerce takım için sorar) */
     private val currentLeagues: Map<String, Competition> by lazy {

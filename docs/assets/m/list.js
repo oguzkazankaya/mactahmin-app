@@ -142,8 +142,10 @@
   }
 
   // ---------------------------------------------------------------- bölümler
+  // bölüm kodu: yarışma kodu, Avrupa kupasında Türk takımlarının bölümü "TR-<kupa>" (uygulamadaki ListGroup.code)
+  function compOf(code) { return code.indexOf('TR-') === 0 ? code.slice(3) : code; }
   function sharedStage(code, list) {
-    if (M.comp(code).domestic) {
+    if (M.comp(compOf(code)).domestic) {
       var cnt = {}, best = null, bn = 0;
       list.forEach(function (m) { if (m.stage) { cnt[m.stage] = (cnt[m.stage] || 0) + 1; if (cnt[m.stage] > bn) { bn = cnt[m.stage]; best = m.stage; } } });
       return best;
@@ -154,20 +156,23 @@
   }
   function leagueSub(code, list) {
     var ln = list.filter(function (m) { return stateOf(m) === 'in'; }).length;
-    return [sharedStage(code, list), ln ? ln + ' canlı' : null, list.length + ' maç'].filter(Boolean).join(' · ');
+    // Türk takımları: altta kupanın adı ("UEFA" öneki yer kaplamasın)
+    var tr = code !== compOf(code) ? M.comp(compOf(code)).title.replace(/^UEFA /, '') : null;
+    return [tr, sharedStage(code, list), ln ? ln + ' canlı' : null, list.length + ' maç'].filter(Boolean).join(' · ');
   }
   function favSub(list) {
     var ln = list.filter(function (m) { return stateOf(m) === 'in'; }).length;
     return ln ? ln + ' canlı • ' + list.length + ' maç' : list.length + ' maç';
   }
   function leagueHtml(code, list, closed, canToggle, fav) {
-    var c = M.comp(code), ss = sharedStage(code, list);
+    // Türk takımları bölümü: başlık "🇹🇷 Türk takımları", dokununca kupanın tablosu / ağacı, yıldız yok
+    var cc = compOf(code), tr = cc !== code, c = M.comp(cc), ss = sharedStage(code, list);
     var head = '<div class="lgc-h' + (c.domestic ? '' : ' cup') + '">' +
       // hazırlık maçlarının puan durumu yok: bağlantı ve ok yok
-      '<button type="button" class="lgc-t"' + (code !== 'FRI' ? ' data-tbl="' + M.esc(code) + '"' : '') + '>' + (c.country ? '' : '<span class="lgc-l">' + M.cupLogo(code, 20) + '</span>') +
-      '<span class="lgc-c"><span class="lgc-n"><span class="ell">' + M.compTitle(code) + '</span>' + (code !== 'FRI' ? M.icon('right', 18, 'go') : '') + '</span>' +
+      '<button type="button" class="lgc-t"' + (cc !== 'FRI' ? ' data-tbl="' + M.esc(cc) + '"' : '') + '>' + (c.country ? '' : '<span class="lgc-l">' + M.cupLogo(cc, 20) + '</span>') +
+      '<span class="lgc-c"><span class="lgc-n"><span class="ell">' + (tr ? '<span class="flag">' + M.comp('T1').flag + '</span> Türk takımları' : M.compTitle(cc)) + '</span>' + (cc !== 'FRI' ? M.icon('right', 18, 'go') : '') + '</span>' +
       '<span class="lgc-s ell" data-sub="' + M.esc(code) + '">' + M.esc(leagueSub(code, list)) + '</span></span></button>' +
-      M.star(fav, 20, ' data-star="' + M.esc(code) + '"', 'color-mix(in srgb, currentColor 55%, transparent)') +
+      (tr ? '' : M.star(fav, 20, ' data-star="' + M.esc(code) + '"', 'color-mix(in srgb, currentColor 55%, transparent)')) +
       (canToggle ? '<button type="button" class="ib lgc-x' + (closed ? ' closed' : '') + '" data-tg="' + M.esc(code) + '" aria-label="' + (closed ? 'Maçları göster' : 'Maçları gizle') + '" aria-expanded="' + !closed + '">' + M.icon('up') + '</button>'
         : '<span style="width:12px;flex:none"></span>') + '</div>';
     var rows = list.map(function (m, i) { return (i ? '<hr class="mr-dv">' : '') + rowHtml(m, { stage: m.stage != null && m.stage !== ss }); }).join('');
@@ -328,8 +333,14 @@
         var favList = all.filter(function (m) { return isTeam(m) && (!only || isLiveNow(m)); })
           .sort(function (a, b) { return new Date(a.kickoff) - new Date(b.kickoff); });
         var by = {}, order = [];
-        all.forEach(function (m) { if (isTeam(m)) return; if (!by[m.comp]) { by[m.comp] = []; order.push(m.comp); } by[m.comp].push(m); });
-        order.sort(function (a, b) { return (fc.indexOf(a) < 0) - (fc.indexOf(b) < 0) || M.comp(a).ordinal - M.comp(b).ordinal; });
+        // sıra: Avrupa kupalarındaki Türk takımları (kupa başına ayrı başlık), Avrupa kupaları, favori ligler, diğerleri
+        all.forEach(function (m) {
+          if (isTeam(m)) return;
+          var g = m.tr && M.comp(m.comp).euro ? 'TR-' + m.comp : m.comp;
+          if (!by[g]) { by[g] = []; order.push(g); } by[g].push(m);
+        });
+        function rank(g) { var c = M.comp(compOf(g)); return [g === c.code ? 1 : 0, c.euro ? 0 : 1, fc.indexOf(c.code) < 0 ? 1 : 0, c.ordinal]; }
+        order.sort(function (a, b) { var x = rank(a), y = rank(b); for (var i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
         var groups = order.map(function (c) { return [c, only ? by[c].filter(isLiveNow) : by[c]]; }).filter(function (g) { return g[1].length; });
         return { liveTotal: liveTotal, only: only, favList: favList, groups: groups, fc: fc };
       }

@@ -1367,7 +1367,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       return;
     }
     SantraGoal.show(goalInfo(m, home, {
-      onClick: function () { open[m.key] = true; closed[m.comp] = false; scrollK = flashK = m.key; flashUntil = Date.now() + 2200; render(); }
+      onClick: function () { open[m.key] = true; closed[groupOf(m)] = false; scrollK = flashK = m.key; flashUntil = Date.now() + 2200; render(); }
     }));
   }
   function goalInfo(m, home, extra) {
@@ -1664,7 +1664,10 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
   // favori takım düğmeleri (uygulamayla aynı liste; maçları bültenin başına gelir, bildirimleri uygulamada açık)
   var FAV = '__fav', favMsg = null;
   function isFavM(m) { var S = window.SantraSync; return !!S && (S.isTeam(m.homeRaw) || S.isTeam(m.awayRaw) || (S.isMatch && S.isMatch(m.key))); }
-  function groupOf(m) { return isFavM(m) ? FAV : m.comp; }
+  // bölüm: favoriler, Avrupa kupasında Türk takımları ("TR-<kupa>", uygulamadaki ListGroup.code) ya da yarışma
+  var KIND = __COMP_KIND__;
+  function groupOf(m) { return isFavM(m) ? FAV : m.tr && KIND[m.comp] === 'euro' ? 'TR-' + m.comp : m.comp; }
+  function compOf(g) { return g.indexOf('TR-') === 0 ? g.slice(3) : g; }
   function teamId(u) { var i = (u || '').lastIndexOf('/logos/t/'); return i < 0 ? 0 : parseInt(u.slice(i + 9), 10) || 0; }
   function favBtns(m) {
     var S = window.SantraSync; if (!S || !m.homeRaw || !m.awayRaw) return '';
@@ -1806,7 +1809,12 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     // listenin başında (hesapla eşitlenir: SantraSync)
     carried.concat(day.matches).forEach(function (m) { var g = groupOf(m); if (!by[g]) { by[g] = []; groups.push(g); } by[g].push(m); });
     var ORDER = __COMP_ORDER__, SS = window.SantraSync;
-    function rank(c) { return c === FAV ? -2000 : (SS && SS.isComp(c) ? -1000 : 0) + ORDER.indexOf(c); }
+    // sıra: favoriler, Avrupa kupalarındaki Türk takımları (kupa başına ayrı başlık), Avrupa kupaları, favori ligler, diğerleri
+    function rank(c) {
+      if (c === FAV) return -9000;
+      var k = compOf(c);
+      return (k !== c ? -6000 : 0) + (KIND[k] === 'euro' ? -3000 : 0) + (SS && SS.isComp(k) ? -1000 : 0) + ORDER.indexOf(k);
+    }
     groups.sort(function (x, y) { return rank(x) - rank(y); });
     // adresteki maç: açılır, ligi kapalıysa açılır, görünür yere kaydırılır ve kısa süre vurgulanır
     if (pendingK && !fallback) {
@@ -1826,21 +1834,23 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       var ln = ms.filter(function (m) { var L = live[m.key]; return L && L.state === 'in'; }).length;
       liveN += ln;
       // başlıkta parantez içinde: Avrupa'da ortak tur, ligde günün haftası (en sık görülen)
+      var cc = compOf(c), tr = cc !== c;
       var cnt = {}, best = '', bestN = 0;
       ms.forEach(function (m) { if (m.stage) { cnt[m.stage] = (cnt[m.stage] || 0) + 1; if (cnt[m.stage] > bestN) { bestN = cnt[m.stage]; best = m.stage; } } });
       var single = ms.every(function (m) { return (m.stage || '') === best; });
       // ad tek başına üstte; hafta / tur, canlı ve maç sayısı altta küçük (uygulamadaki gibi, ad kesilmez)
-      var sub = (best && (ms[0].domestic || single) ? esc(best) + ' · ' : '') + (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
+      var sub = (tr ? esc(String(TITLES[cc] || cc).replace(/^UEFA /, '')) + ' · ' : '') + (best && (ms[0].domestic || single) ? esc(best) + ' · ' : '') + (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
       // ülkesi olanlarda (ligler, yerel kupalar) "bayrak Ülke - logo Ad"; Avrupa kupalarında "logo Ad"
-      var land = c === FAV ? '' : LAND[c] ? '<span class="flag">' + LAND[c][0] + '</span> ' + LAND[c][1] + ' - '
-        : CUPLOGO[c] ? cupLogo(c) + ' ' : '';
+      var land = c === FAV ? '' : LAND[cc] ? '<span class="flag">' + LAND[cc][0] + '</span> ' + LAND[cc][1] + ' - '
+        : CUPLOGO[cc] ? cupLogo(cc) + ' ' : '';
       if (c === FAV) sub = (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
-      var favC = SS && SS.isComp(c);
+      var favC = SS && SS.isComp(cc);
       var title = c === FAV ? '<span class="lglink"><span class="favst" aria-hidden="true">★</span> Favoriler</span><small class="favn">' + sub + '</small>'
         // hazırlık maçlarının puan durumu yok: bağlantı ve ok yok
         : c === 'FRI' ? '<span class="lglink">' + land + esc(String(TITLES[c] || ms[0].compTitle || c)) + '</span>'
-        : '<a class="lglink" href="/puan#' + encodeURIComponent(c) + '" title="Puan durumu">' + land + esc(String(TITLES[c] || ms[0].compTitle || c).replace(/ \\(.*\\)$/, '')) + ' <span class="go">›</span></a>';
-      var star = c === FAV || !SS ? '' : '<button type="button" class="lgstar' + (favC ? ' on' : '') + '" data-star="' + esc(c) + '" aria-pressed="' + favC + '" title="' + (favC ? 'Favori liglerden çıkar' : 'Favori liglere ekle') + '">' + (favC ? '★' : '☆') + '</button>';
+        // Türk takımları: dokununca kupanın tablosu / ağacı
+        : '<a class="lglink" href="/puan#' + encodeURIComponent(cc) + '" title="Puan durumu">' + land + (tr ? '<span class="flag">' + LAND.T1[0] + '</span> Türk takımları' : esc(String(TITLES[cc] || ms[0].compTitle || cc).replace(/ \\(.*\\)$/, ''))) + ' <span class="go">›</span></a>';
+      var star = c === FAV || tr || !SS ? '' : '<button type="button" class="lgstar' + (favC ? ' on' : '') + '" data-star="' + esc(c) + '" aria-pressed="' + favC + '" title="' + (favC ? 'Favori liglerden çıkar' : 'Favori liglere ekle') + '">' + (favC ? '★' : '☆') + '</button>';
       var rowsHtml = closed[c] ? '' : ms.map(function (m) { return row(m, c === FAV); }).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;
       html += '<div class="league-card' + (c === FAV ? ' fav' : ms[0].domestic ? '' : ' cup') + (animC === c ? ' anim' : '') + '"><h3' + (flipC === c ? ' class="flip"' : '') + ' data-c="' + esc(c) + '" role="button" tabindex="0" aria-expanded="' + (closed[c] ? 'false' : 'true') + '"><span>' + title + (c === FAV ? '' : '<small class="lgsub">' + sub + '</small>') + '</span>' + star +

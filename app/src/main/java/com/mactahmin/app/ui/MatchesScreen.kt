@@ -168,9 +168,13 @@ fun MatchesScreen(
     val liveTotal = (carried + analyses.orEmpty()).count(isLiveNow)
     val showLiveOnly = onlyLive && liveTotal > 0
     val favList = (carried + analyses.orEmpty()).filter { fav.isFav(it) && (!showLiveOnly || isLiveNow(it)) }.sortedBy { it.match?.kickoff }
+    // sıra: Avrupa kupalarındaki Türk takımları (kupa başına ayrı başlık), Avrupa kupaları, favori ligler, diğerleri
     val allGroups = remember(analyses, carried, fav.teams, fav.matches, fav.comps) {
-        (carried + analyses.orEmpty()).filter { !fav.isFav(it) }.groupBy { it.comp }
-            .toSortedMap(compareBy<Competition> { it.code !in fav.comps }.thenBy { it.ordinal })
+        (carried + analyses.orEmpty()).filter { !fav.isFav(it) }
+            .groupBy { ListGroup(it.comp, engine.turkishEuro(it)) }
+            .toSortedMap(
+                compareBy<ListGroup> { !it.turkish }.thenBy { !it.comp.euro }.thenBy { it.comp.code !in fav.comps }.thenBy { it.comp.ordinal },
+            )
     }
     val groups = if (!showLiveOnly) allGroups else allGroups.mapValues { (_, l) -> l.filter(isLiveNow) }.filterValues { it.isNotEmpty() }
 
@@ -258,29 +262,32 @@ fun MatchesScreen(
                         Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) { FavoritesSection(favList, live, goals, liveRecs, cards, penalties, onOpen, onAllFavorites) }
                     }
                 }
-                groups.forEach { (comp, list) ->
+                groups.forEach { (g, list) ->
+                    val comp = g.comp
                     // yalnızca canlı maçlar gösterilirken daraltılmış lig de açık görünür
-                    val closed = comp.code in collapsed && !showLiveOnly
-                    item(key = "g${comp.code}") {
+                    val closed = g.code in collapsed && !showLiveOnly
+                    item(key = "g${g.code}") {
                         // lig favoriye eklenip çıkarılınca bölüm kaymadan hemen yeni yerine geçer (animasyon yok)
                         Box {
                         LeagueSection(
                             comp = comp,
                             list = list,
                             closed = closed,
+                            turkish = g.turkish,
                             live = live,
                             goals = goals,
                             liveRecs = liveRecs,
                             cards = cards,
                             penalties = penalties,
                             // canlı süzgeçte daraltma görünmez: düğme gizli (kayıtlı durum farkında olmadan değişmesin)
-                            onToggle = if (showLiveOnly) null else { { onToggle(comp.code) } },
+                            onToggle = if (showLiveOnly) null else { { onToggle(g.code) } },
                             onTable = { onTable(comp) },
                             onOpen = onOpen,
                             favorite = comp.code in fav.comps,
+                            // Türk takımları başlığında yıldız yok (favori lig kupanın kendi başlığında)
                             // liste olduğu yerde kalır: kaydırma konumu lig anahtarına bağlı kalsaydı ekran
                             // yerini değiştiren ligle birlikte aşağı / yukarı giderdi
-                            onFavorite = fav.toggleComp?.let { t ->
+                            onFavorite = fav.toggleComp?.takeIf { !g.turkish }?.let { t ->
                                 {
                                     listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
                                     t(comp)
@@ -412,11 +419,19 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, onClick: 
     }
 }
 
+/** Maç listesinde bir bölüm: yarışma, ya da Avrupa kupasında Türk takımlarının maçları ("Türk takımları" başlığı) */
+private data class ListGroup(val comp: Competition, val turkish: Boolean) {
+    /** daraltma kaydının anahtarı (Türk takımları bölümü kupanın kendi bölümünden ayrı) */
+    val code: String get() = if (turkish) "TR-" + comp.code else comp.code
+}
+
 @Composable
 private fun LeagueSection(
     comp: Competition,
     list: List<Analysis>,
     closed: Boolean,
+    /** Avrupa kupasında Türk takımlarının maçları: başlık "Türk takımları", altında kupanın adı; dokununca kupanın tablosu / ağacı */
+    turkish: Boolean = false,
     live: Map<String, LiveScore>,
     goals: Map<String, GoalEvent>,
     liveRecs: Map<String, SimResult>,
@@ -456,7 +471,14 @@ private fun LeagueSection(
                     // üstte lig adı (yer kaplayan hafta / maç sayısı altta küçük, böylece ad kesilmez)
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CompTitle(comp, Modifier.weight(1f, fill = false), MaterialTheme.typography.titleSmall, showLogo = false)
+                            if (turkish) Text(
+                                "${Competition.T1.flag} Türk takımları",
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            else CompTitle(comp, Modifier.weight(1f, fill = false), MaterialTheme.typography.titleSmall, showLogo = false)
                             // dokununca puan durumu açıldığını gösteren küçük ok (yazı kalınlığı değişmez; hazırlık maçlarında yok)
                             if (comp != Competition.FRI) Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -466,7 +488,11 @@ private fun LeagueSection(
                         }
                         val liveCount = list.count { live[it.key]?.state == "in" }
                         Text(
-                            listOfNotNull(sharedStage, if (liveCount > 0) "$liveCount canlı" else null, "${list.size} maç").joinToString(" · "),
+                            listOfNotNull(
+                                // Türk takımları: altta kupanın adı ("UEFA" öneki yer kaplamasın)
+                                if (turkish) comp.title.removePrefix("UEFA ") else null,
+                                sharedStage, if (liveCount > 0) "$liveCount canlı" else null, "${list.size} maç",
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

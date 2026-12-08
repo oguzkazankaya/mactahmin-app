@@ -405,6 +405,8 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>, v
         "comp" to a.comp.code,
         "compTitle" to a.comp.title,
         "domestic" to a.comp.domestic,
+        // Avrupa kupasında Türk takımı: maç listesinde "Türk takımları" bölümünde
+        "tr" to engine.turkishEuro(a),
         "home" to Names.display(a.home),
         "away" to Names.display(a.away),
         "homeRaw" to a.home,
