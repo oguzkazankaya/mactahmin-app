@@ -9,6 +9,7 @@ html.mapp {
   --bg: #F4F8F5; --on-surface: #13201A; --surface-variant: #EAF2EC; --on-surface-variant: #55685C;
   --sc-lowest: #fff; --sc-low: #fff; --sc: #EAF2EC; --sc-high: #fff; --sc-highest: #fff;
   --outline: #9FB3A6; --outline-variant: #D5E3D9; --error: #BA1A1A;
+  --error-container: #F9DEDC; --on-error-container: #410E0B;
   --card: var(--sc-lowest);
   --card-border: rgba(213, 227, 217, .45);
   --shadow: 0 3px 10px rgba(11, 77, 44, .10), 0 1px 3px rgba(11, 77, 44, .08);
@@ -25,6 +26,7 @@ html.mapp[data-theme="dark"] {
   --bg: #0E1411; --on-surface: #E8F0EA; --surface-variant: #1F2A24; --on-surface-variant: #9DB0A4;
   --sc-lowest: #0A0F0C; --sc-low: #121A16; --sc: #1F2A24; --sc-high: #1A241F; --sc-highest: #17201B;
   --outline: #4A5B51; --outline-variant: #2A3730; --error: #FFB4AB;
+  --error-container: #8C1D18; --on-error-container: #F9DEDC;
   --card: var(--sc-low); --card-border: rgba(42, 55, 48, .8); --shadow: none; --shadow-sm: none;
   color-scheme: dark;
 }
@@ -36,6 +38,7 @@ html.mapp[data-theme="dark"] {
     --bg: #0E1411; --on-surface: #E8F0EA; --surface-variant: #1F2A24; --on-surface-variant: #9DB0A4;
     --sc-lowest: #0A0F0C; --sc-low: #121A16; --sc: #1F2A24; --sc-high: #1A241F; --sc-highest: #17201B;
     --outline: #4A5B51; --outline-variant: #2A3730; --error: #FFB4AB;
+    --error-container: #8C1D18; --on-error-container: #F9DEDC;
     --card: var(--sc-low); --card-border: rgba(42, 55, 48, .8); --shadow: none; --shadow-sm: none;
     color-scheme: dark;
   }
@@ -301,6 +304,13 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 .m-tut .tu-dots i.on { width: 18px; background: var(--primary); }
 .m-tut .tu-skip { border: 0; background: none; color: var(--on-surface-variant); font: inherit; font-size: 14px; font-weight: 500; padding: 10px 12px; }
 .m-tut .tu-next { border: 0; border-radius: 99px; background: var(--primary); color: var(--on-primary); font: inherit; font-size: 14px; font-weight: 700; padding: 10px 22px; }
+.m-tut .tu-next:disabled { opacity: .38; }
+.m-tut .tu-rl.hide { display: none; }
+.m-tut .tu-rules { margin: 0 0 8px; padding: 0 2px 0 20px; max-height: 42vh; overflow-y: auto; touch-action: pan-y; font-size: 13px; line-height: 18px; color: var(--on-surface); }
+.m-tut .tu-rules li { margin-bottom: 6px; }
+.m-tut .tu-note { font-size: 11px; line-height: 15px; color: var(--on-surface-variant); margin-bottom: 8px; }
+.m-tut .tu-ok { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--on-surface); }
+.m-tut .tu-ok input { width: 20px; height: 20px; accent-color: var(--primary); margin: 0; }
 /* üst çubuktaki favori yıldızı (puan durumu ve maç sayfası; FavStar beyaz / sarı) */
 .m-top .pt-star { color: #fff; }
 .m-top .pt-star.on { color: #FFD54F; }
@@ -308,24 +318,31 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 @keyframes pt-bounce { from { transform: scale(.6); } to { transform: none; } }
 
 /* ---------------------------------------------------------------- üyelik seviyeleri (ui/LevelViews.kt LevelBadge / MemberSummary) */
-.lvb { display: inline-flex; align-items: stretch; flex: none; border-radius: 99px; overflow: hidden; font-size: 10px; line-height: 13px; letter-spacing: .2px; white-space: nowrap; }
-.lvb > b { font-weight: 800; letter-spacing: 0; padding: 1px 4px 1px 6px; background: rgba(0,0,0,.2); }
-.lvb > span { font-weight: 700; padding: 1px 6px 1px 4px; }
-.lvb > span:only-child { padding: 1px 6px 1px 4px; }
-.lvb.lg { font-size: 12px; line-height: 16px; }
-.lvb.lg > b { padding: 2px 6px 2px 8px; }
-.lvb.lg > span { padding: 2px 8px 2px 6px; }
 .lv-sum { color: var(--on-surface); text-align: left; }
 .lv-top { display: flex; align-items: center; }
-.lv-av { width: 52px; height: 52px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 28px; font-weight: 700; margin-right: 12px; }
+.lv-top .mav { margin-right: 12px; }
+/* üyenin yuvarlak resmi: rozet renginde çerçeve + alt kenarda seviye numarası (LevelViews.kt MemberAvatar) */
+.mav { position: relative; display: inline-block; flex: none; vertical-align: top; }
+.mav-r { display: block; box-sizing: border-box; border-radius: 50%; background: var(--primary-container); }
+.mav-i { position: relative; display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden;
+  font-weight: 700; line-height: 1; background: var(--primary-container); color: var(--on-primary-container); }
+.mav.t .mav-i { background: var(--card); color: var(--on-surface); }
+.mav-i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mav-n { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); border-radius: 99px; border: 1px solid var(--card); font-weight: 800; white-space: nowrap; }
 .lv-who { flex: 1 1 0; min-width: 0; }
 .lv-name { font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: .15px; }
 .lv-lr { display: flex; align-items: center; margin-top: 4px; }
 .lv-n, .lv-nx { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
-.lv-n { margin-left: 8px; }
+
 .lv-bar { height: 8px; border-radius: 4px; background: var(--sc); margin-top: 14px; overflow: hidden; }
 .lv-bar i { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
-.lv-nx { margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-nx { margin-top: 6px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.lv-nx b { flex: none; font-weight: 700; color: var(--on-surface); }
+.lv-nx span { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+.lv-nm { display: flex; min-width: 0; }
+/* Supervisor'ın adı marka renginde çerçevede (LevelViews.kt MemberName) */
+.mn-sv { color: var(--primary); border: 1.5px solid var(--primary); border-radius: 7px; padding: 0 7px;
+  background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .lv-tiles { display: flex; gap: 8px; margin-top: 12px; }
 .lv-tile { flex: 1 1 0; min-width: 0; border-radius: 14px; background: var(--sc); padding: 8px 0; display: flex; flex-direction: column; align-items: center; }
 .lv-tile b { font-size: 16px; line-height: 24px; font-weight: 800; }

@@ -493,6 +493,10 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                 actions = {
                     val readyEngine = (vm.state as? UiState.Ready)?.engine
                     if (page == null && readyEngine != null) {
+                        // ortak forum (kullanıcı isteği: ana ekrandan doğrudan)
+                        IconButton(onClick = openForum, modifier = Modifier.tutorialTarget("forum")) {
+                            Icon(ThemeIcons.Forum, contentDescription = "Forum")
+                        }
                         IconButton(onClick = { stack.add(Page.Search) }) {
                             Icon(Icons.Filled.Search, contentDescription = "Takım ara")
                         }

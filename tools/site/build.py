@@ -438,14 +438,14 @@ ART = {
 }
 
 FEATURES = [
-  ("live", "Canlı skor, gecikmesiz", "Skorlar 10 saniyede bir yenilenir. Gol olduğu an satır yanıp söner; kart ve penaltı anında işaretlenir. Sayfayı yenilemene gerek yok."),
+  ("live", "Canlı skor, gecikmesiz", "Skorlar 10 saniyede bir yenilenir. Gol olduğu an ekranda kocaman “GOOOL!” yazısı çıkar; kırmızı kart, penaltı ve VAR iptali anında işaretlenir. Sayfayı yenilemene gerek yok."),
   ("bell", "Golü asla kaçırma", "Favori takımlarını seç, gerisini bize bırak. Gol tribün sevinciyle, maç sonu bitiş düdüğüyle telefonuna gelir; ilk 11, kırmızı kart, kaçan penaltı, VAR iptali ve devre arası da."),
   ("sim", "Maç oynanmadan önce", "Her maç, takımların gücü, son istatistikleri, ilk 11'leri ve piyasa beklentisiyle önceden 10.000 kez oynatılır. Tahmin motorumuz sonuç, gol, korner ve kart tahminlerini içgüdüyle değil, hesapla çıkarır."),
   ("recs", "Altın, İdeal, Sürpriz, Joker", "Neredeyse kesin, herkesin bildiği sonuçlar elenir. Kalanların en güçlüleri dört kartta önüne gelir; kartlar birbiriyle hiç çelişmez. Tahminler başlama düdüğüyle kilitlenir, tahmin karnesi her türün isabetini ve son günlerin önerilerini gösterir."),
   ("table", "Canlı puan durumu", "“Bu skorla biterse kaçıncı oluruz?” Tablo maç oynanırken değişir; sahadaki takımlar kırmızı, yer değiştirenler ▲▼ ile görünür."),
   ("rating", "Kim formda, kim düşüşte?", "Lig, Avrupa ve kupa için ayrı tutulan takım reytingleri her maçtan sonra güncellenir. Takım, oyuncu ve teknik direktör sayfalarında formu tek bakışta gör."),
-  ("pitch", "Maç merkezi", "Olaylar, istatistikler, oyuncu puanlarıyla sahadaki diziliş, muhtemel 11'ler ve eksikler, maç sonu manşeti. Bir maç hakkında bilmek istediğin her şey tek sayfada."),
-  ("forum", "Maç forumu", "Golden sonra içini dökecek bir yer: her maçın kendi forumu var. Yorum yaz, beğen, tartış; kurallara uymayan yorumlar şikâyetle gizlenir."),
+  ("pitch", "Maç merkezi", "Olaylar, istatistikler, oyuncu puanlarıyla sahadaki diziliş, maçın oyuncusu, muhtemel 11'ler, eksikler ve hakemin profili. Bir maç hakkında bilmek istediğin her şey tek sayfada."),
+  ("forum", "Forum ve seviyeler", "Maç forumlarını üye olmadan da okursun; ana ekrandaki Forum düğmesi bütün maçların yorumlarını tek akışta toplar. Yorum yazıp beğeni topladıkça seviye atla; seviyen profil fotoğrafının çerçevesinde herkese görünür. Küfür ve spam kendiliğinden engellenir."),
   ("update", "Her yerde aynı hesap", "Favori takımların ve liglerin, engellediğin üyeler ve tema seçimin telefonda ve sitede aynı; birinde değiştirdiğin öbüründe de hemen geçerli olur. Favori takımların maçları listenin en başında."),
 ]
 feat = "".join(
@@ -505,7 +505,7 @@ f'''
 <section style="padding-top:0">
   <div class="wrap">
     <div class="cta-band">
-      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forum için gerekir; favoriler ve bildirimler üyeliksiz de çalışır, giriş yaparsan uygulamada ve sitede aynı.</p></div>
+      <div><h2>Bir sonraki maçı Santra Live'la izle</h2><p>Ücretsiz ve reklamsız, kurulumu bir dakika. Üyelik yalnızca forumda yazmak ve ortak forum için gerekir; maç yorumlarını okumak, favoriler ve bildirimler üyeliksiz de çalışır, giriş yaparsan uygulamada ve sitede aynı.</p></div>
       <a class="btn primary" href="kurulum.html">{DL} Kur</a>
     </div>
   </div>
@@ -637,7 +637,7 @@ page("forum-kurallari.html", "Forum kuralları ve kullanım koşulları — Sant
     <li><b>Nefret söylemine yer yok.</b> Irk, din, dil, cinsiyet, köken, engellilik ya da memleket üzerinden ayrımcı söz yazılmaz.</li>
     <li><b>Tehdit ve taciz yok.</b> Kimseyi hedef gösterme, ısrarla rahatsız etme, kavgayı başka maça taşıma.</li>
     <li><b>Kişisel bilgi paylaşma.</b> Kimsenin adını, adresini, telefonunu ya da fotoğrafını izni olmadan paylaşma; kendi bilgilerini de yazma.</li>
-    <li><b>Reklam ve spam yok.</b> Bağlantı paylaşarak üye toplamak, bahis sitesi ya da kupon tanıtmak, aynı mesajı tekrar tekrar yazmak yasaktır.</li>
+    <li><b>Reklam ve spam yok.</b> Bağlantı paylaşarak üye toplamak, bahis sitesi ya da kupon tanıtmak, aynı mesajı tekrar tekrar yazmak yasaktır. Kısa sürede çok yorum yazan önce uyarılır, sürerse bir süre yorum yazamaz.</li>
     <li><b>Yanıltma.</b> “Şike”, “garanti maç”, “kesin kazanç” gibi asılsız iddialar ve sahte haberler paylaşılmaz.</li>
     <li><b>Konuda kal.</b> Yorumunu konuştuğun maçın forumuna yaz; siyaset ve futbol dışı tartışmalar forumun konusu değil.</li>
     <li><b>Uygun ad ve fotoğraf.</b> Küfürlü, müstehcen, şiddet içeren ya da başkasını taklit eden kullanıcı adı ve profil fotoğrafı kullanılmaz.</li>
@@ -662,10 +662,11 @@ page("forum-kurallari.html", "Forum kuralları ve kullanım koşulları — Sant
   </ul>
 
   <h2>Maç forumları ve ortak forum</h2>
-  <p>Her maçın kendi forumu vardır. Bütün maçlara yazılan yorumlar ayrıca menüdeki <b>Forum</b> sayfasında en yeniden eskiye bir arada görünür; bir yoruma dokununca o maçın forumu açılır. Bu kurallar forumların en üstünde sabittir.</p>
+  <p>Her maçın kendi forumu vardır; maç sayfasının <b>Forum</b> sekmesinde yorumları üye olmadan da okuyabilirsin. Bütün maçlara yazılan yorumlar ayrıca ana ekrandaki ve menüdeki <b>Forum</b> sayfasında en yeniden eskiye bir arada görünür; bu ortak forum yalnızca üyelere açıktır, maç adına dokununca o maçın forumu açılır. Yorum yazmak, beğenmek ve yanıtlamak için üyelik gerekir. Foruma ilk girişte kısa bir forum öğreticisi forumu tanıtır ve bu kuralları okutur; kuralları okuyup “Okudum, anladım” demeden yorum yazılamaz. Kurallar ayrıca forumların en üstünde sabittir.</p>
+  <p><b>Arka arkaya yorum sınırı:</b> kısa sürede çok fazla yorum yazan üye önce uyarılır (“Kısa sürede çok fazla yorum gönderdin. Böyle devam edersen bir süre yorum yazman kısıtlanacak.”). 2 dakikada 5 ya da 10 dakikada 12 yoruma ulaşan üye bir süre yorum yazamaz; bu süre her seferinde uzar: 5 dakika, 15 dakika, 1 saat, 6 saat, 24 saat. Sayaç her pazartesi sıfırlanır. Kısıtlama sırasında yorumları okumaya devam edebilirsin.</p>
 
   <h2>Üyelik seviyeleri</h2>
-  <p>Her üyenin forumda 1 ile 100 arasında bir seviyesi vardır; profil fotoğrafının çerçevesinde ve adının yanında rozetiyle herkese görünür, ada dokununca seviye, puan, yorum ve aldığı beğeni sayısı açılır. Yorum yaparak ve beğeni toplayarak seviye atlarsın. Puan: yorum yazdığın her saat 1 puan (bir saatte kaç yorum yazarsan yaz), yorumlarına başka üyelerden gelen her beğeni 1 puan; kendi yorumunu beğenmek, şikâyetle gizlenen ya da silinen yorumlar sayılmaz. Eşikler katlanarak artar: her seviye atlamak bir öncekinden %5 daha fazla puan ister (2. seviye 1 puan, 3. seviye 3, 10. seviye 45, 50. seviye 1.892, 100. seviye 28.482 puan). Rozet her 10 seviyede değişir: Çaylak (1–10), Altyapı, Yedek, As oyuncu, Kaptan, Yıldız, Süperstar, Maestro, Efsane, Ölümsüz (91–100). Kendi seviyeni <b>Hesabım → Seviyem</b> bölümünde görürsün.</p>
+  <p>Her üyenin forumda 1 ile 200 arasında bir seviyesi vardır; profil fotoğrafının çerçevesinde numarasıyla herkese görünür, ada dokununca seviye, puan, yorum ve aldığı beğeni sayısı açılır. Yorum yaparak ve beğeni toplayarak seviye atlarsın. Puan: yorum yazdığın her saat 1 puan (bir saatte kaç yorum yazarsan yaz), yorumlarına başka üyelerden gelen her beğeni 1 puan; kendi yorumunu beğenmek, şikâyetle gizlenen ya da silinen yorumlar sayılmaz. Eşikler katlanarak artar: her seviye atlamak bir öncekinden %5 daha fazla puan ister (2. seviye 1 puan, 3. seviye 3, 10. seviye 45, 50. seviye 1.892, 100. seviye 28.482 puan, 200. seviye 3.896.293 puan). Çerçevenin rengi her 20 seviyede değişir. Kendi seviyeni <b>Hesabım → Seviyem</b> bölümünde görürsün.</p>
 
   <h2>Şikâyet, engelleme ve moderasyon</h2>
   <p>Santra Live'da hakaret, nefret söylemi, taciz, müstehcen ve yasa dışı içeriğe <b>hiçbir şekilde izin verilmez</b>.</p>
@@ -694,6 +695,8 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
   <h2>Üye olursan</h2>
   <ul>
     <li><b>Kullanıcı adı:</b> yorumlarında herkese görünür.</li>
+    <li><b>Profil fotoğrafı (isteğe bağlı):</b> eklersen telefonunda ya da tarayıcında 256 piksel kareye küçültülüp üyelik sunucumuzun dosya deposunda saklanır ve forumda herkese görünür. Kaldırdığında, değiştirdiğinde ya da hesabın silindiğinde dosya da hemen silinir; kurallara aykırı bulunan fotoğraf yöneticiler tarafından ya da 3 farklı üyenin şikâyetiyle kaldırılır ve aynı şekilde silinir.</li>
+    <li><b>Yorum sıklığı:</b> spamı önlemek için kısa sürede kaç yorum yazdığın sayılır; sınırı aşarsan bu haftaki ihlal sayın ve yazma kısıtlamasının bitiş zamanı saklanır, her pazartesi sıfırlanır.</li>
     <li><b>E-posta adresi:</b> yalnızca giriş, hesap onayı, şifre sıfırlama ve hesap silme onayı için kullanılır; diğer üyelere gösterilmez, kimseyle paylaşılmaz, pazarlama e-postası gönderilmez.</li>
     <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
@@ -718,7 +721,7 @@ page("gizlilik.html", "Gizlilik politikası — Santra Live", "Santra Live hangi
   <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda, site tarayıcının yerel depolamasında saklar; çıkış yaptığında silinir. Site ayrıca tema seçimini ve favorilerini (takımlar, maçlar, ligler) tarayıcında tutar; açılış karşılamasının oturumda bir kez gösterilmesi için oturum depolamasına tek bir işaret yazar. Çerez kullanılmaz.</p>
 
   <h2>Hesabını ve verilerini silme</h2>
-  <p>Hesabını uygulamada <b>Hesabım → Hesabımı sil</b> düğmesinden ya da <a href="hesap-sil.html">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin ve bildirim jetonun kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
+  <p>Hesabını uygulamada <b>Hesabım → Hesabımı sil</b> düğmesinden ya da <a href="hesap-sil.html">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin, bildirim jetonun, profil fotoğrafın, hata bildirimlerin (ekleriyle) ve yorum sıklığı kaydın kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
 
   <h2>Çocuklar</h2>
   <p>Santra Live 18 yaş ve üstü kullanıcılar içindir; 18 yaşından küçüklerin üye olmasına izin verilmez ve bilerek veri toplanmaz.</p>
@@ -1155,7 +1158,7 @@ page("hesap-sil.html", "Hesabımı sil — Santra Live", "Santra Live hesabını
     <div id="count" style="font-size:28px;font-weight:800;margin-top:8px;font-variant-numeric:tabular-nums"></div>
     <div style="margin-top:12px"><button id="cancel" class="btn small" type="button" style="background:#fff;color:#0B4D2C">Silmekten vazgeç</button></div></div>
   <div id="req" class="hidden">
-    <p class="muted">Hesabın, bütün yorumların, beğenilerin ve şikâyetlerin kalıcı olarak silinir. Onay e-postasındaki bağlantı 1 saat geçerlidir.</p>
+    <p class="muted">Hesabın, bütün yorumların, beğenilerin, şikâyetlerin, profil fotoğrafın ve hata bildirimlerin kalıcı olarak silinir. Onay e-postasındaki bağlantı 1 saat geçerlidir.</p>
     <form id="f-del" class="form">
       <label>Onaylamak için şifren<input id="d-pw" type="password" autocomplete="current-password" required></label>
       <div class="row"><button class="btn danger" type="submit">Onay e-postası gönder</button></div>
@@ -2100,7 +2103,9 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
 <script>
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc, when = S.when;
-  var tab = 'reports', me = null;
+  var tab = 'reports', me = null, SUP = false;
+  // yönetici seviyeleri (supabase/admin_v48.sql): Supervisor herkese (kendisi hariç), yönetici yalnızca yönetici olmayan üyelere
+  function canTouch(uid, staff, sup) { return uid !== me && !sup && (SUP || !staff); }
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); setTimeout(function () { m.className = 'msg hidden'; }, 4000); }
   function matchName(k) { var p = String(k || '').split('|'); return p.length >= 4 ? p[2] + ' - ' + p[3] + ' (' + p[0] + ')' : k; }
   async function run(q, okText) { var r = await q; if (r.error) { msg(S.tr(r.error)); return false; } if (okText) msg(okText, true); await draw(); return true; }
@@ -2115,6 +2120,17 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
       var r = await sb.from('comment_reports').delete().eq('comment_id', id);
       if (r.error) return msg(S.tr(r.error));
       return run(sb.from('comments').update({ hidden: false }).eq('id', id), 'Şikâyetler temizlendi, yorum yeniden görünür.');
+    },
+    // uygunsuz profil fotoğrafı / ad şikâyetleri (forum_v47.sql)
+    avatar: function (uid) {
+      if (!confirm('Üyenin profil fotoğrafı kaldırılsın mı?')) return;
+      return run(sb.rpc('admin_clear_avatar', { uid: uid }), 'Profil fotoğrafı kaldırıldı.');
+    },
+    rename: async function (uid, name) {
+      if (!confirm(name + ' adı "uye123456" biçiminde yeni bir adla değiştirilsin mi? Yorumlarındaki ad da değişir.')) return;
+      var r = await sb.rpc('admin_reset_username', { uid: uid });
+      if (r.error) return msg(S.tr(r.error));
+      msg('Yeni adı: ' + r.data, true); await draw();
     },
     ban: function (uid, v) {
       if (uid === me) return msg('Kendini engelleyemezsin.');
@@ -2196,11 +2212,15 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
       el('c-reports').textContent = r.data.length || '';
       if (!r.data.length) html = '<p class="note">Şikâyet edilen yorum yok.</p>';
       else html = '<table class="adm"><tr><th>Yorum</th><th>Şikâyet</th><th>Durum</th><th>İşlem</th></tr>' + r.data.map(function (c) {
+        var touch = canTouch(c.user_id, c.author_admin, c.author_supervisor);
         return '<tr><td><b>' + esc(c.username) + '</b> · ' + esc(matchName(c.match_key)) + ' · ' + esc(when(c.created_at)) + '<br>' + esc(c.body) + '</td>' +
           '<td><b>' + c.report_count + '</b><br>' + (c.reasons || []).map(function (x) { return '<span class="pill">' + esc(x) + '</span>'; }).join(' ') + '</td>' +
           '<td>' + (c.hidden ? '<span class="pill red">Gizli</span>' : '<span class="pill green">Görünür</span>') + (c.banned ? ' <span class="pill red">Üye engelli</span>' : '') + '</td>' +
-          '<td class="adm-actions">' + b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') +
-          b('Şikâyetleri temizle', 'ADM.clr(' + c.id + ')') + (c.author_admin || c.user_id === me ? '' : b(c.banned ? 'Engeli kaldır' : 'Üyeyi engelle', "ADM.ban('" + c.user_id + "'," + !c.banned + ')')) + '</td></tr>';
+          '<td class="adm-actions">' + (touch || c.user_id === me ? b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') : '') +
+          b('Şikâyetleri temizle', 'ADM.clr(' + c.id + ')') +
+          (touch && (c.reasons || []).indexOf('Uygunsuz profil fotoğrafı') >= 0 ? b('Fotoğrafı kaldır', "ADM.avatar('" + c.user_id + "')") : '') +
+          (touch && (c.reasons || []).indexOf('Uygunsuz ad') >= 0 ? b('Adı değiştir', "ADM.rename('" + c.user_id + "'," + esc(JSON.stringify(c.username)).replace(/"/g, '&quot;') + ')') : '') +
+          (!touch ? '' : b(c.banned ? 'Engeli kaldır' : 'Üyeyi engelle', "ADM.ban('" + c.user_id + "'," + !c.banned + ')')) + '</td></tr>';
       }).join('') + '</table>';
     } else if (tab === 'bugs') {
       var r2 = await sb.from('bug_reports').select('*').order('created_at', { ascending: false }).limit(300);
@@ -2255,23 +2275,26 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
         if (m.banned_until) st.push('<span class="pill red">Engelli · ' + esc(until(m)) + '</span>' + (/kalıcı/.test(until(m)) ? '' : '<br><b class="adm-cd" data-until="' + new Date(m.banned_until).getTime() + '">' + ADM.left(new Date(m.banned_until).getTime() - Date.now()) + '</b>') + (m.ban_reason ? '<br><span class="note">' + esc(m.ban_reason) + '</span>' : ''));
         if (m.delete_scheduled_for) st.push('<span class="pill red">' + esc(when(m.delete_scheduled_for)) + ' silinecek</span>');
         var acts = '';
-        if (m.id !== me) {
-          acts += m.banned_until ? b('Engeli kaldır', "ADM.ban('" + m.id + "',false)") : (m.is_admin ? '' : b('Engelle', "ADM.ban('" + m.id + "',true)", 'danger'));
+        if (canTouch(m.id, m.is_admin, m.is_supervisor)) {
+          acts += m.banned_until ? b('Engeli kaldır', "ADM.ban('" + m.id + "',false)") : b('Engelle', "ADM.ban('" + m.id + "',true)", 'danger');
         }
-        // yetki değişikliği göze batmasın: işlem düğmelerinde değil, kullanıcı adının altında küçük bağlantı
-        var role = m.id === me ? '' : '<br><a href="#" class="note adm-role" onclick="ADM.admin(\\'' + m.id + '\\',' + !m.is_admin + ');return false">' + (m.is_admin ? 'yöneticiliği kaldır' : 'yönetici yap') + '</a>';
-        return '<tr><td><b>' + esc(m.username) + '</b>' + (m.is_admin ? ' <span class="pill green">yönetici</span>' : '') + (m.id === me ? ' <span class="note">(sen)</span>' : '') + role + '</td><td>' + esc(m.email) + '</td>' +
+        // yetki değişikliği göze batmasın: işlem düğmelerinde değil, kullanıcı adının altında küçük bağlantı; yalnızca Supervisor
+        var role = m.id === me || !SUP || m.is_supervisor ? '' : '<br><a href="#" class="note adm-role" onclick="ADM.admin(\\'' + m.id + '\\',' + !m.is_admin + ');return false">' + (m.is_admin ? 'yöneticiliği kaldır' : 'yönetici yap') + '</a>';
+        return '<tr><td><b>' + esc(m.username) + '</b>' + (m.is_supervisor ? ' <span class="pill green">Supervisor</span>' : m.is_admin ? ' <span class="pill green">yönetici</span>' : '') + (m.id === me ? ' <span class="note">(sen)</span>' : '') + role + '</td><td>' + esc(m.email) + '</td>' +
           '<td>' + esc(when(m.created_at)) + (m.last_sign_in ? '<br><span class="note">son giriş ' + esc(when(m.last_sign_in)) + '</span>' : '') + '<br>' + (m.confirmed ? '<span class="pill green">onaylı</span>' : '<span class="pill">onaysız</span>') + '</td>' +
           '<td>' + m.comment_count + '</td><td>' + st.join('<br>') + '</td><td class="adm-actions">' + acts + '</td></tr>';
       }).join('') + '</table>';
     } else {
       var r4 = await sb.from('comments').select('id,user_id,username,body,match_key,hidden,created_at,parent_id').order('created_at', { ascending: false }).limit(150);
       if (r4.error) return msg(S.tr(r4.error));
+      // yöneticilerin ve Supervisor'ın yorumlarına yalnızca Supervisor dokunur
+      var staff = {};
+      ((await sb.rpc('admin_members')).data || []).forEach(function (m) { if (m.is_admin || m.is_supervisor) staff[m.id] = m; });
       if (!r4.data.length) html = '<p class="note">Henüz yorum yok.</p>';
       else html = '<table class="adm"><tr><th>Yorum</th><th>Maç</th><th>Durum</th><th></th></tr>' + r4.data.map(function (c) {
         return '<tr><td><b>' + esc(c.username) + '</b> · ' + esc(when(c.created_at)) + (c.parent_id ? ' · <span class="note">yanıt</span>' : '') + '<br>' + esc(c.body) + '</td>' +
           '<td>' + esc(matchName(c.match_key)) + '</td><td>' + (c.hidden ? '<span class="pill red">Gizli</span>' : '<span class="pill green">Görünür</span>') + '</td>' +
-          '<td class="adm-actions">' + b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') + '</td></tr>';
+          '<td class="adm-actions">' + (c.user_id === me || !staff[c.user_id] || canTouch(c.user_id, true, staff[c.user_id].is_supervisor) ? b(c.hidden ? 'Göster' : 'Gizle', 'ADM.hide(' + c.id + ',' + !c.hidden + ')') + b('Sil', 'ADM.delc(' + c.id + ')', 'danger') : '') + '</td></tr>';
       }).join('') + '</table>';
     }
     v.innerHTML = html;
@@ -2296,6 +2319,9 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
     try { localStorage.setItem('santra-admin', a.data === true ? '1' : '0'); } catch (e) {}
     if (window.SANTRA_NAV) SANTRA_NAV();
     if (a.data !== true) { show('denied', true); return; }
+    // admin_role sunucuda yoksa (v48 öncesi) Supervisor yok sayılır
+    var ro = await sb.rpc('admin_role');
+    SUP = !ro.error && ro.data === 'supervisor';
     show('panel', true);
     // sekme sayaçları
     sb.rpc('admin_reported_comments').then(function (r) { if (r.data) el('c-reports').textContent = r.data.length || ''; });

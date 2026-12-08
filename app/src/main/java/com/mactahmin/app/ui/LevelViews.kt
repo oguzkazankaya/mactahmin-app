@@ -23,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,33 +38,12 @@ import com.mactahmin.app.data.Levels
 import com.mactahmin.app.data.MemberStats
 
 /*
- * Üyelik seviyeleri (site core.js M.levels / levelBadge / memberCard, account.js seviye kartı ile aynı):
- * forumda kullanıcı adının yanında seviye rozeti, ada dokununca üye kartı, Hesabım'da "Seviyem" kartı.
+ * Üyelik seviyeleri (site core.js M.levels / M.avatar / memberCard, account.js seviye kartı ile aynı):
+ * profil fotoğrafının çerçevesinde seviye numarası (rozet adları şimdilik yok), ada dokununca üye kartı, Hesabım'da "Seviyem" kartı.
  */
 
 private fun Levels.Tier.brush(): Brush = if (from == to) androidx.compose.ui.graphics.SolidColor(Color(from))
 else Brush.horizontalGradient(listOf(Color(from), Color(to)))
-
-/** Seviye rozeti: rozetin (her 10 seviyede bir) renginde hap; solda koyu bölmede seviye numarası, sağda rozet adı ("34 Kaptan") */
-@Composable
-fun LevelBadge(level: Int, modifier: Modifier = Modifier, large: Boolean = false) {
-    val t = Levels.tier(level)
-    Row(
-        modifier.clip(RoundedCornerShape(50)).background(t.brush()),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "$level",
-            Modifier.background(Color.Black.copy(alpha = 0.2f)).padding(start = if (large) 8.dp else 6.dp, end = if (large) 6.dp else 4.dp, top = if (large) 2.dp else 1.dp, bottom = if (large) 2.dp else 1.dp),
-            fontSize = if (large) 12.sp else 10.sp,
-            lineHeight = if (large) 16.sp else 13.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color(t.ink),
-            maxLines = 1,
-        )
-        TierName(t, large)
-    }
-}
 
 /**
  * Üye fotoğrafı (site core.js M.avatar ile aynı): fotoğraf yoksa baş harf. Seviyesi biliniyorsa çerçeve rozetin renginde
@@ -123,26 +101,6 @@ fun MemberAvatar(username: String, stats: MemberStats?, size: androidx.compose.u
     }
 }
 
-/** Yalnızca rozet adı (forumda adın yanında; numara fotoğrafın çerçevesinde) */
-@Composable
-fun TierBadge(t: Levels.Tier) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(t.brush())) { TierName(t, false) }
-}
-
-@Composable
-private fun TierName(t: Levels.Tier, large: Boolean) {
-    Text(
-        t.name,
-        Modifier.padding(start = if (large) 6.dp else 4.dp, end = if (large) 8.dp else 6.dp, top = if (large) 2.dp else 1.dp, bottom = if (large) 2.dp else 1.dp),
-        fontSize = if (large) 12.sp else 10.sp,
-        lineHeight = if (large) 16.sp else 13.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.2.sp,
-        color = Color(t.ink),
-        maxLines = 1,
-    )
-}
-
 private fun fmt(n: Long): String = java.text.NumberFormat.getIntegerInstance(TR).format(n)
 private fun fmt(n: Int): String = fmt(n.toLong())
 
@@ -152,29 +110,18 @@ private val MONTH_YEAR = java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy
 @Composable
 fun MemberSummary(username: String, s: MemberStats, modifier: Modifier = Modifier) {
     val level = s.level
-    val tier = Levels.tier(level)
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             MemberAvatar(username, s, 56.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
+                MemberName(username, s.supervisor, MaterialTheme.typography.titleMedium, FontWeight.Bold)
+                if (s.supervisor) Spacer(Modifier.height(2.dp))
                 Text(
-                    username,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    "Seviye $level / ${Levels.MAX}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LevelBadge(level, large = true)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Seviye $level / ${Levels.MAX}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -186,15 +133,25 @@ fun MemberSummary(username: String, s: MemberStats, modifier: Modifier = Modifie
             if (frac > 0f) Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
         }
         Spacer(Modifier.height(6.dp))
-        Text(
-            if (top) "En yüksek seviye" else "Sonraki seviyeye ${fmt(hi - s.points)} puan",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        // solda toplam puan, sağda sonraki seviyeye kalan (puan ayrı kutucukta tekrar edilmez)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${fmt(s.points)} puan",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(8.dp).weight(1f))
+            Text(
+                if (top) "En yüksek seviye" else "Sonraki seviyeye ${fmt(hi - s.points)} puan",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("PUAN", s.points, Modifier.weight(1f))
             StatTile("YORUM", s.comments, Modifier.weight(1f))
             StatTile("BEĞENİ", s.likes, Modifier.weight(1f))
         }
@@ -209,6 +166,38 @@ fun MemberSummary(username: String, s: MemberStats, modifier: Modifier = Modifie
             )
         }
     }
+}
+
+/**
+ * Üye adı; Supervisor hesabının adı marka renginde çerçeve içinde (site core.js M.memberName, .mn-sv).
+ * Satırda daralabilsin diye [modifier] dışarıdan (ör. weight(1f, fill = false)).
+ */
+@Composable
+fun MemberName(
+    name: String,
+    supervisor: Boolean,
+    style: androidx.compose.ui.text.TextStyle,
+    weight: FontWeight,
+    modifier: Modifier = Modifier,
+) {
+    if (!supervisor) {
+        Text(name, modifier, style = style, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val c = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(7.dp)
+    Text(
+        name,
+        modifier
+            .border(1.5.dp, c, shape)
+            .background(c.copy(alpha = 0.10f), shape)
+            .padding(horizontal = 7.dp, vertical = 1.dp),
+        style = style,
+        fontWeight = weight,
+        color = c,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -247,11 +236,10 @@ fun MemberCardDialog(username: String, stats: MemberStats, onDismiss: () -> Unit
     )
 }
 
-/** Hesabım > Seviyem: kendi seviyesi, nasıl puan kazanılır, bütün seviyeler. Sayılar alınamazsa hiç çizilmez ([preview]: ekran görüntüsü testi). */
+/** Hesabım > Seviyem: kendi seviyesi ve nasıl puan kazanılır. Sayılar alınamazsa hiç çizilmez ([preview]: ekran görüntüsü testi). */
 @Composable
-fun MyLevelCard(userId: String, username: String, preview: MemberStats? = null, showAll: Boolean = false) {
+fun MyLevelCard(userId: String, username: String, preview: MemberStats? = null) {
     var stats by remember(userId) { mutableStateOf(preview) }
-    var all by rememberSaveable { mutableStateOf(showAll) }
     LaunchedEffect(userId) { if (preview == null) stats = Forum.memberStats(listOf(userId), fresh = true)[userId] }
     val s = stats ?: return
     ThemedSection("Seviyem") {
@@ -259,40 +247,12 @@ fun MyLevelCard(userId: String, username: String, preview: MemberStats? = null, 
             MemberSummary(username, s)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Yorum yaparak ve beğeni toplayarak seviye atlayabilirsin. Rozetin her ${Levels.PER_TIER} seviyede " +
+                "Yorum yaparak ve beğeni toplayarak seviye atlayabilirsin. Çerçevenin rengi her ${Levels.PER_TIER} seviyede " +
                     "değişir; seviyeni forumda bütün üyeler görür.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = { all = !all }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
-                Text(if (all) "Rozetleri gizle" else "Bütün rozetler")
-            }
-            if (all) {
-                val mine = Levels.tier(s.level).index
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Levels.TIERS.forEach { t ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(96.dp)) { TierBadge(t) }
-                            Text(
-                                "Seviye ${t.first}–${t.last}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (t.index == mine) {
-                                Spacer(Modifier.width(8.dp))
-                                Text("Sen", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                "${fmt(Levels.minPoints(t.first))} puan",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-            }
+            Spacer(Modifier.height(4.dp))
         }
     }
 }

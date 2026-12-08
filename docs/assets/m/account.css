@@ -63,7 +63,10 @@ html.mapp[data-dark="0"] .m-dlg .ac-f { --fbg: #fff; }
 
 /* ---------------------------------------------------------------- Hesabım */
 .ac-acc { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; }
-.ac-av { width: 64px; height: 64px; border-radius: 50%; background: var(--primary-container); color: var(--on-primary-container); display: flex; align-items: center; justify-content: center; font-size: 28px; line-height: 36px; font-weight: 700; flex: none; }
+.ac-avw { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ac-avb { position: relative; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; }
+.ac-avs { position: absolute; left: 0; top: 0; width: 96px; height: 96px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); }
+.ac-avr { display: flex; gap: 4px; }
 .ac-name { text-align: center; word-break: break-word; }
 .ac-info { width: 100%; display: flex; justify-content: center; }
 .ac-sp { height: 6px; flex: none; }
@@ -148,9 +151,3 @@ html.mapp[data-dark="0"] .m-dlg .ac-f { --fbg: #fff; }
 .ac-lvl { align-self: stretch; }
 .ac-lvl:empty { display: none; }
 .ac-lvh { margin-top: 4px; }
-.btn.txt.ac-lvt { padding-left: 0; padding-right: 0; min-width: 0; }
-.ac-lvs { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
-.ac-lvr { display: flex; align-items: center; }
-.ac-lvb { width: 96px; flex: none; display: flex; }
-.ac-lvme { margin-left: 8px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--primary); }
-.ac-lvp { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); }

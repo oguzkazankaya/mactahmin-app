@@ -66,7 +66,7 @@ internal val FORUM_RULES: List<Pair<String, String>> = listOf(
     "Nefret söylemine yer yok." to "Irk, din, dil, cinsiyet, köken, engellilik ya da memleket üzerinden ayrımcı söz yazılmaz.",
     "Tehdit ve taciz yok." to "Kimseyi hedef gösterme, ısrarla rahatsız etme, kavgayı başka maça taşıma.",
     "Kişisel bilgi paylaşma." to "Kimsenin adını, adresini, telefonunu ya da fotoğrafını izni olmadan paylaşma; kendi bilgilerini de yazma.",
-    "Reklam ve spam yok." to "Bağlantı paylaşarak üye toplamak, bahis sitesi ya da kupon tanıtmak, aynı mesajı tekrar tekrar yazmak yasaktır.",
+    "Reklam ve spam yok." to "Bağlantı paylaşarak üye toplamak, bahis sitesi ya da kupon tanıtmak, aynı mesajı tekrar tekrar yazmak yasaktır. Kısa sürede çok yorum yazan önce uyarılır, sürerse bir süre yorum yazamaz.",
     "Yanıltma." to "“Şike”, “garanti maç”, “kesin kazanç” gibi asılsız iddialar ve sahte haberler paylaşılmaz.",
     "Konuda kal." to "Yorumunu konuştuğun maçın forumuna yaz; siyaset ve futbol dışı tartışmalar forumun konusu değil.",
     "Uygun ad ve fotoğraf." to "Küfürlü, müstehcen, şiddet içeren ya da başkasını taklit eden kullanıcı adı ve profil fotoğrafı kullanılmaz.",

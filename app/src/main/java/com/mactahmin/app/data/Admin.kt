@@ -19,7 +19,7 @@ object Admin {
     data class Report(
         val id: Long, val matchKey: String, val userId: String, val username: String, val body: String,
         val hidden: Boolean, val createdAt: OffsetDateTime?, val reportCount: Int, val reasons: List<String>,
-        val banned: Boolean, val authorAdmin: Boolean,
+        val banned: Boolean, val authorAdmin: Boolean, val authorSupervisor: Boolean = false,
     )
 
     data class Bug(
@@ -33,7 +33,15 @@ object Admin {
         val isAdmin: Boolean, val commentCount: Int,
         /** engel bitişi; kalıcı engelde [OffsetDateTime.MAX] */
         val bannedUntil: OffsetDateTime?, val banReason: String?, val lastSignIn: OffsetDateTime?, val deleteAt: OffsetDateTime?,
+        val isSupervisor: Boolean = false,
     )
+
+    /**
+     * Oturumdaki yönetici bu üyeye işlem yapabilir mi (sunucuda admin_can_touch ile aynı; supabase/admin_v48.sql):
+     * Supervisor herkese (kendisi hariç), yönetici yalnızca yönetici olmayan üyelere.
+     */
+    fun canTouch(uid: String, staff: Boolean, supervisor: Boolean, me: String? = Forum.myId): Boolean =
+        uid != me && !supervisor && (Forum.isSupervisor || !staff)
 
     data class AdminComment(
         val id: Long, val userId: String, val username: String, val body: String, val matchKey: String,
@@ -58,7 +66,7 @@ object Admin {
                 o.optLong("id"), o.str("match_key").orEmpty(), o.str("user_id").orEmpty(), o.str("username").orEmpty(),
                 o.str("body").orEmpty(), o.optBoolean("hidden"), ts(o, "created_at"), o.optInt("report_count"),
                 rs?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() && s != "null" } } }.orEmpty(),
-                o.optBoolean("banned"), o.optBoolean("author_admin"),
+                o.optBoolean("banned"), o.optBoolean("author_admin"), o.optBoolean("author_supervisor"),
             )
         }
     }
@@ -81,6 +89,7 @@ object Admin {
                 o.str("id").orEmpty(), o.str("username").orEmpty(), o.str("email").orEmpty(), ts(o, "created_at"),
                 o.optBoolean("confirmed"), o.optBoolean("is_admin"), o.optInt("comment_count"),
                 ts(o, "banned_until"), o.str("ban_reason"), ts(o, "last_sign_in"), ts(o, "delete_scheduled_for"),
+                o.optBoolean("is_supervisor"),
             )
         }
     }

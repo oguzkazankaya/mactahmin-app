@@ -12,8 +12,8 @@
 .fo-c.rep { margin-left: 28px; background: var(--sc); }
 .fo-c.hl { background: var(--tertiary-container); color: var(--on-tertiary-container); }
 .fo-h { display: flex; align-items: center; min-width: 0; }
-.fo-av { width: 24px; height: 24px; border-radius: 50%; background: var(--primary-container); color: var(--on-primary-container); display: inline-flex; align-items: center; justify-content: center; flex: none; margin-right: 8px; font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 700; }
-.fo-c.rep .fo-av { width: 20px; height: 20px; }
+.fo-avw { flex: none; margin-right: 8px; display: inline-flex; border-radius: 50%; }
+.fo-avw[data-member] { cursor: pointer; }
 .fo-uw { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; padding-right: 6px; }
 .fo-uw[data-member] { cursor: pointer; }
 .fo-u { flex: 0 1 auto; font-size: 14px; line-height: 20px; letter-spacing: .1px; font-weight: 600; }
@@ -58,3 +58,41 @@
 .fo-rd::after { content: ''; position: absolute; left: 18px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--primary); transform: scale(0); transition: transform .15s; }
 .fo-ro.on .fo-rd::before { border-color: var(--primary); }
 .fo-ro.on .fo-rd::after { transform: none; }
+
+/* sabit kurallar kartı (ForumFeedPage.kt ForumRulesCard) */
+.fo-rules { padding: 12px 14px; cursor: pointer; margin-bottom: 8px; }
+.fo-rh { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fo-pin { width: 30px; height: 30px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.fo-rt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.fo-rt b { font-size: 14px; line-height: 20px; font-weight: 700; }
+.fo-rs { font-size: 12px; line-height: 16px; color: var(--on-surface-variant); }
+.fo-chev { color: var(--on-surface-variant); flex: none; }
+.fo-rl { margin: 10px 0 0; padding: 0 0 0 20px; font-size: 13px; line-height: 18px; }
+.fo-rl li { margin-bottom: 8px; }
+.fo-rn { font-size: 11px; line-height: 16px; color: var(--on-surface-variant); margin-top: 2px; }
+/* ortak foruma geçiş (ForumFeedLink) */
+.fo-fl { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 14px; padding: 10px 14px; margin-bottom: 8px; font: inherit; text-align: left;
+  color: var(--on-surface); background: color-mix(in srgb, var(--primary) 8%, transparent); font-size: 14px; line-height: 20px; cursor: pointer; }
+.fo-fl > svg { color: var(--primary); flex: none; }
+.fo-fl b { color: var(--primary); font-weight: 700; flex: none; }
+/* yazma molası (CooldownBar) */
+.fo-cd { margin: 8px 12px; padding: 10px 14px; border-radius: 14px; background: var(--error-container); color: var(--on-error-container); } /* uygulamada errorContainer */
+.fo-cd b { display: block; margin-top: 2px; font-size: 14px; line-height: 20px; font-weight: 700; }
+/* ortak forum sayfası (ForumFeedPage.kt) */
+.ff { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ff .fo-rules, .ff .fo-fl { margin-bottom: 0; }
+.ff-msg { font-size: 12px; line-height: 16px; color: var(--primary); padding: 0 4px; }
+.ff-msg.err { color: var(--error); }
+.ff-h { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; font: inherit; text-align: left; color: var(--on-surface); padding: 4px; margin-top: 6px; border-radius: 10px; cursor: pointer; }
+.ff-h > i { width: 3px; height: 30px; border-radius: 2px; background: var(--primary); flex: none; }
+.ff-h .f1 { display: flex; flex-direction: column; min-width: 0; }
+.ff-c { font-size: 11px; line-height: 16px; font-weight: 700; color: var(--primary); letter-spacing: .5px; }
+.ff-t { font-size: 14px; line-height: 20px; font-weight: 700; }
+.ff-h > b { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--primary); flex: none; }
+.fo-load.sm { padding: 12px; }
+/* ortak forum yalnızca üyelere açık (ForumMembersOnly) */
+.fo-mo-wrap { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 32px 12px; }
+.fo-mo-ic { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); margin-bottom: 16px; }
+.fo-mo-wrap h2 { margin: 0 0 8px; font-size: 22px; line-height: 28px; font-weight: 700; }
+.fo-mo-wrap p { margin: 0 0 20px; font-size: 14px; line-height: 20px; color: var(--on-surface-variant); }
+.fo-mo-btn { width: 100%; font-weight: 700; }

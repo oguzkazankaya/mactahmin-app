@@ -44,7 +44,11 @@
       var photos = paths.length ? c.storage.from(BUCKET).createSignedUrls(paths, 3600).then(function (s) {
         var m = {}; (s.data || []).forEach(function (o) { if (o.signedUrl) m[o.path] = o.signedUrl; }); return m;
       }, function () { return {}; }) : Promise.resolve({});
-      return photos.then(function (ph) { return { reports: rs[0].data || [], bugs: bugs, members: rs[2].data || [], comments: rs[3].data || [], photos: ph }; });
+      // şikâyet edilen üyelerin seviye / fotoğrafı (kartta fotoğraf, "Fotoğrafı kaldır")
+      var authors = M.memberStats((rs[0].data || []).map(function (x) { return x.user_id; }), true).catch(function () { return {}; });
+      return Promise.all([photos, authors]).then(function (x) {
+        return { reports: rs[0].data || [], bugs: bugs, members: rs[2].data || [], comments: rs[3].data || [], photos: x[0], authors: x[1] || {} };
+      });
     });
   }
   // masaüstü panelle aynı bakım: kapatılalı 7 günü geçen bildirimlerin fotoğrafları ve hiçbir bildirime bağlı
@@ -85,10 +89,21 @@
   }
 
   // ---------------------------------------------------------------- kartlar (AdminPage.kt ReportCard / BugCard / MemberCard / CommentCard)
-  function reportCard(c, me) {
-    var acts = chip(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden }) + chip('Sil', 'delc', c.id, { danger: true }) + chip('Şikâyetleri temizle', 'clr', c.id);
-    if (!c.author_admin && c.user_id !== me) acts += c.banned ? chip('Engeli kaldır', 'unban', c.user_id) : chip('Üyeyi engelle', 'ban', c.user_id, { danger: true, v: c.username });
-    return M.card('<div class="ad-c"><div class="t-ts w7">' + M.esc(c.username) + '</div>' + meta(matchName(c.match_key) + ' · ' + t(c.created_at)) +
+  /**
+   * Oturumdaki yönetici bu üyeye işlem yapabilir mi (Admin.canTouch, sunucuda admin_can_touch; supabase/admin_v48.sql):
+   * Supervisor herkese (kendisi hariç), yönetici yalnızca yönetici olmayan üyelere.
+   */
+  function canTouch(uid, me, staff, sup) { return uid !== me && !sup && (M.isSupervisor || !staff); }
+  function reportCard(c, me, authors) {
+    var st = (authors || {})[c.user_id], why = c.reasons || [];
+    // yönetici, yöneticilerin ve Supervisor'ın yorumlarına / hesabına dokunamaz (Supervisor dokunur)
+    var touch = canTouch(c.user_id, me, c.author_admin, c.author_supervisor);
+    var acts = (touch || c.user_id === me ? chip(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden }) + chip('Sil', 'delc', c.id, { danger: true }) : '') + chip('Şikâyetleri temizle', 'clr', c.id);
+    // uygunsuz profil fotoğrafı / ad şikâyetleri (forum_v47.sql admin_clear_avatar / admin_reset_username)
+    if (touch && why.indexOf('Uygunsuz profil fotoğrafı') >= 0 && st && st.avatar) acts += chip('Fotoğrafı kaldır', 'avatar', c.user_id);
+    if (touch && why.indexOf('Uygunsuz ad') >= 0) acts += chip('Adı değiştir', 'rename', c.user_id, { v: c.username });
+    if (touch) acts += c.banned ? chip('Engeli kaldır', 'unban', c.user_id) : chip('Üyeyi engelle', 'ban', c.user_id, { danger: true, v: c.username });
+    return M.card('<div class="ad-c"><div class="ad-who">' + M.avatar(c.username, st || null, 40) + '<div class="f1"><div class="t-ts w7 ell">' + M.esc(c.username) + '</div>' + meta(matchName(c.match_key) + ' · ' + t(c.created_at)) + '</div></div>' +
       '<div class="t-bm ad-body">' + M.esc(c.body) + '</div>' +
       '<div class="ad-row">' + pill(c.report_count + ' şikâyet', -1) + (c.reasons || []).filter(Boolean).map(function (r) { return pill(r); }).join('') +
       (c.hidden ? pill('Gizli', -1) : pill('Görünür', 1)) + (c.banned ? pill('Üye engelli', -1) : '') + '</div>' +
@@ -113,21 +128,26 @@
     if (m.banned_until) st.push(pill('Engelli · ' + (permanent(m.banned_until) ? 'kalıcı' : day(m.banned_until) + ' tarihine kadar'), -1));
     if (m.delete_scheduled_for) st.push(pill(day(m.delete_scheduled_for) + ' silinecek', -1));
     var acts = '';
-    if (m.id !== me) acts = m.banned_until ? chip('Engeli kaldır', 'unban', m.id) : m.is_admin ? '' : chip('Engelle', 'ban', m.id, { danger: true, v: m.username });
-    // yöneticilik işlemi göze batmasın, yanlışlıkla basılmasın: ⋮ menüsünde (onayda kullanıcı adı yazılır)
-    var more = m.id === me ? '' : '<button type="button" class="ad-more" aria-label="Diğer işlemler" data-a="more" data-id="' + M.esc(m.id) + '" data-v="' + (m.is_admin ? '0' : '1') +
+    if (canTouch(m.id, me, m.is_admin, m.is_supervisor)) acts = m.banned_until ? chip('Engeli kaldır', 'unban', m.id) : chip('Engelle', 'ban', m.id, { danger: true, v: m.username });
+    // yöneticilik işlemi göze batmasın, yanlışlıkla basılmasın: ⋮ menüsünde (onayda kullanıcı adı yazılır);
+    // yönetici yapma / yöneticiliği alma yalnızca Supervisor'ın
+    var more = m.id === me || !M.isSupervisor || m.is_supervisor ? '' : '<button type="button" class="ad-more" aria-label="Diğer işlemler" data-a="more" data-id="' + M.esc(m.id) + '" data-v="' + (m.is_admin ? '0' : '1') +
       '" data-n="' + M.esc(m.username) + '">' + M.icon('more', 20) + '</button>';
     var dates = [m.created_at ? 'Kayıt ' + t(m.created_at) : null, m.last_sign_in ? 'son giriş ' + t(m.last_sign_in) : null].filter(Boolean).join(' · ');
-    return M.card('<div class="ad-c"><div class="ad-top"><span class="t-ts w7 ell">' + M.esc(m.username) + '</span>' + (m.is_admin ? pill('yönetici', 1) : '') + (m.id === me ? pill('sen') : '') + '<span class="f1"></span>' + more + '</div>' +
+    return M.card('<div class="ad-c"><div class="ad-top"><span class="t-ts w7 ell">' + M.esc(m.username) + '</span>' + (m.is_supervisor ? pill('Supervisor', 1) : m.is_admin ? pill('yönetici', 1) : '') + (m.id === me ? pill('sen') : '') + '<span class="f1"></span>' + more + '</div>' +
       (m.email ? meta(m.email) : '') + (dates ? meta(dates) : '') + '<div class="ad-row">' + st.join('') + '</div>' +
       (m.banned_until && !permanent(m.banned_until) ? '<div class="t-bs w6 c-err ad-cd" data-until="' + new Date(m.banned_until).getTime() + '">' + left(new Date(m.banned_until).getTime() - Date.now()) + '</div>' : '') +
       (m.ban_reason && m.banned_until ? meta('Sebep: ' + m.ban_reason) : '') + (acts ? '<div class="ad-acts">' + acts + '</div>' : '') + '</div>');
   }
-  function commentCard(c) {
+  function commentCard(c, me, members) {
+    var a = null;
+    (members || []).some(function (m) { if (m.id === c.user_id) { a = m; return true; } return false; });
+    // yöneticilerin ve Supervisor'ın yorumlarına yalnızca Supervisor dokunur (kendi yorumu hariç)
+    var touch = c.user_id === me || !a || canTouch(c.user_id, me, a.is_admin, a.is_supervisor);
     return M.card('<div class="ad-c"><div class="ad-top"><span class="t-ts w7 ell">' + M.esc(c.username) + '</span>' + (c.parent_id != null ? pill('yanıt') : '') +
       (c.hidden ? pill('Gizli', -1) : pill('Görünür', 1)) + '</div>' + meta(matchName(c.match_key) + ' · ' + t(c.created_at)) +
       '<div class="t-bm ad-body">' + M.esc(c.body) + '</div>' +
-      '<div class="ad-acts">' + chip(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden }) + chip('Sil', 'delc', c.id, { danger: true }) + '</div></div>');
+      (touch ? '<div class="ad-acts">' + chip(c.hidden ? 'Göster' : 'Gizle', 'hide', c.id, { v: !c.hidden }) + chip('Sil', 'delc', c.id, { danger: true }) + '</div>' : '') + '</div>');
   }
 
   M.page('yonetim', {
@@ -159,11 +179,11 @@
         if (!S.data && !S.error) { list.innerHTML = h + M.spinner(); return; }
         if (!S.data) { list.innerHTML = h + '<div class="ad-err"><div class="t-bm c-err">' + M.esc(S.error) + '</div>' + M.chip('Tekrar dene', { attrs: ' data-a="reload"' }) + '</div>'; return; }
         var d = S.data, rows, empty, card;
-        if (st.tab === 0) { rows = d.reports; empty = 'Şikâyet edilen yorum yok.'; card = function (x) { return reportCard(x, me()); }; }
+        if (st.tab === 0) { rows = d.reports; empty = 'Şikâyet edilen yorum yok.'; card = function (x) { return reportCard(x, me(), d.authors); }; }
         else if (st.tab === 1) { rows = d.bugs; empty = 'İstek, öneri ya da hata bildirimi yok.'; card = function (x) { return bugCard(x, d.photos); }; }
         else if (st.tab === 2) { rows = d.members.filter(function (m) { return !m.banned_until; }); empty = 'Üye yok.'; card = function (x) { return memberCard(x, me()); }; }
         else if (st.tab === 3) { rows = d.members.filter(function (m) { return m.banned_until; }); empty = 'Engelli üye yok.'; card = function (x) { return memberCard(x, me()); }; }
-        else { rows = d.comments; empty = 'Henüz yorum yok.'; card = commentCard; }
+        else { rows = d.comments; empty = 'Henüz yorum yok.'; card = function (x) { return commentCard(x, me(), d.members); }; }
         h += '<div class="ad-head"><span class="t-ll c-var f1">' + rows.length + ' kayıt</span>' + M.chip('Yenile', { attrs: ' data-a="reload"' }) + '</div>';
         h += rows.length ? rows.map(card).join('') : M.infoCard(empty);
         list.innerHTML = h;
@@ -240,6 +260,16 @@
           });
         },
         ban: function (uid, name) { if (uid === me()) { say('Kendini engelleyemezsin.', false); draw(); return; } banDialog(uid, name || ''); },
+        avatar: function (uid) {
+          confirmThen('Üyenin profil fotoğrafı kaldırılsın mı?', function () {
+            return sb().rpc('admin_clear_avatar', { uid: uid }).then(check).then(function () { M.dropStats(uid); return 'Profil fotoğrafı kaldırıldı.'; });
+          });
+        },
+        rename: function (uid, name) {
+          confirmThen((name || 'Üyenin') + ' adı "uye123456" biçiminde yeni bir adla değiştirilsin mi? Yorumlarındaki ad da değişir.', function () {
+            return sb().rpc('admin_reset_username', { uid: uid }).then(check).then(function (r) { return 'Yeni adı: ' + r.data; });
+          });
+        },
         unban: function (uid) { run(function () { return sb().rpc('admin_set_ban', { uid: uid, until: null }).then(check).then(function () { return 'Engel kaldırıldı.'; }); }); },
         more: function (uid, v, b) {
           var make = v === '1', name = b.getAttribute('data-n') || '';

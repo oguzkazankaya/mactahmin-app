@@ -86,6 +86,7 @@ object Tutorial {
             "star", "Favoriler",
             "Yıldıza dokunarak maçı favorilerine ekle: listenin en başında görünür; gol, kırmızı kart ve maç sonu bildirimleri telefonuna gelir. Üyelik gerekmez.",
         ),
+        Step("forum", "Forum", "Maçları diğer taraftarlarla konuş: bütün maçların yorumları burada bir arada. Bir maçın yorumlarını maç sayfasının Forum sekmesinde de okuyabilirsin."),
         Step(
             "menu", "Menü",
             "Puan durumları, tahmin karnesi, favori takımların ve ligler, ayarlar burada. Bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.",

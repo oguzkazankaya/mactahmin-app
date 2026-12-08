@@ -253,7 +253,7 @@
     // kendi kabı: olay dinleyicileri bu kaba bağlanır (çıkış / yeniden girişte birikmez)
     host.innerHTML = '';
     var el = host.appendChild(M.h('<div class="ac-accw"></div>'));
-    el.innerHTML = '<div class="ac-acc"><span class="ac-av">' + M.esc(M.upper(name.charAt(0))) + '</span>' +
+    el.innerHTML = '<div class="ac-acc"><div class="ac-avw"></div>' +
       '<div class="t-hs w7 ac-name">' + M.esc(name) + '</div>' + (email ? '<div class="t-bm c-var">' + M.esc(email) + '</div>' : '') +
       '<div class="ac-lvl"></div><div class="ac-info"></div><div class="ac-sp"></div>' +
       '<button type="button" class="btn out ac-wide" data-a="mine">Yorumlarım</button><div class="ac-pw"></div><div class="ac-blk"></div>' +
@@ -330,22 +330,79 @@
       }, function () {});
     }
     // Seviyem (ui/LevelViews.kt MyLevelCard): sayılar alınamazsa hiç çizilmez
-    var lvAll = false, lvStats = null;
+    var lvStats = null;
     function level() {
       var box = el.querySelector('.ac-lvl'), s = lvStats;
       if (!s) { box.innerHTML = ''; return; }
-      var L = M.levels, P = L.PER, cur = Math.floor((L.level(s.points) - 1) / P);
       box.innerHTML = '<div class="sc ac-bc"><div class="ac-bh"><i></i><span class="f1">SEVİYEM</span></div>' + M.memberSummary(name, s) +
-        '<div class="t-bs c-var ac-lvh">Yorum yaparak ve beğeni toplayarak seviye atlayabilirsin. Rozetin her ' + P + ' seviyede ' +
-        'değişir; seviyeni forumda bütün üyeler görür.</div>' +
-        '<div><button type="button" class="btn txt ac-tb ac-lvt" data-a="levels">' + (lvAll ? 'Rozetleri gizle' : 'Bütün rozetler') + '</button></div>' +
-        (lvAll ? '<div class="ac-lvs">' + L.TIERS.map(function (t, i) {
-          return '<div class="ac-lvr"><span class="ac-lvb">' + L.tierBadge(t) + '</span><span class="ac-lvp">Seviye ' + (i * P + 1) + '–' + (i * P + P) + '</span>' +
-            (i === cur ? '<span class="ac-lvme">Sen</span>' : '') + '<span class="f1"></span><span class="ac-lvp">' + M.num(L.minPoints(i * P + 1)) + ' puan</span></div>';
-        }).join('') + '</div>' : '') + '</div>';
+        '<div class="t-bs c-var ac-lvh">Yorum yaparak ve beğeni toplayarak seviye atlayabilirsin. Çerçevenin rengi her ' + M.levels.PER + ' seviyede ' +
+        'değişir; seviyeni forumda bütün üyeler görür.</div></div>';
     }
-    if (u) M.memberStats([u.id], true).then(function (m) { if (!ctx.alive() || !host.contains(el)) return; lvStats = m[u.id] || null; level(); });
-    M.on(el, 'click', '[data-a="levels"]', function () { lvAll = !lvAll; level(); });
+    // profil fotoğrafı (ForumViews.kt AccountAvatar): çerçeve seviyenin renginde; dokununca fotoğraf seçilir
+    var avBusy = false, avErr = null;
+    function avatar() {
+      var box = el.querySelector('.ac-avw'), has = !!(lvStats && lvStats.avatar);
+      box.innerHTML = '<button type="button" class="ac-avb" data-a="avpick" aria-label="Profil fotoğrafı">' + M.avatar(name, lvStats, 96) + (avBusy ? '<span class="ac-avs">' + progress(24) + '</span>' : '') + '</button>' +
+        '<div class="ac-avr"><button type="button" class="btn txt ac-tb" data-a="avpick"' + (avBusy ? ' disabled' : '') + '>' + (has ? 'Fotoğrafı değiştir' : 'Profil fotoğrafı ekle') + '</button>' +
+        (has ? '<button type="button" class="btn txt ac-tb c-err" data-a="avdel"' + (avBusy ? ' disabled' : '') + '>Kaldır</button>' : '') + '</div>' + errLine(avErr) +
+        '<input type="file" accept="image/*" class="hide" data-avf>';
+    }
+    function reloadStats() {
+      if (!u) return Promise.resolve();
+      return M.memberStats([u.id], true).then(function (m) { if (!ctx.alive() || !host.contains(el)) return; lvStats = m[u.id] || null; level(); avatar(); });
+    }
+    /** Kare kırpılıp 256 piksel JPEG'e küçültülür (en fazla ~190 KB; uygulamadaki avatarPhoto ile aynı) */
+    function shrink(file) {
+      return new Promise(function (ok, bad) {
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          var side = Math.min(img.naturalWidth, img.naturalHeight);
+          if (!side) return bad(new Error('Fotoğraf açılamadı'));
+          var c = document.createElement('canvas'); c.width = c.height = 256;
+          var g = c.getContext('2d');
+          g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+          (function enc(q) {
+            c.toBlob(function (b) {
+              if (!b) return bad(new Error('Fotoğraf açılamadı'));
+              if (b.size > 190 * 1024 && q > 0.4) return enc(q - 0.1);
+              ok(b);
+            }, 'image/jpeg', q);
+          })(0.85);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); bad(new Error('Fotoğraf açılamadı')); };
+        img.src = url;
+      });
+    }
+    function rid() { var a = new Uint8Array(16); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function (x, i) { a[i] = Math.random() * 256; }); return Array.prototype.map.call(a, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }
+    /** Yükle + profile bağla (null: kaldır); eski dosyayı sunucu siler (forum_v47.sql profiles_files_gone) */
+    function setAvatar(blob) {
+      var c = sb(), me = u && u.id, path = blob ? me + '/' + rid() + '.jpg' : null;
+      avBusy = true; avErr = null; avatar();
+      var up = blob ? c.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: false }).then(function (r) { if (r.error) throw r.error; }) : Promise.resolve();
+      return up.then(function () {
+        return c.rpc('set_avatar', { p: path }).then(function (r) {
+          if (r.error) {
+            if (path) c.storage.from('avatars').remove([path]).catch(function () {});
+            throw r.error;
+          }
+        });
+      }).then(function () { M.dropStats(me); return reloadStats(); }).catch(function (e) {
+        var m = String((e && (e.message || e.error)) || '');
+        avErr = /not found|404|does not exist|bucket/i.test(m) ? 'Profil fotoğrafı henüz etkin değil' : /banned/i.test(m) ? 'Hesabın engelliyken fotoğraf ekleyemezsin' : 'Fotoğraf kaydedilemedi, biraz sonra tekrar dene';
+      }).then(function () { avBusy = false; if (ctx.alive() && host.contains(el)) avatar(); });
+    }
+    M.on(el, 'click', '[data-a="avpick"]', function () { if (!avBusy) el.querySelector('[data-avf]').click(); });
+    M.on(el, 'change', '[data-avf]', function (e, inp) {
+      var f = inp.files && inp.files[0]; inp.value = '';
+      if (!f) return;
+      shrink(f).then(setAvatar, function (x) { avErr = x.message; avatar(); });
+    });
+    M.on(el, 'click', '[data-a="avdel"]', function () {
+      M.dialog({ title: 'Profil fotoğrafı', body: 'Profil fotoğrafın kaldırılsın mı?', buttons: [{ text: 'Vazgeç' }, { text: 'Kaldır', cls: 'txt ac-red', on: function () { setAvatar(null); } }] });
+    });
+    avatar();
+    reloadStats();
     info(); pw(); blocked(); status(); loadStatus();
     if (SS() && SS().refresh) try { SS().refresh(); } catch (e) {}
     var off = M.sub('account', function () { if (!ctx.alive() || !host.contains(el)) { off(); clearInterval(timer); return; } blocked(); });
@@ -396,7 +453,7 @@
       var deleting = false;
       M.dialog({
         title: 'Hesabın silinsin mi?',
-        body: '<div class="col ac-dlg"><div class="t-bm" style="color:var(--on-surface-variant)">E-postana bir onay bağlantısı gönderilecek. Bağlantıya dokunduğunda hesabın 7 gün sonra, bütün yorumların, beğenilerin ve şikâyetlerinle birlikte kalıcı olarak silinir. Bu 7 gün içinde istediğin zaman vazgeçebilirsin.</div>' +
+        body: '<div class="col ac-dlg"><div class="t-bm" style="color:var(--on-surface-variant)">E-postana bir onay bağlantısı gönderilecek. Bağlantıya dokunduğunda hesabın 7 gün sonra, bütün yorumların, beğenilerin, şikâyetlerin, profil fotoğrafın ve hata bildirimlerinle birlikte kalıcı olarak silinir. Bu 7 gün içinde istediğin zaman vazgeçebilirsin.</div>' +
           field('delpw', 'Onaylamak için şifren', { type: 'password', sm: true, ac: 'current-password' }) + '<div class="ac-derr"></div></div>',
         buttons: [
           { text: 'Vazgeç', on: function () { return !deleting; } },
@@ -496,6 +553,8 @@
       });
     }).catch(function () { return null; });
   }
+
+  M.findForumMatch = findMatch; // ortak forum (forum.js) maç başlıkları için
 
   M.page('yorumlarim', {
     title: function () { return 'Yorumlarım'; },

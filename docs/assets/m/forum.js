@@ -1,5 +1,8 @@
-// Santra Live mobil site: maç forumu (uygulamada ui/ForumViews.kt ForumPane + CommentBubble; veri data/Forum.kt).
-// Sayfa değil, modül: detay ekranının Forum sekmesi çağırır.
+// Santra Live mobil site: maç forumu (uygulamada ui/ForumViews.kt ForumPane + CommentBubble; veri data/Forum.kt) ve
+// ortak forum sayfası 'forum' (ui/ForumFeedPage.kt). Maç forumu detay ekranının Forum sekmesinden açılır, üyeliksiz okunur;
+// ortak forum yalnızca üyelere açık. Her ikisinin en üstünde sabit kurallar kartı; foruma ilk girişte (üye) forum öğreticisi
+// (core.js M.forumTour, son adımı kuralları "Okudum, anladım" ile onaylatır). Arka arkaya yorumda uyarı ve artan yazma molası
+// (supabase/forum_v47.sql my_comment_status / comment_timeout).
 //
 // Arayüz:
 //   M.need('forum').then(function () { M.forum.mount(el, m, ctx); });
@@ -19,7 +22,48 @@
   'use strict';
   var M = window.M;
 
-  var REPORT_REASONS = ['Hakaret / küfür', 'Spam / reklam', 'Yanıltıcı ya da zararlı', 'Diğer'];
+  var REPORT_NAME = 'Uygunsuz ad', REPORT_PHOTO = 'Uygunsuz profil fotoğrafı';
+  var REPORT_REASONS = ['Hakaret / küfür', 'Spam / reklam', 'Yanıltıcı ya da zararlı', REPORT_NAME, REPORT_PHOTO, 'Diğer'];
+  // arka arkaya yorum sınırı (data/Forum.kt SPAM_WARNING / COOLDOWN_TEXT ile aynı)
+  var SPAM_WARNING = 'Kısa sürede çok fazla yorum gönderdin. Böyle devam edersen bir süre yorum yazman kısıtlanacak.';
+  var COOLDOWN_TEXT = 'Kısa sürede çok fazla yorum gönderdiğin için yorum yazman kısıtlandı.';
+  var CD = { until: 0 }; // mola bitişi (ms), sayfalar arası ortak
+  function cooling() { return CD.until > Date.now(); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function leftText(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    return s >= 3600 ? Math.floor(s / 3600) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60) : pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
+  }
+  function warnDialog() { M.dialog({ title: 'Biraz yavaşla', body: M.esc(SPAM_WARNING), buttons: [{ text: 'Anladım' }] }); }
+  /** Yorumdan sonra: mola başladı mı, uyarı gerekiyor mu (sunucuda fonksiyon yoksa sessizce geçilir) */
+  function commentStatus(sb) {
+    return sb.rpc('my_comment_status').then(function (r) {
+      if (!r || r.error || !r.data) return;
+      var d = r.data, u = d.until ? Date.parse(d.until) : 0;
+      CD.until = u > Date.now() ? u : 0;
+      if (!CD.until && d.warn) warnDialog();
+    }, function () {});
+  }
+  /** Sabit kurallar kartı (ForumFeedPage.kt ForumRulesCard); dokununca açılır / kapanır */
+  function rulesCard(open) {
+    return '<div class="sc fo-rules' + (open ? ' open' : '') + '" data-rules role="button" aria-expanded="' + !!open + '">' +
+      '<div class="fo-rh"><span class="fo-pin">' + M.icon('pin', 17) + '</span><span class="fo-rt"><b>Forum kuralları</b>' +
+      (open ? '' : '<span class="fo-rs ell">Saygılı ol; küfür, hakaret ve reklam yok. Okumak için dokun.</span>') + '</span>' +
+      M.icon(open ? 'up' : 'down', 22, 'fo-chev') + '</div>' +
+      (open ? '<ol class="fo-rl">' + M.FORUM_RULES.map(function (r) { return '<li><b>' + M.esc(r[0]) + '</b> ' + M.esc(r[1]) + '</li>'; }).join('') + '</ol>' +
+        '<div class="fo-rn">' + M.esc(M.FORUM_SANCTION) + '</div>' : '') + '</div>';
+  }
+  /** Maç forumunda kuralların altında: ortak foruma geç (ForumFeedPage.kt ForumFeedLink) */
+  function feedLink() {
+    return '<button type="button" class="fo-fl" data-feed>' + M.icon('forum', 18) + '<span class="f1 ell">Bütün maçların yorumları</span><b>Foruma geç ›</b></button>';
+  }
+  /** Ortak forum üyelere açık (ForumFeedPage.kt ForumMembersOnly) */
+  function membersOnly() {
+    return '<div class="fo-mo-wrap"><div class="fo-mo-ic">' + M.icon('forum', 36) + '</div><h2>Forum yalnızca üyelere açık</h2>' +
+      '<p>Bütün maçların yorumlarını burada görmek, yorum yazmak, beğenmek ve seviye atlamak için üye ol ya da giriş yap. ' +
+      'Bir maçın yorumlarını maç sayfasının Forum sekmesinde üye olmadan da okuyabilirsin. Üyelik ücretsiz; e-posta adresinle bir dakikada açılır.</p>' +
+      '<button type="button" class="btn fo-mo-btn" data-login>Giriş yap / Üye ol</button></div>';
+  }
   // Material "Favorite" / "FavoriteBorder"
   var HEART = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
   var HEART_O = 'M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z';
@@ -81,6 +125,11 @@
     if (/profanity/.test(raw)) return 'Yorumunda uygunsuz bir ifade var; düzenleyip tekrar gönderebilirsin';
     if (/no_links/.test(raw)) return 'Yorumlarda bağlantı paylaşılamaz (santralive.com bağlantıları hariç)';
     if (/repeat_comment/.test(raw)) return 'Aynı yorumu kısa süre önce gönderdin';
+    if (/comment_timeout/.test(raw)) {
+      var mm = /comment_timeout\s+(\S+)/.exec(raw), u = mm ? Date.parse(mm[1].toUpperCase()) : NaN;
+      CD.until = isNaN(u) ? Date.now() + 60000 : u;
+      return COOLDOWN_TEXT;
+    }
     if (code === 409 || /23505/.test(raw)) return 'Bu işlem zaten yapılmış';
     if (/too_fast/.test(raw)) return 'Çok sık gönderiyorsun, biraz bekleyip tekrar dene';
     if (/banned/.test(raw)) return 'Hesabın kural ihlali nedeniyle engellendi; şu an yorum yazamaz, beğenemez ve şikâyet edemezsin. Engelin süresini Hesabım\'da görebilirsin';
@@ -93,29 +142,41 @@
   function check(r) { if (r && r.error) { var x = new Error(errText(r.error, r.status)); x.status = r.status; x.code = r.error.code; throw x; } return r; }
   function fail(e) { return e && e.message && !(e instanceof TypeError) ? e.message : errText(e); }
 
+  function parseRows(data) {
+    return (data || []).filter(function (o) { return o && o.id != null; }).map(function (o) {
+      return {
+        id: o.id, matchKey: o.match_key || '', userId: o.user_id || '', username: o.username || '', body: o.body || '', createdAt: o.created_at,
+        parentId: o.parent_id == null ? null : o.parent_id, hidden: !!o.hidden, likedByMe: false,
+        likes: (o.comment_likes && o.comment_likes[0] && o.comment_likes[0].count) || 0,
+      };
+    });
+  }
+  /** benim beğendiklerim işaretlenir */
+  function withMyLikes(sb, list) {
+    var u = M.user();
+    if (!u || !list.length) return Promise.resolve(list);
+    return sb.from('comment_likes').select('comment_id').eq('user_id', u.id).in('comment_id', list.map(function (c) { return c.id; }))
+      .then(function (lr) {
+        if (lr.error) return list;
+        var mine = {}; (lr.data || []).forEach(function (x) { mine[x.comment_id] = 1; });
+        list.forEach(function (c) { if (mine[c.id]) c.likedByMe = true; });
+        return list;
+      }, function () { return list; });
+  }
   function load(sb, key) {
     return sb.from('comments').select('id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)')
       .eq('match_key', key).order('created_at', { ascending: false }).limit(500)
-      .then(check).then(function (r) {
-        var list = (r.data || []).filter(function (o) { return o && o.id != null; }).reverse().map(function (o) {
-          return {
-            id: o.id, userId: o.user_id || '', username: o.username || '', body: o.body || '', createdAt: o.created_at,
-            parentId: o.parent_id == null ? null : o.parent_id, hidden: !!o.hidden, likedByMe: false,
-            likes: (o.comment_likes && o.comment_likes[0] && o.comment_likes[0].count) || 0,
-          };
-        });
-        var u = M.user();
-        if (!u || !list.length) return list;
-        // benim beğendiklerim
-        return sb.from('comment_likes').select('comment_id').eq('user_id', u.id).in('comment_id', list.map(function (c) { return c.id; }))
-          .then(function (lr) {
-            if (lr.error) return list;
-            var mine = {}; (lr.data || []).forEach(function (x) { mine[x.comment_id] = 1; });
-            list.forEach(function (c) { if (mine[c.id]) c.likedByMe = true; });
-            return list;
-          }, function () { return list; });
-      });
+      .then(check).then(function (r) { return withMyLikes(sb, parseRows(r.data).reverse()); });
   }
+  /** Ortak forum: en yeniden eskiye 50'şer (Forum.kt feed; created_at dizini, forum_v47.sql) */
+  var FEED_PAGE = 50;
+  function feed(sb, before) {
+    var q = sb.from('comments').select('id,match_key,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)')
+      .eq('hidden', false).order('created_at', { ascending: false }).limit(FEED_PAGE);
+    if (before) q = q.lt('created_at', before);
+    return q.then(check).then(function (r) { return withMyLikes(sb, parseRows(r.data)); });
+  }
+  function blockedMap() { var s = window.SantraSync && window.SantraSync.state; return (s && s.user && s.blocked) || {}; }
 
   // ---------------------------------------------------------------- görünüm
   var dmF = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
@@ -133,6 +194,62 @@
     return null;
   }
 
+  /** Yorum balonu (ForumViews.kt CommentBubble): profil fotoğrafı seviye çerçevesiyle (rozet adı şimdilik yok) */
+  function bubbleHtml(c, me, st, hl, reply) {
+    var mine = me && me === c.userId;
+    return '<div class="fo-c' + (reply ? ' rep' : '') + (hl ? ' hl' : '') + '" data-id="' + c.id + '">' +
+      '<div class="fo-h"><span class="fo-avw"' + (st ? ' data-member' : '') + '>' + M.avatar(c.username, st || null, reply ? 30 : 34) + '</span>' +
+      '<span class="fo-uw"' + (st ? ' data-member' : '') + '>' + M.memberName(c.username + (mine ? ' (sen)' : ''), st, 'fo-u') + '</span>' +
+      '<span class="fo-t">' + M.esc(timeText(c.createdAt)) + '</span>' +
+      '<button type="button" class="fo-mo" data-more aria-label="Seçenekler">' + svg('more', 18) + '</button></div>' +
+      (c.hidden ? '<div class="fo-hid">Bu yorum şikâyetler nedeniyle diğer üyelerden gizlendi.</div>' : '') +
+      '<div class="fo-b">' + M.esc(c.body) + '</div>' +
+      '<div class="fo-a"><button type="button" class="fo-tb fo-lk' + (c.likedByMe ? ' on' : '') + '" data-like aria-label="' + (c.likedByMe ? 'Beğeniyi kaldır' : 'Beğen') + '">' +
+      svg(c.likedByMe ? HEART : HEART_O, 16) + (c.likes > 0 ? '<span>' + c.likes + '</span>' : '') + '</button>' +
+      '<button type="button" class="fo-tb fo-re" data-reply>Yanıtla</button></div></div>';
+  }
+
+  // ------------------------------------------------ iletişim kutuları (CommentBubble AlertDialog'ları; iki ekran da kullanır)
+  // a: { requireLogin(), remove(c), report(c, reason), block(c), stats(c) }
+  function askDelete(c, a) {
+    M.dialog({
+      title: 'Yorum silinsin mi?', body: M.esc(c.parentId == null ? 'Yorumun altındaki yanıtlar da silinir.' : 'Bu işlem geri alınamaz.'),
+      buttons: [{ text: 'Vazgeç' }, { text: 'Sil', on: function () { a.remove(c); } }],
+    });
+  }
+  function askBlock(c, a) {
+    M.dialog({
+      title: c.username + ' engellensin mi?',
+      body: 'Bu üyenin yorumlarını ve yanıtlarını artık görmezsin. Engellediğin bildirilmez. Engeli Hesabım &gt; Engellenenler bölümünden kaldırabilirsin.',
+      buttons: [{ text: 'Vazgeç' }, { text: 'Engelle', on: function () { if (!a.requireLogin()) a.block(c); } }],
+    });
+  }
+  function askReport(c, a) {
+    var st = a.stats(c);
+    // fotoğraf şikâyeti yalnızca fotoğrafı olan üyede
+    var reasons = REPORT_REASONS.filter(function (r) { return r !== REPORT_PHOTO || (st && st.avatar); });
+    var reason = reasons[0];
+    M.dialog({
+      title: 'Şikâyet et',
+      body: '<div class="fo-rp"><div>Neden uygunsuz?</div><div class="fo-rr">' + reasons.map(function (r, i) {
+        return '<button type="button" class="fo-ro' + (i === 0 ? ' on' : '') + '" data-r="' + i + '"><span class="fo-rd"></span><span>' + M.esc(r) + '</span></button>';
+      }).join('') + '</div><div class="t-ls">Bir yorum 3 farklı üye tarafından şikâyet edilirse otomatik olarak gizlenir; ad ve fotoğraf şikâyetlerini yöneticiler inceler.</div></div>',
+      mount: function (dlg) {
+        M.on(dlg, 'click', '[data-r]', function (e, b) {
+          reason = reasons[+b.getAttribute('data-r')];
+          M.$$('.fo-ro', dlg).forEach(function (x) { x.classList.toggle('on', x === b); });
+        });
+      },
+      buttons: [{ text: 'Vazgeç' }, { text: 'Şikâyet et', on: function () { if (!a.requireLogin()) a.report(c, reason); } }],
+    });
+  }
+  function commentMenu(btn, c, a) {
+    var me = (M.user() || {}).id;
+    var items = me && me === c.userId ? [{ text: 'Sil', fn: function () { askDelete(c, a); } }]
+      : [{ text: 'Şikâyet et', fn: function () { askReport(c, a); } }, { text: 'Kullanıcıyı engelle', fn: function () { askBlock(c, a); } }];
+    M.dropdown(btn, items);
+  }
+
   function mount(el, m, ctx) {
     var sb = M.sb();
     var st = ctx.state || {};
@@ -142,9 +259,11 @@
       highlight: ctx.focus != null ? +ctx.focus : null, scrolled: false, uid: (M.user() || {}).id || null,
       stats: {}, // yazanların seviye sayıları (sunucuda yoksa boş: rozet çizilmez)
     };
-    var dead = false, timer = null, infoT = null, unsub = null, inflight = 0, lastHtml = null, ro = null;
+    var dead = false, timer = null, infoT = null, unsub = null, inflight = 0, lastHtml = null, ro = null, tourClose = null;
     el.innerHTML = '<div class="fo"><div class="fo-list">' + spinner() + '</div><div class="fo-bar"><hr class="fo-dv"><div class="fo-msg hide"></div><div class="fo-in"></div></div></div>';
     var root = el.firstChild, listEl = root.querySelector('.fo-list'), msgEl = root.querySelector('.fo-msg'), inEl = root.querySelector('.fo-in');
+    // sekme ekranda mı (yandaki sekme olarak önceden kurulmuş olabilir)
+    function onScreen() { var r = el.getBoundingClientRect(); return r.width > 0 && r.left > -r.width / 2 && r.left < window.innerWidth / 2; }
     function alive() { return !dead && (!ctx.alive || ctx.alive()) && el.isConnected; }
     function spinner() { return '<div class="fo-load"><div class="fo-spin"></div></div>'; }
 
@@ -168,20 +287,7 @@
       return out;
     }
 
-    function bubble(c, me) {
-      var mine = me && me === c.userId, reply = c.parentId != null, st = S.stats[c.userId];
-      return '<div class="fo-c' + (reply ? ' rep' : '') + (c.id === S.highlight ? ' hl' : '') + '" data-id="' + c.id + '">' +
-        '<div class="fo-h"><span class="fo-av">' + M.esc(M.upper(c.username.charAt(0))) + '</span>' +
-        '<span class="fo-uw"' + (st ? ' data-member' : '') + '><span class="fo-u ell">' + M.esc(c.username + (mine ? ' (sen)' : '')) + '</span>' +
-        (st ? M.levels.badge(M.levels.level(st.points)) : '') + '</span>' +
-        '<span class="fo-t">' + M.esc(timeText(c.createdAt)) + '</span>' +
-        '<button type="button" class="fo-mo" data-more aria-label="Seçenekler">' + svg('more', 18) + '</button></div>' +
-        (c.hidden ? '<div class="fo-hid">Bu yorum şikâyetler nedeniyle diğer üyelerden gizlendi.</div>' : '') +
-        '<div class="fo-b">' + M.esc(c.body) + '</div>' +
-        '<div class="fo-a"><button type="button" class="fo-tb fo-lk' + (c.likedByMe ? ' on' : '') + '" data-like aria-label="' + (c.likedByMe ? 'Beğeniyi kaldır' : 'Beğen') + '">' +
-        svg(c.likedByMe ? HEART : HEART_O, 16) + (c.likes > 0 ? '<span>' + c.likes + '</span>' : '') + '</button>' +
-        '<button type="button" class="fo-tb fo-re" data-reply>Yanıtla</button></div></div>';
-    }
+    function bubble(c, me) { return bubbleHtml(c, me, S.stats[c.userId], c.id === S.highlight, c.parentId != null); }
 
     function renderList() {
       if (!alive()) return;
@@ -192,6 +298,8 @@
       else if (!items.some(function (c) { return c.parentId == null; })) {
         h = '<div class="fo-empty">' + M.esc(S.error || 'Bu maç için henüz yorum yok. İlk yorumu sen yaz!') + '</div>';
       } else h = items.map(function (c) { return bubble(c, me); }).join('');
+      // kurallar her forumun en üstünde sabit, altında ortak foruma geçiş (orada üyelik gerekir)
+      h = rulesCard(S.rulesOpen) + feedLink() + h;
       // 15 sn'lik yenilemede değişiklik yoksa liste yeniden çizilmez
       if (h !== lastHtml) { listEl.innerHTML = h; lastHtml = h; }
       renderMsg();
@@ -209,10 +317,23 @@
     function setError(t) { S.error = t; renderList(); }
 
     // ------------------------------------------------ yazma kutusu
-    var ta = null, sendBtn = null, replyEl = null;
+    var ta = null, sendBtn = null, replyEl = null, cdT = null;
     function renderInput() {
       var u = M.user();
       S.uid = u ? u.id : null;
+      clearInterval(cdT); cdT = null;
+      if (u && cooling()) {
+        // yazma molası: yorum alanının yerinde kalan süre (ForumViews.kt CooldownBar)
+        inEl.innerHTML = '<div class="fo-cd"><div class="t-bm">' + M.esc(COOLDOWN_TEXT) + '</div><b>Kalan süre: <span>' + leftText(CD.until - Date.now()) + '</span></b></div>';
+        ta = sendBtn = replyEl = null;
+        var sp = inEl.querySelector('.fo-cd span');
+        cdT = setInterval(function () {
+          if (!alive()) { clearInterval(cdT); return; }
+          if (!cooling()) { CD.until = 0; renderInput(); return; }
+          sp.textContent = leftText(CD.until - Date.now());
+        }, 1000);
+        return;
+      }
       if (!u) {
         S.replyTo = null;
         inEl.innerHTML = '<div class="fo-login"><span class="f1 t-bm">Yorum yazmak, beğenmek ve yanıtlamak için üye girişi yap.</span>' +
@@ -250,6 +371,8 @@
         if (mine !== inflight || !alive()) return;
         S.comments = c; S.error = null;
         renderList();
+        // forum öğreticisi (son adımı kuralları okutur): üyenin foruma ilk girişinde
+        if (M.user() && M.forumTour && !M.forumTourSeen()) setTimeout(function () { if (alive() && onScreen()) tourClose = M.forumTour(); }, 300);
         M.memberStats(c.map(function (x) { return x.userId; })).then(function (m) {
           if (mine !== inflight || !alive()) return;
           S.stats = m; renderList();
@@ -317,6 +440,9 @@
       if (!ta || S.sending) return;
       var t = ta.value.trim();
       if (!t) return;
+      // kurallar okunup onaylanmadan yorum gönderilmez (forum öğreticisi yeniden açılır)
+      if (M.forumTour && !M.forumTourSeen()) { tourClose = M.forumTour(); return; }
+      if (cooling()) return renderInput();
       if (t.length > 1000) return setError('Yorum en fazla 1000 karakter olabilir');
       var body = { match_key: S.key, body: t };
       if (S.replyTo) body.parent_id = S.replyTo.id;
@@ -327,9 +453,11 @@
         M.dropStats((M.user() || {}).id);
         S.replyTo = null; renderReply();
         S.reload++;
-        return fetchNow();
-      }).catch(function (e) { if (alive()) setError(fail(e)); }).then(function () {
-        S.sending = false; if (alive()) syncSend();
+        return Promise.all([fetchNow(), commentStatus(sb)]);
+      }).catch(function (e) { if (alive()) { if (cooling()) S.error = null; else setError(fail(e)); } }).then(function () {
+        S.sending = false;
+        if (!alive()) return;
+        if (cooling()) renderInput(); else syncSend();
       });
     }
     function remove(c) {
@@ -358,42 +486,8 @@
       });
     }
 
-    // ------------------------------------------------ iletişim kutuları (CommentBubble AlertDialog'ları)
-    function askDelete(c) {
-      M.dialog({
-        title: 'Yorum silinsin mi?', body: M.esc(c.parentId == null ? 'Yorumun altındaki yanıtlar da silinir.' : 'Bu işlem geri alınamaz.'),
-        buttons: [{ text: 'Vazgeç' }, { text: 'Sil', on: function () { remove(c); } }],
-      });
-    }
-    function askBlock(c) {
-      M.dialog({
-        title: c.username + ' engellensin mi?',
-        body: 'Bu üyenin yorumlarını ve yanıtlarını artık görmezsin. Engellediğin bildirilmez. Engeli Hesabım &gt; Engellenenler bölümünden kaldırabilirsin.',
-        buttons: [{ text: 'Vazgeç' }, { text: 'Engelle', on: function () { if (!requireLogin()) block(c); } }],
-      });
-    }
-    function askReport(c) {
-      var reason = REPORT_REASONS[0];
-      M.dialog({
-        title: 'Yorumu şikâyet et',
-        body: '<div class="fo-rp"><div>Neden uygunsuz?</div><div class="fo-rr">' + REPORT_REASONS.map(function (r, i) {
-          return '<button type="button" class="fo-ro' + (i === 0 ? ' on' : '') + '" data-r="' + i + '"><span class="fo-rd"></span><span>' + M.esc(r) + '</span></button>';
-        }).join('') + '</div><div class="t-ls">Bir yorum 3 farklı üye tarafından şikâyet edilirse otomatik olarak gizlenir.</div></div>',
-        mount: function (dlg) {
-          M.on(dlg, 'click', '[data-r]', function (e, b) {
-            reason = REPORT_REASONS[+b.getAttribute('data-r')];
-            M.$$('.fo-ro', dlg).forEach(function (x) { x.classList.toggle('on', x === b); });
-          });
-        },
-        buttons: [{ text: 'Vazgeç' }, { text: 'Şikâyet et', on: function () { if (!requireLogin()) report(c, reason); } }],
-      });
-    }
-    function menu(btn, c) {
-      var me = (M.user() || {}).id;
-      var items = me && me === c.userId ? [{ text: 'Sil', fn: function () { askDelete(c); } }]
-        : [{ text: 'Şikâyet et', fn: function () { askReport(c); } }, { text: 'Kullanıcıyı engelle', fn: function () { askBlock(c); } }];
-      M.dropdown(btn, items);
-    }
+    var acts = { requireLogin: requireLogin, remove: remove, report: report, block: block, stats: function (c) { return S.stats[c.userId]; } };
+    function menu(btn, c) { commentMenu(btn, c, acts); }
 
     // ------------------------------------------------ olaylar
     root.addEventListener('click', function (e) {
@@ -403,7 +497,10 @@
         if (ms) M.memberCard(mc.username, ms);
         return;
       }
+      var rc = e.target.closest('[data-rules]');
+      if (rc && root.contains(rc)) { S.rulesOpen = !S.rulesOpen; return renderList(); }
       var b = e.target.closest('button'); if (!b || !root.contains(b)) return;
+      if (b.hasAttribute('data-feed')) return M.openSection('forum');
       if (b.hasAttribute('data-login')) return M.go('uyelik');
       if (b.hasAttribute('data-send')) return send();
       if (b.hasAttribute('data-cancel')) { S.replyTo = null; return renderReply(); }
@@ -425,7 +522,8 @@
     if (window.ResizeObserver) { ro = new ResizeObserver(function () { if (alive()) fit(); }); ro.observe(el); }
 
     function destroy() {
-      dead = true; clearInterval(timer); clearTimeout(infoT);
+      dead = true; clearInterval(timer); clearTimeout(infoT); clearInterval(cdT);
+      if (tourClose) { tourClose(); tourClose = null; }
       if (unsub) { unsub(); unsub = null; }
       window.removeEventListener('resize', onResize);
       if (ro) { ro.disconnect(); ro = null; }
@@ -444,6 +542,195 @@
     });
     return { reload: fetchNow, destroy: destroy };
   }
+
+  // ================================================================ ortak forum sayfası (ui/ForumFeedPage.kt)
+  var dayF = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
+  M.page('forum', {
+    title: function () { return 'Forum'; },
+    render: function (ctx) {
+      var el = ctx.el, sb = M.sb();
+      var S = { items: null, error: null, info: null, end: false, more: false, stats: {}, reported: [], rulesOpen: false, uid: null, found: {} };
+      var timer = null, infoT = null, tourClose = null, lastHtml = null, dead = false, inflight = 0;
+      function alive() { return !dead && ctx.alive() && el.isConnected; }
+      function visible() {
+        var bl = blockedMap();
+        return (S.items || []).filter(function (c) { return S.reported.indexOf(c.id) < 0 && !(c.userId in bl); });
+      }
+      function header(c) {
+        var p = c.matchKey.split('|'), f = S.found[c.matchKey], code = f ? f.comp : p[0], cc = code ? M.comp(code) : null;
+        var meta = [cc && cc.title ? cc.title : null, f && f.kickoff ? dayF.format(new Date(f.kickoff)).replace('.', '') : null].filter(Boolean).join(' · ');
+        return '<button type="button" class="ff-h" data-open="' + c.id + '"><i></i><span class="f1">' +
+          (meta ? '<span class="ff-c ell">' + M.esc(M.upper(meta)) + '</span>' : '') +
+          '<span class="ff-t ell">' + M.esc(M.team(p[2] || '') + ' – ' + M.team(p[3] || '')) + '</span></span><b>Foruma git ›</b></button>';
+      }
+      function draw() {
+        if (!alive()) return;
+        var u = M.user(); S.uid = u ? u.id : null;
+        var h;
+        if (!u) h = membersOnly();
+        else {
+          var v = visible(), msg = S.info || (S.error && S.items && S.items.length ? S.error : null);
+          h = rulesCard(S.rulesOpen);
+          if (msg) h += '<div class="ff-msg' + (S.info ? '' : ' err') + '">' + M.esc(msg) + '</div>';
+          if (S.items == null && S.error == null) h += '<div class="fo-load"><div class="fo-spin"></div></div>';
+          else if (!v.length) h += '<div class="fo-empty">' + M.esc(S.error || 'Henüz yorum yok. Bir maçın Forum sekmesinden ilk yorumu sen yaz!') + '</div>';
+          else v.forEach(function (c, i) {
+            // art arda aynı maçın yorumları tek başlık altında
+            if (i === 0 || v[i - 1].matchKey !== c.matchKey) h += header(c);
+            h += bubbleHtml(c, u.id, S.stats[c.userId], false, false);
+          });
+          if (S.more) h += '<div class="fo-load sm"><div class="fo-spin sm"></div></div>';
+        }
+        h = '<div class="ff">' + h + '</div>';
+        if (h !== lastHtml) { el.innerHTML = h; lastHtml = h; }
+      }
+      function setInfo(t) {
+        S.info = t; draw(); clearTimeout(infoT);
+        infoT = setTimeout(function () { S.info = null; draw(); }, 3000);
+      }
+      function setError(t) { S.error = t; draw(); }
+      // maçları bul (başlıkta tarih, dokununca maçın forumu; account.js Yorumlarım ile aynı arama)
+      function resolve(list) {
+        var keys = {};
+        list.forEach(function (c) { if (!(c.matchKey in S.found)) keys[c.matchKey] = 1; });
+        var ks = Object.keys(keys);
+        if (!ks.length) return;
+        ks.forEach(function (k) { S.found[k] = null; });
+        M.need('account').then(function () {
+          ks.forEach(function (k) {
+            if (!M.findForumMatch) return;
+            M.findForumMatch(k).then(function (f) { if (f) { S.found[k] = f; draw(); } }, function () {});
+          });
+        }, function () {});
+      }
+      function stats(list) {
+        M.memberStats(list.map(function (c) { return c.userId; })).then(function (m) {
+          if (!alive()) return;
+          Object.keys(m).forEach(function (id) { S.stats[id] = m[id]; });
+          draw();
+        });
+      }
+      // ilk sayfa ve 30 saniyede bir yenileme (yeni yorumlar üste eklenir, aşağıda yüklenmiş eskiler kalır)
+      function refresh() {
+        if (!M.user() || !sb) return draw();
+        var mine = ++inflight;
+        feed(sb).then(function (fresh) {
+          if (mine !== inflight || !alive()) return;
+          var old = S.items || [], oldest = fresh.length ? fresh[fresh.length - 1].createdAt : null;
+          S.items = oldest == null ? (old.length ? old : fresh) : fresh.concat(old.filter(function (c) { return c.createdAt < oldest; }));
+          if (!old.length) S.end = fresh.length < FEED_PAGE;
+          S.error = null;
+          draw(); stats(fresh); resolve(fresh);
+          // forum öğreticisi (son adımı kuralları okutur): üyenin foruma ilk girişinde
+          if (M.forumTour && !M.forumTourSeen()) setTimeout(function () { if (alive()) tourClose = M.forumTour(); }, 300);
+          nearEnd();
+        }, function (e) { if (mine === inflight && alive()) setError(fail(e)); });
+      }
+      // sona yaklaşınca devamı
+      function nearEnd() {
+        if (!alive() || S.end || S.more || !S.items || !S.items.length) return;
+        if (el.getBoundingClientRect().bottom - window.innerHeight > 900) return;
+        S.more = true; draw();
+        feed(sb, S.items[S.items.length - 1].createdAt).then(function (more) {
+          if (!alive()) return;
+          if (more.length < FEED_PAGE) S.end = true;
+          var seen = {}; S.items.forEach(function (c) { seen[c.id] = 1; });
+          S.items = S.items.concat(more.filter(function (c) { return !seen[c.id]; }));
+          stats(more); resolve(more);
+        }, function (e) { S.error = fail(e); }).then(function () { S.more = false; draw(); });
+      }
+      function onScroll() { if (alive()) nearEnd(); }
+      document.addEventListener('scroll', onScroll, true);
+
+      function byId(id) { return (S.items || []).filter(function (c) { return c.id === id; })[0]; }
+      function requireLogin() { if (M.user()) return false; M.go('uyelik'); return true; }
+      function open(c, focus) {
+        var go = function (f) {
+          if (!f || !f.predictable) { M.toast('Bu maçın forumu artık açık değil.'); return; }
+          if (focus != null) M.go('mac', f.day, f.key, focus); else M.go('mac', f.day, f.key);
+        };
+        var f = S.found[c.matchKey];
+        if (f) return go(f);
+        M.need('account').then(function () { return M.findForumMatch ? M.findForumMatch(c.matchKey) : null; }).then(function (x) {
+          if (x) S.found[c.matchKey] = x;
+          if (alive()) go(x);
+        }, function () { go(null); });
+      }
+      function like(c) {
+        if (requireLogin()) return;
+        var on = !c.likedByMe, me = M.user().id;
+        function flip(v) { var x = byId(c.id); if (x) { x.likedByMe = v; x.likes = Math.max(0, x.likes + (v ? 1 : -1)); } draw(); }
+        flip(on);
+        var q = on ? sb.from('comment_likes').insert({ comment_id: c.id }) : sb.from('comment_likes').delete().eq('comment_id', c.id).eq('user_id', me);
+        q.then(function (r) {
+          if (on && r.error && (r.error.code === '23505' || r.status === 409)) return;
+          check(r);
+        }).catch(function (e) { flip(!on); if (alive()) setError(fail(e)); });
+      }
+      var acts = {
+        requireLogin: requireLogin,
+        stats: function (c) { return S.stats[c.userId]; },
+        remove: function (c) {
+          sb.from('comments').delete().eq('id', c.id).then(check).then(function () {
+            S.items = (S.items || []).filter(function (x) { return x.id !== c.id && x.parentId !== c.id; }); draw();
+          }, function (e) { if (alive()) setError(fail(e)); });
+        },
+        report: function (c, reason) {
+          sb.from('comment_reports').insert({ comment_id: c.id, reason: reason.slice(0, 200) }).then(function (r) {
+            if (r.error && (r.error.code === '23505' || r.status === 409)) throw new Error('Bu yorumu zaten şikâyet ettin');
+            return check(r);
+          }).then(function () {
+            S.reported.push(c.id);
+            if (alive()) setInfo('Şikâyetin alındı, teşekkürler. Bu yorumu artık görmeyeceksin.');
+          }, function (e) { if (alive()) setError(fail(e)); });
+        },
+        block: function (c) {
+          var p = window.SantraSync ? window.SantraSync.block(c.userId, c.username) : Promise.resolve();
+          Promise.resolve(p).catch(function () {}).then(function () {
+            if (alive()) setInfo(c.username + ' engellendi. Yorumlarını artık görmeyeceksin (Hesabım\'dan kaldırabilirsin).');
+          });
+        },
+      };
+      el.addEventListener('click', function (e) {
+        var mb = e.target.closest('[data-member]');
+        if (mb && el.contains(mb)) {
+          var mc = byId(+mb.closest('.fo-c').getAttribute('data-id')), ms = mc && S.stats[mc.userId];
+          if (ms) M.memberCard(mc.username, ms);
+          return;
+        }
+        var rc = e.target.closest('[data-rules]');
+        if (rc && el.contains(rc)) { S.rulesOpen = !S.rulesOpen; return draw(); }
+        var b = e.target.closest('button'); if (!b || !el.contains(b)) return;
+        if (b.hasAttribute('data-login')) return M.go('uyelik');
+        if (b.hasAttribute('data-open')) { var hc = byId(+b.getAttribute('data-open')); if (hc) open(hc, null); return; }
+        var box = b.closest('.fo-c'), c = box && byId(+box.getAttribute('data-id'));
+        if (!c) return;
+        if (b.hasAttribute('data-like')) return like(c);
+        if (b.hasAttribute('data-reply')) { if (!requireLogin()) open(c, c.id); return; }
+        if (b.hasAttribute('data-more')) return commentMenu(b, c, acts);
+      });
+      var off = M.sub('account', function () {
+        if (!alive()) { off(); return; }
+        var u = (M.user() || {}).id || null;
+        if (u !== S.uid) { S.items = null; S.end = false; lastHtml = null; draw(); refresh(); } else draw();
+      });
+      ctx.leave = function () {
+        dead = true; clearInterval(timer); clearTimeout(infoT); off();
+        document.removeEventListener('scroll', onScroll, true);
+        if (tourClose) { tourClose(); tourClose = null; }
+      };
+      if (M.user() && window.SantraSync) window.SantraSync.refresh();
+      draw();
+      if (!sb) { S.items = []; setError('Bağlantı kurulamadı, internetini kontrol et'); return; }
+      refresh();
+      timer = setInterval(function () {
+        if (!alive()) { clearInterval(timer); return; }
+        if (document.hidden || !el.getClientRects().length) return;
+        refresh();
+      }, 30000);
+    },
+    leave: function (ctx) { if (ctx.leave) ctx.leave(); },
+  });
 
   M.forum = { mount: mount, key: forumKey };
 })();

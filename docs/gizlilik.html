@@ -23,7 +23,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Santra Live">
-<link rel="stylesheet" href="/assets/style.css?v=4fef3552">
+<link rel="stylesheet" href="/assets/style.css?v=fb7ea3e7">
 <script>
 window.CREST = (function () {
   var C = ['#1E5AA8', '#B3261E', '#0F7A4A', '#6A3FA0', '#C25E00', '#00707A', '#8E244D', '#3B4A5A', '#7A5C00', '#2E6B2E'];
@@ -143,6 +143,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   <h2>Üye olursan</h2>
   <ul>
     <li><b>Kullanıcı adı:</b> yorumlarında herkese görünür.</li>
+    <li><b>Profil fotoğrafı (isteğe bağlı):</b> eklersen telefonunda ya da tarayıcında 256 piksel kareye küçültülüp üyelik sunucumuzun dosya deposunda saklanır ve forumda herkese görünür. Kaldırdığında, değiştirdiğinde ya da hesabın silindiğinde dosya da hemen silinir; kurallara aykırı bulunan fotoğraf yöneticiler tarafından ya da 3 farklı üyenin şikâyetiyle kaldırılır ve aynı şekilde silinir.</li>
+    <li><b>Yorum sıklığı:</b> spamı önlemek için kısa sürede kaç yorum yazdığın sayılır; sınırı aşarsan bu haftaki ihlal sayın ve yazma kısıtlamasının bitiş zamanı saklanır, her pazartesi sıfırlanır.</li>
     <li><b>E-posta adresi:</b> yalnızca giriş, hesap onayı, şifre sıfırlama ve hesap silme onayı için kullanılır; diğer üyelere gösterilmez, kimseyle paylaşılmaz, pazarlama e-postası gönderilmez.</li>
     <li><b>Şifre:</b> şifrelenmiş (hash) olarak saklanır; biz dahil kimse göremez.</li>
     <li><b>Yorumlar, beğeniler ve şikâyetler:</b> forumun çalışması için saklanır. Şikâyetleri yalnızca yöneticiler görür.</li>
@@ -167,7 +169,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   <p>Bu hizmetler verileri yalnızca bizim adımıza işler. Verilerini satmayız, reklam için kullanmayız, başka hiçbir üçüncü tarafla paylaşmayız. Bütün bağlantılar şifrelidir (HTTPS). Uygulama oturumunu telefonunda, site tarayıcının yerel depolamasında saklar; çıkış yaptığında silinir. Site ayrıca tema seçimini ve favorilerini (takımlar, maçlar, ligler) tarayıcında tutar; açılış karşılamasının oturumda bir kez gösterilmesi için oturum depolamasına tek bir işaret yazar. Çerez kullanılmaz.</p>
 
   <h2>Hesabını ve verilerini silme</h2>
-  <p>Hesabını uygulamada <b>Hesabım → Hesabımı sil</b> düğmesinden ya da <a href="/hesap-sil">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin ve bildirim jetonun kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
+  <p>Hesabını uygulamada <b>Hesabım → Hesabımı sil</b> düğmesinden ya da <a href="/hesap-sil">hesap silme sayfasından</a> kendin silebilirsin. E-postana gelen bağlantıyla onayladıktan 7 gün sonra hesabın; kullanıcı adın, e-posta adresin, yorumların, beğenilerin, şikâyetlerin, engel listen, favorilerin, bildirim jetonun, profil fotoğrafın, hata bildirimlerin (ekleriyle) ve yorum sıklığı kaydın kalıcı olarak silinir. Bu 7 gün içinde vazgeçebilirsin. Giriş yapamıyorsan kayıtlı e-posta adresinden <a href="mailto:info@santralive.com">info@santralive.com</a> adresine yazman yeterli.</p>
 
   <h2>Çocuklar</h2>
   <p>Santra Live 18 yaş ve üstü kullanıcılar içindir; 18 yaşından küçüklerin üye olmasına izin verilmez ve bilerek veri toplanmaz.</p>

@@ -20,6 +20,10 @@ window.SANTRA = (function () {
     if (/weak|at least 6|password should/.test(raw)) return 'Şifre en az 6 karakter olmalı.';
     if (/adult_required/.test(raw)) return 'Üye olmak için 18 yaşından büyük olmalısın.';
     if (/too_fast/.test(raw)) return 'Çok sık gönderiyorsun, biraz bekleyip tekrar dene.';
+    // yönetici seviyeleri (supabase/admin_v48.sql)
+    if (/target_supervisor/.test(raw)) return 'Supervisor hesabına işlem yapılamaz.';
+    if (/target_admin/.test(raw)) return 'Yöneticilere yalnızca Supervisor işlem yapabilir.';
+    if (/forbidden/.test(raw)) return 'Bu işlem için yetkin yok.';
     if (/rate limit|429|email_send_rate/.test(raw)) return 'Çok fazla deneme yapıldı, biraz sonra tekrar dene.';
     if (/database error saving|duplicate|unexpected_failure/.test(raw)) return 'Kayıt tamamlanamadı, kullanıcı adı alınmış olabilir.';
     if (/invalid format|unable to validate email|email_address_invalid/.test(raw)) return 'Geçerli bir e-posta adresi gir.';

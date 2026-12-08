@@ -349,7 +349,7 @@ fun AdminContent(
                             is Admin.Report -> ReportCard(x, me, actions, data.authors[x.userId])
                             is Admin.Bug -> BugCard(x, data.photos, actions)
                             is Admin.Member -> MemberCard(x, me, actions)
-                            is Admin.AdminComment -> CommentCard(x, actions)
+                            is Admin.AdminComment -> CommentCard(x, actions, data.members.firstOrNull { m -> m.id == x.userId })
                         }
                     }
                 }
@@ -417,12 +417,17 @@ private fun ReportCard(c: Admin.Report, me: String?, a: AdminActions, author: co
         if (c.banned) Pill("Üye engelli", -1)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
-        DangerChip("Sil") { a.deleteComment(c.id) }
+        // yönetici, yöneticilerin ve Supervisor'ın yorumlarına / hesabına dokunamaz (Supervisor dokunur; admin_v48.sql)
+        val touch = Admin.canTouch(c.userId, c.authorAdmin, c.authorSupervisor, me)
+        val own = c.userId == me
+        if (touch || own) {
+            SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
+            DangerChip("Sil") { a.deleteComment(c.id) }
+        }
         SoftChip("Şikâyetleri temizle", { a.clearReports(c.id) })
-        if (REPORT_PHOTO in c.reasons && author?.avatar != null) DangerChip("Fotoğrafı kaldır") { a.clearAvatar(c.userId) }
-        if (REPORT_NAME in c.reasons && !c.authorAdmin) DangerChip("Adı değiştir") { a.resetName(c.userId, c.username) }
-        if (!c.authorAdmin && c.userId != me) {
+        if (touch && REPORT_PHOTO in c.reasons && author?.avatar != null) DangerChip("Fotoğrafı kaldır") { a.clearAvatar(c.userId) }
+        if (touch && REPORT_NAME in c.reasons) DangerChip("Adı değiştir") { a.resetName(c.userId, c.username) }
+        if (touch) {
             if (c.banned) SoftChip("Engeli kaldır", { a.unban(c.userId) }) else DangerChip("Üyeyi engelle") { a.ban(c.userId, c.username) }
         }
     }
@@ -476,11 +481,12 @@ private fun MemberCard(m: Admin.Member, me: String?, a: AdminActions) = AdminCar
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(m.username, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (m.isAdmin) Pill("yönetici", 1)
+            if (m.isSupervisor) Pill("Supervisor", 1) else if (m.isAdmin) Pill("yönetici", 1)
             if (m.id == me) Pill("sen")
         }
-        // yöneticilik işlemi göze batmasın, yanlışlıkla basılmasın: ⋮ menüsünde (onayda kullanıcı adı yazılır)
-        if (m.id != me) {
+        // yöneticilik işlemi göze batmasın, yanlışlıkla basılmasın: ⋮ menüsünde (onayda kullanıcı adı yazılır);
+        // yönetici yapma / yöneticiliği alma yalnızca Supervisor'ın (admin_v48.sql)
+        if (m.id != me && Forum.isSupervisor && !m.isSupervisor) {
             var open by remember { mutableStateOf(false) }
             Box {
                 androidx.compose.material3.IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
@@ -514,7 +520,7 @@ private fun MemberCard(m: Admin.Member, me: String?, a: AdminActions) = AdminCar
     }
     m.bannedUntil?.takeIf { !permanent(it) }?.let { u -> BanCountdown(u) { a.banExpired(m.id + "@" + u) } }
     m.banReason?.takeIf { m.bannedUntil != null }?.let { Meta("Sebep: $it") }
-    if (m.id != me && (m.bannedUntil != null || !m.isAdmin)) {
+    if (Admin.canTouch(m.id, m.isAdmin, m.isSupervisor, me)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (m.bannedUntil != null) SoftChip("Engeli kaldır", { a.unban(m.id) })
             else DangerChip("Engelle") { a.ban(m.id, m.username) }
@@ -524,7 +530,7 @@ private fun MemberCard(m: Admin.Member, me: String?, a: AdminActions) = AdminCar
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CommentCard(c: Admin.AdminComment, a: AdminActions) = AdminCard {
+private fun CommentCard(c: Admin.AdminComment, a: AdminActions, author: Admin.Member? = null) = AdminCard {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(c.username, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (c.reply) Pill("yanıt")
@@ -532,9 +538,12 @@ private fun CommentCard(c: Admin.AdminComment, a: AdminActions) = AdminCard {
     }
     Meta(Admin.matchName(c.matchKey) + " · " + c.createdAt.adminTime())
     Text(c.body, style = MaterialTheme.typography.bodyMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
-        DangerChip("Sil") { a.deleteComment(c.id) }
+    // yöneticilerin ve Supervisor'ın yorumlarına yalnızca Supervisor dokunur (kendi yorumu hariç)
+    if (c.userId == Forum.myId || author == null || Admin.canTouch(c.userId, author.isAdmin, author.isSupervisor)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
+            DangerChip("Sil") { a.deleteComment(c.id) }
+        }
     }
 }
 

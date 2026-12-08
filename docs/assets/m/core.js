@@ -122,6 +122,8 @@
   var P = {
     back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
     menu: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z',
+    forum: 'M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zM17 12V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z',
+    pin: 'M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z',
     search: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
     share: 'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11A2.99 2.99 0 0 0 21 5a3 3 0 1 0-5.91.7L8.04 9.81A2.99 2.99 0 0 0 3 12a2.99 2.99 0 0 0 5.04 2.19l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z',
     star: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
@@ -411,14 +413,16 @@
   M.username = function () { var u = M.user(); return u ? ((u.user_metadata && u.user_metadata.username) || (u.email || '').split('@')[0]) : null; };
   M.sb = function () { return window.SANTRA && window.SANTRA.client; };
   M.isAdmin = false;
+  /** Supervisor (supabase/admin_v48.sql): yönetici yapma / yöneticiliği alma yalnızca onda */
+  M.isSupervisor = false;
 
   // ---------------------------------------------------------------- üyelik seviyeleri (data/Levels.kt, ui/LevelViews.kt ile birebir)
   // puan sunucuda (supabase/level_v46.sql member_stats): yorum yazılan her saat 1, başkasından gelen her beğeni 1.
   // Eşikler katlanarak: ilk adım 1, her adım bir öncekinden %5 (en az 1) fazla (toplam 2: 1, 3: 3, 10: 45, 50: 1.892,
-  // 100: 28.482); rozet her 10 seviyede değişir,
-  // en yüksek seviye rozet sayısı × 10 (sınırı büyütmek için TIERS'e satır eklenir; Levels.kt ile aynı liste).
+  // 100: 28.482); en yüksek seviye 200 (renk sayısı × PER), çerçeve rengi her 20 seviyede değişir.
+  // Rozet adları (name) şimdilik kullanıcıya gösterilmez (kullanıcı kararı). Levels.kt ile aynı liste.
   M.levels = {
-    PER: 10,
+    PER: 20,
     TIERS: [
       { name: 'Çaylak', from: '#66737C', to: '#66737C', ink: '#FFFFFF' },
       { name: 'Altyapı', from: '#2F8A43', to: '#2F8A43', ink: '#FFFFFF' },
@@ -446,13 +450,6 @@
     level: function (p) { var n = 1, mx = M.levels.max(); while (n < mx && M.levels.minPoints(n + 1) <= p) n++; return n; },
     tier: function (n) { var L = M.levels; return L.TIERS[Math.floor((Math.max(1, Math.min(L.max(), n)) - 1) / L.PER)]; },
     bg: function (t) { return t.from === t.to ? t.from : 'linear-gradient(90deg,' + t.from + ',' + t.to + ')'; },
-    /** "34 Kaptan": solda koyu bölmede seviye numarası (LevelBadge) */
-    badge: function (n, large) {
-      var t = M.levels.tier(n);
-      return '<span class="lvb' + (large ? ' lg' : '') + '" style="background:' + M.levels.bg(t) + ';color:' + t.ink + '"><b>' + n + '</b><span>' + M.esc(t.name) + '</span></span>';
-    },
-    /** yalnızca rozet adı (Bütün rozetler listesi, TierBadge) */
-    tierBadge: function (t) { return '<span class="lvb" style="background:' + M.levels.bg(t) + ';color:' + t.ink + '"><span>' + M.esc(t.name) + '</span></span>'; },
   };
   // kimlik -> {s: sayılar, t: alındığı an}; 2 dakikadan eskiler yeniden istenir (Forum.memberStats)
   var statsCache = {};
@@ -466,26 +463,46 @@
       if (r.error || !Array.isArray(r.data)) return;
       r.data.forEach(function (o) {
         if (!o || !o.user_id) return;
-        statsCache[o.user_id] = { t: now, s: { userId: o.user_id, comments: o.comments | 0, likes: o.likes | 0, points: o.points | 0, since: o.since || null } };
+        statsCache[o.user_id] = { t: now, s: { userId: o.user_id, comments: o.comments | 0, likes: o.likes | 0, points: o.points | 0, since: o.since || null, avatar: o.avatar || null, supervisor: !!o.supervisor } };
       });
     }, function () {}) : Promise.resolve();
     return p.then(function () { var out = {}; want.forEach(function (id) { if (statsCache[id]) out[id] = statsCache[id].s; }); return out; });
   };
   M.dropStats = function (id) { delete statsCache[id]; };
+  /** Profil fotoğrafı (supabase/forum_v47.sql "avatars" deposu); yoksa baş harf */
+  M.AVATARS = 'https://pvthsrzrurautohnwhnn.supabase.co/storage/v1/object/public/avatars/';
+  /**
+   * Üyenin yuvarlak resmi (ui/LevelViews.kt MemberAvatar): çerçeve seviyenin renginde, alt kenarında seviye numarası;
+   * seviyesi bilinmiyorsa çerçevesiz baş harf.
+   */
+  M.avatar = function (username, s, size) {
+    var L = M.levels, n = s ? L.level(s.points) : 0, t = s ? L.tier(n) : null;
+    var ring = Math.max(2, Math.min(4, size * 0.07)), chip = Math.max(9, Math.min(16, size * 0.3)), inner = t ? size - 2 * ring : size;
+    var img = s && s.avatar ? '<img src="' + M.esc(M.AVATARS + s.avatar) + '" alt="" loading="lazy" decoding="async">' : '';
+    return '<span class="mav' + (t ? ' t' : '') + '" style="width:' + size + 'px;height:' + (t ? size + chip * 0.45 : size).toFixed(1) + 'px">' +
+      '<span class="mav-r" style="width:' + size + 'px;height:' + size + 'px' + (t ? ';background:' + L.bg(t) + ';padding:' + ring.toFixed(1) + 'px' : '') + '">' +
+      '<span class="mav-i" style="font-size:' + (inner * 0.42).toFixed(1) + 'px">' + M.esc(M.upper(String(username || '').charAt(0))) + img + '</span></span>' +
+      (t ? '<b class="mav-n" style="background:' + L.bg(t) + ';color:' + t.ink + ';font-size:' + (chip * 0.72).toFixed(1) + 'px;line-height:' + (chip * 0.9).toFixed(1) + 'px;padding:0 ' + (chip * 0.3).toFixed(1) + 'px">' + n + '</b>' : '') +
+      '</span>';
+  };
   var monthYearF = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
   /** Üye kartının içeriği (ui/LevelViews.kt MemberSummary) */
+  /** Üye adı; Supervisor'ın adı marka renginde çerçeve içinde (LevelViews.kt MemberName) */
+  M.memberName = function (name, s, cls) {
+    return '<span class="' + (cls || '') + ' ell' + (s && s.supervisor ? ' mn-sv' : '') + '">' + M.esc(name) + '</span>';
+  };
   M.memberSummary = function (username, s) {
-    var L = M.levels, n = L.level(s.points), t = L.tier(n), top = n >= L.max();
+    var L = M.levels, n = L.level(s.points), top = n >= L.max();
     var lo = L.minPoints(n), hi = L.minPoints(n + 1);
     var frac = top ? 1 : Math.max(0, Math.min(1, (s.points - lo) / (hi - lo)));
     var since = s.since ? new Date(s.since) : null;
     function tile(label, v) { return '<div class="lv-tile"><b>' + M.num(v) + '</b><span>' + label + '</span></div>'; }
-    return '<div class="lv-sum"><div class="lv-top"><span class="lv-av" style="background:' + L.bg(t) + ';color:' + t.ink + '">' + M.esc(M.upper(String(username || '').charAt(0))) + '</span>' +
-      '<div class="lv-who"><div class="lv-name ell">' + M.esc(username) + '</div><div class="lv-lr">' + L.badge(n, true) +
+    return '<div class="lv-sum"><div class="lv-top">' + M.avatar(username, s, 56) +
+      '<div class="lv-who"><div class="lv-nm">' + M.memberName(username, s, 'lv-name') + '</div><div class="lv-lr">' +
       '<span class="lv-n">Seviye ' + n + ' / ' + L.max() + '</span></div></div></div>' +
       '<div class="lv-bar"><i style="width:' + (frac * 100).toFixed(1) + '%"></i></div>' +
-      '<div class="lv-nx">' + M.esc(top ? 'En yüksek seviye' : 'Sonraki seviyeye ' + M.num(hi - s.points) + ' puan') + '</div>' +
-      '<div class="lv-tiles">' + tile('PUAN', s.points) + tile('YORUM', s.comments) + tile('BEĞENİ', s.likes) + '</div>' +
+      '<div class="lv-nx"><b>' + M.num(s.points) + ' puan</b><span class="ell">' + M.esc(top ? 'En yüksek seviye' : 'Sonraki seviyeye ' + M.num(hi - s.points) + ' puan') + '</span></div>' +
+      '<div class="lv-tiles">' + tile('YORUM', s.comments) + tile('BEĞENİ', s.likes) + '</div>' +
       (since && !isNaN(since) ? '<div class="lv-since">Üyelik: ' + M.esc(monthYearF.format(since)) + '</div>' : '') + '</div>';
   };
   /** Forumda üyenin adına dokununca açılan kart (MemberCardDialog) */
@@ -495,7 +512,7 @@
   var ROUTES = {
     '': 'list', mac: 'detail', 'mac-bilgi': 'detail', takim: 'team', oyuncu: 'player', td: 'coach', hakem: 'referee', puan: 'table', ara: 'search',
     karne: 'record', gecmis: 'record', favorilerim: 'fav', 'favori-maclar': 'fav', 'takim-sec': 'fav',
-    uyelik: 'account', yorumlarim: 'account', hakkinda: 'account', belge: 'account', yonetim: 'admin',
+    uyelik: 'account', yorumlarim: 'account', forum: 'forum', hakkinda: 'account', belge: 'account', yonetim: 'admin',
   };
   M.ROUTES = ROUTES;
   var defs = {}, loading = {};
@@ -667,6 +684,7 @@
     });
     // tek fark (kullanıcı kuralı): ana sayfada arama düğmesinin solunda "Uygulamayı indir"
     if (home) h += (iosHome() ? '' : '<a class="dl" href="' + installHref() + '">' + M.icon('download') + 'Uygulamayı indir</a>') +
+      '<button type="button" class="ib" data-top="forum" aria-label="Forum">' + M.icon('forum') + '</button>' +
       '<button type="button" class="ib" data-top="search" aria-label="Takım ara">' + M.icon('search') + '</button>';
     // tema üst çubukta değil, yalnızca menüde (App.kt ile aynı)
     h += '<button type="button" class="ib" data-top="menu" aria-label="Menü">' + M.icon('menu') + '</button></div>';
@@ -681,6 +699,7 @@
     var k = b.getAttribute('data-top');
     if (k === 'back') return M.back();
     if (k === 'search') return M.go('ara');
+    if (k === 'forum') return openSection('forum');
     if (k === 'menu') return openMenu();
     if (k === 'today') return emit('today');
     var i = b.getAttribute('data-ai');
@@ -707,7 +726,7 @@
         : '<button type="button" class="wb" data-m="login">Giriş yap</button>') + '</div></div>';
     var body = '<div class="ms">' +
       sec('Kısayollar', item('star', 'Favorilerim', 'fav') + item('search', 'Takım ve oyuncu ara', 'search') + item('list', 'Puan durumları', 'table') +
-        item('checkCircle', 'Tahmin karnesi', 'record') + (name ? item('edit', 'Yorumlarım', 'comments') : '') + item('news', 'Yenilikler', 'about')) +
+        item('checkCircle', 'Tahmin karnesi', 'record') + item('forum', 'Forum', 'forum') + (name ? item('edit', 'Yorumlarım', 'comments') : '') + item('news', 'Yenilikler', 'about')) +
       sec('Ayarlar', item('bell', 'Bildirim ayarları', 'notif', { val: 'Uygulamada', valColor: 'var(--on-surface-variant)' }) +
         item(M.theme.dark() ? 'moon' : 'sun', 'Tema', 'theme', { val: M.theme.label() }) +
         item('palette', 'Renk paleti', 'palette', { dis: true, badge: 'Yakında', sw: true }) + (M.isAdmin ? item('settings', 'Yönetim paneli', 'admin') : '')) +
@@ -748,6 +767,7 @@
     for (var i = stack.length - 1; i >= 0; i--) if (stack[i].p && stack[i].p.name === name) { history.go(i - (stack.length - 1)); return; }
     M.go(name);
   }
+  M.openSection = openSection;
   function legal() {
     M.dialog({ title: 'Gizlilik ve koşullar', body: '<p style="margin:0 0 8px">Kişisel verilerin KVKK kapsamında korunur. Ayrıntılar:</p>' +
       '<div class="col" style="align-items:flex-start"><button type="button" class="btn txt" data-doc="belge/gizlilik">Gizlilik politikası</button><button type="button" class="btn txt" data-doc="belge/forum-kurallari">Kullanım koşulları ve forum kuralları</button><button type="button" class="btn txt" data-doc="uyelik">Hesap ve veri silme</button></div>',
@@ -782,6 +802,7 @@
       case 'table': return openSection('puan');
       case 'record': return openSection('karne');
       case 'comments': return openSection('yorumlarim');
+      case 'forum': return openSection('forum');
       case 'notif': return M.dialog({ title: 'Bildirimler', body: 'Favori takımlarının gol, kırmızı kart, ilk 11 ve maç sonu bildirimleri Android uygulamasında gelir.', buttons: (iosHome() ? [] : [{ text: 'Uygulamayı indir', on: function () { location.href = installHref(); } }]).concat([{ text: 'Kapat' }]) });
       case 'theme': return themeDialog();
       case 'admin': return openSection('yonetim');
@@ -885,14 +906,16 @@
     ['.ml-bar', 'Gün şeridi', 'Buradan tarihi seç; liste o günün maçlarıyla açılır. Yanlardaki oklarla bir gün ileri, bir gün geri gidebilirsin.'],
     ['.ml-list .mr', 'Maçlar', 'Bir maça dokununca analizi açılır: skor, maç olayları, istatistikler, kadrolar ve tahmin motorumuzun Altın, İdeal, Sürpriz ve Joker tahminleri.'],
     ['.ml-list .mr-fs', 'Favoriler', 'Yıldıza dokunarak maçı favorilerine ekle: listenin en başında görünür; gol, kırmızı kart ve maç sonu bildirimleri Android uygulamasında telefonuna gelir. Üyelik gerekmez.'],
+    ['[data-top="forum"]', 'Forum', 'Maçları diğer taraftarlarla konuş: bütün maçların yorumları burada bir arada. Bir maçın yorumlarını maç sayfasının Forum sekmesinde de okuyabilirsin.'],
     ['[data-top="menu"]', 'Menü', 'Puan durumları, tahmin karnesi, favori takımların ve ligler, ayarlar burada. Bir sayfadan çıkmak için ekranın sol kenarından sağa kaydırabilirsin.'],
   ];
   /** Öğenin ekranda tamamen görünen ilki (TutorialTargets.best) */
   function tutTarget(sel) {
-    var els = M.$$(sel), vh = window.innerHeight;
+    var els = M.$$(sel), vh = window.innerHeight, vw = window.innerWidth;
     for (var i = 0; i < els.length; i++) {
       var r = els[i].getBoundingClientRect();
-      if (r.height > 0 && r.width > 0 && r.top >= 0 && r.bottom <= vh) return r;
+      // yalnızca ekranda tamamen görünen (yandaki sekme / alttaki sayfa sayılmaz)
+      if (r.height > 0 && r.width > 0 && r.top >= 0 && r.bottom <= vh && r.left >= -1 && r.right <= vw + 1) return r;
     }
     return null;
   }
@@ -916,21 +939,36 @@
   }
   function coach() {
     if (tutSeen()) return;
-    var avail = TUT.filter(function (t) { return !t[0] || tutTarget(t[0]); });
-    var w = M.h('<div class="m-tut" role="dialog" aria-label="Uygulama öğreticisi"><div class="tu-hole none"></div><div class="tu-bub"><div class="tu-bar"></div><h2></h2><p></p>' +
+    tour(TUT, { label: 'Uygulama öğreticisi', finish: 'Başla', done: function () { try { localStorage.setItem('santra-ogretici', '1'); } catch (e) {} } });
+  }
+  /**
+   * Ekran üzerinde adım adım anlatım (ui/Tutorial.kt TutorialOverlay): adım [seçici, başlık, metin, kurallar?].
+   * o: { label, finish (son düğme), done() (bitince), cancel() (ilk adımda geri; yoksa geri de bitirir) }.
+   * Kurallar adımı: kural listesi + "Okudum, anladım" kutusu; işaretlenmeden bitmez, "Geç" bu adıma atlar.
+   * Döner: kapatma işlevi (bitirmeden, ör. sayfa kapanınca).
+   */
+  function tour(steps, o) {
+    var avail = steps.filter(function (t) { return !t[0] || tutTarget(t[0]); });
+    var rulesAt = -1; avail.forEach(function (t, i) { if (t[3] && rulesAt < 0) rulesAt = i; });
+    var w = M.h('<div class="m-tut" role="dialog" aria-label="' + M.esc(o.label) + '"><div class="tu-hole none"></div><div class="tu-bub"><div class="tu-bar"></div><h2></h2><p></p>' +
+      '<div class="tu-rl hide"><ol class="tu-rules">' + M.FORUM_RULES.map(function (r) { return '<li><b>' + M.esc(r[0]) + '</b> ' + M.esc(r[1]) + '</li>'; }).join('') + '</ol>' +
+      '<div class="tu-note">' + M.esc(M.FORUM_SANCTION) + '</div><label class="tu-ok"><input type="checkbox"><span>Okudum, anladım</span></label></div>' +
       '<div class="tu-bt"><span class="tu-dots">' + avail.map(function () { return '<i></i>'; }).join('') + '</span>' +
       '<button type="button" class="tu-skip">Geç</button><button type="button" class="tu-next">İleri</button></div></div></div>');
     D.body.appendChild(w);
     var hole = w.querySelector('.tu-hole'), bub = w.querySelector('.tu-bub'), dots = M.$$('.tu-dots i', w), next = w.querySelector('.tu-next'), skip = w.querySelector('.tu-skip'), cur = 0;
+    var rl = w.querySelector('.tu-rl'), ok = w.querySelector('.tu-ok input'), closed = false;
     function show(i) {
       cur = i;
       var t = avail[i], r = t[0] ? tutTarget(t[0]) : null, pad = 6, vw = window.innerWidth, vh = window.innerHeight;
       bub.querySelector('h2').textContent = t[1];
       bub.querySelector('p').textContent = t[2];
       dots.forEach(function (d, j) { d.classList.toggle('on', j === i); });
-      var last = i === avail.length - 1;
-      next.textContent = last ? 'Başla' : 'İleri';
-      skip.style.display = last ? 'none' : '';
+      var last = i === avail.length - 1, rules = !!t[3];
+      rl.classList.toggle('hide', !rules);
+      next.textContent = last ? o.finish : 'İleri';
+      next.disabled = rules && !ok.checked;
+      skip.style.display = last || rules ? 'none' : '';
       hole.classList.toggle('none', !r);
       var hr = r ? { l: r.left - pad, t: r.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad } : { l: vw / 2, t: vh / 2, w: 0, h: 0 };
       hole.style.left = hr.l + 'px'; hole.style.top = hr.t + 'px'; hole.style.width = hr.w + 'px'; hole.style.height = hr.h + 'px';
@@ -941,21 +979,66 @@
       else if (r) bub.style.bottom = (vh - hr.t + 14) + 'px';
     }
     function close() {
-      try { localStorage.setItem('santra-ogretici', '1'); } catch (e) {}
+      if (closed) return; closed = true;
       var k = popHandlers.indexOf(back); if (k >= 0) popHandlers.splice(k, 1);
+      window.removeEventListener('resize', onResize);
       w.classList.add('out');
       setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 220);
     }
+    function finish() { close(); if (o.done) o.done(); }
     // alttaki sayfaya dokunuş geçmez
     w.addEventListener('click', function (e) { e.stopPropagation(); });
-    next.addEventListener('click', function () { if (cur === avail.length - 1) close(); else show(cur + 1); });
-    skip.addEventListener('click', close);
-    // geri: önceki adım, ilk adımda kapatır (uygulamadaki geri tuşu gibi)
-    function back() { if (cur > 0) show(cur - 1); else close(); }
+    ok.addEventListener('change', function () { next.disabled = !ok.checked; });
+    next.addEventListener('click', function () { if (next.disabled) return; if (cur === avail.length - 1) finish(); else show(cur + 1); });
+    // "Geç": kurallar adımı varsa ona atlanır (kurallar okunmadan bitmez)
+    skip.addEventListener('click', function () { if (rulesAt > cur) show(rulesAt); else finish(); });
+    // geri: önceki adım; ilk adımda öğreticiden çıkılır (forum öğreticisinde forumdan da)
+    function back() { if (cur > 0) show(cur - 1); else if (o.cancel) { close(); o.cancel(); } else finish(); }
     popHandlers.push(back);
-    window.addEventListener('resize', function () { if (w.isConnected) show(cur); });
+    function onResize() { if (!closed) show(cur); }
+    window.addEventListener('resize', onResize);
     show(0);
+    return close;
   }
+  // ---------------------------------------------------------------- forum kuralları (ui/ForumFeedPage.kt FORUM_RULES ile birebir)
+  M.FORUM_RULES = [
+    ['Saygılı ol.', 'Rakip taraftara, oyunculara, hakemlere ve birbirimize hakaret, küfür ve aşağılama yok. Fikre itiraz et, kişiye değil.'],
+    ['Nefret söylemine yer yok.', 'Irk, din, dil, cinsiyet, köken, engellilik ya da memleket üzerinden ayrımcı söz yazılmaz.'],
+    ['Tehdit ve taciz yok.', 'Kimseyi hedef gösterme, ısrarla rahatsız etme, kavgayı başka maça taşıma.'],
+    ['Kişisel bilgi paylaşma.', 'Kimsenin adını, adresini, telefonunu ya da fotoğrafını izni olmadan paylaşma; kendi bilgilerini de yazma.'],
+    ['Reklam ve spam yok.', 'Bağlantı paylaşarak üye toplamak, bahis sitesi ya da kupon tanıtmak, aynı mesajı tekrar tekrar yazmak yasaktır. Kısa sürede çok yorum yazan önce uyarılır, sürerse bir süre yorum yazamaz.'],
+    ['Yanıltma.', '“Şike”, “garanti maç”, “kesin kazanç” gibi asılsız iddialar ve sahte haberler paylaşılmaz.'],
+    ['Konuda kal.', 'Yorumunu konuştuğun maçın forumuna yaz; siyaset ve futbol dışı tartışmalar forumun konusu değil.'],
+    ['Uygun ad ve fotoğraf.', 'Küfürlü, müstehcen, şiddet içeren ya da başkasını taklit eden kullanıcı adı ve profil fotoğrafı kullanılmaz.'],
+    ['Seviye için hile yok.', 'Puan toplamak için anlamsız yorum yazmak ya da beğeni alışverişi yapmak yasaktır.'],
+    ['Tartışmaya girme, bildir.', 'Kurala aykırı bir şey görürsen yorumun yanındaki ⋮ menüsünden şikâyet et ya da üyeyi engelle.'],
+  ];
+  M.FORUM_SANCTION = 'Kurallara uymayan yorumlar kaldırılır; tekrarında ya da ağır ihlalde hesap süreli veya kalıcı olarak engellenir.';
+  // ---------------------------------------------------------------- forum öğreticisi (ui/Tutorial.kt ForumTutorial ile aynı adımlar)
+  var FTOUR = [
+    [null, 'Foruma hoş geldin', 'Maçları burada birlikte konuşuyoruz. Kısaca nelerin nerede olduğunu gösterelim.'],
+    ['.fo-rules', 'Forum kuralları', 'Kurallar forumun en üstünde sabit; dokununca hepsini okursun. Saygılı ol: küfür, hakaret ve reklam yok.'],
+    ['.fo-avw', 'Seviye çerçevesi', 'Profil fotoğrafının çerçevesi seviyenin renginde, altındaki numara seviyen. Yorum yaparak ve beğeni toplayarak seviye atlarsın; fotoğrafa ya da ada dokununca üye kartı açılır.'],
+    ['.fo-a', 'Beğen ve yanıtla', 'Beğendiğin yoruma kalp bırak, Yanıtla ile sohbete katıl.'],
+    ['.fo-mo', 'Şikâyet ve engelleme', 'Kurala aykırı bir yorum, uygunsuz ad ya da fotoğraf gördüğünde tartışmaya girme: buradan şikâyet et ya da yazanı engelle.'],
+    ['.ff-h', 'Maçın forumu', 'Maç adına dokununca o maçın forumu açılır; yorumunu orada yazarsın.'],
+    ['.fo-in', 'Yorum yaz', 'Yorumunu buraya yaz. Yazmak, beğenmek ve yanıtlamak için üye girişi gerekir; profil fotoğrafını Hesabım\'dan eklersin.'],
+    [null, 'Son adım: forum kuralları', 'Foruma devam etmeden önce kuralları bir kez oku.', true],
+  ];
+  var ftDone = false, ftClose = null;
+  M.forumTourSeen = function () { if (ftDone) return true; try { return !!localStorage.getItem('santra-forum-ogretici'); } catch (e) { return false; } };
+  /** Foruma ilk girişte (üye, yorumlar yüklenince) bir kez; ilk adımda geri forumdan çıkarır. Döner: kapatma işlevi */
+  M.forumTour = function () {
+    if (ftClose) return ftClose;
+    if (M.forumTourSeen() || D.querySelector('.m-tut')) return function () {};
+    var c = tour(FTOUR, {
+      label: 'Forum öğreticisi', finish: 'Foruma devam et',
+      done: function () { ftDone = true; ftClose = null; try { localStorage.setItem('santra-forum-ogretici', '1'); } catch (e) {} },
+      cancel: function () { ftClose = null; M.back(); },
+    });
+    ftClose = function () { c(); ftClose = null; };
+    return ftClose;
+  };
   M.tutorial = tutorial;
   function start() {
     H.classList.add('mapp');
@@ -1007,9 +1090,14 @@
         sb.rpc('is_admin').then(function (r) {
           var was = M.isAdmin; M.isAdmin = !!(r && r.data);
           if (was !== M.isAdmin) { emit('account'); if (menuEl.classList.contains('open')) menuEl.innerHTML = menuHtml(); }
+          // admin_role sunucuda yoksa (v48 öncesi) Supervisor yok sayılır
+          if (M.isAdmin) sb.rpc('admin_role').then(function (q) {
+            var sup = !!(q && !q.error && q.data === 'supervisor');
+            if (sup !== M.isSupervisor) { M.isSupervisor = sup; emit('account'); }
+          }, function () {});
         });
       }
-      if (!u) { M._adminChecked = false; M.isAdmin = false; }
+      if (!u) { M._adminChecked = false; M.isAdmin = false; M.isSupervisor = false; }
     });
     // giriş / çıkışta menü ve sayfalar yeniden çizilir
     if (M.sb()) M.sb().auth.onAuthStateChange(function () { setTimeout(function () { emit('account'); }, 0); });

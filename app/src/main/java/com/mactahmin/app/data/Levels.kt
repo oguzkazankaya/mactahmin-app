@@ -5,17 +5,18 @@ package com.mactahmin.app.data
  * yorum / yanıt saatte 1 puan (saat içindeki ilk yorum), yorumlarına başka üyelerden gelen her beğeni 1 puan.
  * Eşikler katlanarak gider: ilk adım 1 puan, her adım bir öncekinden %5 (en az 1 puan) fazla
  * (toplam 2: 1, 3: 3, 4: 6, 10: 45, 50: 1.892, 100: 28.482). Tam sayıyla hesaplanır (site ile birebir).
- * Rozet her 10 seviyede değişir; en yüksek seviye rozet sayısı × 10. Seviye sınırını büyütmek için [TIERS]'e
- * satır eklemek yeter (her satır 10 seviye; 200 için 20, 500 için 50 rozet); puan sunucuda değişmez.
- * Site core.js M.levels aynı listeyi taşır. Renkler temadan bağımsız.
+ * En yüksek seviye [MAX] (kullanıcı kararı: 200); çerçeve rengi her [PER_TIER] seviyede değişir (10 renk).
+ * Rozet adları (Çaylak … Ölümsüz) şimdilik kullanıcıya gösterilmez (kullanıcı kararı); yalnızca seviye numarası ve renk.
+ * Sınırı değiştirmek için [MAX] ve [PER_TIER] değişir (MAX = TIERS.size × PER_TIER); puan sunucuda değişmez.
+ * Site core.js M.levels aynı değerleri taşır. Renkler temadan bağımsız.
  */
 object Levels {
-    /** her rozet bu kadar seviye sürer */
-    const val PER_TIER = 10
+    /** her renk bu kadar seviye sürer */
+    const val PER_TIER = 20
     /** saatte puan kazandıran yorum sayısı */
     const val HOURLY_COMMENTS = 1
 
-    /** [from]..[to] rozetin zemini (aynıysa düz), [ink] yazı rengi */
+    /** [name] şimdilik gösterilmez; [from]..[to] çerçevenin / numaranın zemini (aynıysa düz), [ink] yazı rengi */
     data class Tier(val index: Int, val name: String, val from: Long, val to: Long, val ink: Long) {
         val first: Int get() = index * PER_TIER + 1
         val last: Int get() = index * PER_TIER + PER_TIER
@@ -35,7 +36,7 @@ object Levels {
         Tier(9, "Ölümsüz", 0xFF2A2A2A, 0xFF0D0D0D, 0xFFF2C14E),
     )
 
-    /** en yüksek seviye (rozet sayısı × 10) */
+    /** en yüksek seviye (renk sayısı × [PER_TIER]) */
     val MAX: Int get() = TIERS.size * PER_TIER
 
     /** her seviye adımı bir öncekinden yüzde bu kadar büyür */
@@ -75,6 +76,8 @@ data class MemberStats(
     val since: String?,
     /** profil fotoğrafının depodaki yolu (supabase/forum_v47.sql; yoksa null) */
     val avatar: String? = null,
+    /** Supervisor hesabı mı (supabase/admin_v48.sql): forumda adı çerçeveli görünür */
+    val supervisor: Boolean = false,
 ) {
     /** profil fotoğrafının adresi (herkese açık "avatars" deposu) */
     val avatarUrl: String? get() = avatar?.let { "$SUPABASE_URL/storage/v1/object/public/avatars/$it" }

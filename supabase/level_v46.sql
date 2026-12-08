@@ -6,7 +6,7 @@
 --   yorumlarına başka üyelerden gelen her beğeni 1 puan;
 --   şikâyetle gizlenen yorumlar ve onların beğenileri sayılmaz, kendi yorumunu beğenmek sayılmaz.
 -- Seviye puandan uygulamada / sitede hesaplanır (eşikler katlanarak: her adım bir öncekinden %5 fazla;
--- 100. seviye 28.482 puan, rozet her 10 seviyede değişir); seviye sınırı büyüyünce burası değişmez.
+-- 100. seviye 28.482 puan; en yüksek seviye 200, uygulamada); seviye sınırı değişince burası değişmez.
 -- Yorumlar ve beğeniler zaten herkese açık; bu fonksiyon yalnızca sayılarını verir (e-posta vb. yok).
 
 create index if not exists comments_user_created on public.comments (user_id, created_at);

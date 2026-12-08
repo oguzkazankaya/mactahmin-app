@@ -124,7 +124,7 @@ language sql stable security definer set search_path = '' as $$
       or public.forum_norm(x.flat) ~ '(orospu|orspu|siktir|sikerim|sikeyim|sikis|sikik|sikici|amcik|amina|yarak|pezevenk|gavat|kahpe|kaltak|surtuk|yavsak|ibne|gotver|gotlek)'
       or public.forum_norm(regexp_replace(x.flat, '[0-9]', '', 'g')) ~ '(orospu|orspu|siktir|sikerim|sikeyim|sikis|sikik|sikici|amcik|amina|yarak|pezevenk|gavat|kahpe|kaltak|surtuk|yavsak|ibne|gotver|gotlek)'
       then 'profane'
-    when x.flat ~ '^santralive' or x.flat ~ '^(santra|admin|administrator|yonetici|yonetim|moderator|mod|destek|support)[0-9]*$'
+    when x.flat ~ '^santralive' or x.flat ~ '^(santra|admin|administrator|supervisor|yonetici|yonetim|moderator|mod|destek|support)[0-9]*$'
       then 'reserved'
     when exists (select 1 from public.reserved_team_names r where r.name = x.flat)
       then 'team'
@@ -360,3 +360,80 @@ begin
 end; $$;
 revoke all on function public.my_comment_status() from public, anon;
 grant execute on function public.my_comment_status() to authenticated;
+
+-- 6) Fotoğraf ve hesap dosyası temizliği (kullanıcı kararı: hemen ve kendiliğinden):
+--    - profil fotoğrafı kaldırılınca / değiştirilince (üye, yönetici ya da 3 şikâyet) eski dosya hemen silinir;
+--    - hesap silinince üyenin bütün fotoğrafları ve hata bildirimleri (ekleriyle) silinir (yorum, beğeni, favori,
+--      bildirim kaydı, engel, yazma molası kayıtları zaten hesapla birlikte siliniyor);
+--    - saatte bir yedek tarama: hiçbir profile bağlı olmayan 1 saatten eski fotoğraflar (yarıda kalan yüklemeler).
+--    Dosyaları "foto-sil" Edge Function'ı siler (supabase/functions/foto-sil/index.ts): Supabase panelinde
+--    Edge Functions → Deploy new function → adı foto-sil, kodu yapıştırılır, "Verify JWT" KAPALI (favori-bildirim gibi).
+create or replace function public.foto_sil(payload jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform net.http_post(
+    url := 'https://pvthsrzrurautohnwhnn.supabase.co/functions/v1/foto-sil',
+    body := payload,
+    headers := public.push_hook_headers(),
+    timeout_milliseconds := 20000);
+exception when others then
+  null; -- temizlik hatası asıl işlemi bozmasın (saatlik tarama yakalar)
+end; $$;
+revoke all on function public.foto_sil(jsonb) from public, anon, authenticated;
+
+-- Edge Function'ın yedek taraması için (yalnızca service_role)
+create or replace function public.orphan_avatars() returns setof text
+language sql stable security definer set search_path = '' as $$
+  select o.name from storage.objects o
+  where o.bucket_id = 'avatars' and o.created_at < now() - interval '1 hour'
+    and not exists (select 1 from public.profiles p where p.avatar = o.name)
+  order by o.created_at limit 1000;
+$$;
+revoke all on function public.orphan_avatars() from public, anon, authenticated;
+grant execute on function public.orphan_avatars() to service_role;
+
+create or replace function public.profiles_files_gone() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    perform public.foto_sil(jsonb_build_object('folders', jsonb_build_array(old.id::text)));
+  elsif old.avatar is not null and old.avatar is distinct from new.avatar then
+    perform public.foto_sil(jsonb_build_object('avatars', jsonb_build_array(old.avatar)));
+  end if;
+  return null;
+end; $$;
+drop trigger if exists profiles_files_gone on public.profiles;
+create trigger profiles_files_gone after update of avatar or delete on public.profiles
+  for each row execute function public.profiles_files_gone();
+
+-- Hesap silinirken hata bildirimleri de silinir (önceden "gönderen silindi" diye kalıyordu)
+create or replace function public.santra_user_gone() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.bug_reports b where b.user_id = old.id;
+  return old;
+end; $$;
+drop trigger if exists santra_user_gone on auth.users;
+create trigger santra_user_gone before delete on auth.users
+  for each row execute function public.santra_user_gone();
+
+-- Hata bildirimi silinince ya da ekleri kaldırılınca dosyalar silinir
+create or replace function public.bug_reports_files_gone() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare gone text[];
+begin
+  if tg_op = 'DELETE' then gone := old.attachments;
+  else gone := array(select x from unnest(old.attachments) x where not (x = any (coalesce(new.attachments, '{}'))));
+  end if;
+  if coalesce(array_length(gone, 1), 0) > 0 then
+    perform public.foto_sil(jsonb_build_object('bugs', to_jsonb(gone)));
+  end if;
+  return null;
+end; $$;
+drop trigger if exists bug_reports_files_gone on public.bug_reports;
+create trigger bug_reports_files_gone after update of attachments or delete on public.bug_reports
+  for each row execute function public.bug_reports_files_gone();
+
+-- saatte bir yedek tarama
+select cron.unschedule(jobid) from cron.job where jobname = 'foto-temizligi';
+select cron.schedule('foto-temizligi', '41 * * * *', $$select public.foto_sil('{"sweep": true}'::jsonb)$$);

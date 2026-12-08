@@ -2,6 +2,7 @@ package com.mactahmin.app
 
 import com.mactahmin.app.ui.GoalBoard
 import com.mactahmin.app.ui.SideMenu
+import com.mactahmin.app.ui.tutorialTarget
 import com.mactahmin.app.ui.revealStyle
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.DateRange
@@ -188,6 +189,8 @@ class ScreenshotTest {
                 ),
                 members = listOf(
                     com.mactahmin.app.data.Admin.Member("me", "yonetici", "yonetici@ornek.com", t.minusDays(90), true, true, 12, null, null, t, null),
+                    com.mactahmin.app.data.Admin.Member("sv", "Supervisor", "supervisor@ornek.com", t.minusDays(200), true, true, 30, null, null, t, null, isSupervisor = true),
+                    com.mactahmin.app.data.Admin.Member("a2", "moderator_ali", "ali@ornek.com", t.minusDays(60), true, true, 8, null, null, t.minusDays(1), null),
                     com.mactahmin.app.data.Admin.Member("u2", "golcu_10", "golcu@ornek.com", t.minusDays(30), true, false, 41, java.time.OffsetDateTime.MAX, "Tekrarlanan hakaret", t.minusDays(1), null),
                     com.mactahmin.app.data.Admin.Member("u4", "derbi_ates", "derbi@ornek.com", t.minusDays(40), true, false, 19, java.time.OffsetDateTime.now().plusDays(2).plusHours(5), "Küfürlü yorum", t.minusDays(3), null),
                     com.mactahmin.app.data.Admin.Member("u3", "taraftar34", "taraftar@ornek.com", t.minusDays(12), true, false, 7, null, null, t.minusDays(2), null),
@@ -197,6 +200,13 @@ class ScreenshotTest {
                 shot("yonetim_$tab" + (if (dark) "_koyu" else ""), dark) {
                     com.mactahmin.app.ui.AdminContent(data, null, tab, {}, "me", com.mactahmin.app.ui.AdminActions())
                 }
+            }
+            // Supervisor gözüyle: yöneticilere de engel düğmesi ve ⋮ (yönetici yap / kaldır) görünür
+            com.mactahmin.app.data.Forum.isSupervisor = true
+            try {
+                shot("yonetim_2_supervisor") { com.mactahmin.app.ui.AdminContent(data, null, 2, {}, "me", com.mactahmin.app.ui.AdminActions()) }
+            } finally {
+                com.mactahmin.app.data.Forum.isSupervisor = false
             }
         }
         shot("favoriler") {
@@ -312,9 +322,9 @@ class ScreenshotTest {
     /** Üyelik seviyeleri: forumda rozetler, üye kartı, Hesabım > Seviyem (açık ve koyu) */
     @Test
     fun levels() {
-        val names = listOf("ali_1907", "kanarya.sari", "Karakartal_34", "trabzonlu61", "uzunbirkullaniciadi20", "efsane_taraftar", "gs.aslan", "bjk")
+        val names = listOf("ali_1907", "kanarya.sari", "Karakartal_34", "trabzonlu61", "uzunbirkullaniciadi20", "efsane_taraftar", "gs.aslan", "Supervisor")
         val pts = listOf(3, 60, 250, 700, 1400, 2500, 7000, 30000)
-        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] * 2 / 3, pts[i] - pts[i] * 2 / 3, pts[i], "2026-03-14T10:00:00+00:00") }
+        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] * 2 / 3, pts[i] - pts[i] * 2 / 3, pts[i], "2026-03-14T10:00:00+00:00", supervisor = i == 7) }
         for (dark in listOf(false, true)) {
             shot("seviye_forum" + if (dark) "_koyu" else "", dark) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -337,7 +347,56 @@ class ScreenshotTest {
             }
             shot("seviye_hesap" + if (dark) "_koyu" else "", dark) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
-                    com.mactahmin.app.ui.MyLevelCard("u3", names[3], preview = stats.getValue("u3"), showAll = true)
+                    com.mactahmin.app.ui.MyLevelCard("u3", names[3], preview = stats.getValue("u3"))
+                }
+            }
+        }
+    }
+
+    /** Forum: sabit kurallar kartı, ortak foruma geçiş, çerçeveli fotoğraflar, yazma molası, üyelere açık ekranı, forum öğreticisi */
+    @Test
+    fun forum() {
+        val names = listOf("ali_1907", "kanarya.sari", "Supervisor", "trabzonlu61")
+        val pts = listOf(3, 60, 250, 700)
+        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] / 10, pts[i] % 7, pts[i], "2026-03-14T10:00:00+00:00", supervisor = i == 2) }
+        @Composable
+        fun pane(cooldown: Boolean) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    com.mactahmin.app.ui.ForumRulesCard(Modifier.tutorialTarget("f_rules"))
+                    com.mactahmin.app.ui.ForumFeedLink()
+                    names.forEachIndexed { i, n ->
+                        com.mactahmin.app.ui.CommentBubble(
+                            c = com.mactahmin.app.data.Comment(i.toLong(), "u$i", n, "Bu maçta orta saha çok iyi, ikinci yarı gol gelir.", "2026-12-07T19:${10 + i}:00Z", likes = i),
+                            mine = i == 1, reply = false, onLike = {}, onReply = {}, onReport = {}, onDelete = {}, stats = stats["u$i"],
+                        )
+                    }
+                }
+                if (cooldown) com.mactahmin.app.ui.CooldownBar(4 * 60_000L + 32_000L, Modifier.tutorialTarget("f_write"))
+                else Surface(Modifier.fillMaxWidth().tutorialTarget("f_write"), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    androidx.compose.material3.Text("kanarya.sari olarak yorum yaz…", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        for (dark in listOf(false, true)) {
+            val sfx = if (dark) "_koyu" else ""
+            shot("forum_mac$sfx", dark) { pane(cooldown = false) }
+            shot("forum_mola$sfx", dark) { pane(cooldown = true) }
+            shot("forum_uyelere_acik$sfx", dark) { com.mactahmin.app.ui.ForumMembersOnly(onLogin = {}) }
+            shot("forum_kurallar$sfx", dark) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { com.mactahmin.app.ui.RuleList() }
+            }
+            val steps = com.mactahmin.app.ui.ForumTutorial.steps
+            for (step in steps.indices) {
+                if (dark && step != 2 && step != steps.lastIndex) continue
+                shot("forum_ogretici_$step$sfx", dark) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        pane(cooldown = false)
+                        com.mactahmin.app.ui.TutorialOverlay(start = step, steps = steps, finish = "Foruma devam et") {}
+                    }
                 }
             }
         }

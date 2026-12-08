@@ -84,7 +84,7 @@ object Forum {
 
     private fun save(s: Session?) {
         session = s
-        if (s == null) isAdmin = false
+        if (s == null) { isAdmin = false; isSupervisor = false }
         loadLocalBlocks()
         prefs?.edit()?.apply {
             if (s == null || !rememberMe) SESSION_KEYS.forEach { remove(it) } else {
@@ -412,6 +412,10 @@ object Forum {
     var isAdmin by mutableStateOf(false)
         private set
 
+    /** Giriş yapan üye Supervisor mı (supabase/admin_v48.sql): yönetici yapma / yöneticiliği alma yalnızca onda */
+    var isSupervisor by mutableStateOf(false)
+        internal set // ekran görüntüsü testi de değiştirir
+
     /** Yönetim paneli (data/Admin.kt) çağrıları: yönetici oturumuyla; yetkiyi sunucu (RLS / is_admin) denetler */
     internal suspend fun adminCall(method: String, path: String, body: String?, prefer: String? = null): String =
         call(method, path, body, token(), prefer)
@@ -423,6 +427,8 @@ object Forum {
 
     suspend fun refreshAdmin() {
         isAdmin = session != null && runCatching { call("POST", "/rest/v1/rpc/is_admin", "{}", token()).trim() == "true" }.getOrDefault(false)
+        // admin_role sunucuda yoksa (v48 öncesi) Supervisor yok sayılır
+        isSupervisor = isAdmin && runCatching { call("POST", "/rest/v1/rpc/admin_role", "{}", token()).trim() == "\"supervisor\"" }.getOrDefault(false)
     }
 
     /** Bu telefonda onay e-postası istendi mi (bağlantıyla gelen oturum yalnızca o zaman kabul edilir) */
@@ -594,6 +600,7 @@ object Forum {
                     points = o.optInt("points"),
                     since = o.optString("since").takeIf { it.isNotEmpty() && it != "null" },
                     avatar = o.optString("avatar").takeIf { !o.isNull("avatar") && it.isNotEmpty() },
+                    supervisor = o.optBoolean("supervisor"),
                 ) to now
             }
         }
@@ -842,6 +849,10 @@ object Forum {
             "profanity" in raw -> "Yorumunda uygunsuz bir ifade var; düzenleyip tekrar gönderebilirsin"
             "no_links" in raw -> "Yorumlarda bağlantı paylaşılamaz (santralive.com bağlantıları hariç)"
             "repeat_comment" in raw -> "Aynı yorumu kısa süre önce gönderdin"
+            // yönetici seviyeleri (supabase/admin_v48.sql)
+            "target_supervisor" in raw -> "Supervisor hesabına işlem yapılamaz"
+            "target_admin" in raw -> "Yöneticilere yalnızca Supervisor işlem yapabilir"
+            "forbidden" in raw -> "Bu işlem için yetkin yok"
             code == 409 -> "Bu işlem zaten yapılmış"
             "not confirmed" in raw || "email_not_confirmed" in raw -> NOT_CONFIRMED
             "already registered" in raw || "user_already_exists" in raw || "email_exists" in raw -> "Bu e-posta adresiyle zaten bir hesap var"

@@ -419,18 +419,13 @@ internal fun CommentBubble(
                     Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = stats != null, onClick = onMember),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    MemberName(
                         c.username + if (mine) " (sen)" else "",
+                        stats?.supervisor == true,
+                        MaterialTheme.typography.labelLarge,
+                        FontWeight.SemiBold,
                         Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
-                    if (stats != null) {
-                        Spacer(Modifier.width(6.dp))
-                        TierBadge(com.mactahmin.app.data.Levels.tier(stats.level))
-                    }
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(timeText(c.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -904,7 +899,7 @@ private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: (
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "E-postana bir onay bağlantısı gönderilecek. Bağlantıya dokunduğunda hesabın 7 gün sonra, bütün yorumların, " +
-                            "beğenilerin ve şikâyetlerinle birlikte kalıcı olarak silinir. Bu 7 gün içinde istediğin zaman vazgeçebilirsin.",
+                            "beğenilerin, şikâyetlerin, profil fotoğrafın ve hata bildirimlerinle birlikte kalıcı olarak silinir. Bu 7 gün içinde istediğin zaman vazgeçebilirsin.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedTextField(
