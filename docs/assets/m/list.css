@@ -61,16 +61,18 @@
 .mr > .cf { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .mr-c { position: relative; z-index: 1; }
 .mr-r { display: flex; align-items: center; }
-.mr-t { width: 44px; flex: none; font-size: 12px; line-height: 16px; letter-spacing: .5px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.mr-t { font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; white-space: nowrap; }
 .mr-t .ms { font-weight: 700; color: var(--on-surface-variant); }
-.mr-t .ert { color: var(--error); }
-.mr-t .lc { color: var(--live); font-weight: 700; }
+.mr-t .lc { color: var(--live); font-weight: 700; font-size: 12px; }
 .mr-t .lc i { font-style: normal; animation: ml-tick .8s cubic-bezier(.4, 0, .2, 1) infinite alternate; }
 @keyframes ml-tick { from { opacity: 1; } to { opacity: .15; } }
-.mr-tm { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.mr-tl { display: flex; align-items: center; min-width: 0; }
-.mr-tl > .crest { margin-right: 8px; }
-.mr-tl .nm { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 19px; letter-spacing: .5px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-tl { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+.mr-tl > .crest { flex: none; margin-right: 7px; }
+.mr-tl.h { justify-content: flex-end; text-align: right; }
+.mr-tl.h > .crest { margin: 0 0 0 7px; }
+.mr-tl.h .rcb, .mr-tl.h .pnb { margin: 0 6px 0 0; }
+.mr-tl .nm { flex: 0 1 auto; min-width: 0; font-size: 15px; line-height: 19px; letter-spacing: .5px; font-weight: 400; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: normal; word-break: normal; }
+.mr-tl .nm.one { display: block; white-space: nowrap; text-overflow: ellipsis; }
 .mr-tl.em .nm { font-weight: 600; }
 .mr-tl.dim .nm { color: var(--on-surface-variant); }
 /* kırmızı kart (RedCardsBadge): iki ve fazlasında içinde sayı */
@@ -82,14 +84,19 @@
   animation: ml-pen .6s linear infinite alternate; }
 .pnb .wh { flex: none; }
 @keyframes ml-pen { from { opacity: .35; } to { opacity: 1; } }
-/* skor hapı: iki sayı alt alta; canlıda kırmızımsı */
-.mr-s { flex: none; margin-left: 8px; width: 28px; padding: 3px 0; border-radius: 9px; background: var(--surface-variant); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* orta (MatchRow): saat ya da skor hapı ("2 - 1", canlıda kırmızımsı) + altında MS / canlı dakika */
+.mr-s { flex: none; margin: 0 6px; min-width: 52px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.mr-s .pl { display: flex; align-items: center; padding: 2px 7px; border-radius: 9px; background: var(--surface-variant); }
+.mr-s .pl i { font-style: normal; font-size: 15px; line-height: 19px; color: var(--on-surface-variant); white-space: pre; }
+.mr-s .ko { font-size: 15px; line-height: 19px; letter-spacing: .5px; font-weight: 600; color: var(--on-surface); }
+.mr-s .ert { font-size: 15px; line-height: 19px; letter-spacing: .5px; color: var(--error); }
+.mr-s .none { font-size: 15px; line-height: 19px; color: var(--on-surface-variant); }
 .mr-s b { font-size: 15px; line-height: 19px; letter-spacing: .5px; font-weight: 600; color: var(--on-surface); white-space: nowrap; }
 .mr-s b.xb { font-weight: 800; }
 .mr-s b.lo { color: var(--on-surface-variant); }
-.mr-s.live { background: rgba(229, 57, 53, .12); }
-.mr-s.live b { color: var(--live); }
-.mr-st { padding: 3px 0 0 74px; font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-s.live .pl { background: rgba(229, 57, 53, .12); }
+.mr-s.live b, .mr-s.live .pl i { color: var(--live); }
+.mr-st { padding: 3px 38px 0 0; text-align: center; font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 500; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-dv { height: 1px; border: 0; margin: 0 12px; background: color-mix(in srgb, var(--outline-variant) 60%, transparent); }
 .mr-dv.fv { background: var(--outline-variant); }
 

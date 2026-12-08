@@ -69,30 +69,56 @@
       clock: isLive ? L().clock(x) : '', reds: [isLive || liveDone ? L().reds(x, true) : 0, isLive || liveDone ? L().reds(x, false) : 0], pen: pen };
   }
   function rowSig(m) { var r = rowInfo(m); return [r.isLive, r.liveDone, r.postponed, r.clock, r.hs, r.as, r.reds[0], r.reds[1], r.pen, isFav(m)].join('|'); }
-  function teamLine(raw, name, logo, em, dim, pen, reds) {
-    return '<span class="mr-tl' + (em ? ' em' : '') + (dim ? ' dim' : '') + '">' + M.crest(raw, 22, logo) + '<span class="nm">' + M.esc(name) + '</span>' +
-      (reds ? redBadge(reds) : '') + (pen ? '<span class="pnb">' + whistle(15) + ' Penaltı</span>' : '') + '</span>';
+  /** Yan yana düzende bir takım (MatchesScreen.kt TeamLine): ev sahibinde ad sağa yaslı + arma skora bitişik, deplasmanda tersi;
+   *  kırmızı kart / penaltı adın skordan uzak yanında */
+  function teamLine(raw, name, logo, em, dim, pen, reds, home) {
+    var b = (reds ? redBadge(reds) : '') + (pen ? '<span class="pnb">' + whistle(15) + ' Penaltı</span>' : ''), c = M.crest(raw, 22, logo), n = '<span class="nm" data-r="' + M.esc(raw || name) + '">' + M.esc(name) + '</span>';
+    return '<span class="mr-tl' + (home ? ' h' : '') + (em ? ' em' : '') + (dim ? ' dim' : '') + '">' + (home ? b + n + c : c + n + b) + '</span>';
+  }
+  /** TeamNameText kuralı: tam ad tek satırda -> kısa ad tek satırda -> tam ad iki satırda (kelime bölmeden) -> kısa ad.
+   *  Kısa adlar takım kütüphanesinden (MT.shortest); kütüphane gelene kadar ad iki satıra kadar sarılır. */
+  var shortReady = null, fitT = 0;
+  window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(function () { if (window.MT && MT.L) fitNames(document); }, 150); });
+  function fitNames(root) {
+    if (!window.MT || !MT.L || !MT.shortest) {
+      if (!shortReady) shortReady = M.need('team').then(function () { return MT.lib(); }).then(function () { fitNames(document); }).catch(function () { shortReady = null; });
+      return;
+    }
+    M.$$('.mr-tl .nm[data-r]', root).forEach(function (el) {
+      var full = el.getAttribute('data-f') || el.textContent, short = MT.shortest(el.getAttribute('data-r'));
+      el.setAttribute('data-f', full);
+      if (!el.offsetParent) return; // gizli bölüm: açılınca sığdırılır
+      // tek satırda yalnızca genişlik (ş / ç kuyrukları yüksekliği taşırabilir), iki satırda yükseklik de
+      var over = function () { return el.scrollWidth > el.clientWidth + 1 || (!el.classList.contains('one') && el.scrollHeight > el.clientHeight + 3); };
+      el.classList.add('one'); el.textContent = full;
+      if (!over()) return;
+      if (short && short !== full) { el.textContent = short; if (!over()) return; }
+      el.classList.remove('one'); el.textContent = full;
+      if (!over()) return;
+      if (short && short !== full) el.textContent = short;
+    });
   }
   function rowInner(m, opt) {
     var r = rowInfo(m), hs = r.hs, as = r.as;
     var finished = (r.played || r.liveDone) && hs != null;
     var homeWon = finished && hs > as, awayWon = finished && as > hs;
-    var t;
-    if (r.isLive) t = liveClock(r.clock);
-    else if (r.played || r.liveDone) t = '<span class="ms">MS</span>';
-    else if (r.postponed) t = '<span class="ert">Ert.</span>';
-    else t = m.timeTbd ? '' : M.esc(M.date.hm(m.kickoff));
-    var h = '<div class="mr-r"><span class="mr-t">' + t + '</span><span class="mr-tm">' +
-      teamLine(m.homeRaw, m.home, m.homeLogo, homeWon || (r.isLive && hs != null && hs > as), awayWon, r.isLive && r.pen === true, r.reds[0]) +
-      teamLine(m.awayRaw, m.away, m.awayLogo, awayWon || (r.isLive && hs != null && as > hs), homeWon, r.isLive && r.pen === false, r.reds[1]) + '</span>';
+    // ortada saat ya da skor + durum (MS / canlı dakika); ertelenen maçta "Ert."
+    var mid;
     if (hs != null) {
       var dig = function (v, win) {
         var cls = (win || r.isLive) ? ' xb' : '';
         if (!r.isLive && finished && !win && hs !== as) cls += ' lo';
         return '<b class="' + cls.trim() + '">' + v + '</b>';
       };
-      h += '<span class="mr-s' + (r.isLive ? ' live' : '') + '">' + dig(hs, hs > as) + dig(as, as > hs) + '</span>';
-    }
+      mid = '<span class="pl">' + dig(hs, hs > as) + '<i> - </i>' + dig(as, as > hs) + '</span>' +
+        (r.isLive ? '<span class="mr-t">' + liveClock(r.clock) + '</span>' : '<span class="mr-t"><span class="ms">MS</span></span>');
+    } else if (r.postponed) mid = '<span class="ert">Ert.</span>';
+    else if (m.timeTbd) mid = '<span class="none">-</span>';
+    else mid = '<span class="ko">' + M.esc(M.date.hm(m.kickoff)) + '</span>';
+    var h = '<div class="mr-r">' +
+      teamLine(m.homeRaw, m.home, m.homeLogo, homeWon || (r.isLive && hs != null && hs > as), awayWon, r.isLive && r.pen === true, r.reds[0], true) +
+      '<span class="mr-s' + (r.isLive ? ' live' : '') + '">' + mid + '</span>' +
+      teamLine(m.awayRaw, m.away, m.awayLogo, awayWon || (r.isLive && hs != null && as > hs), homeWon, r.isLive && r.pen === false, r.reds[1], false);
     // favori yıldızı (MatchRow RowStar; üyelik gerekmez, favori takımın maçında hep dolu)
     h += M.star(isFav(m), 20, ' data-fm="' + M.esc(m.key) + '"').replace('class="star', 'class="star mr-fs');
     h += '</div>';
@@ -326,6 +352,7 @@
           });
         }
         listEl.innerHTML = h;
+        fitNames(listEl);
         if (st.note === st.day) noteCheck(gen);
         sigs = {};
         data.matches.concat(data.carry).forEach(function (m) { sigs[m.key] = rowSig(m); });
@@ -347,6 +374,7 @@
           var grp = r.closest('.lgc');
           var ss = grp && !fav ? sharedStage(grp.getAttribute('data-c'), v.groups.filter(function (g) { return g[0] === grp.getAttribute('data-c'); }).map(function (g) { return g[1]; })[0] || []) : null;
           c.innerHTML = rowInner(m, fav ? { stage: true, comp: true } : { stage: m.stage != null && m.stage !== ss });
+          fitNames(c);
           r.setAttribute('aria-label', rowLabel(m));
         });
         v.groups.forEach(function (g) { var s = M.$('[data-sub="' + g[0] + '"]', listEl); if (s) s.textContent = leagueSub(g[0], g[1]); });
@@ -404,6 +432,7 @@
         b.setAttribute('aria-expanded', String(!closing));
         var body = b.closest('.lgc').querySelector('.lgc-b');
         toggleBody(body, closing);
+        if (!closing) fitNames(body);
       });
       // maç yıldızı: satırın açılmasından önce (aynı dinleyicide sonraki işleyici çalışmaz)
       M.on(listEl, 'click', '[data-fm]', function (e, b) {

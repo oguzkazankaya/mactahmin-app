@@ -516,7 +516,7 @@ private val CARD_YELLOW = Color(0xFFFFD000)
 private val CARD_RED = Color(0xFFE53935)
 
 /**
- * Kompakt maç satırı: solda saat / MS / canlı dakika, ortada iki takım alt alta, sağda skor.
+ * Kompakt maç satırı: takımlar yan yana (ev sahibi, ortada saat ya da skor + MS / canlı dakika, deplasman), sağda yıldız.
  * Canlı maçta gol olunca (satır ekrandaysa) satırın üstünde 1,5 saniye gol kartı görünür ([GoalOverlay]).
  */
 @Composable
@@ -585,57 +585,33 @@ fun MatchRow(
             }
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        // alt alta düzen: solda saat / durum, ortada iki takım alt alta (adlara satırın neredeyse tamamı kalır),
-        // sağda skor. Takım adları her yazı boyutu ayarında tek ölçüde, tek satırda (TeamNameText kuralı)
+        // takımlar yan yana; saat / skor ve durum (MS, canlı dakika, Ert.) ortada. Takım adları her yazı boyutu ayarında
+        // tek ölçüde: tam ad tek satıra sığmazsa kısa ad, o da sığmazsa kelime bölmeden iki satır (TeamNameText kuralı)
         val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(0.85f, 1.4f)
-        val timeW = (44f * fs).dp
         val finished = (played || liveDone) && hs != null && aws != null
         val homeWon = finished && hs!! > aws!!
         val awayWon = finished && aws!! > hs!!
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(timeW), contentAlignment = Alignment.CenterStart) {
-                when {
-                    isLive -> LiveClock(live!!.clock)
-                    played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    postponed -> Text("Ert.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1)
-                    // saati belli değilse boş
-                    else -> Text(m?.takeIf { !it.timeTbd }?.let { kickoffTime(it) }.orEmpty(), style = MaterialTheme.typography.labelMedium)
+            // yan yana düzen (kullanıcı isteği): ev sahibi sağa yaslı (ad + arma), ortada skor, deplasman sola yaslı
+            TeamLine(a.home, home = true, emphasis = homeWon || (isLive && hs != null && aws != null && hs > aws), dim = awayWon,
+                penalty = isLive && penalty == true, reds = if (isLive || liveDone) redCards(live, true) else 0, modifier = Modifier.weight(1f))
+            Column(
+                Modifier.padding(horizontal = 6.dp).widthIn(min = (52f * fs).dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (hs != null && aws != null) {
+                    ScorePill(hs, aws, isLive, finished)
+                    if (isLive) LiveClock(live!!.clock)
+                    else Text("MS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                } else when {
+                    postponed -> Text("Ert.", style = TeamType.list, color = MaterialTheme.colorScheme.error, maxLines = 1)
+                    // saati belli değilse çizgi
+                    m == null || m.timeTbd -> Text("-", style = TeamType.list, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    else -> Text(kickoffTime(m), style = TeamType.list.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                TeamLine(a.home, emphasis = homeWon || (isLive && hs != null && aws != null && hs > aws), dim = awayWon,
-                    penalty = isLive && penalty == true, reds = if (isLive || liveDone) redCards(live, true) else 0)
-                TeamLine(a.away, emphasis = awayWon || (isLive && hs != null && aws != null && aws > hs), dim = homeWon,
-                    penalty = isLive && penalty == false, reds = if (isLive || liveDone) redCards(live, false) else 0)
-            }
-            if (hs != null && aws != null) {
-                // skor: iki sayı alt alta, yumuşak bir hap içinde; canlıda kırmızımsı
-                Surface(
-                    shape = RoundedCornerShape(9.dp),
-                    color = if (isLive) LIVE_RED.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp),
-                ) {
-                    Column(
-                        Modifier.width((28f * fs).dp).padding(vertical = 3.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for ((v, win) in listOf(hs to (hs > aws), aws to (aws > hs))) {
-                            Text(
-                                "$v",
-                                style = TeamType.list.copy(fontWeight = if (win || isLive) FontWeight.ExtraBold else FontWeight.SemiBold),
-                                color = when {
-                                    isLive -> LIVE_RED
-                                    finished && !win && hs != aws -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                },
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-                }
-            }
+            TeamLine(a.away, home = false, emphasis = awayWon || (isLive && hs != null && aws != null && aws > hs), dim = homeWon,
+                penalty = isLive && penalty == false, reds = if (isLive || liveDone) redCards(live, false) else 0, modifier = Modifier.weight(1f))
             // favori yıldızı (üyelik gerekmez): favori takımın maçında hep dolu
             val fav = LocalFavorites.current
             fav.toggleMatch?.let { toggle -> RowStar(fav.isFav(a), Modifier.tutorialTarget("star", a.key)) { toggle(a) } }
@@ -650,7 +626,8 @@ fun MatchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = timeW + 30.dp, top = 3.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(end = 34.dp, top = 3.dp),
             )
         }
     }
@@ -659,28 +636,65 @@ fun MatchRow(
 }
 
 /**
- * Maç satırında bir takım: arma (22dp) + ad ([TeamType.list]). Kazanan yarı kalın, kaybeden soluk;
- * bekleyen penaltıda düdük (gol kutlaması satırın üstündeki gol kartında: [GoalOverlay]).
+ * Maç satırında bir takım: arma (22dp) + ad ([TeamType.list]); ev sahibinde ad sağa yaslı ve arma skora bitişik,
+ * deplasmanda arma skora bitişik ve ad sola yaslı. Kazanan yarı kalın, kaybeden soluk; kırmızı kart ve bekleyen
+ * penaltı adın skordan uzak yanında (gol kutlaması satırın üstündeki gol kartında: [GoalOverlay]).
  */
 @Composable
-private fun TeamLine(team: String, emphasis: Boolean, dim: Boolean, penalty: Boolean, reds: Int = 0) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TeamLogo(team, 22.dp)
-        Spacer(Modifier.width(8.dp))
+private fun TeamLine(team: String, home: Boolean, emphasis: Boolean, dim: Boolean, penalty: Boolean, reds: Int = 0, modifier: Modifier = Modifier) {
+    val badges: @Composable () -> Unit = {
+        if (reds > 0) {
+            if (!home) Spacer(Modifier.width(6.dp))
+            RedCardsBadge(reds)
+            if (home) Spacer(Modifier.width(6.dp))
+        }
+        if (penalty) {
+            if (!home) Spacer(Modifier.width(6.dp))
+            PenaltyBadge()
+            if (home) Spacer(Modifier.width(6.dp))
+        }
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (home) Arrangement.End else Arrangement.Start) {
+        if (home) badges()
+        if (!home) { TeamLogo(team, 22.dp); Spacer(Modifier.width(7.dp)) }
         TeamNameText(
             team,
             Modifier.weight(1f, fill = false),
             style = TeamType.list,
             fontWeight = if (emphasis) TeamType.emphasis else null,
+            textAlign = if (home) androidx.compose.ui.text.style.TextAlign.End else null,
             color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+            maxLines = 2,
         )
-        if (reds > 0) {
-            Spacer(Modifier.width(6.dp))
-            RedCardsBadge(reds)
-        }
-        if (penalty) {
-            Spacer(Modifier.width(6.dp))
-            PenaltyBadge()
+        if (home) { Spacer(Modifier.width(7.dp)); TeamLogo(team, 22.dp) }
+        if (!home) badges()
+    }
+}
+
+/** Satırın ortasındaki skor: "2 - 1" yumuşak bir hap içinde (canlıda kırmızımsı) */
+@Composable
+private fun ScorePill(hs: Int, aws: Int, isLive: Boolean, finished: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = if (isLive) LIVE_RED.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(Modifier.padding(horizontal = 7.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            val digit: @Composable (Int, Boolean) -> Unit = { v, win ->
+                Text(
+                    "$v",
+                    style = TeamType.list.copy(fontWeight = if (win || isLive) FontWeight.ExtraBold else FontWeight.SemiBold),
+                    color = when {
+                        isLive -> LIVE_RED
+                        finished && !win && hs != aws -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            digit(hs, hs > aws)
+            Text(" - ", style = TeamType.list, color = if (isLive) LIVE_RED else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+            digit(aws, aws > hs)
         }
     }
 }
