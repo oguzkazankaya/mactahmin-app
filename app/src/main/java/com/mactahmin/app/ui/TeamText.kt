@@ -33,8 +33,8 @@ object TeamType {
     val hero = TextStyle(fontFamily = AppFont, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
     val title = TextStyle(fontFamily = AppFont, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
     val row = TextStyle(fontFamily = AppFont, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Normal)
-    /** maç listesindeki takım adları ve skor (kullanıcı isteğiyle satırdan biraz büyük) */
-    val list = TextStyle(fontFamily = AppFont, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal)
+    /** maç listesindeki takım adları ve skor (kullanıcı isteğiyle satırdan biraz büyük; yan yana düzende sığsın diye harf aralığı yok) */
+    val list = TextStyle(fontFamily = AppFont, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
     val compact = TextStyle(fontFamily = AppFont, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
     val emphasis = FontWeight.SemiBold
 }

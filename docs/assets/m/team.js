@@ -70,8 +70,13 @@
   /** En kısa bilinen ad (Names.shortest) */
   MT.shortest = function (raw) {
     var d = MT.display(raw), x = MT.L.byName[raw], s = x && x.short;
-    return (s && s.length < d.length ? s : null) || DISPLAY_SHORT[d] || d;
+    return (s && s.length < d.length ? s : null) || DISPLAY_SHORT[d] || autoShort(d);
   };
+  /** Kısa adı bilinmeyen adlar için yedek (Names.kt autoShort): "Sheffield United" -> "Sheffield Utd", "Norwich City" -> "Norwich" */
+  function autoShort(d) {
+    var r = d.replace(/ United\b/, ' Utd').replace(/ (City|Town)$/, '');
+    return r.trim() && r.length < d.length ? r : d;
+  }
   MT.teamId = function (raw) { var x = MT.L.byName[raw]; return x ? x.id : null; };
   /** API takım kimliği (apiId, yoksa kimlik) */
   MT.apiId = function (raw) { var x = MT.L.byName[raw]; if (!x) return null; var v = x.apiId || parseInt(x.id, 10) || null; return v > 0 ? v : null; };

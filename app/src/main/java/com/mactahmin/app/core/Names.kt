@@ -444,7 +444,13 @@ object Names {
     /** En kısa bilinen ad (kısa ad; yoksa ekrandaki ad): tam ad sığmadığında kullanılır */
     fun shortest(name: String): String {
         val d = display(name)
-        return libShort[name]?.takeIf { it.isNotBlank() && it.length < d.length } ?: DISPLAY_SHORT[d] ?: d
+        return libShort[name]?.takeIf { it.isNotBlank() && it.length < d.length } ?: DISPLAY_SHORT[d] ?: autoShort(d)
+    }
+
+    /** Kısa adı bilinmeyen adlar için yedek: "Sheffield United" -> "Sheffield Utd", "Norwich City" -> "Norwich" (site MT.shortest aynı) */
+    private fun autoShort(d: String): String {
+        val r = d.replace(Regex(" United\\b"), " Utd").replace(Regex(" (City|Town)$"), "")
+        return if (r.isNotBlank() && r.length < d.length) r else d
     }
 
     /** Kütüphanede kısa adı olmayan bilinen uzun adlar */

@@ -227,7 +227,8 @@ fun MatchesScreen(
                     translationX = drag.value + dir * (1f - v) * 56.dp.toPx()
                     alpha = (0.25f + 0.75f * v) * dimmed * (1f - kotlin.math.abs(drag.value) / (size.width.coerceAtLeast(1f)) * 0.8f)
                 },
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            // kenar boşlukları dar: maç satırında yan yana iki takım adına yer kalsın
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (analyses == null) {
@@ -516,7 +517,7 @@ private val CARD_YELLOW = Color(0xFFFFD000)
 private val CARD_RED = Color(0xFFE53935)
 
 /**
- * Kompakt maç satırı: takımlar yan yana (ev sahibi, ortada saat ya da skor + MS / canlı dakika, deplasman), sağda yıldız.
+ * Kompakt maç satırı: solda saat / MS / canlı dakika, takımlar yan yana (ev sahibi, ortada skor ya da "v", deplasman), sağda yıldız.
  * Canlı maçta gol olunca (satır ekrandaysa) satırın üstünde 1,5 saniye gol kartı görünür ([GoalOverlay]).
  */
 @Composable
@@ -583,32 +584,31 @@ fun MatchRow(
                 }
                 role = Role.Button
             }
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
-        // takımlar yan yana; saat / skor ve durum (MS, canlı dakika, Ert.) ortada. Takım adları her yazı boyutu ayarında
-        // tek ölçüde: tam ad tek satıra sığmazsa kısa ad, o da sığmazsa kelime bölmeden iki satır (TeamNameText kuralı)
+        // solda saat / durum (MS, canlı dakika, Ert.), takımlar yan yana, ortada skor ya da "v". Takım adları tek satırda,
+        // her yazı boyutu ayarında tek ölçüde: tam ad sığmazsa kısa ad, o da sığmazsa sonu "…" (TeamNameText kuralı)
         val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(0.85f, 1.4f)
+        val timeW = (44f * fs).dp
         val finished = (played || liveDone) && hs != null && aws != null
         val homeWon = finished && hs!! > aws!!
         val awayWon = finished && aws!! > hs!!
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(timeW), contentAlignment = Alignment.CenterStart) {
+                when {
+                    isLive -> LiveClock(live!!.clock)
+                    played || liveDone -> Text("MS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    postponed -> Text("Ert.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1)
+                    // saati belli değilse boş
+                    else -> Text(m?.takeIf { !it.timeTbd }?.let { kickoffTime(it) }.orEmpty(), style = MaterialTheme.typography.labelMedium)
+                }
+            }
             // yan yana düzen (kullanıcı isteği): ev sahibi sağa yaslı (ad + arma), ortada skor, deplasman sola yaslı
             TeamLine(a.home, home = true, emphasis = homeWon || (isLive && hs != null && aws != null && hs > aws), dim = awayWon,
                 penalty = isLive && penalty == true, reds = if (isLive || liveDone) redCards(live, true) else 0, modifier = Modifier.weight(1f))
-            Column(
-                Modifier.padding(horizontal = 6.dp).widthIn(min = (52f * fs).dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (hs != null && aws != null) {
-                    ScorePill(hs, aws, isLive, finished)
-                    if (isLive) LiveClock(live!!.clock)
-                    else Text("MS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                } else when {
-                    postponed -> Text("Ert.", style = TeamType.list, color = MaterialTheme.colorScheme.error, maxLines = 1)
-                    // saati belli değilse çizgi
-                    m == null || m.timeTbd -> Text("-", style = TeamType.list, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    else -> Text(kickoffTime(m), style = TeamType.list.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
-                }
+            Box(Modifier.padding(horizontal = 3.dp).widthIn(min = (36f * fs).dp), contentAlignment = Alignment.Center) {
+                if (hs != null && aws != null) ScorePill(hs, aws, isLive, finished)
+                else Text("v", style = TeamType.list, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             TeamLine(a.away, home = false, emphasis = awayWon || (isLive && hs != null && aws != null && aws > hs), dim = homeWon,
                 penalty = isLive && penalty == false, reds = if (isLive || liveDone) redCards(live, false) else 0, modifier = Modifier.weight(1f))
@@ -627,7 +627,7 @@ fun MatchRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(end = 34.dp, top = 3.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = timeW, end = 34.dp, top = 3.dp),
             )
         }
     }
@@ -656,7 +656,7 @@ private fun TeamLine(team: String, home: Boolean, emphasis: Boolean, dim: Boolea
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (home) Arrangement.End else Arrangement.Start) {
         if (home) badges()
-        if (!home) { TeamLogo(team, 22.dp); Spacer(Modifier.width(7.dp)) }
+        if (!home) { TeamLogo(team, 22.dp); Spacer(Modifier.width(6.dp)) }
         TeamNameText(
             team,
             Modifier.weight(1f, fill = false),
@@ -664,9 +664,8 @@ private fun TeamLine(team: String, home: Boolean, emphasis: Boolean, dim: Boolea
             fontWeight = if (emphasis) TeamType.emphasis else null,
             textAlign = if (home) androidx.compose.ui.text.style.TextAlign.End else null,
             color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
-            maxLines = 2,
         )
-        if (home) { Spacer(Modifier.width(7.dp)); TeamLogo(team, 22.dp) }
+        if (home) { Spacer(Modifier.width(6.dp)); TeamLogo(team, 22.dp) }
         if (!home) badges()
     }
 }
@@ -678,7 +677,7 @@ private fun ScorePill(hs: Int, aws: Int, isLive: Boolean, finished: Boolean) {
         shape = RoundedCornerShape(9.dp),
         color = if (isLive) LIVE_RED.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
     ) {
-        Row(Modifier.padding(horizontal = 7.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             val digit: @Composable (Int, Boolean) -> Unit = { v, win ->
                 Text(
                     "$v",

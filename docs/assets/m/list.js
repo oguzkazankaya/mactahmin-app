@@ -75,8 +75,7 @@
     var b = (reds ? redBadge(reds) : '') + (pen ? '<span class="pnb">' + whistle(15) + ' Penaltı</span>' : ''), c = M.crest(raw, 22, logo), n = '<span class="nm" data-r="' + M.esc(raw || name) + '">' + M.esc(name) + '</span>';
     return '<span class="mr-tl' + (home ? ' h' : '') + (em ? ' em' : '') + (dim ? ' dim' : '') + '">' + (home ? b + n + c : c + n + b) + '</span>';
   }
-  /** TeamNameText kuralı: tam ad tek satırda -> kısa ad tek satırda -> tam ad iki satırda (kelime bölmeden) -> kısa ad.
-   *  Kısa adlar takım kütüphanesinden (MT.shortest); kütüphane gelene kadar ad iki satıra kadar sarılır. */
+  /** TeamNameText kuralı: tam ad tek satırda, sığmazsa kısa ad (takım kütüphanesinden, MT.shortest), o da sığmazsa sonu "…" */
   var shortReady = null, fitT = 0;
   window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(function () { if (window.MT && MT.L) fitNames(document); }, 150); });
   function fitNames(root) {
@@ -88,21 +87,20 @@
       var full = el.getAttribute('data-f') || el.textContent, short = MT.shortest(el.getAttribute('data-r'));
       el.setAttribute('data-f', full);
       if (!el.offsetParent) return; // gizli bölüm: açılınca sığdırılır
-      // tek satırda yalnızca genişlik (ş / ç kuyrukları yüksekliği taşırabilir), iki satırda yükseklik de
-      var over = function () { return el.scrollWidth > el.clientWidth + 1 || (!el.classList.contains('one') && el.scrollHeight > el.clientHeight + 3); };
-      el.classList.add('one'); el.textContent = full;
-      if (!over()) return;
-      if (short && short !== full) { el.textContent = short; if (!over()) return; }
-      el.classList.remove('one'); el.textContent = full;
-      if (!over()) return;
-      if (short && short !== full) el.textContent = short;
+      el.textContent = full;
+      if (el.scrollWidth > el.clientWidth + 1 && short && short !== full) el.textContent = short;
     });
   }
   function rowInner(m, opt) {
     var r = rowInfo(m), hs = r.hs, as = r.as;
     var finished = (r.played || r.liveDone) && hs != null;
     var homeWon = finished && hs > as, awayWon = finished && as > hs;
-    // ortada saat ya da skor + durum (MS / canlı dakika); ertelenen maçta "Ert."
+    var t;
+    if (r.isLive) t = liveClock(r.clock);
+    else if (r.played || r.liveDone) t = '<span class="ms">MS</span>';
+    else if (r.postponed) t = '<span class="ert">Ert.</span>';
+    else t = m.timeTbd ? '' : M.esc(M.date.hm(m.kickoff));
+    // ortada skor hapı ya da "v" (MatchesScreen.kt MatchRow)
     var mid;
     if (hs != null) {
       var dig = function (v, win) {
@@ -110,12 +108,9 @@
         if (!r.isLive && finished && !win && hs !== as) cls += ' lo';
         return '<b class="' + cls.trim() + '">' + v + '</b>';
       };
-      mid = '<span class="pl">' + dig(hs, hs > as) + '<i> - </i>' + dig(as, as > hs) + '</span>' +
-        (r.isLive ? '<span class="mr-t">' + liveClock(r.clock) + '</span>' : '<span class="mr-t"><span class="ms">MS</span></span>');
-    } else if (r.postponed) mid = '<span class="ert">Ert.</span>';
-    else if (m.timeTbd) mid = '<span class="none">-</span>';
-    else mid = '<span class="ko">' + M.esc(M.date.hm(m.kickoff)) + '</span>';
-    var h = '<div class="mr-r">' +
+      mid = '<span class="pl">' + dig(hs, hs > as) + '<i> - </i>' + dig(as, as > hs) + '</span>';
+    } else mid = '<span class="v">v</span>';
+    var h = '<div class="mr-r"><span class="mr-t">' + t + '</span>' +
       teamLine(m.homeRaw, m.home, m.homeLogo, homeWon || (r.isLive && hs != null && hs > as), awayWon, r.isLive && r.pen === true, r.reds[0], true) +
       '<span class="mr-s' + (r.isLive ? ' live' : '') + '">' + mid + '</span>' +
       teamLine(m.awayRaw, m.away, m.awayLogo, awayWon || (r.isLive && hs != null && as > hs), homeWon, r.isLive && r.pen === false, r.reds[1], false);
