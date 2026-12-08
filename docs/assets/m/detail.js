@@ -1537,7 +1537,7 @@
   // ------------------------------------------------------------------------------------------------ sayfa: maç bilgisi (MatchInfoScreen.kt)
   function infoPage(ctx, code, ymd, home, away) {
     var el = ctx.el;
-    ctx.setTitle('Maç bilgisi');
+    ctx.setTitle('Maç Detayları');
     ctx.setActions([]);
     el.innerHTML = '<div class="list dt-info">' + M.skeleton(3) + '</div>';
     var list = el.firstChild, alive = true;
@@ -1624,13 +1624,13 @@
     var parts = String(key || '').split('|');
     return findMatch(day, key).then(function (f) {
       if (!ctx.alive()) return;
-      if (f && f.m.predictable !== false) { ctx.setTitle('Maç analizi'); return detailPage(ctx, f.m, f.day); }
+      if (f && f.m.predictable !== false) { ctx.setTitle('Maç Detayları'); return detailPage(ctx, f.m, f.day); }
       if (parts.length >= 4) return infoPage(ctx, parts[0], parts[1], parts[2], parts.slice(3).join('|'));
       ctx.el.innerHTML = '<div class="list">' + M.empty('warn', 'Maç bulunamadı', 'Bu maç artık bültende yok.') + '</div>';
     });
   }
   M.page('mac', {
-    title: function () { return 'Maç analizi'; },
+    title: function () { return 'Maç Detayları'; },
     render: function (ctx) {
       var a = ctx.p.args.slice(), day = /^\d{4}-\d{2}-\d{2}$/.test(a[0] || '') ? a.shift() : null;
       // isteğe bağlı son parça: forumda gösterilecek yorum (#/mac/<gün>/<anahtar>/<yorum kimliği>)
@@ -1642,7 +1642,7 @@
     leave: cleanup,
   });
   M.page('mac-bilgi', {
-    title: function () { return 'Maç bilgisi'; },
+    title: function () { return 'Maç Detayları'; },
     render: function (ctx) {
       var a = ctx.p.args, key = /^\d{4}-\d{2}-\d{2}$/.test(a[0] || '') ? a.slice(1).join('/') : a.join('/');
       var parts = key.split('|');
