@@ -1839,7 +1839,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       ms.forEach(function (m) { if (m.stage) { cnt[m.stage] = (cnt[m.stage] || 0) + 1; if (cnt[m.stage] > bestN) { bestN = cnt[m.stage]; best = m.stage; } } });
       var single = ms.every(function (m) { return (m.stage || '') === best; });
       // ad tek başına üstte; hafta / tur, canlı ve maç sayısı altta küçük (uygulamadaki gibi, ad kesilmez)
-      var sub = (tr ? esc(String(TITLES[cc] || cc).replace(/^UEFA /, '')) + ' · ' : '') + (best && (ms[0].domestic || single) ? esc(best) + ' · ' : '') + (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
+      var sub = (best && (ms[0].domestic || single) ? esc(best) + ' · ' : '') + (ln ? '<span class="lv">' + ln + ' canlı</span> · ' : '') + ms.length + ' maç';
       // ülkesi olanlarda (ligler, yerel kupalar) "bayrak Ülke - logo Ad"; Avrupa kupalarında "logo Ad"
       var land = c === FAV ? '' : LAND[cc] ? '<span class="flag">' + LAND[cc][0] + '</span> ' + LAND[cc][1] + ' - '
         : CUPLOGO[cc] ? cupLogo(cc) + ' ' : '';
@@ -1849,7 +1849,7 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
         // hazırlık maçlarının puan durumu yok: bağlantı ve ok yok
         : c === 'FRI' ? '<span class="lglink">' + land + esc(String(TITLES[c] || ms[0].compTitle || c)) + '</span>'
         // Türk takımları: dokununca kupanın tablosu / ağacı
-        : '<a class="lglink" href="/puan#' + encodeURIComponent(cc) + '" title="Puan durumu">' + land + (tr ? '<span class="flag">' + LAND.T1[0] + '</span> Türk takımları' : esc(String(TITLES[cc] || ms[0].compTitle || cc).replace(/ \\(.*\\)$/, ''))) + ' <span class="go">›</span></a>';
+        : '<a class="lglink" href="/puan#' + encodeURIComponent(cc) + '" title="Puan durumu">' + land + esc(String(TITLES[cc] || ms[0].compTitle || cc).replace(/ \\(.*\\)$/, '')) + (tr ? ' - <span class="flag">' + LAND.T1[0] + '</span> Türk takımları' : '') + ' <span class="go">›</span></a>';
       var star = c === FAV || tr || !SS ? '' : '<button type="button" class="lgstar' + (favC ? ' on' : '') + '" data-star="' + esc(c) + '" aria-pressed="' + favC + '" title="' + (favC ? 'Favori liglerden çıkar' : 'Favori liglere ekle') + '">' + (favC ? '★' : '☆') + '</button>';
       var rowsHtml = closed[c] ? '' : ms.map(function (m) { return row(m, c === FAV); }).join('');
       if (rowsHtml.indexOf('class="pk"') >= 0) anyPk = true;

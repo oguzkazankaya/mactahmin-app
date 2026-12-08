@@ -156,21 +156,19 @@
   }
   function leagueSub(code, list) {
     var ln = list.filter(function (m) { return stateOf(m) === 'in'; }).length;
-    // Türk takımları: altta kupanın adı ("UEFA" öneki yer kaplamasın)
-    var tr = code !== compOf(code) ? M.comp(compOf(code)).title.replace(/^UEFA /, '') : null;
-    return [tr, sharedStage(code, list), ln ? ln + ' canlı' : null, list.length + ' maç'].filter(Boolean).join(' · ');
+    return [sharedStage(code, list), ln ? ln + ' canlı' : null, list.length + ' maç'].filter(Boolean).join(' · ');
   }
   function favSub(list) {
     var ln = list.filter(function (m) { return stateOf(m) === 'in'; }).length;
     return ln ? ln + ' canlı • ' + list.length + ' maç' : list.length + ' maç';
   }
   function leagueHtml(code, list, closed, canToggle, fav) {
-    // Türk takımları bölümü: başlık "🇹🇷 Türk takımları", dokununca kupanın tablosu / ağacı, yıldız yok
+    // Türk takımları bölümü: başlık "UEFA Avrupa Ligi - 🇹🇷 Türk takımları", dokununca kupanın tablosu / ağacı, yıldız yok
     var cc = compOf(code), tr = cc !== code, c = M.comp(cc), ss = sharedStage(code, list);
     var head = '<div class="lgc-h' + (c.domestic ? '' : ' cup') + '">' +
       // hazırlık maçlarının puan durumu yok: bağlantı ve ok yok
       '<button type="button" class="lgc-t"' + (cc !== 'FRI' ? ' data-tbl="' + M.esc(cc) + '"' : '') + '>' + (c.country ? '' : '<span class="lgc-l">' + M.cupLogo(cc, 20) + '</span>') +
-      '<span class="lgc-c"><span class="lgc-n"><span class="ell">' + (tr ? '<span class="flag">' + M.comp('T1').flag + '</span> Türk takımları' : M.compTitle(cc)) + '</span>' + (cc !== 'FRI' ? M.icon('right', 18, 'go') : '') + '</span>' +
+      '<span class="lgc-c"><span class="lgc-n"><span class="ell">' + (tr ? M.esc(c.title) + ' - <span class="flag">' + M.comp('T1').flag + '</span> Türk takımları' : M.compTitle(cc)) + '</span>' + (cc !== 'FRI' ? M.icon('right', 18, 'go') : '') + '</span>' +
       '<span class="lgc-s ell" data-sub="' + M.esc(code) + '">' + M.esc(leagueSub(code, list)) + '</span></span></button>' +
       (tr ? '' : M.star(fav, 20, ' data-star="' + M.esc(code) + '"', 'color-mix(in srgb, currentColor 55%, transparent)')) +
       (canToggle ? '<button type="button" class="ib lgc-x' + (closed ? ' closed' : '') + '" data-tg="' + M.esc(code) + '" aria-label="' + (closed ? 'Maçları göster' : 'Maçları gizle') + '" aria-expanded="' + !closed + '">' + M.icon('up') + '</button>'

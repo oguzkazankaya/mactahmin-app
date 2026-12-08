@@ -430,7 +430,7 @@ private fun LeagueSection(
     comp: Competition,
     list: List<Analysis>,
     closed: Boolean,
-    /** Avrupa kupasında Türk takımlarının maçları: başlık "Türk takımları", altında kupanın adı; dokununca kupanın tablosu / ağacı */
+    /** Avrupa kupasında Türk takımlarının maçları: başlık "UEFA Avrupa Ligi - 🇹🇷 Türk takımları"; dokununca kupanın tablosu / ağacı */
     turkish: Boolean = false,
     live: Map<String, LiveScore>,
     goals: Map<String, GoalEvent>,
@@ -472,8 +472,10 @@ private fun LeagueSection(
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (turkish) Text(
-                                "${Competition.T1.flag} Türk takımları",
+                                // önce kupa, sonra Türk takımları: "UEFA Avrupa Ligi - 🇹🇷 Türk takımları"
+                                "${comp.title} - ${Competition.T1.flag} Türk takımları",
                                 style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -489,8 +491,6 @@ private fun LeagueSection(
                         val liveCount = list.count { live[it.key]?.state == "in" }
                         Text(
                             listOfNotNull(
-                                // Türk takımları: altta kupanın adı ("UEFA" öneki yer kaplamasın)
-                                if (turkish) comp.title.removePrefix("UEFA ") else null,
                                 sharedStage, if (liveCount > 0) "$liveCount canlı" else null, "${list.size} maç",
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium,
