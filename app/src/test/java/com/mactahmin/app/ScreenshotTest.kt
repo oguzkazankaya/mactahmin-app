@@ -248,6 +248,11 @@ class ScreenshotTest {
                 for (dark in listOf(false, true)) shot("yonetim_yetkililer" + if (dark) "_koyu" else "", dark) {
                     com.mactahmin.app.ui.AdminContent(data, null, 6, {}, "sv", com.mactahmin.app.ui.AdminActions(), scope0 = sv)
                 }
+                com.mactahmin.app.data.MediaSwitch.apply(logos = true, photos = false)
+                for (dark in listOf(false, true)) shot("yonetim_gorseller" + if (dark) "_koyu" else "", dark) {
+                    com.mactahmin.app.ui.AdminContent(data, null, 7, {}, "sv", com.mactahmin.app.ui.AdminActions(), scope0 = sv)
+                }
+                com.mactahmin.app.data.MediaSwitch.apply(logos = true, photos = true)
             } finally {
                 com.mactahmin.app.data.Forum.isSupervisor = false
             }

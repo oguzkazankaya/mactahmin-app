@@ -114,7 +114,7 @@ class AdminScope(val perms: Set<String>, val supervisor: Boolean, val roles: Lis
             AdminTab.MEMBERS -> can("uyeler") || can("atama")
             AdminTab.BANNED -> can("engel") || can("uyeler")
             AdminTab.COMMENTS -> comments
-            AdminTab.ROLES, AdminTab.STAFF -> supervisor
+            AdminTab.ROLES, AdminTab.STAFF, AdminTab.MEDIA -> supervisor
         }
     }
 }
@@ -123,7 +123,7 @@ private val LocalAdminScope = androidx.compose.runtime.staticCompositionLocalOf 
 
 /** Sekmeler (masaüstü admin.html ve site admin.js ile aynı sıra); Roller yalnızca Supervisor'da */
 enum class AdminTab(val title: String) {
-    REPORTS("Şikâyetler"), BUGS("İstek, öneri ve hatalar"), MEMBERS("Üyeler"), BANNED("Engelli üyeler"), COMMENTS("Son yorumlar"), ROLES("Roller"), STAFF("Yetkililer")
+    REPORTS("Şikâyetler"), BUGS("İstek, öneri ve hatalar"), MEMBERS("Üyeler"), BANNED("Engelli üyeler"), COMMENTS("Son yorumlar"), ROLES("Roller"), STAFF("Yetkililer"), MEDIA("Görseller")
 }
 
 /** Kartlardaki düğmelerin işlemleri (onay / engel pencereleri AdminPage'de) */
@@ -148,6 +148,8 @@ class AdminActions(
     val resetName: (uid: String, username: String) -> Unit = { _, _ -> },
     /** yetkili profilini aç (Yetkililer sekmesi, yalnızca Admin) */
     val openStaff: (uid: String, username: String) -> Unit = { _, _ -> },
+    /** görsel anahtarı (Görseller sekmesi, yalnızca Admin): "logos" / "photos" */
+    val setMedia: (key: String, on: Boolean) -> Unit = { _, _ -> },
 )
 
 private val ADMIN_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", java.util.Locale.forLanguageTag("tr"))
@@ -259,6 +261,14 @@ fun AdminPage(openStaff: (String, String) -> Unit = { _, _ -> }, openUrl: (Strin
         deleteBug = { b -> confirm = "Bildirim (ve fotoğrafları) silinsin mi?" to { Admin.deleteBug(b); "Bildirim silindi." } },
         openUrl = openUrl,
         openStaff = openStaff,
+        setMedia = { key, on ->
+            run {
+                Admin.setFlag(key, on)
+                with(com.mactahmin.app.data.MediaSwitch) { apply(if (key == "logos") on else remoteLogos, if (key == "photos") on else remotePhotos) }
+                val what = if (key == "logos") "Takım ve lig logoları" else "Oyuncu fotoğrafları"
+                if (on) "$what açıldı." else "$what gizlendi."
+            }
+        },
         banExpired = { key -> if (expiredSeen.add(key)) reload++ },
         clearAvatar = { uid -> confirm = "Üyenin profil fotoğrafı kaldırılsın mı?" to { Admin.clearAvatar(uid); "Profil fotoğrafı kaldırıldı." } },
         resetName = { uid, name ->
@@ -317,6 +327,7 @@ private suspend fun loadAdmin(s: AdminScope): AdminData = coroutineScope {
     // roles_v51.sql uygulanmadan önce bu fonksiyonlar yok: panelin geri kalanı yine açılır
     val ro = async { if (s.can("atama")) runCatching { Admin.roles() }.getOrDefault(emptyList()) else emptyList() }
     val sf = async { if (s.supervisor) runCatching { Admin.staff() }.getOrDefault(emptyList()) else emptyList() }
+    if (s.supervisor) runCatching { com.mactahmin.app.data.MediaSwitch.refresh() } // Görseller sekmesi güncel değeri göstersin
     val bugs = b.await()
     val photos = runCatching { Admin.signedUrls(bugs.flatMap { it.attachments }) }.getOrDefault(emptyMap())
     val reports = r.await()
@@ -420,6 +431,7 @@ fun AdminContent(
                         }
                     }
                 }
+                tab == AdminTab.MEDIA -> item(key = "gorseller") { MediaSwitches(actions.setMedia) }
                 tab == AdminTab.STAFF -> item(key = "yetkililer") { StaffTeams(data.staff, data.roles) { s -> actions.openStaff(s.id, s.username) } }
                 else -> {
                     val list: List<Any> = when (tab) {
@@ -892,6 +904,39 @@ private fun StaffTeams(staff: List<Admin.Staff>, roles: List<Admin.Role>, onOpen
         if (former.isNotEmpty()) ThemedSection("Eski yetkililer", padding = 6.dp, trailing = "${former.size} kişi") {
             former.forEachIndexed { i, m -> if (i > 0) divider(); StaffRow(m) { onOpen(m) } }
         }
+    }
+}
+
+/**
+ * Görseller sekmesi (yalnızca Admin; supabase/media_v52.sql): API'den gelen resmi görseller sürüm çıkarmadan gizlenir /
+ * açılır. Uygulama ve site birkaç dakika içinde uyar (data/MediaSwitch.kt); üyelerin profil fotoğrafları etkilenmez.
+ */
+@Composable
+private fun MediaSwitches(onSet: (String, Boolean) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val m = com.mactahmin.app.data.MediaSwitch
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ThemedSection("Resmi görseller", padding = 6.dp) {
+            listOf(
+                Triple("logos", "Takım ve lig logoları", if (m.remoteLogos) "Gösteriliyor" else "Gizli: takımlarda baş harfli arma"),
+                Triple("photos", "Oyuncu fotoğrafları", if (m.remotePhotos) "Gösteriliyor" else "Gizli: baş harfler"),
+            ).forEachIndexed { i, (key, title, sub) ->
+                if (i > 0) androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = cs.outlineVariant.copy(alpha = 0.5f))
+                val on = if (key == "logos") m.remoteLogos else m.remotePhotos
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSet(key, !on) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text(sub, style = MaterialTheme.typography.bodySmall, color = if (on) cs.onSurfaceVariant else cs.error)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    androidx.compose.material3.Switch(on, { onSet(key, it) })
+                }
+            }
+        }
+        InfoCard("Uygulamada ve sitede sürüm çıkarmadan, birkaç dakika içinde değişir. Üyelerin profil fotoğrafları etkilenmez.")
     }
 }
 
