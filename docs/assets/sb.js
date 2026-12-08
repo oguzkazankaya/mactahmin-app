@@ -20,9 +20,19 @@ window.SANTRA = (function () {
     if (/weak|at least 6|password should/.test(raw)) return 'Şifre en az 6 karakter olmalı.';
     if (/adult_required/.test(raw)) return 'Üye olmak için 18 yaşından büyük olmalısın.';
     if (/too_fast/.test(raw)) return 'Çok sık gönderiyorsun, biraz bekleyip tekrar dene.';
-    // yönetici seviyeleri (supabase/admin_v48.sql)
-    if (/target_supervisor/.test(raw)) return 'Supervisor hesabına işlem yapılamaz.';
-    if (/target_admin/.test(raw)) return 'Yöneticilere yalnızca Supervisor işlem yapabilir.';
+    // yetkili seviyeleri (supabase/roles_v51.sql; data/Forum.kt ile aynı)
+    if (/target_supervisor/.test(raw)) return 'Admin hesabına işlem yapılamaz.';
+    if (/target_admin/.test(raw)) return 'Bu yetkiliye yalnızca Admin işlem yapabilir.';
+    if (/role_in_use/.test(raw)) return 'Bu rolde üye var; önce onların rolünü değiştir.';
+    if (/last_role/.test(raw)) return 'En az bir rol kalmalı.';
+    if (/role_name_reserved/.test(raw)) return '"Admin" adı bir role verilemez.';
+    if (/role_name_taken/.test(raw)) return 'Bu adda bir rol zaten var.';
+    if (/role_name/.test(raw)) return 'Rolün adı 2-30 harf olmalı.';
+    if (/role_missing/.test(raw)) return 'Rol bulunamadı, listeyi yenile.';
+    if (/role_not_assignable/.test(raw)) return 'Bu rolü yalnızca Admin verebilir.';
+    if (/target_other/.test(raw)) return "Bu moderatör başka bir Supervisor'ın ekibinde.";
+    if (/target_banned/.test(raw)) return 'Engelli üyeye yetki verilemez.';
+    if (/\bself\b/.test(raw)) return 'Kendi yetkini değiştiremezsin.';
     if (/forbidden/.test(raw)) return 'Bu işlem için yetkin yok.';
     if (/rate limit|429|email_send_rate/.test(raw)) return 'Çok fazla deneme yapıldı, biraz sonra tekrar dene.';
     if (/database error saving|duplicate|unexpected_failure/.test(raw)) return 'Kayıt tamamlanamadı, kullanıcı adı alınmış olabilir.';

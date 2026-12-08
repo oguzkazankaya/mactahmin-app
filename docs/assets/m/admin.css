@@ -40,15 +40,16 @@
 .ad-lock { margin-bottom: 4px; }
 .ad-cap { font-size: 11px; line-height: 16px; font-weight: 800; letter-spacing: .8px; color: var(--primary); margin: 12px 0 6px; }
 .ad-rt { overflow-x: auto; margin: 0 -16px; padding: 0 16px; -webkit-overflow-scrolling: touch; }
-.ad-rt table { border-collapse: collapse; min-width: 100%; }
-.ad-rt th, .ad-rt td { padding: 0; text-align: center; font-size: 13px; line-height: 18px; }
+.ad-rt table { border-collapse: collapse; width: 100%; }
+.ad-rt th, .ad-rt td { padding: 0; text-align: center; font-size: 12px; line-height: 16px; }
 .ad-rt td { height: 40px; }
-.ad-rt .ad-rk { position: sticky; left: 0; z-index: 1; background: var(--surface-card, var(--surface)); text-align: left; min-width: 132px; max-width: 150px; padding-right: 8px; }
+.ad-rt .ad-rk { position: sticky; left: 0; z-index: 1; background: var(--card); text-align: left; padding-right: 8px; }
+.ad-rt th:not(.ad-rk), .ad-rt td:not(.ad-rk) { width: 68px; min-width: 68px; }
 .ad-rt th.ad-rk { vertical-align: bottom; padding-bottom: 6px; }
 .ad-rt th button { width: 68px; height: 64px; border: 0; background: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 2px 6px; cursor: pointer; color: var(--on-surface); font: inherit; }
 .ad-rt th button span:last-child { font-size: 11px; line-height: 12px; font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ad-rt th button:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
-.ad-ok { color: var(--primary); font-weight: 900; }
+.ad-ok { color: var(--primary); font-weight: 900; font-size: 18px; }
 .ad-no { color: color-mix(in srgb, var(--on-surface-variant) 45%, transparent); }
 .ad-dot2 { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
 .ad-dot2 svg { width: 55%; height: 55%; fill: currentColor; }
@@ -77,10 +78,10 @@
 .ad-prev { margin-top: 8px; }
 .ad-tg { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .ad-tg .col { gap: 0; min-width: 0; }
-.ad-sw { width: 44px; height: 26px; border-radius: 13px; background: var(--surface-variant); border: 2px solid var(--outline); position: relative; flex: none; transition: background .15s; box-sizing: border-box; }
-.ad-sw i { position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--outline); transition: transform .15s, background .15s; }
-.ad-sw.on { background: var(--primary); border-color: var(--primary); }
-.ad-sw.on i { transform: translateX(18px); background: var(--on-primary); }
+.ad-tsw { width: 44px; height: 26px; border-radius: 13px; background: var(--surface-variant); border: 2px solid var(--outline); position: relative; flex: none; transition: background .15s; box-sizing: border-box; }
+.ad-tsw i { position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--outline); transition: transform .15s, background .15s; }
+.ad-tsw.on { background: var(--primary); border-color: var(--primary); }
+.ad-tsw.on i { transform: translateX(18px); background: var(--on-primary); }
 
 /* yetkili profili (StaffPage.kt) */
 .ad-sh { overflow: hidden; padding: 0; }
@@ -89,7 +90,7 @@
 .ad-big { font-size: 22px; line-height: 28px; font-weight: 700; }
 .ad-bs { font-size: 14px; line-height: 20px; color: rgba(255,255,255,.9); }
 .ad-stats { display: flex; gap: 6px; padding: 0 16px; }
-.ad-stat { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 8px; background: var(--sc-high); padding: 6px 0; }
+.ad-stat { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 8px; background: var(--sc); padding: 6px 0; }
 .ad-stat .l { font-size: 11px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); text-align: center; }
 .ad-stat .v { font-size: 14px; line-height: 20px; font-weight: 700; }
 .ad-tot { padding: 8px 16px 0; }

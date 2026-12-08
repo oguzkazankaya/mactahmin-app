@@ -282,7 +282,7 @@
   // rol ekle / düzenle: ad, renk (ön izlemeli), yetkiler, Supervisor verebilir mi; kullanılmayan rol silinebilir
   function roleDialog(r, run, confirmThen) {
     var frame = r ? r.frame : 'safir';
-    var sw = function (on) { return '<span class="ad-sw' + (on ? ' on' : '') + '"><i></i></span>'; };
+    var sw = function (on) { return '<span class="ad-tsw' + (on ? ' on' : '') + '"><i></i></span>'; };
     var toggle = function (key, label, note, on) {
       return '<button type="button" class="ad-tg" data-k="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span class="col f1"><span class="t-bm">' + M.esc(label) + '</span>' +
         (note ? '<span class="t-ls c-var">' + M.esc(note) + '</span>' : '') + '</span>' + sw(on) + '</button>';
@@ -319,7 +319,7 @@
           var f = e.target.closest('[data-f]');
           if (f) { frame = f.getAttribute('data-f'); Array.prototype.forEach.call(box.querySelectorAll('[data-f]'), function (b) { b.classList.toggle('on', b === f); }); paint(); return; }
           var tg = e.target.closest('.ad-tg');
-          if (tg) { var on = tg.getAttribute('aria-pressed') !== 'true'; tg.setAttribute('aria-pressed', on ? 'true' : 'false'); tg.querySelector('.ad-sw').classList.toggle('on', on); return; }
+          if (tg) { var on = tg.getAttribute('aria-pressed') !== 'true'; tg.setAttribute('aria-pressed', on ? 'true' : 'false'); tg.querySelector('.ad-tsw').classList.toggle('on', on); return; }
           if (e.target.closest('[data-del]')) {
             close();
             confirmThen('"' + r.name + '" rolü silinsin mi?', function () { return sb().rpc('admin_delete_role', { rid: r.id }).then(check).then(function () { return 'Rol silindi.'; }); });
