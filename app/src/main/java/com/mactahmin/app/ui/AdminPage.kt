@@ -875,7 +875,7 @@ private fun StaffTeams(staff: List<Admin.Staff>, roles: List<Admin.Role>, onOpen
         }
         leads.forEach { l ->
             val mods = teams[l.id].orEmpty()
-            ThemedSection("${l.username} ekibi", padding = 6.dp, trailing = "${mods.size} moderatör") {
+            ThemedSection("${l.username} ekibi", padding = 6.dp, trailing = "${mods.size} kişi") {
                 StaffRow(l) { onOpen(l) }
                 mods.forEach { m -> divider(); StaffRow(m, indent = true) { onOpen(m) } }
                 if (mods.isEmpty()) Text(

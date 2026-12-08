@@ -113,7 +113,7 @@ fun StaffPage(uid: String, onStaff: (String, String) -> Unit, preview: StaffProf
         }
         val team = d.all.filter { it.active && it.appointedBy == s.id }
         if (team.isNotEmpty()) item(key = "ekip") {
-            ThemedSection("Ekibi", padding = 14.dp, trailing = "${team.size} moderatör") {
+            ThemedSection("Ekibi", padding = 14.dp, trailing = "${team.size} kişi") {
                 team.forEachIndexed { i, m ->
                     if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     StaffRow(m) { onStaff(m.id, m.username) }

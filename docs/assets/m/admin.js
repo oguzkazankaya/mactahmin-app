@@ -234,7 +234,7 @@
     leads.forEach(function (l) {
       var mods = act.filter(function (x) { return x.appointed_by === l.id; });
       h += M.section(l.username + ' ekibi', staffRow(l) + mods.map(function (m) { return '<div class="ad-hr"></div>' + staffRow(m, true); }).join('') +
-        (mods.length ? '' : '<div class="t-bs c-var ad-none">Henüz kimseye yetki vermedi.</div>'), { pad: 6, trailing: mods.length + ' moderatör', flush: true });
+        (mods.length ? '' : '<div class="t-bs c-var ad-none">Henüz kimseye yetki vermedi.</div>'), { pad: 6, trailing: mods.length + ' kişi', flush: true });
     });
     var byAdmin = act.filter(function (x) { return !x.is_supervisor && !ids[x.id] && (!x.appointed_by || !ids[x.appointed_by]); });
     if (byAdmin.length) h += M.section("Admin tarafından seçilenler", byAdmin.map(function (x, i) { return (i ? '<div class="ad-hr"></div>' : '') + staffRow(x); }).join(''), { pad: 6, trailing: byAdmin.length + ' kişi', flush: true });
@@ -545,7 +545,7 @@
           '<div class="t-bs c-var ad-tot">' + M.esc(['Toplam ' + (x.total | 0) + ' işlem', x.last_at ? 'son işlem ' + t(x.last_at) : null].filter(Boolean).join(' · ')) + '</div>',
           { pad: 14, trailing: (x.last30 | 0) + ' işlem' });
         var team = S.all.filter(function (y) { return y.active && y.appointed_by === x.id; });
-        if (team.length) h += M.section('Ekibi', team.map(function (y, i) { return (i ? '<div class="ad-hr"></div>' : '') + staffRow(y); }).join(''), { pad: 14, trailing: team.length + ' moderatör', flush: true });
+        if (team.length) h += M.section('Ekibi', team.map(function (y, i) { return (i ? '<div class="ad-hr"></div>' : '') + staffRow(y); }).join(''), { pad: 14, trailing: team.length + ' kişi', flush: true });
         if (S.received.length) h += M.section('Yetki geçmişi', S.received.map(function (e, i) { return (i ? '<div class="ad-hr"></div>' : '') + logRow(e, true); }).join(''), { pad: 14, flush: true });
         h += '<div class="ad-cap2">İŞLEM GEÇMİŞİ</div>';
         h += S.log.length ? M.card('<div class="ad-logs">' + S.log.map(function (e, i) { return (i ? '<div class="ad-hr"></div>' : '') + logRow(e, false); }).join('') + '</div>') : M.infoCard('Henüz bir işlem yapmadı.');

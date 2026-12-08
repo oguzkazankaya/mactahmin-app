@@ -210,7 +210,7 @@ class ScreenshotTest {
                 ),
                 roles = listOf(
                     com.mactahmin.app.data.Admin.Role(1, "Moderatör", "safir", setOf("gizle", "sil"), 3, assignable = true),
-                    com.mactahmin.app.data.Admin.Role(2, "Kıdemli moderatör", "zumrut", setOf("gizle", "sil", "engel", "ad", "foto"), 1),
+                    com.mactahmin.app.data.Admin.Role(2, "Kıdemli moderatör", "zumrut", setOf("gizle", "sil", "engel", "ad", "foto"), 1, assignable = true),
                     com.mactahmin.app.data.Admin.Role(3, "Supervisor", "ametist", com.mactahmin.app.data.AdminPerm.ALL.map { it.key }.toSet(), 2),
                 ),
                 staff = staffList,

@@ -6,8 +6,8 @@
 --   - Yetkiler: gizle (yorum gizle / göster, şikâyetleri temizle), sil (yorum sil), engel (üye engelle / engeli kaldır),
 --     ad (uygunsuz adı değiştir), foto (profil fotoğrafını kaldır), istek (istek, öneri ve hata bildirimleri),
 --     uyeler (üye listesi, e-posta adresleriyle), atama (moderatör ata / kaldır). Kapalı yetkiyi sunucu da reddeder.
---   - "atama" yetkili (Supervisor) başka bir üyeyi en fazla moderatör yapabilir (kullanıcı kararı): yalnızca Admin'in
---     "Supervisor verebilir" diye işaretlediği rolleri (şimdilik Moderatör) verir ve yalnızca o roldekilerin rolünü
+--   - "atama" yetkili (Supervisor) başka bir üyeyi en fazla kıdemli moderatör yapabilir (kullanıcı kararı): yalnızca Admin'in
+--     "Supervisor verebilir" diye işaretlediği rolleri (şimdilik Moderatör ve Kıdemli moderatör) verir ve yalnızca o roldekilerin rolünü
 --     değiştirir / kaldırır; kendine, Admin'e ve daha üst roldekilere dokunamaz. Diğer bütün rolleri Admin verir.
 --   - Her Supervisor'ın kendi moderatörleri vardır (kullanıcı kararı): atayanı profiles.appointed_by'da; Supervisor yalnızca
 --     kendi atadıklarının rolünü değiştirir / kaldırır. Admin bütün ekipleri görür (panel → Roller → Ekipler); Admin'in
@@ -41,13 +41,13 @@ revoke all on public.admin_roles from anon, authenticated;
 insert into public.admin_roles (name, frame, perms, assignable)
 select * from (values
   ('Moderatör', 'safir', array['gizle', 'sil']::text[], true),
-  ('Kıdemli moderatör', 'zumrut', array['gizle', 'sil', 'engel', 'ad', 'foto']::text[], false),
+  ('Kıdemli moderatör', 'zumrut', array['gizle', 'sil', 'engel', 'ad', 'foto']::text[], true),
   ('Supervisor', 'ametist', array['gizle', 'sil', 'engel', 'ad', 'foto', 'istek', 'uyeler', 'atama']::text[], false)
 ) v(name, frame, perms, assignable)
 where not exists (select 1 from public.admin_roles);
 
 alter table public.profiles add column if not exists role_id bigint references public.admin_roles (id) on delete set null;
--- moderatörü atayan Supervisor (Admin tarafından seçilenlernda null)
+-- moderatörü atayan Supervisor (Admin'in seçtiklerinde null)
 alter table public.profiles add column if not exists appointed_by uuid references public.profiles (id) on delete set null;
 -- yetkinin verildiği an (rol değişince aynı kalır)
 alter table public.profiles add column if not exists appointed_at timestamptz;
@@ -207,7 +207,7 @@ $$;
 revoke all on function public.admin_orphan_teams() from public;
 
 -- yönetici yap / rolünü değiştir (rid) ya da yöneticiliği al (rid null): Admin her rolü; "atama" yetkili yönetici
--- yalnızca verilebilir rolleri (en fazla moderatör) ve yalnızca üyelere ya da verilebilir roldekilere
+-- yalnızca verilebilir rolleri (en fazla kıdemli moderatör) ve yalnızca üyelere ya da verilebilir roldekilere
 create or replace function public.admin_set_role(uid uuid, rid bigint) returns void
 language plpgsql security definer set search_path = '' as $$
 declare t record; top boolean := public.is_supervisor();
