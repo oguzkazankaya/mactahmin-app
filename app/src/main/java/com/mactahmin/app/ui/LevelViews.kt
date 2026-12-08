@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,6 +36,11 @@ import androidx.compose.ui.unit.sp
 import com.mactahmin.app.data.Forum
 import com.mactahmin.app.data.Levels
 import com.mactahmin.app.data.MemberStats
+import com.mactahmin.app.data.NameFrame
+import com.mactahmin.app.data.NameFrames
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.isSpecified
 
 /*
  * Üyelik seviyeleri (site core.js M.levels / M.avatar / memberCard, account.js seviye kartı ile aynı):
@@ -116,10 +120,11 @@ fun MemberSummary(username: String, s: MemberStats, modifier: Modifier = Modifie
             MemberAvatar(username, s, 56.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                MemberName(username, s.supervisor, MaterialTheme.typography.titleMedium, FontWeight.Bold)
-                if (s.supervisor) Spacer(Modifier.height(2.dp))
+                MemberName(username, s.shownFrame, s.supervisor, MaterialTheme.typography.titleMedium, FontWeight.Bold)
+                if (s.shownFrame != null) Spacer(Modifier.height(4.dp))
+                // yöneticinin rol adı (yetkileri görünmez)
                 Text(
-                    "Seviye $level / ${Levels.MAX}",
+                    listOfNotNull(s.shownRole, "Seviye $level / ${Levels.MAX}").joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -170,39 +175,68 @@ fun MemberSummary(username: String, s: MemberStats, modifier: Modifier = Modifie
 }
 
 /**
- * Üye adı; Supervisor hesabının adı kırmızı çerçeve içinde (kullanıcı kararı) (site core.js M.memberName, .mn-sv).
+ * Üye adı; Supervisor'ın ve yöneticilerin adı renkli, parlak rozet içinde (supabase/roles_v51.sql, kullanıcı kararı):
+ * Supervisor taçlı Altın, yönetici rolünün renginde kalkanlı (site core.js M.memberName, .np). [frame] null ise düz ad.
  * Satırda daralabilsin diye [modifier] dışarıdan (ör. weight(1f, fill = false)).
  */
-/** Supervisor çerçevesinin kırmızısı (site app.css --sv aynı) */
-private val SUPERVISOR_RED = Color(0xFFD32F2F)
-private val SUPERVISOR_RED_DARK = Color(0xFFFF5449)
-
 @Composable
 fun MemberName(
     name: String,
-    supervisor: Boolean,
+    frame: String?,
+    crown: Boolean,
     style: androidx.compose.ui.text.TextStyle,
     weight: FontWeight,
     modifier: Modifier = Modifier,
 ) {
-    if (!supervisor) {
+    val f = NameFrames.of(frame)
+    if (f == null) {
         Text(name, modifier, style = style, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
         return
     }
-    val c = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) SUPERVISOR_RED_DARK else SUPERVISOR_RED
-    val shape = RoundedCornerShape(7.dp)
-    Text(
-        name,
+    NamePlate(name, f, crown, style, modifier)
+}
+
+/** Ad rozeti: iki tonlu degrade, üstte parlama, ince açık kenar, renkli gölge; solda taç / kalkan */
+@Composable
+fun NamePlate(name: String, f: NameFrame, crown: Boolean, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
+    val light = Color(f.light)
+    val dark = Color(f.dark)
+    val ink = Color(f.text)
+    val shape = RoundedCornerShape(50)
+    val fs = if (style.fontSize.isSpecified) style.fontSize else 14.sp
+    val icon = with(androidx.compose.ui.platform.LocalDensity.current) { (fs * 0.95f).toDp() }
+    Row(
         modifier
-            .border(1.5.dp, c, shape)
-            .background(c.copy(alpha = 0.10f), shape)
-            .padding(horizontal = 7.dp, vertical = 1.dp),
-        style = style,
-        fontWeight = weight,
-        color = c,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+            .shadow(2.dp, shape, ambientColor = dark, spotColor = dark)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(light, dark)))
+            .drawBehind {
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.Transparent), endY = size.height / 2),
+                    size = size.copy(height = size.height / 2),
+                )
+            }
+            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
+            .padding(start = 6.dp, end = 9.dp, top = 1.dp, bottom = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(
+            if (crown) ThemeIcons.Crown else ThemeIcons.Shield,
+            contentDescription = if (crown) "Admin" else "Yetkili",
+            tint = ink,
+            modifier = Modifier.size(icon),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            name,
+            Modifier.weight(1f, fill = false),
+            style = style,
+            fontWeight = FontWeight.Bold,
+            color = ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable

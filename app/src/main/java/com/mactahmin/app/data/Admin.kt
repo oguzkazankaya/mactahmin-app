@@ -12,6 +12,27 @@ import java.time.OffsetDateTime
  * şikâyet edilen yorumlar, istek / öneri / hata bildirimleri, üyeler, engelli üyeler, son yorumlar.
  * Yetki sunucuda: tablolar RLS ile, işlemler is_admin() denetleyen fonksiyonlarla korunur.
  */
+/** Yönetici yetkileri (supabase/roles_v51.sql; site core.js M.PERMS aynı sıra ve adlar) */
+enum class AdminPerm(val key: String, val label: String, val note: String?, val short: String) {
+    HIDE("gizle", "Yorumları gizle / göster", "şikâyetleri temizlemek dahil", "gizleme"),
+    DELETE("sil", "Yorumları sil", null, "silme"),
+    BAN("engel", "Üyeleri engelle", "engeli kaldırmak dahil", "engelleme"),
+    NAME("ad", "Uygunsuz adı değiştir", null, "ad değiştirme"),
+    PHOTO("foto", "Profil fotoğrafını kaldır", null, "fotoğraf kaldırma"),
+    BUGS("istek", "İstek, öneri ve hatalar", "durum, not, silme", "istekler"),
+    MEMBERS("uyeler", "Üye listesi", "e-posta adresleriyle", "üye listesi"),
+    ASSIGN("atama", "Moderatör ata / kaldır", "yalnızca \"Supervisor verebilir\" işaretli roller", "moderatör atama");
+
+    companion object {
+        val ALL = entries.toList()
+
+        /** "gizleme, silme" / "Bütün yetkiler" */
+        fun summary(perms: Set<String>): String =
+            if (ALL.all { it.key in perms }) "Bütün yetkiler"
+            else ALL.filter { it.key in perms }.joinToString(", ") { it.short }.ifEmpty { "Yetki yok" }
+    }
+}
+
 object Admin {
     const val BUCKET = "hata-ekleri"
     val STATUSES = listOf("yeni", "inceleniyor", "çözüldü", "kapandı")
@@ -34,6 +55,21 @@ object Admin {
         /** engel bitişi; kalıcı engelde [OffsetDateTime.MAX] */
         val bannedUntil: OffsetDateTime?, val banReason: String?, val lastSignIn: OffsetDateTime?, val deleteAt: OffsetDateTime?,
         val isSupervisor: Boolean = false,
+        /** yöneticinin rolü (supabase/roles_v51.sql); üyede null */
+        val roleId: Long? = null,
+        val roleName: String? = null,
+        /** ad çerçevesi: Admin "altin", yetkilide rolünün rengi */
+        val frame: String? = null,
+        /** moderatörü atayan Supervisor (null: Admin atadı); Supervisor yalnızca kendi atadıklarına dokunur */
+        val appointedBy: String? = null,
+        val appointedByName: String? = null,
+    )
+
+    /** Yönetici rolü: adı, ad çerçevesinin rengi, yetkileri, kaç yöneticide (roller tablosu yalnızca Supervisor'da) */
+    data class Role(
+        val id: Long, val name: String, val frame: String, val perms: Set<String>, val members: Int = 0,
+        /** yöneticiler ("atama" yetkisiyle) bu rolü verebilir */
+        val assignable: Boolean = false,
     )
 
     /**
@@ -90,8 +126,83 @@ object Admin {
                 o.optBoolean("confirmed"), o.optBoolean("is_admin"), o.optInt("comment_count"),
                 ts(o, "banned_until"), o.str("ban_reason"), ts(o, "last_sign_in"), ts(o, "delete_scheduled_for"),
                 o.optBoolean("is_supervisor"),
+                o.optLong("role_id").takeIf { !o.isNull("role_id") && it > 0 }, o.str("role_name"), o.str("frame"),
+                o.str("appointed_by"), o.str("appointed_by_name"),
             )
         }
+    }
+
+    /** Yetkili (panel → Yetkililer, yalnızca Admin): rolü, yetkiyi kim ne zaman verdi, işlem sayıları (supabase/roles_v51.sql admin_staff) */
+    data class Staff(
+        val id: String, val username: String,
+        /** hâlâ yetkili mi (eski yetkililer de işlem geçmişiyle listelenir) */
+        val active: Boolean,
+        /** en üst hesap (Admin) */
+        val isTop: Boolean,
+        val roleName: String?, val frame: String?,
+        val appointedBy: String?, val appointedByName: String?, val appointedAt: OffsetDateTime?,
+        val total: Int, val last30: Int, val lastAt: OffsetDateTime?,
+        /** son 30 gün, işleme göre */
+        val counts: Map<String, Int>,
+    )
+
+    /** İşlem kaydının bir satırı (admin_log) */
+    data class LogEntry(
+        val id: Long, val actor: String?, val actorName: String?, val action: String, val target: String?, val targetName: String?,
+        val detail: String?, val ref: String?, val at: OffsetDateTime?,
+    )
+
+    suspend fun staff(): List<Staff> = withContext(Dispatchers.Default) {
+        Forum.adminArr("POST", "/rest/v1/rpc/admin_staff", "{}").objects().map { o ->
+            val c = o.optJSONObject("counts")
+            Staff(
+                o.str("id").orEmpty(), o.str("username").orEmpty(), o.optBoolean("active"), o.optBoolean("is_supervisor"),
+                o.str("role_name"), o.str("frame"), o.str("appointed_by"), o.str("appointed_by_name"), ts(o, "appointed_at"),
+                o.optInt("total"), o.optInt("last30"), ts(o, "last_at"),
+                c?.keys()?.asSequence()?.associateWith { c.optInt(it) }.orEmpty(),
+            )
+        }
+    }
+
+    /** Yetkilinin işlem geçmişi ([before]: sayfalama), [received]: ona yapılan yetki işlemleri */
+    suspend fun staffLog(uid: String, before: Long? = null, received: Boolean = false, limit: Int = 50): List<LogEntry> =
+        withContext(Dispatchers.Default) {
+            val js = JSONObject().put("uid", uid).put("before_id", before ?: JSONObject.NULL).put("lim", limit).put("received", received)
+            Forum.adminArr("POST", "/rest/v1/rpc/admin_staff_log", js.toString()).objects().map { o ->
+                LogEntry(
+                    o.optLong("id"), o.str("actor"), o.str("actor_name"), o.str("action").orEmpty(), o.str("target"), o.str("target_name"),
+                    o.str("detail"), o.str("ref"), ts(o, "created_at"),
+                )
+            }
+        }
+
+    /** Roller tablosu: Supervisor'a hepsi, "atama" yetkili yöneticiye verebileceği roller */
+    suspend fun roles(): List<Role> = withContext(Dispatchers.Default) {
+        Forum.adminArr("POST", "/rest/v1/rpc/admin_roles_list", "{}").objects().map { o ->
+            val ps = o.optJSONArray("perms")
+            Role(
+                o.optLong("id"), o.str("name").orEmpty(), o.str("frame") ?: "safir",
+                ps?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } } }.orEmpty().toSet(),
+                o.optInt("members"), o.optBoolean("assignable"),
+            )
+        }
+    }
+
+    /** Rol ekle ([id] null) / düzenle */
+    suspend fun saveRole(id: Long?, name: String, frame: String, perms: Set<String>, assignable: Boolean) {
+        val js = JSONObject().put("rid", id ?: JSONObject.NULL).put("rname", name.trim()).put("rframe", frame)
+            .put("rperms", JSONArray(AdminPerm.ALL.map { it.key }.filter { it in perms })).put("rassign", assignable)
+        Forum.adminCall("POST", "/rest/v1/rpc/admin_save_role", js.toString())
+    }
+
+    suspend fun deleteRole(id: Long) {
+        Forum.adminCall("POST", "/rest/v1/rpc/admin_delete_role", JSONObject().put("rid", id).toString())
+    }
+
+    /** Yönetici yap / rolünü değiştir ([roleId]) ya da yöneticiliği al (null) */
+    suspend fun setRole(uid: String, roleId: Long?) {
+        Forum.adminCall("POST", "/rest/v1/rpc/admin_set_role", JSONObject().put("uid", uid).put("rid", roleId ?: JSONObject.NULL).toString())
+        Forum.dropStats(uid)
     }
 
     suspend fun comments(): List<AdminComment> = withContext(Dispatchers.Default) {
@@ -140,10 +251,6 @@ object Admin {
     /** Uygunsuz adı "uye123456" biçiminde yeni bir adla değiştirir (yorumlardaki ad da); yeni adı döner */
     suspend fun resetUsername(uid: String): String =
         Forum.adminCall("POST", "/rest/v1/rpc/admin_reset_username", JSONObject().put("uid", uid).toString()).trim().trim('"')
-
-    suspend fun setAdmin(uid: String, make: Boolean) {
-        Forum.adminCall("POST", "/rest/v1/rpc/admin_set_admin", JSONObject().put("uid", uid).put("make", make).toString())
-    }
 
     suspend fun setStatus(id: Long, status: String) {
         Forum.adminCall("PATCH", "/rest/v1/bug_reports?id=eq.$id", JSONObject().put("status", status).toString(), "return=minimal")
@@ -234,4 +341,38 @@ object Admin {
     private suspend fun list(prefix: String): List<String> =
         Forum.adminArr("POST", "/storage/v1/object/list/$BUCKET", JSONObject().put("prefix", prefix).put("limit", 1000).toString())
             .objects().mapNotNull { it.str("name") }
+}
+
+/**
+ * İşlem kaydındaki işlemler (supabase/roles_v51.sql admin_log; site admin.js ACTS aynı): anahtar, geçmişte görünen fiil,
+ * profildeki sayı kutucuğunun grubu.
+ */
+enum class AdminAction(val key: String, val verb: String, val group: Int) {
+    HIDE("yorum_gizle", "Yorumu gizledi", 0),
+    SHOW("yorum_goster", "Yorumu yeniden gösterdi", 0),
+    DELETE("yorum_sil", "Yorumu sildi", 0),
+    CLEAR("sikayet_temizle", "Şikâyetleri temizledi", 0),
+    BAN("engel", "Engelledi", 1),
+    UNBAN("engel_kaldir", "Engelini kaldırdı", 1),
+    NAME("ad_degistir", "Adını değiştirdi", 1),
+    PHOTO("foto_kaldir", "Profil fotoğrafını kaldırdı", 1),
+    GIVE("yetki_ver", "Yetki verdi", 2),
+    CHANGE("rol_degistir", "Rolünü değiştirdi", 2),
+    TAKE("yetki_kaldir", "Yetkisini kaldırdı", 2),
+    BUG_STATUS("istek_durum", "Bildirimin durumunu değiştirdi", 3),
+    BUG_NOTE("istek_not", "Bildirime not yazdı", 3),
+    BUG_DELETE("istek_sil", "Bildirimi sildi", 3),
+    ROLE_ADD("rol_ekle", "Rol ekledi", 2),
+    ROLE_EDIT("rol_duzenle", "Rolü düzenledi", 2),
+    ROLE_DELETE("rol_sil", "Rolü sildi", 2);
+
+    companion object {
+        private val byKey = entries.associateBy { it.key }
+        fun of(key: String): AdminAction? = byKey[key]
+
+        /** profildeki kutucuklar: yorum, üye, yetki, istek işlemleri */
+        val GROUPS = listOf("Yorum işlemi", "Üye işlemi", "Yetki işlemi", "İstek işlemi")
+        fun grouped(counts: Map<String, Int>): List<Int> =
+            GROUPS.indices.map { g -> counts.entries.sumOf { (k, n) -> if (of(k)?.group == g) n else 0 } }
+    }
 }

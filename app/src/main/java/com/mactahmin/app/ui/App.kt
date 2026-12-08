@@ -133,6 +133,8 @@ sealed interface Page {
     data class Referee(val raw: String) : Page
     /** Yönetim paneli (yalnızca yönetici; menü → AYARLAR) */
     data object Admin : Page
+    /** Yetkili profili (yalnızca Admin; panel → Yetkililer) */
+    data class Staff(val id: String, val name: String) : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -470,6 +472,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.Coach -> page.name
                                 is Page.Referee -> page.raw.substringBefore(',').trim()
                                 is Page.Admin -> "Yönetim paneli"
+                                is Page.Staff -> page.name
                                 null -> APP_NAME
                             }
                         )
@@ -796,7 +799,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
                             loadCoaches = { m -> vm.loadCoaches(engine, m) },
                         )
-                        is Page.Admin -> AdminPage { url ->
+                        is Page.Staff -> StaffPage(page.id, { id, n -> stack.add(Page.Staff(id, n)) })
+                        is Page.Admin -> AdminPage({ id, n -> stack.add(Page.Staff(id, n)) }) { url ->
                             runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
                         }
                         is Page.Changelog -> ChangelogPage(vm.currentVersion, listOfNotNull(vm.startupInfo, vm.introStats).joinToString("\n").ifEmpty { null }) { vm.loadChangelog() }
@@ -1148,6 +1152,7 @@ private fun pageStateKey(p: Page?, depth: Int): String = "$depth|" + when (p) {
     is Page.Player -> "oyuncu:" + p.id
     is Page.Coach -> "td:" + p.name
     is Page.Referee -> "hakem:" + p.raw
+    is Page.Staff -> "yetkili:" + p.id
     is Page.Info -> "bilgi:" + p.match.key
     else -> p::class.simpleName.orEmpty()
 }

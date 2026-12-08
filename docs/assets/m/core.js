@@ -415,6 +415,34 @@
   M.isAdmin = false;
   /** Supervisor (supabase/admin_v48.sql): yönetici yapma / yöneticiliği alma yalnızca onda */
   M.isSupervisor = false;
+  /** Yöneticinin rolündeki yetkiler ve rol adı (supabase/roles_v51.sql admin_me) */
+  M.adminPerms = [];
+  M.adminRole = null;
+  /**
+   * Yetkileri yeniden okur (admin.js her yenilemede de çağırır). admin_me sunucuda yoksa (v51 öncesi) yönetici her şeye
+   * yetkilidir, Supervisor admin_role ile anlaşılır. Değişince sayfalar yeniden çizilir.
+   */
+  M.refreshAdmin = function () {
+    var sb = M.sb();
+    if (!sb || !M.isAdmin) return Promise.resolve();
+    var before = JSON.stringify([M.isSupervisor, M.adminPerms, M.adminRole]);
+    function done() { if (JSON.stringify([M.isSupervisor, M.adminPerms, M.adminRole]) !== before) emit('account'); }
+    return sb.rpc('admin_me').then(function (r) {
+      if (r && !r.error && r.data && typeof r.data === 'object') {
+        M.isSupervisor = !!r.data.supervisor;
+        M.adminPerms = Array.isArray(r.data.perms) ? r.data.perms : [];
+        M.adminRole = r.data.role || null;
+        return done();
+      }
+      if (r && r.error && !/admin_me|PGRST202|404/i.test((r.error.code || '') + ' ' + (r.error.message || ''))) return; // bağlantı hatası: önceki hâl kalır
+      return sb.rpc('admin_role').then(function (q) {
+        M.isSupervisor = !!(q && !q.error && q.data === 'supervisor');
+        M.adminPerms = M.PERMS.map(function (p) { return p[0]; });
+        M.adminRole = null;
+        done();
+      });
+    }, function () {});
+  };
 
   // ---------------------------------------------------------------- üyelik seviyeleri (data/Levels.kt, ui/LevelViews.kt ile birebir)
   // puan sunucuda (supabase/level_v46.sql member_stats): yorum yazılan her saat 1, başkasından gelen her beğeni 1.
@@ -463,7 +491,7 @@
       if (r.error || !Array.isArray(r.data)) return;
       r.data.forEach(function (o) {
         if (!o || !o.user_id) return;
-        statsCache[o.user_id] = { t: now, s: { userId: o.user_id, comments: o.comments | 0, likes: o.likes | 0, points: o.points | 0, since: o.since || null, avatar: o.avatar || null, supervisor: !!o.supervisor } };
+        statsCache[o.user_id] = { t: now, s: { userId: o.user_id, comments: o.comments | 0, likes: o.likes | 0, points: o.points | 0, since: o.since || null, avatar: o.avatar || null, supervisor: !!o.supervisor, frame: o.frame || (o.supervisor ? 'altin' : null), role: o.role || (o.supervisor ? 'Admin' : null) } };
       });
     }, function () {}) : Promise.resolve();
     return p.then(function () { var out = {}; want.forEach(function (id) { if (statsCache[id]) out[id] = statsCache[id].s; }); return out; });
@@ -487,10 +515,45 @@
   };
   var monthYearF = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
   /** Üye kartının içeriği (ui/LevelViews.kt MemberSummary) */
-  /** Üye adı; Supervisor'ın adı kırmızı çerçeve içinde (LevelViews.kt MemberName) */
-  M.memberName = function (name, s, cls) {
-    return '<span class="' + (cls || '') + ' ell' + (s && s.supervisor ? ' mn-sv' : '') + '">' + M.esc(name) + '</span>';
+  /**
+   * Ad çerçeveleri (supabase/roles_v51.sql; data/Levels.kt NameFrames aynı): degradenin açık / koyu ucu, yazı rengi.
+   * Supervisor hep Altın; Altın rollere verilmez.
+   */
+  M.FRAMES = {
+    altin: ['Altın', '#FFE08A', '#C8962E', '#3A2A05'],
+    kizil: ['Kızıl', '#FF5A4E', '#B3121B', '#FFFFFF'], zumrut: ['Zümrüt', '#34D399', '#047857', '#FFFFFF'],
+    safir: ['Safir', '#60A5FA', '#1D4ED8', '#FFFFFF'], ametist: ['Ametist', '#C084FC', '#7E22CE', '#FFFFFF'],
+    gul: ['Gül', '#F472B6', '#BE185D', '#FFFFFF'], platin: ['Platin', '#F8FAFC', '#94A3B8', '#1E293B'],
+    gece: ['Gece', '#334155', '#0B1220', '#5EEAD4']
   };
+  M.ROLE_FRAMES = ['kizil', 'zumrut', 'safir', 'ametist', 'gul', 'platin', 'gece'];
+  /** Yönetici yetkileri (data/Admin.kt AdminPerm aynı sıra): anahtar, ad, açıklama, kısa ad */
+  M.PERMS = [
+    ['gizle', 'Yorumları gizle / göster', 'şikâyetleri temizlemek dahil', 'gizleme'], ['sil', 'Yorumları sil', '', 'silme'],
+    ['engel', 'Üyeleri engelle', 'engeli kaldırmak dahil', 'engelleme'], ['ad', 'Uygunsuz adı değiştir', '', 'ad değiştirme'],
+    ['foto', 'Profil fotoğrafını kaldır', '', 'fotoğraf kaldırma'], ['istek', 'İstek, öneri ve hatalar', 'durum, not, silme', 'istekler'],
+    ['uyeler', 'Üye listesi', 'e-posta adresleriyle', 'üye listesi'],
+    ['atama', 'Moderatör ata / kaldır', 'yalnızca "Supervisor verebilir" işaretli roller', 'moderatör atama']
+  ];
+  M.permSummary = function (ps) {
+    ps = ps || [];
+    if (M.PERMS.every(function (p) { return ps.indexOf(p[0]) >= 0; })) return 'Bütün yetkiler';
+    return M.PERMS.filter(function (p) { return ps.indexOf(p[0]) >= 0; }).map(function (p) { return p[3]; }).join(', ') || 'Yetki yok';
+  };
+  /** Oturumdaki yetkilinin yetkisi var mı (Admin hep; kodda isSupervisor = en üst hesap "Admin") */
+  M.can = function (p) { return M.isAdmin && (M.isSupervisor || (M.adminPerms || []).indexOf(p) >= 0); };
+  var CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zM5 20h14v2H5z"/></svg>';
+  var SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3zm-1.2 13.6l6-6-1.4-1.4-4.6 4.6-2.2-2.2-1.4 1.4 3.6 3.6z"/></svg>';
+  M.SHIELD = SHIELD;
+  /** Ad rozeti (LevelViews.kt NamePlate): Admin taçlı Altın, yetkili rolünün renginde kalkanlı */
+  M.namePlate = function (name, frame, crown, cls) {
+    var f = M.FRAMES[frame];
+    if (!f) return '<span class="' + (cls || '') + ' ell">' + M.esc(name) + '</span>';
+    return '<span class="np ' + (cls || '') + '" style="--np-a:' + f[1] + ';--np-b:' + f[2] + ';color:' + f[3] + '">' + (crown ? CROWN : SHIELD) +
+      '<span class="ell">' + M.esc(name) + '</span></span>';
+  };
+  /** Üye adı; Supervisor'ın ve yöneticilerin adı çerçeveli (LevelViews.kt MemberName) */
+  M.memberName = function (name, s, cls) { return M.namePlate(name, s && s.frame, !!(s && s.supervisor), cls); };
   M.memberSummary = function (username, s) {
     var L = M.levels, n = L.level(s.points), top = n >= L.max();
     var lo = L.minPoints(n), hi = L.minPoints(n + 1);
@@ -499,7 +562,7 @@
     function tile(label, v) { return '<div class="lv-tile"><b>' + M.num(v) + '</b><span>' + label + '</span></div>'; }
     return '<div class="lv-sum"><div class="lv-top">' + M.avatar(username, s, 56) +
       '<div class="lv-who"><div class="lv-nm">' + M.memberName(username, s, 'lv-name') + '</div><div class="lv-lr">' +
-      '<span class="lv-n">Seviye ' + n + ' / ' + L.max() + '</span></div></div></div>' +
+      '<span class="lv-n">' + M.esc((s.role ? s.role + ' · ' : '') + 'Seviye ' + n + ' / ' + L.max()) + '</span></div></div></div>' +
       '<div class="lv-bar"><i style="width:' + (frac * 100).toFixed(1) + '%"></i></div>' +
       '<div class="lv-nx"><b>' + M.num(s.points) + ' puan</b><span class="ell">' + M.esc(top ? 'En yüksek seviye' : 'Sonraki seviyeye ' + M.num(hi - s.points) + ' puan') + '</span></div>' +
       '<div class="lv-tiles">' + tile('YORUM', s.comments) + tile('BEĞENİ', s.likes) + '</div>' +
@@ -512,7 +575,7 @@
   var ROUTES = {
     '': 'list', mac: 'detail', 'mac-bilgi': 'detail', takim: 'team', oyuncu: 'player', td: 'coach', hakem: 'referee', puan: 'table', ara: 'search',
     karne: 'record', gecmis: 'record', favorilerim: 'fav', 'favori-maclar': 'fav', 'takim-sec': 'fav',
-    uyelik: 'account', yorumlarim: 'account', forum: 'forum', hakkinda: 'account', belge: 'account', yonetim: 'admin',
+    uyelik: 'account', yorumlarim: 'account', forum: 'forum', hakkinda: 'account', belge: 'account', yonetim: 'admin', yetkili: 'admin',
   };
   M.ROUTES = ROUTES;
   var defs = {}, loading = {};
@@ -1090,14 +1153,10 @@
         sb.rpc('is_admin').then(function (r) {
           var was = M.isAdmin; M.isAdmin = !!(r && r.data);
           if (was !== M.isAdmin) { emit('account'); if (menuEl.classList.contains('open')) menuEl.innerHTML = menuHtml(); }
-          // admin_role sunucuda yoksa (v48 öncesi) Supervisor yok sayılır
-          if (M.isAdmin) sb.rpc('admin_role').then(function (q) {
-            var sup = !!(q && !q.error && q.data === 'supervisor');
-            if (sup !== M.isSupervisor) { M.isSupervisor = sup; emit('account'); }
-          }, function () {});
+          if (M.isAdmin) M.refreshAdmin();
         });
       }
-      if (!u) { M._adminChecked = false; M.isAdmin = false; M.isSupervisor = false; }
+      if (!u) { M._adminChecked = false; M.isAdmin = false; M.isSupervisor = false; M.adminPerms = []; M.adminRole = null; }
     });
     // giriş / çıkışta menü ve sayfalar yeniden çizilir
     if (M.sb()) M.sb().auth.onAuthStateChange(function () { setTimeout(function () { emit('account'); }, 0); });

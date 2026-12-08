@@ -433,6 +433,7 @@ internal fun CommentBubble(
                 ) {
                     MemberName(
                         c.username + if (mine) " (sen)" else "",
+                        stats?.shownFrame,
                         stats?.supervisor == true,
                         MaterialTheme.typography.labelLarge,
                         FontWeight.SemiBold,

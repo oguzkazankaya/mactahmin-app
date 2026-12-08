@@ -84,7 +84,7 @@ object Forum {
 
     private fun save(s: Session?) {
         session = s
-        if (s == null) { isAdmin = false; isSupervisor = false }
+        if (s == null) { isAdmin = false; isSupervisor = false; adminPerms = emptySet() }
         loadLocalBlocks()
         prefs?.edit()?.apply {
             if (s == null || !rememberMe) SESSION_KEYS.forEach { remove(it) } else {
@@ -425,10 +425,48 @@ object Forum {
     /** Oturumdaki üyenin kimliği (panelde kendini engelleyemez / yöneticiliğini kaldıramaz) */
     val myId: String? get() = session?.userId
 
+    /**
+     * Oturumdaki yöneticinin yetkileri (supabase/roles_v51.sql: rolün yetkileri; Supervisor'da hepsi). Panel yalnızca bunlara
+     * uygun sekme ve düğmeleri gösterir; yetkiyi sunucu da denetler.
+     */
+    var adminPerms by mutableStateOf<Set<String>>(emptySet())
+        internal set // ekran görüntüsü testi de değiştirir
+
+    /** Oturumdaki yetkilinin rol adı ("Moderatör", "Supervisor" …; en üst hesapta "Admin") */
+    var adminRole by mutableStateOf<String?>(null)
+        private set
+
+    fun can(perm: String): Boolean = isAdmin && perm in adminPerms
+
     suspend fun refreshAdmin() {
-        isAdmin = session != null && runCatching { call("POST", "/rest/v1/rpc/is_admin", "{}", token()).trim() == "true" }.getOrDefault(false)
-        // admin_role sunucuda yoksa (v48 öncesi) Supervisor yok sayılır
-        isSupervisor = isAdmin && runCatching { call("POST", "/rest/v1/rpc/admin_role", "{}", token()).trim() == "\"supervisor\"" }.getOrDefault(false)
+        // bağlantı hatasında önceki durum korunur (panel açıkken yenilemede yetki kaybolmasın)
+        val adm = if (session == null) false
+        else runCatching { call("POST", "/rest/v1/rpc/is_admin", "{}", token()).trim() == "true" }.getOrElse { return }
+        isAdmin = adm
+        if (!isAdmin) {
+            isSupervisor = false
+            adminPerms = emptySet()
+            adminRole = null
+            return
+        }
+        // admin_me sunucuda yoksa (v51 öncesi): yöneticinin bütün yetkileri vardır, Supervisor admin_role ile anlaşılır
+        val me = try {
+            call("POST", "/rest/v1/rpc/admin_me", "{}", token()).trim()
+        } catch (e: ForumException) {
+            if (e.code != 404) return // bağlantı hatası: önceki yetkiler kalır
+            null
+        }
+        val o = me?.takeIf { it.startsWith("{") }?.let { runCatching { JSONObject(it) }.getOrNull() }
+        if (o != null) {
+            isSupervisor = o.optBoolean("supervisor")
+            val ps = o.optJSONArray("perms")
+            adminPerms = if (ps == null) emptySet() else (0 until ps.length()).map { ps.optString(it) }.filter { it.isNotEmpty() }.toSet()
+            adminRole = o.optString("role").takeIf { !o.isNull("role") && it.isNotEmpty() }
+        } else {
+            isSupervisor = runCatching { call("POST", "/rest/v1/rpc/admin_role", "{}", token()).trim() == "\"supervisor\"" }.getOrDefault(false)
+            adminPerms = AdminPerm.ALL.map { it.key }.toSet()
+            adminRole = null
+        }
     }
 
     /** Bu telefonda onay e-postası istendi mi (bağlantıyla gelen oturum yalnızca o zaman kabul edilir) */
@@ -601,6 +639,8 @@ object Forum {
                     since = o.optString("since").takeIf { it.isNotEmpty() && it != "null" },
                     avatar = o.optString("avatar").takeIf { !o.isNull("avatar") && it.isNotEmpty() },
                     supervisor = o.optBoolean("supervisor"),
+                    frame = o.optString("frame").takeIf { !o.isNull("frame") && it.isNotEmpty() },
+                    role = o.optString("role").takeIf { !o.isNull("role") && it.isNotEmpty() },
                 ) to now
             }
         }
@@ -864,8 +904,17 @@ object Forum {
             "no_links" in raw -> "Yorumlarda bağlantı paylaşılamaz (santralive.com bağlantıları hariç)"
             "repeat_comment" in raw -> "Bu mesajı daha önce gönderdin; aynı mesaj tekrar yayınlanmaz"
             // yönetici seviyeleri (supabase/admin_v48.sql)
-            "target_supervisor" in raw -> "Supervisor hesabına işlem yapılamaz"
-            "target_admin" in raw -> "Yöneticilere yalnızca Supervisor işlem yapabilir"
+            "target_supervisor" in raw -> "Admin hesabına işlem yapılamaz"
+            "target_admin" in raw -> "Bu yetkiliye yalnızca Admin işlem yapabilir"
+            "role_in_use" in raw -> "Bu rolde üye var; önce onların rolünü değiştir"
+            "last_role" in raw -> "En az bir rol kalmalı"
+            "role_name_reserved" in raw -> "\"Admin\" adı bir role verilemez"
+            "role_name_taken" in raw -> "Bu adda bir rol zaten var"
+            "role_name" in raw -> "Rolün adı 2-30 harf olmalı"
+            "role_missing" in raw -> "Rol bulunamadı, listeyi yenile"
+            "role_not_assignable" in raw -> "Bu rolü yalnızca Admin verebilir"
+            "target_other" in raw -> "Bu moderatör başka bir Supervisor'ın ekibinde"
+            "target_banned" in raw -> "Engelli üyeye yetki verilemez"
             "forbidden" in raw -> "Bu işlem için yetkin yok"
             code == 409 -> "Bu işlem zaten yapılmış"
             "not confirmed" in raw || "email_not_confirmed" in raw -> NOT_CONFIRMED

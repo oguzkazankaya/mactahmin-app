@@ -9,7 +9,7 @@ html.mapp {
   --bg: #F4F8F5; --on-surface: #13201A; --surface-variant: #EAF2EC; --on-surface-variant: #55685C;
   --sc-lowest: #fff; --sc-low: #fff; --sc: #EAF2EC; --sc-high: #fff; --sc-highest: #fff;
   --outline: #9FB3A6; --outline-variant: #D5E3D9; --error: #BA1A1A;
-  --error-container: #F9DEDC; --on-error-container: #410E0B; --sv: #D32F2F;
+  --error-container: #F9DEDC; --on-error-container: #410E0B;
   --card: var(--sc-lowest);
   --card-border: rgba(213, 227, 217, .45);
   --shadow: 0 3px 10px rgba(11, 77, 44, .10), 0 1px 3px rgba(11, 77, 44, .08);
@@ -26,7 +26,7 @@ html.mapp[data-theme="dark"] {
   --bg: #0E1411; --on-surface: #E8F0EA; --surface-variant: #1F2A24; --on-surface-variant: #9DB0A4;
   --sc-lowest: #0A0F0C; --sc-low: #121A16; --sc: #1F2A24; --sc-high: #1A241F; --sc-highest: #17201B;
   --outline: #4A5B51; --outline-variant: #2A3730; --error: #FFB4AB;
-  --error-container: #8C1D18; --on-error-container: #F9DEDC; --sv: #FF5449;
+  --error-container: #8C1D18; --on-error-container: #F9DEDC;
   --card: var(--sc-low); --card-border: rgba(42, 55, 48, .8); --shadow: none; --shadow-sm: none;
   color-scheme: dark;
 }
@@ -38,7 +38,7 @@ html.mapp[data-theme="dark"] {
     --bg: #0E1411; --on-surface: #E8F0EA; --surface-variant: #1F2A24; --on-surface-variant: #9DB0A4;
     --sc-lowest: #0A0F0C; --sc-low: #121A16; --sc: #1F2A24; --sc-high: #1A241F; --sc-highest: #17201B;
     --outline: #4A5B51; --outline-variant: #2A3730; --error: #FFB4AB;
-    --error-container: #8C1D18; --on-error-container: #F9DEDC; --sv: #FF5449;
+    --error-container: #8C1D18; --on-error-container: #F9DEDC;
     --card: var(--sc-low); --card-border: rgba(42, 55, 48, .8); --shadow: none; --shadow-sm: none;
     color-scheme: dark;
   }
@@ -341,8 +341,14 @@ html.intro, html.intro body { overflow: hidden; scrollbar-gutter: auto; }
 .lv-nx span { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .lv-nm { display: flex; min-width: 0; }
 /* Supervisor'ın adı kırmızı çerçevede (LevelViews.kt MemberName; kullanıcı kararı) */
-.mn-sv { color: var(--sv); border: 1.5px solid var(--sv); border-radius: 7px; padding: 0 7px;
-  background: color-mix(in srgb, var(--sv) 10%, transparent); }
+/* ad rozeti (LevelViews.kt NamePlate): Supervisor taçlı Altın, yönetici rolünün renginde kalkanlı */
+.np { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; padding: 1px 9px 1px 6px;
+  border-radius: 999px; font-weight: 700; background: linear-gradient(135deg, var(--np-a), var(--np-b)); overflow: hidden;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--np-b) 45%, transparent), inset 0 0 0 1px rgba(255,255,255,.28); vertical-align: middle; }
+.np::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 50%; pointer-events: none;
+  background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0)); }
+.np svg { width: .95em; height: .95em; fill: currentColor; flex: none; position: relative; }
+.np > span { position: relative; min-width: 0; }
 .lv-tiles { display: flex; gap: 8px; margin-top: 12px; }
 .lv-tile { flex: 1 1 0; min-width: 0; border-radius: 14px; background: var(--sc); padding: 8px 0; display: flex; flex-direction: column; align-items: center; }
 .lv-tile b { font-size: 16px; line-height: 24px; font-weight: 800; }

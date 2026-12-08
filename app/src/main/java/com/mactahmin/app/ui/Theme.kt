@@ -182,6 +182,20 @@ object ThemeIcons {
     /** Diğer işlemler (Material "more_vert") */
     val More: ImageVector by lazy { icon("Diğer", "M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2s0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2z") }
 
+    /** Supervisor'ın ad rozetindeki taç */
+    val Crown: ImageVector by lazy { icon("Taç", "M3,7l4.5,4L12,4l4.5,7L21,7l-2,11H5L3,7zM5,20h14v2H5z") }
+
+    /** Yöneticinin ad rozetindeki onaylı kalkan (onay işareti oyuk) */
+    val Shield: ImageVector by lazy {
+        ImageVector.Builder("Kalkan", 24.dp, 24.dp, 24f, 24f)
+            .addPath(
+                PathParser().parsePathString("M12,2l8,3v6c0,5 -3.4,9.4 -8,11c-4.6,-1.6 -8,-6 -8,-11V5l8,-3zM10.8,15.6l6,-6l-1.4,-1.4l-4.6,4.6l-2.2,-2.2l-1.4,1.4l3.6,3.6z").toNodes(),
+                fill = SolidColor(Color.Black),
+                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+            )
+            .build()
+    }
+
     /** Yenilikler (Material "new_releases") */
     /** Ortak forum (Material "forum") */
     val Forum: ImageVector by lazy { icon("Forum", "M21,6h-2v9H6v2c0,0.55 0.45,1 1,1h11l4,4V7c0,-0.55 -0.45,-1 -1,-1zM17,12V3c0,-0.55 -0.45,-1 -1,-1H3c-0.55,0 -1,0.45 -1,1v14l4,-4h10c0.55,0 1,-0.45 1,-1z") }

@@ -78,9 +78,43 @@ data class MemberStats(
     val avatar: String? = null,
     /** Supervisor hesabı mı (supabase/admin_v48.sql): forumda adı çerçeveli görünür */
     val supervisor: Boolean = false,
+    /** ad çerçevesi (supabase/roles_v51.sql): Supervisor "altin", yöneticide rolünün rengi; üyede null */
+    val frame: String? = null,
+    /** yöneticinin rol adı ("Moderatör" …); üye kartında adın altında */
+    val role: String? = null,
 ) {
+    /** görünen çerçeve: v51 öncesi sunucuda Supervisor yine Altın */
+    val shownFrame: String? get() = frame ?: if (supervisor) NameFrames.SUPERVISOR else null
+
+    /** görünen yetki adı: en üst hesap "Admin" (v51 öncesi sunucuda da) */
+    val shownRole: String? get() = role ?: if (supervisor) "Admin" else null
+
     /** profil fotoğrafının adresi (herkese açık "avatars" deposu) */
     val avatarUrl: String? get() = avatar?.let { "$SUPABASE_URL/storage/v1/object/public/avatars/$it" }
 
     val level: Int get() = Levels.level(points)
+}
+
+/**
+ * Ad çerçeveleri (supabase/roles_v51.sql; site core.js M.FRAMES aynı): renkli, parlak rozet; Supervisor'da taç, yöneticide kalkan.
+ * Supervisor hep Altın; Altın rollere verilmez (kullanıcı kararı). Renkler: degradenin açık ve koyu ucu, yazı rengi.
+ */
+class NameFrame(val id: String, val label: String, val light: Long, val dark: Long, val text: Long)
+
+object NameFrames {
+    const val SUPERVISOR = "altin"
+    val ALTIN = NameFrame("altin", "Altın", 0xFFFFE08A, 0xFFC8962E, 0xFF3A2A05)
+
+    /** rollere verilebilen renkler (seçicideki sıra) */
+    val ROLES = listOf(
+        NameFrame("kizil", "Kızıl", 0xFFFF5A4E, 0xFFB3121B, 0xFFFFFFFF),
+        NameFrame("zumrut", "Zümrüt", 0xFF34D399, 0xFF047857, 0xFFFFFFFF),
+        NameFrame("safir", "Safir", 0xFF60A5FA, 0xFF1D4ED8, 0xFFFFFFFF),
+        NameFrame("ametist", "Ametist", 0xFFC084FC, 0xFF7E22CE, 0xFFFFFFFF),
+        NameFrame("gul", "Gül", 0xFFF472B6, 0xFFBE185D, 0xFFFFFFFF),
+        NameFrame("platin", "Platin", 0xFFF8FAFC, 0xFF94A3B8, 0xFF1E293B),
+        NameFrame("gece", "Gece", 0xFF334155, 0xFF0B1220, 0xFF5EEAD4),
+    )
+
+    fun of(id: String?): NameFrame? = if (id == ALTIN.id) ALTIN else ROLES.firstOrNull { it.id == id }
 }

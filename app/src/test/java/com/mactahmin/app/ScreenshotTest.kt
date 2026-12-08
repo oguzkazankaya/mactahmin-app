@@ -177,6 +177,16 @@ class ScreenshotTest {
         // yönetim paneli (sahte veri: ağ yok)
         run {
             val t = java.time.OffsetDateTime.parse("2026-12-07T18:30:00+03:00")
+            val staffList = listOf(
+                com.mactahmin.app.data.Admin.Staff("sv", "Admin", true, true, "Admin", "altin", null, null, null, 41, 12, t.minusHours(5), mapOf("yorum_sil" to 7, "engel" to 3, "yetki_ver" to 2)),
+                com.mactahmin.app.data.Admin.Staff("me", "kaptan", true, false, "Supervisor", "ametist", null, null, t.minusDays(90), 128, 23, t.minusHours(2),
+                    mapOf("yorum_sil" to 9, "yorum_gizle" to 6, "sikayet_temizle" to 2, "engel" to 3, "ad_degistir" to 1, "yetki_ver" to 1, "istek_durum" to 1)),
+                com.mactahmin.app.data.Admin.Staff("m1", "mod_veli", true, false, "Moderatör", "safir", "me", "kaptan", t.minusDays(1), 4, 4, t.minusHours(8), mapOf("yorum_gizle" to 4)),
+                com.mactahmin.app.data.Admin.Staff("s2", "ayse_sup", true, false, "Supervisor", "ametist", null, null, t.minusDays(70), 57, 9, t.minusDays(1), mapOf("yorum_sil" to 9)),
+                com.mactahmin.app.data.Admin.Staff("m2", "mod_can", true, false, "Moderatör", "safir", "s2", "ayse_sup", t.minusDays(15), 11, 6, t.minusDays(2), mapOf("yorum_gizle" to 6)),
+                com.mactahmin.app.data.Admin.Staff("a2", "moderator_ali", true, false, "Kıdemli moderatör", "zumrut", null, null, t.minusDays(60), 33, 5, t.minusDays(3), mapOf("engel" to 5)),
+                com.mactahmin.app.data.Admin.Staff("o1", "eski_mod", false, false, null, null, null, null, null, 19, 0, t.minusDays(40), emptyMap()),
+            )
 
             val data = com.mactahmin.app.ui.AdminData(
                 reports = listOf(
@@ -188,23 +198,56 @@ class ScreenshotTest {
                     com.mactahmin.app.data.Admin.Bug(4, t.minusDays(2), "Bildirim gelmedi.", null, "web", null, null, "çözüldü", "v1.2.72'de düzeldi", emptyList(), t.minusDays(1)),
                 ),
                 members = listOf(
-                    com.mactahmin.app.data.Admin.Member("me", "yonetici", "yonetici@ornek.com", t.minusDays(90), true, true, 12, null, null, t, null),
-                    com.mactahmin.app.data.Admin.Member("sv", "Supervisor", "supervisor@ornek.com", t.minusDays(200), true, true, 30, null, null, t, null, isSupervisor = true),
-                    com.mactahmin.app.data.Admin.Member("a2", "moderator_ali", "ali@ornek.com", t.minusDays(60), true, true, 8, null, null, t.minusDays(1), null),
+                    com.mactahmin.app.data.Admin.Member("me", "kaptan", "kaptan@ornek.com", t.minusDays(90), true, true, 12, null, null, t, null, roleId = 3, roleName = "Supervisor", frame = "ametist"),
+                    com.mactahmin.app.data.Admin.Member("sv", "Admin", "admin@ornek.com", t.minusDays(200), true, true, 30, null, null, t, null, isSupervisor = true, frame = "altin"),
+                    com.mactahmin.app.data.Admin.Member("m1", "mod_veli", "veli@ornek.com", t.minusDays(20), true, true, 5, null, null, t, null, roleId = 1, roleName = "Moderatör", frame = "safir", appointedBy = "me", appointedByName = "kaptan"),
+                    com.mactahmin.app.data.Admin.Member("s2", "ayse_sup", "ayse@ornek.com", t.minusDays(70), true, true, 9, null, null, t, null, roleId = 3, roleName = "Supervisor", frame = "ametist"),
+                    com.mactahmin.app.data.Admin.Member("m2", "mod_can", "can@ornek.com", t.minusDays(15), true, true, 3, null, null, t, null, roleId = 1, roleName = "Moderatör", frame = "safir", appointedBy = "s2", appointedByName = "ayse_sup"),
+                    com.mactahmin.app.data.Admin.Member("a2", "moderator_ali", "ali@ornek.com", t.minusDays(60), true, true, 8, null, null, t.minusDays(1), null, roleId = 2, roleName = "Kıdemli moderatör", frame = "zumrut"),
                     com.mactahmin.app.data.Admin.Member("u2", "golcu_10", "golcu@ornek.com", t.minusDays(30), true, false, 41, java.time.OffsetDateTime.MAX, "Tekrarlanan hakaret", t.minusDays(1), null),
                     com.mactahmin.app.data.Admin.Member("u4", "derbi_ates", "derbi@ornek.com", t.minusDays(40), true, false, 19, java.time.OffsetDateTime.now().plusDays(2).plusHours(5), "Küfürlü yorum", t.minusDays(3), null),
                     com.mactahmin.app.data.Admin.Member("u3", "taraftar34", "taraftar@ornek.com", t.minusDays(12), true, false, 7, null, null, t.minusDays(2), null),
                 ),
+                roles = listOf(
+                    com.mactahmin.app.data.Admin.Role(1, "Moderatör", "safir", setOf("gizle", "sil"), 3, assignable = true),
+                    com.mactahmin.app.data.Admin.Role(2, "Kıdemli moderatör", "zumrut", setOf("gizle", "sil", "engel", "ad", "foto"), 1),
+                    com.mactahmin.app.data.Admin.Role(3, "Supervisor", "ametist", com.mactahmin.app.data.AdminPerm.ALL.map { it.key }.toSet(), 2),
+                ),
+                staff = staffList,
             )
+            val all = com.mactahmin.app.data.AdminPerm.ALL.map { it.key }.toSet()
+            val full = com.mactahmin.app.ui.AdminScope(all, false)
+            val logs = listOf(
+                com.mactahmin.app.data.Admin.LogEntry(9, "me", "kaptan", "yorum_sil", "u2", "golcu_10", "Hakem şike yaptı, bu maç satıldı!!", "2026-12-07|T1|Galatasaray|Fenerbahçe", t.minusHours(2)),
+                com.mactahmin.app.data.Admin.LogEntry(8, "me", "kaptan", "engel", "u2", "golcu_10", "7 gün · Tekrarlanan hakaret", null, t.minusHours(2).minusMinutes(1)),
+                com.mactahmin.app.data.Admin.LogEntry(7, "me", "kaptan", "yetki_ver", "m1", "mod_veli", "Moderatör", null, t.minusDays(1)),
+                com.mactahmin.app.data.Admin.LogEntry(6, "me", "kaptan", "yorum_gizle", "u3", "taraftar34", "Reklam: bedava bahis için tıkla", "2026-12-06|EPL|Arsenal|Chelsea", t.minusDays(2)),
+                com.mactahmin.app.data.Admin.LogEntry(5, "me", "kaptan", "istek_durum", null, null, "çözüldü · Bildirim gelmedi.", null, t.minusDays(3)),
+            )
+            val received = listOf(com.mactahmin.app.data.Admin.LogEntry(3, "sv", "Admin", "yetki_ver", "me", "kaptan", "Supervisor", null, t.minusDays(90)))
+            for (dark in listOf(false, true)) shot("yetkili_profil" + if (dark) "_koyu" else "", dark) {
+                com.mactahmin.app.ui.StaffPage("me", { _, _ -> }, com.mactahmin.app.ui.StaffProfileData(staffList[1], staffList, received, logs))
+            }
             for (tab in listOf(0, 1, 2, 3)) for (dark in listOf(false, true)) {
                 shot("yonetim_$tab" + (if (dark) "_koyu" else ""), dark) {
-                    com.mactahmin.app.ui.AdminContent(data, null, tab, {}, "me", com.mactahmin.app.ui.AdminActions())
+                    com.mactahmin.app.ui.AdminContent(data, null, tab, {}, "me", com.mactahmin.app.ui.AdminActions(), scope0 = full)
                 }
             }
-            // Supervisor gözüyle: yöneticilere de engel düğmesi ve ⋮ (yönetici yap / kaldır) görünür
+            // sınırlı rol (yalnızca yorum silme + engelleme): yalnızca işine yarayan sekme ve düğmeler
+            shot("yonetim_sinirli") {
+                com.mactahmin.app.ui.AdminContent(data, null, 0, {}, "me", com.mactahmin.app.ui.AdminActions(), scope0 = com.mactahmin.app.ui.AdminScope(setOf("sil", "engel"), false))
+            }
+            // Admin gözüyle: yetkililere de engel düğmesi, ⋮ (yetki ver / rolünü değiştir / kaldır) ve Roller sekmesi
             com.mactahmin.app.data.Forum.isSupervisor = true
             try {
-                shot("yonetim_2_supervisor") { com.mactahmin.app.ui.AdminContent(data, null, 2, {}, "me", com.mactahmin.app.ui.AdminActions()) }
+                val sv = com.mactahmin.app.ui.AdminScope(all, true)
+                shot("yonetim_2_supervisor") { com.mactahmin.app.ui.AdminContent(data, null, 2, {}, "me", com.mactahmin.app.ui.AdminActions(), scope0 = sv) }
+                for (dark in listOf(false, true)) shot("yonetim_roller" + if (dark) "_koyu" else "", dark) {
+                    com.mactahmin.app.ui.AdminContent(data, null, 5, {}, "me", com.mactahmin.app.ui.AdminActions(), scope0 = sv)
+                }
+                for (dark in listOf(false, true)) shot("yonetim_yetkililer" + if (dark) "_koyu" else "", dark) {
+                    com.mactahmin.app.ui.AdminContent(data, null, 6, {}, "sv", com.mactahmin.app.ui.AdminActions(), scope0 = sv)
+                }
             } finally {
                 com.mactahmin.app.data.Forum.isSupervisor = false
             }
@@ -322,9 +365,10 @@ class ScreenshotTest {
     /** Üyelik seviyeleri: forumda rozetler, üye kartı, Hesabım > Seviyem (açık ve koyu) */
     @Test
     fun levels() {
-        val names = listOf("ali_1907", "kanarya.sari", "Karakartal_34", "trabzonlu61", "uzunbirkullaniciadi20", "efsane_taraftar", "gs.aslan", "Supervisor")
+        val names = listOf("ali_1907", "kanarya.sari", "Karakartal_34", "trabzonlu61", "uzunbirkullaniciadi20", "efsane_taraftar", "gs.aslan", "Admin")
         val pts = listOf(3, 60, 250, 700, 1400, 2500, 7000, 30000)
-        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] * 2 / 3, pts[i] - pts[i] * 2 / 3, pts[i], "2026-03-14T10:00:00+00:00", supervisor = i == 7) }
+        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] * 2 / 3, pts[i] - pts[i] * 2 / 3, pts[i], "2026-03-14T10:00:00+00:00", supervisor = i == 7,
+            frame = when (i) { 7 -> "altin"; 6 -> "ametist"; 5 -> "zumrut"; else -> null }, role = when (i) { 7 -> "Admin"; 6 -> "Supervisor"; 5 -> "Kıdemli moderatör"; else -> null }) }
         for (dark in listOf(false, true)) {
             shot("seviye_forum" + if (dark) "_koyu" else "", dark) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -338,7 +382,7 @@ class ScreenshotTest {
             }
             shot("seviye_kart" + if (dark) "_koyu" else "", dark) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-                    for (i in listOf(0, 4, 7)) {
+                    for (i in listOf(0, 5, 7)) {
                         Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
                             com.mactahmin.app.ui.MemberSummary(names[i], stats.getValue("u$i"), Modifier.padding(24.dp))
                         }
@@ -356,9 +400,10 @@ class ScreenshotTest {
     /** Forum: sabit kurallar kartı, ortak foruma geçiş, çerçeveli fotoğraflar, yazma molası, üyelere açık ekranı, forum öğreticisi */
     @Test
     fun forum() {
-        val names = listOf("ali_1907", "kanarya.sari", "Supervisor", "trabzonlu61")
+        val names = listOf("ali_1907", "kanarya.sari", "Admin", "trabzonlu61")
         val pts = listOf(3, 60, 250, 700)
-        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] / 10, pts[i] % 7, pts[i], "2026-03-14T10:00:00+00:00", supervisor = i == 2) }
+        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] / 10, pts[i] % 7, pts[i], "2026-03-14T10:00:00+00:00", supervisor = i == 2,
+            frame = when (i) { 2 -> "altin"; 3 -> "safir"; else -> null }, role = when (i) { 2 -> "Admin"; 3 -> "Moderatör"; else -> null }) }
         @Composable
         fun pane(cooldown: Boolean) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
