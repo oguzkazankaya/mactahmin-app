@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -169,9 +170,13 @@ fun MemberSummary(username: String, s: MemberStats, modifier: Modifier = Modifie
 }
 
 /**
- * Üye adı; Supervisor hesabının adı marka renginde çerçeve içinde (site core.js M.memberName, .mn-sv).
+ * Üye adı; Supervisor hesabının adı kırmızı çerçeve içinde (kullanıcı kararı) (site core.js M.memberName, .mn-sv).
  * Satırda daralabilsin diye [modifier] dışarıdan (ör. weight(1f, fill = false)).
  */
+/** Supervisor çerçevesinin kırmızısı (site app.css --sv aynı) */
+private val SUPERVISOR_RED = Color(0xFFD32F2F)
+private val SUPERVISOR_RED_DARK = Color(0xFFFF5449)
+
 @Composable
 fun MemberName(
     name: String,
@@ -184,7 +189,7 @@ fun MemberName(
         Text(name, modifier, style = style, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
         return
     }
-    val c = MaterialTheme.colorScheme.primary
+    val c = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) SUPERVISOR_RED_DARK else SUPERVISOR_RED
     val shape = RoundedCornerShape(7.dp)
     Text(
         name,

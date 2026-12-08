@@ -487,7 +487,7 @@
   };
   var monthYearF = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
   /** Üye kartının içeriği (ui/LevelViews.kt MemberSummary) */
-  /** Üye adı; Supervisor'ın adı marka renginde çerçeve içinde (LevelViews.kt MemberName) */
+  /** Üye adı; Supervisor'ın adı kırmızı çerçeve içinde (LevelViews.kt MemberName) */
   M.memberName = function (name, s, cls) {
     return '<span class="' + (cls || '') + ' ell' + (s && s.supervisor ? ' mn-sv' : '') + '">' + M.esc(name) + '</span>';
   };
