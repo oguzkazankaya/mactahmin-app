@@ -601,7 +601,7 @@
         }).then(check).then(function (r) {
             S.list = (r.data || []).filter(function (o) { return o && o.id != null; }).map(function (o) {
               return { id: o.id, matchKey: o.match_key || '', body: o.body || '', createdAt: o.created_at, parentId: o.parent_id == null ? null : o.parent_id, hidden: !!o.hidden,
-                likes: (o.comment_likes && o.comment_likes[0] && o.comment_likes[0].count) || 0, pick: o.pick || null, pickKo: o.pick_ko || null };
+                likes: (o.comment_likes && o.comment_likes[0] && o.comment_likes[0].count) || 0, pick: o.pick || null, pickKo: o.pick_ko || null, pickHit: o.pick_hit == null ? null : +o.pick_hit };
             });
             S.error = null;
           }, function (e) { S.error = msgOf(e); }).then(function () {

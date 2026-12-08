@@ -52,8 +52,44 @@ object ForumPick {
         return p
     }
 
-    /** Ekranda görünen başlık: "MS 1 & KG VAR" (geçersiz kodda null) */
-    fun label(code: String?): String? = parts(code)?.joinToString(" & ") { it.label }
+    /** Ekranda görünen başlık: "MS 1 & KG VAR", oyuncu tahmininde "M. Salah gol atar" (geçersiz kodda null) */
+    fun label(code: String?): String? = player(code)?.label ?: parts(code)?.joinToString(" & ") { it.label }
+
+    /** Geçerli bir tahmin kodu mu (skor ya da oyuncu tahmini) */
+    fun valid(code: String?): Boolean = player(code) != null || parts(code) != null
+
+    /**
+     * Maça özel oyuncu tahmini (supabase/forum_v55.sql; kullanıcı isteği): "G<kimlik>:<kısa ad>" oyuncu gol atar,
+     * "K<kimlik>:<kısa ad>" oyuncu kart görür. Yalnızca tek başına (İddaa'da birleşik oynanmaz), yalnızca maçın oyuncu
+     * pazarı açıksa (veri hattının pazar kaydında "G<kimlik>" oranları); sonucu sunucu canlı skor tablosundan yazar
+     * (`pick_hit`: 90 dakika, kendi kalesine gol ve VAR'ın iptal ettiği gol sayılmaz, sarı ya da kırmızı kart, oynamazsa iade).
+     */
+    class Player(val goal: Boolean, val id: String, val name: String) {
+        val code: String get() = (if (goal) "G" else "K") + id + ":" + name
+        val label: String get() = name + if (goal) " gol atar" else " kart görür"
+    }
+
+    /** Seçicideki oyuncu: kimlik, görünen kısa ad, ev sahibinden mi */
+    class PickPlayer(val id: String, val name: String, val home: Boolean)
+
+    private val PLAYER = Regex("^([GK])([0-9]{1,10}):([^:&]{2,32})$")
+
+    fun player(code: String?): Player? {
+        val m = PLAYER.matchEntire(code ?: return null) ?: return null
+        return Player(m.groupValues[1] == "G", m.groupValues[2], m.groupValues[3])
+    }
+
+    /** Sunucunun kabul ettiği ada çevirir (forum_v55.sql forum_pick_player_ok: rakam ve işaret yok, en çok 32 harf); olmazsa null */
+    fun cleanName(raw: String?): String? {
+        val t = raw.orEmpty().replace(Regex("[0-9<>\"\\\\/@#_=+*!?%$;{}\\[\\]|~^`:&\\p{Cntrl}]"), "")
+            .replace(Regex("\\s+"), " ").trim().take(32).trim()
+        return t.takeIf { it.length >= 2 }
+    }
+
+    /** Pazar kaydındaki oyuncu gol atar oranlarından ("G<kimlik>" kodları) oyuncu kimlikleri, en olasıdan başlayarak */
+    fun marketPlayers(book: Map<String, Double>?): List<String> =
+        book.orEmpty().entries.filter { it.key.length > 1 && it.key[0] == 'G' && it.key.drop(1).all(Char::isDigit) }
+            .sortedBy { it.value }.map { it.key.drop(1) }
 
     /** Seçimin (her gruptan en fazla bir) kodu, gruplar sırasıyla; boşsa null */
     fun code(selected: Map<Int, String>): String? =

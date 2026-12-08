@@ -43,6 +43,7 @@ fun main(args: Array<String>) {
     // maç bilgisi (stadyum, şehir, hakem): veri güncellemesinin maç ek bilgileri dosyası (−3..+7 gün)
     val venues = venueInfo(File(dataDir, "matchinfo/${plan.cur}.json"))
     val days = (-2L..7L).map { today.plusDays(it) }
+    val pickPlayers = PickPlayers(dataDir, plan.cur)
     val index = ArrayList<Map<String, Any?>>()
     for (day in days) {
         val list = engine.calendar[day].orEmpty()
@@ -50,7 +51,7 @@ fun main(args: Array<String>) {
         if (list.isEmpty()) { file.delete(); continue }
         val analyses = engine.dayAnalyses(day)
         val matches = analyses.sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a ->
-            matchJson(engine, a, logos, venues)
+            matchJson(engine, a, logos, venues).also { o -> pickPlayers(engine, a)?.let { o["pp"] = it } }
         }
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
@@ -352,7 +353,47 @@ private fun venueInfo(f: File): Map<String, List<Pair<LocalDate, List<String?>>>
     return out
 }
 
-private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>, venues: Map<String, List<Pair<LocalDate, List<String?>>>> = emptyMap()): Map<String, Any?> {
+/**
+ * Forumda oyuncu tahmini (supabase/forum_v55.sql; uygulama DetailScreen pickPlayers ile aynı liste): başlamamış maçta oyuncu
+ * pazarı açıksa ("G<kimlik>" gol atar oranları) pazardaki oyuncular, en olasıdan başlayarak: [kimlik, kısa ad, ev sahibinden mi 1/0].
+ * Adlar takım kadrolarından (data/players/<sezon>/team/<id>.json, ayrılan oyuncu yok). Oran yazılmaz.
+ */
+private class PickPlayers(val dataDir: File, val season: String) {
+    private val cache = HashMap<String, Map<String, String>>()
+
+    private fun squad(teamId: String): Map<String, String> = cache.getOrPut(teamId) {
+        val f = File(dataDir, "players/$season/team/$teamId.json").takeIf { it.isFile } ?: return@getOrPut emptyMap()
+        val js = runCatching { Json.parse(f.readText()) as? Map<*, *> }.getOrNull() ?: return@getOrPut emptyMap()
+        (js["players"] as? List<*>).orEmpty().mapNotNull { x ->
+            val o = x as? Map<*, *> ?: return@mapNotNull null
+            if (o["left"] == true) return@mapNotNull null
+            val id = o["id"]?.toString() ?: return@mapNotNull null
+            val name = cleanName((o["short"] as? String)?.takeIf { it.isNotBlank() } ?: o["name"] as? String) ?: return@mapNotNull null
+            id to name
+        }.toMap()
+    }
+
+    operator fun invoke(engine: Engine, a: Analysis): List<List<Any>>? {
+        val m = a.match ?: return null
+        if (m.played || m.season != engine.currentSeason) return null
+        val ids = m.odds?.book.orEmpty().entries
+            .filter { it.key.length > 1 && it.key[0] == 'G' && it.key.drop(1).all(Char::isDigit) }
+            .sortedBy { it.value }.map { it.key.drop(1) }
+        if (ids.isEmpty()) return null
+        val h = squad(engine.data.teamInfo[a.home]?.id ?: return null)
+        val aw = squad(engine.data.teamInfo[a.away]?.id ?: return null)
+        return ids.mapNotNull { id -> h[id]?.let { listOf(id, it, 1) } ?: aw[id]?.let { listOf(id, it, 0) } }.takeIf { it.isNotEmpty() }
+    }
+
+    /** uygulamadaki ForumPick.cleanName ile aynı (sunucu forum_pick_player_ok: rakam ve işaret yok, en çok 32 harf) */
+    private fun cleanName(raw: String?): String? {
+        val t = raw.orEmpty().replace(Regex("[0-9<>\"\\\\/@#_=+*!?%$;{}\\[\\]|~^`:&\\p{Cntrl}]"), "")
+            .replace(Regex("\\s+"), " ").trim().take(32).trim()
+        return t.takeIf { it.length >= 2 }
+    }
+}
+
+private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>, venues: Map<String, List<Pair<LocalDate, List<String?>>>> = emptyMap()): MutableMap<String, Any?> {
     val m = a.match
     val p = a.prediction
     val ls = p.likelyScore

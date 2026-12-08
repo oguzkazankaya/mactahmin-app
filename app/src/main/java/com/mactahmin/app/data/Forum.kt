@@ -44,6 +44,8 @@ data class Comment(
     /** paylaşılan maç tahmini ([ForumPick] kodu, supabase/forum_v54.sql) ve maçın sunucunun bildiği başlama zamanı */
     val pick: String? = null,
     val pickKo: String? = null,
+    /** oyuncu tahmininin sunucunun yazdığı sonucu (supabase/forum_v55.sql): 1 tuttu, 0 tutmadı, 2 iade (oynamadı); yoksa null */
+    val pickHit: Int? = null,
 )
 
 class ForumException(message: String, val code: Int = 0) : Exception(message)
@@ -583,12 +585,25 @@ object Forum {
     var picksOn by mutableStateOf<Boolean?>(null)
         private set
 
+    /** Sunucuda oyuncu tahmini var mı (supabase/forum_v55.sql `pick_hit` sütunu; yoksa seçicide oyuncular görünmez) */
+    var playerPicksOn by mutableStateOf<Boolean?>(null)
+        private set
+
     private suspend fun selectComments(cols: String, rest: String, bearer: String?): JSONArray {
+        // sütun yok (PostgREST 400 / 42703): dosya henüz uygulanmadı; bir önceki sorguya inilir (o da olmazsa başka bir hatadır)
+        if (picksOn != false && playerPicksOn != false) {
+            try {
+                return arr(call("GET", "/rest/v1/comments?select=$cols,pick,pick_ko,pick_hit$rest", null, bearer))
+                    .also { picksOn = true; playerPicksOn = true }
+            } catch (e: ForumException) {
+                if (e.code != 400) throw e
+                playerPicksOn = false
+            }
+        }
         if (picksOn != false) {
             try {
                 return arr(call("GET", "/rest/v1/comments?select=$cols,pick,pick_ko$rest", null, bearer)).also { picksOn = true }
             } catch (e: ForumException) {
-                // sütun yok (PostgREST 400 / 42703): dosya henüz uygulanmadı (eski sorgu da olmazsa başka bir hatadır)
                 if (e.code != 400) throw e
                 return arr(call("GET", "/rest/v1/comments?select=$cols$rest", null, bearer)).also { picksOn = false }
             }
@@ -622,8 +637,9 @@ object Forum {
             likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0,
             hidden = o.optBoolean("hidden"),
             matchKey = if (o.isNull("match_key")) "" else o.optString("match_key"),
-            pick = if (o.isNull("pick")) null else o.optString("pick").takeIf { ForumPick.parts(it) != null },
+            pick = if (o.isNull("pick")) null else o.optString("pick").takeIf { ForumPick.valid(it) },
             pickKo = if (o.isNull("pick_ko")) null else o.optString("pick_ko"),
+            pickHit = if (o.isNull("pick_hit") || !o.has("pick_hit")) null else o.optInt("pick_hit"),
         )
     }
 
@@ -707,6 +723,7 @@ object Forum {
         val hidden: Boolean,
         val likes: Int,
         val pick: String? = null,
+        val pickHit: Int? = null,
     )
 
     /** Oturumdaki üyenin bütün yorumları, en yeniden eskiye */
@@ -724,7 +741,8 @@ object Forum {
                 parentId = if (o.isNull("parent_id")) null else o.optLong("parent_id"),
                 hidden = o.optBoolean("hidden"),
                 likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0,
-                pick = if (o.isNull("pick")) null else o.optString("pick").takeIf { ForumPick.parts(it) != null },
+                pick = if (o.isNull("pick")) null else o.optString("pick").takeIf { ForumPick.valid(it) },
+                pickHit = if (o.isNull("pick_hit") || !o.has("pick_hit")) null else o.optInt("pick_hit"),
             )
         }
     }
@@ -769,7 +787,7 @@ object Forum {
         if (t.length > 1000) throw ForumException("Yorum en fazla 1000 karakter olabilir")
         val body = JSONObject().put("match_key", matchKey).put("body", t)
         if (parentId != null) body.put("parent_id", parentId)
-        if (pick != null && parentId == null && ForumPick.parts(pick) != null) {
+        if (pick != null && parentId == null && ForumPick.valid(pick)) {
             body.put("pick", pick).put("pick_ko", pickKo)
             if (pickFx != null) body.put("pick_fx", pickFx)
         }

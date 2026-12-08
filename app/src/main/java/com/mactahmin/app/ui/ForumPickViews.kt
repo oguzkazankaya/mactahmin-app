@@ -58,7 +58,7 @@ import java.time.OffsetDateTime
  * Forumda paylaşılan tahmin (supabase/forum_v54.sql; site forum.js `pickHtml` ile aynı görünüm):
  * yorumun başında başlık; maç bitince yeşil "Tuttu" ya da kırmızı "Tutmadı".
  */
-class PickView(val label: String, val hit: Boolean?)
+class PickView(val label: String, val hit: Boolean?, val void: Boolean = false)
 
 /** Maçın başlama anı (saat belli değilse günün sonu) */
 internal fun kickoffInstant(m: Match): Instant =
@@ -81,6 +81,10 @@ internal fun pickView(c: Comment, m: Match?, live: LiveScore?): PickView? {
     val written = runCatching { OffsetDateTime.parse(c.createdAt).toInstant() }.getOrNull() ?: return null
     val ko = m?.let(::kickoffInstant) ?: c.pickKo?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() } ?: return null
     if (!written.isBefore(ko)) return null
+    // oyuncu tahmininin sonucunu sunucu yazar (forum_v55.sql pick_hit: 1 tuttu, 0 tutmadı, 2 oynamadı / iade)
+    if (ForumPick.player(c.pick) != null) {
+        return PickView(label, when (c.pickHit) { 1 -> true; 0 -> false; else -> null }, void = c.pickHit == 2)
+    }
     val hit = finalScore(m, live)?.let { (h, a) -> ForumPick.judge(c.pick, h, a) }
     return PickView(label, hit)
 }
@@ -89,6 +93,8 @@ private val HIT = Color(0xFF13774A)
 private val MISS = Color(0xFFC0392B)
 private val HIT_DARK = Color(0xFF6FD9A0)
 private val MISS_DARK = Color(0xFFFF8A7A)
+/** oyuncu oynamadı (iade): gri rozet */
+private val VOID = Color(0xFF7A8580)
 
 /** Yorumun başındaki tahmin başlığı ("TAHMİN  MS 1 & KG VAR", maç bitince "✓ Tuttu" / "✕ Tutmadı") */
 @Composable
@@ -123,14 +129,15 @@ fun PickHeader(p: PickView, modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (p.hit != null) {
+        if (p.hit != null || p.void) {
             Spacer(Modifier.width(8.dp))
             Text(
-                if (p.hit) "✓ Tuttu" else "✕ Tutmadı",
+                when (p.hit) { true -> "✓ Tuttu"; false -> "✕ Tutmadı"; null -> "Oynamadı" },
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(badge).padding(horizontal = 8.dp, vertical = 2.dp),
+                maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (p.void) VOID else badge).padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
     }
@@ -161,31 +168,50 @@ fun PickAttached(label: String, onEdit: () -> Unit, onRemove: () -> Unit, modifi
     }
 }
 
-/** Tahmin seçme paneli */
+/** Tahmin seçme paneli ([players]: maçın oyuncu pazarındaki oyuncular; boşsa oyuncu tahmini yok) */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PickSheet(home: String, away: String, initial: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+fun PickSheet(
+    home: String, away: String, initial: String?, onDismiss: () -> Unit,
+    players: List<ForumPick.PickPlayer> = emptyList(), onPick: (String?) -> Unit,
+) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.background) {
-        PickPicker(home, away, initial, onPick)
+        PickPicker(home, away, initial, players, onPick = onPick)
+    }
+}
+
+@Composable
+private fun PickGroupTitle(title: String) {
+    val cs = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(cs.primary))
+        Spacer(Modifier.width(8.dp))
+        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = cs.onSurfaceVariant)
     }
 }
 
 /** Panelin içeriği (ekran görüntüsü testinde de bu çizilir) */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PickPicker(home: String, away: String, initial: String?, onPick: (String?) -> Unit) {
+fun PickPicker(
+    home: String, away: String, initial: String?, players: List<ForumPick.PickPlayer> = emptyList(),
+    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), onPick: (String?) -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     var sel by remember {
         mutableStateOf(
             ForumPick.parts(initial).orEmpty().associate { o -> ForumPick.GROUPS.indexOfFirst { o in it.options } to o.code },
         )
     }
-    val chosen = ForumPick.code(sel)
+    // oyuncu tahmini: tek başına (seçiliyken skor seçenekleri soluk, skor seçiliyken oyuncular soluk)
+    var player by remember { mutableStateOf(ForumPick.player(initial)?.takeIf { p -> players.any { it.id == p.id } }) }
+    var goalMode by remember { mutableStateOf(player?.goal ?: true) }
+    val chosen = player?.code ?: ForumPick.code(sel)
     // seçenekler kaydırılır, önizleme + düğmeler altta sabit ("Ekle" hep görünür; site forum.js pickSheet .fo-pft)
     Column(Modifier.fillMaxWidth()) {
     Column(
-        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 4.dp),
+        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 20.dp).padding(bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column {
@@ -200,22 +226,55 @@ fun PickPicker(home: String, away: String, initial: String?, onPick: (String?) -
         }
         ForumPick.GROUPS.forEachIndexed { gi, g ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(cs.primary))
-                    Spacer(Modifier.width(8.dp))
-                    Text(g.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = cs.onSurfaceVariant)
-                }
+                PickGroupTitle(g.title)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     g.options.forEach { o ->
-                        val on = sel[gi] == o.code
+                        val on = player == null && sel[gi] == o.code
                         // İddaa'da açılmayan birleşik (ör. ÇŞ X-2 & 2,5 ALT) ya da birlikte gerçekleşemeyecek seçenek
-                        // (ör. 1,5 ALT varken KG VAR) soluk ve seçilemez
+                        // (ör. 1,5 ALT varken KG VAR) soluk ve seçilemez; oyuncu tahmini seçiliyken hepsi soluk
                         val others = sel.filterKeys { it != gi }.values.mapNotNull { ForumPick.parts(it)?.first() }
-                        val ok = on || (ForumPick.market(others.map { it.code } + o.code) && ForumPick.possible(others + o))
+                        val ok = on || (player == null && ForumPick.market(others.map { it.code } + o.code) && ForumPick.possible(others + o))
                         Box(Modifier.alpha(if (ok) 1f else 0.35f)) {
                             SoftChip(o.label, onClick = {
                                 if (ok) sel = if (on) sel - gi else sel + (gi to o.code)
                             }, selected = on)
+                        }
+                    }
+                }
+            }
+        }
+        if (players.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PickGroupTitle("OYUNCU")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(true to "Gol atar", false to "Kart görür").forEach { (g, t) ->
+                        SoftChip(t, onClick = {
+                            if (goalMode != g) { goalMode = g; player = player?.let { ForumPick.Player(g, it.id, it.name) } }
+                        }, selected = goalMode == g)
+                    }
+                }
+                val free = sel.isEmpty()
+                listOf(true to home, false to away).forEach { (isHome, team) ->
+                    val list = players.filter { it.home == isHome }
+                    if (list.isNotEmpty()) {
+                        Text(
+                            team,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            list.forEach { pl ->
+                                val on = player?.id == pl.id
+                                Box(Modifier.alpha(if (free || on) 1f else 0.35f)) {
+                                    SoftChip(pl.name, onClick = {
+                                        if (free || on) player = if (on) null else ForumPick.Player(goalMode, pl.id, pl.name)
+                                    }, selected = on)
+                                }
+                            }
                         }
                     }
                 }
@@ -229,9 +288,14 @@ fun PickPicker(home: String, away: String, initial: String?, onPick: (String?) -
         // önizleme kendi satırında (üç parçalı tahmin de kesilmeden sığar), altında düğmeler
         val label = ForumPick.label(chosen)
         if (label != null) PickHeader(PickView(label, null))
-        else Text("Yalnızca İddaa'da açılan tahminler: tek seçenek ya da MS & KG, MS & 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst & KG", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        else Text(
+            "Yalnızca İddaa'da açılan tahminler: tek seçenek ya da MS & KG, MS & 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst & KG" +
+                if (players.isNotEmpty()) "; oyuncu tahmini tek başına" else "",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (chosen != null) TextButton(onClick = { sel = emptyMap() }) { Text("Temizle") }
+            if (chosen != null) TextButton(onClick = { sel = emptyMap(); player = null }) { Text("Temizle") }
             Spacer(Modifier.width(8.dp))
             Button(onClick = { onPick(chosen) }, enabled = chosen != null || initial != null) { Text("Ekle") }
         }

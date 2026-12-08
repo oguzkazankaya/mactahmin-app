@@ -169,13 +169,27 @@
   var PICK_CLOSED = 'Maç başladı; tahmin yalnızca maç öncesinde paylaşılır';
   /** sunucuda tahmin sütunları var mı (forum_v54.sql uygulanmadıysa false: + düğmesi yok, yorumlar eski sorguyla) */
   var pickOn = null;
+  /** sunucuda oyuncu tahmini var mı (forum_v55.sql pick_hit; yoksa seçicide oyuncular yok) */
+  var playerOn = null;
+  /**
+   * maça özel oyuncu tahmini (ForumPick.kt Player, forum_v55.sql): "G<kimlik>:<kısa ad>" gol atar, "K<kimlik>:<kısa ad>" kart görür;
+   * yalnızca tek başına, yalnızca oyuncu pazarı açık maçta (bültenin "pp" alanı); sonucu sunucu yazar (pick_hit: 1 / 0 / 2 oynamadı)
+   */
+  function pickPlayer(code) {
+    var x = /^([GK])([0-9]{1,10}):([^:&]{2,32})$/.exec(code || '');
+    return x ? { goal: x[1] === 'G', id: x[2], name: x[3], code: code, label: x[3] + (x[1] === 'G' ? ' gol atar' : ' kart görür') } : null;
+  }
+  function pickValid(code) { return !!(pickPlayer(code) || pickParts(code)); }
   function pickParts(code) {
     if (!code) return null;
     var p = String(code).split('&').map(function (x) { return PICK_BY[x]; });
     if (!p.length || p.length > PICK.length || p.some(function (x) { return !x; })) return null;
     return p;
   }
-  function pickLabel(code) { var p = pickParts(code); return p ? p.map(function (x) { return x.label; }).join(' & ') : null; }
+  function pickLabel(code) {
+    var pl = pickPlayer(code); if (pl) return pl.label;
+    var p = pickParts(code); return p ? p.map(function (x) { return x.label; }).join(' & ') : null;
+  }
   /**
    * İddaa'da açılan tahmin mi (ForumPick.kt market; kullanıcı kuralı): tek seçenek ya da MS (1 / X / 2) & 1,5 / 2,5 / 3,5
    * Alt-Üst, MS & KG, 2,5 Alt-Üst & KG. Çifte şans hiçbir şeyle birleşmez; üçlü yok.
@@ -212,6 +226,8 @@
     var w = Date.parse(c.createdAt), ko = koMs(m);
     if (ko == null && c.pickKo) ko = Date.parse(c.pickKo);
     if (isNaN(w) || ko == null || isNaN(ko) || w >= ko) return null;
+    // oyuncu tahmininin sonucunu sunucu yazar (forum_v55.sql pick_hit)
+    if (pickPlayer(c.pick)) return { label: label, hit: c.pickHit === 1 ? true : c.pickHit === 0 ? false : null, void: c.pickHit === 2 };
     var sc = finalScore(m), hit = null;
     if (sc) hit = pickParts(c.pick).every(function (x) { return x.test(sc[0], sc[1]); });
     return { label: label, hit: hit };
@@ -219,26 +235,49 @@
   function pickHtml(v) {
     if (!v) return '';
     return '<div class="fo-pk' + (v.hit === true ? ' ok' : v.hit === false ? ' no' : '') + '"><span class="k">TAHMİN</span><b>' + M.esc(v.label) + '</b>' +
-      (v.hit != null ? '<span class="r">' + (v.hit ? '✓ Tuttu' : '✕ Tutmadı') + '</span>' : '') + '</div>';
+      (v.hit != null ? '<span class="r">' + (v.hit ? '✓ Tuttu' : '✕ Tutmadı') + '</span>' : v.void ? '<span class="r void">Oynamadı</span>' : '') + '</div>';
   }
-  /** tahmin seçme paneli (ForumPickViews.kt PickPicker) */
-  function pickSheet(home, away, initial, done) {
+  /** tahmin seçme paneli (ForumPickViews.kt PickPicker); [players]: [kimlik, kısa ad, ev sahibinden mi] (oyuncu pazarı) */
+  function pickSheet(home, away, initial, players, done) {
     var sel = {};
+    players = players || [];
     (pickParts(initial) || []).forEach(function (x) { sel[x.group] = x.code; });
-    function code() { var c = []; PICK.forEach(function (g, gi) { if (sel[gi]) c.push(sel[gi]); }); return c.length ? c.join('&') : null; }
+    // oyuncu tahmini tek başına: seçiliyken skor seçenekleri soluk, skor seçiliyken oyuncular soluk
+    var pl = pickPlayer(initial);
+    if (pl && !players.some(function (p) { return String(p[0]) === pl.id; })) pl = null;
+    var goalMode = pl ? pl.goal : true;
+    function code() {
+      if (pl) return (pl.goal ? 'G' : 'K') + pl.id + ':' + pl.name;
+      var c = []; PICK.forEach(function (g, gi) { if (sel[gi]) c.push(sel[gi]); }); return c.length ? c.join('&') : null;
+    }
     function body() {
       var chosen = code(), h = '<div class="fo-ps"><div class="fo-pst">Tahminini ekle</div><div class="fo-psm ell">' + M.esc(home + ' - ' + away) + '</div>';
       PICK.forEach(function (g, gi) {
         var others = Object.keys(sel).filter(function (k) { return +k !== gi; }).map(function (k) { return PICK_BY[sel[k]]; });
         h += '<div class="fo-psg"><i></i>' + g.title + '</div><div class="fo-psc">' + g.options.map(function (o) {
-          var on = sel[gi] === o[0], ok = on || (pickMarket(others.map(function (x) { return x.code; }).concat([o[0]])) && pickPossible(others.concat([PICK_BY[o[0]]])));
+          var on = !pl && sel[gi] === o[0], ok = on || (!pl && pickMarket(others.map(function (x) { return x.code; }).concat([o[0]])) && pickPossible(others.concat([PICK_BY[o[0]]])));
           return '<button type="button" class="chip' + (on ? ' on' : '') + (ok ? '' : ' off') + '" data-pc="' + o[0] + '"' + (ok ? '' : ' aria-disabled="true"') + '>' + M.esc(o[1]) + '</button>';
         }).join('') + '</div>';
       });
+      if (players.length) {
+        var free = !Object.keys(sel).length;
+        h += '<div class="fo-psg"><i></i>OYUNCU</div><div class="fo-psc">' +
+          [[true, 'Gol atar'], [false, 'Kart görür']].map(function (x) {
+            return '<button type="button" class="chip' + (goalMode === x[0] ? ' on' : '') + '" data-pm="' + (x[0] ? 'G' : 'K') + '">' + x[1] + '</button>';
+          }).join('') + '</div>';
+        [[1, home], [0, away]].forEach(function (t) {
+          var list = players.filter(function (p) { return +p[2] === t[0]; });
+          if (!list.length) return;
+          h += '<div class="fo-pst2 ell">' + M.esc(t[1]) + '</div><div class="fo-psc">' + list.map(function (p) {
+            var on = !!pl && pl.id === String(p[0]), ok = free || on;
+            return '<button type="button" class="chip' + (on ? ' on' : '') + (ok ? '' : ' off') + '" data-pp="' + M.esc(String(p[0])) + '"' + (ok ? '' : ' aria-disabled="true"') + '>' + M.esc(p[1]) + '</button>';
+          }).join('') + '</div>';
+        });
+      }
       var lb = pickLabel(chosen);
       // önizleme kendi satırında (üç parçalı tahmin de kesilmeden sığar), altında düğmeler
       // önizleme ve düğmeler panelin altında sabit (seçenekler kaydırılırken "Ekle" hep görünür)
-      h += '</div><div class="fo-pft"><div class="fo-psp">' + (lb ? pickHtml({ label: lb, hit: null }) : '<span class="t-bs c-var">Yalnızca İddaa\'da açılan tahminler: tek seçenek ya da MS &amp; KG, MS &amp; 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst &amp; KG</span>') + '</div>' +
+      h += '</div><div class="fo-pft"><div class="fo-psp">' + (lb ? pickHtml({ label: lb, hit: null }) : '<span class="t-bs c-var">Yalnızca İddaa\'da açılan tahminler: tek seçenek ya da MS &amp; KG, MS &amp; 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst &amp; KG' + (players.length ? '; oyuncu tahmini tek başına' : '') + '</span>') + '</div>' +
         '<div class="fo-psf">' + (chosen ? '<button type="button" class="btn txt" data-pclear>Temizle</button>' : '') +
         '<button type="button" class="btn" data-pok' + (chosen || initial ? '' : ' disabled') + '>Ekle</button></div></div>';
       return h;
@@ -256,7 +295,14 @@
             if (b.classList.contains('off')) return;
             var x = PICK_BY[b.getAttribute('data-pc')];
             if (sel[x.group] === x.code) delete sel[x.group]; else sel[x.group] = x.code;
-          } else if (b.hasAttribute('data-pclear')) sel = {};
+          } else if (b.hasAttribute('data-pm')) {
+            goalMode = b.getAttribute('data-pm') === 'G';
+            if (pl) pl = pickPlayer((goalMode ? 'G' : 'K') + pl.id + ':' + pl.name);
+          } else if (b.hasAttribute('data-pp')) {
+            if (b.classList.contains('off')) return;
+            var id = b.getAttribute('data-pp'), p = players.filter(function (q) { return String(q[0]) === id; })[0];
+            pl = pl && pl.id === id ? null : p ? pickPlayer((goalMode ? 'G' : 'K') + id + ':' + p[1]) : null;
+          } else if (b.hasAttribute('data-pclear')) { sel = {}; pl = null; }
           else if (b.hasAttribute('data-pok')) { close(); done(code()); return; }
           box.innerHTML = body();
         });
@@ -270,12 +316,20 @@
   }
   /** tahmin sütunlarıyla okur; sütun yoksa (dosya uygulanmadı) eski sorguyla (Forum.kt selectComments) */
   function selectComments(sb, cols, build) {
-    if (pickOn === false) return build(sb.from('comments').select(cols));
-    return build(sb.from('comments').select(cols + ',pick,pick_ko')).then(function (r) {
-      if (r && r.error && (r.status === 400 || r.error.code === '42703' || r.error.code === 'PGRST204')) {
-        return build(sb.from('comments').select(cols)).then(function (r2) { if (!r2.error) pickOn = false; return r2; });
-      }
-      if (r && !r.error) pickOn = true;
+    function missing(r) { return r && r.error && (r.status === 400 || r.error.code === '42703' || r.error.code === 'PGRST204'); }
+    function v54() {
+      if (pickOn === false) return build(sb.from('comments').select(cols));
+      return build(sb.from('comments').select(cols + ',pick,pick_ko')).then(function (r) {
+        if (missing(r)) return build(sb.from('comments').select(cols)).then(function (r2) { if (!r2.error) pickOn = false; return r2; });
+        if (r && !r.error) pickOn = true;
+        return r;
+      });
+    }
+    // oyuncu tahmininin sonucu (forum_v55.sql); sütun yoksa bir önceki sorgu
+    if (pickOn === false || playerOn === false) return v54();
+    return build(sb.from('comments').select(cols + ',pick,pick_ko,pick_hit')).then(function (r) {
+      if (missing(r)) { playerOn = false; return v54(); }
+      if (r && !r.error) { pickOn = true; playerOn = true; }
       return r;
     });
   }
@@ -285,7 +339,7 @@
       return {
         id: o.id, matchKey: o.match_key || '', userId: o.user_id || '', username: o.username || '', body: o.body || '', createdAt: o.created_at,
         parentId: o.parent_id == null ? null : o.parent_id, hidden: !!o.hidden, likedByMe: false,
-        pick: o.pick && pickParts(o.pick) ? o.pick : null, pickKo: o.pick_ko || null,
+        pick: o.pick && pickValid(o.pick) ? o.pick : null, pickKo: o.pick_ko || null, pickHit: o.pick_hit == null ? null : +o.pick_hit,
         likes: (o.comment_likes && o.comment_likes[0] && o.comment_likes[0].count) || 0,
       };
     });
@@ -679,7 +733,9 @@
       if (b.hasAttribute('data-unpick')) { S.pick = null; return renderReply(); }
       if (b.hasAttribute('data-pick')) {
         if (requireLogin()) return;
-        return pickSheet(M.team(m.homeRaw || m.home || ''), M.team(m.awayRaw || m.away || ''), S.pick, function (c) { S.pick = c; renderReply(); });
+        // oyuncu tahmini yalnızca sunucu hazırsa (forum_v55.sql) ve maç canlı skor tablosundaysa (sonuç oradan yazılır)
+        var lr = liveRow(), pls = playerOn === true && lr && lr.id != null && m.pp ? m.pp : [];
+        return pickSheet(M.team(m.homeRaw || m.home || ''), M.team(m.awayRaw || m.away || ''), S.pick, pls, function (c) { S.pick = c; renderReply(); });
       }
       var box = b.closest('.fo-c'), c = box && byId(+box.getAttribute('data-id'));
       if (!c) return;
@@ -910,5 +966,5 @@
     leave: function (ctx) { if (ctx.leave) ctx.leave(); },
   });
 
-  M.forum = { mount: mount, key: forumKey, pickView: pickView, pickHtml: pickHtml, select: selectComments, pickParts: pickParts };
+  M.forum = { mount: mount, key: forumKey, pickView: pickView, pickHtml: pickHtml, select: selectComments, pickParts: pickParts, pickValid: pickValid };
 })();

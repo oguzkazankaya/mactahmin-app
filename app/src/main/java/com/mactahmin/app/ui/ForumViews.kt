@@ -103,7 +103,11 @@ private val REPORT_REASONS = listOf("Hakaret / küfür", "Spam / reklam", "Yanı
 
 /** Detay sayfasındaki Forum sekmesi: yorumlar (yanıtlarıyla), beğeni, şikâyet ve en altta yazma kutusu */
 @Composable
-fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: Boolean = true, live: com.mactahmin.app.core.LiveScore? = null) {
+fun ForumPane(
+    a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: Boolean = true, live: com.mactahmin.app.core.LiveScore? = null,
+    /** maçın oyuncu pazarındaki oyuncular (oyuncu gol atar / kart görür tahmini; boşsa yok) */
+    pickPlayers: List<com.mactahmin.app.data.ForumPick.PickPlayer> = emptyList(),
+) {
     val key = remember(a) { forumKey(a) }
     val scope = rememberCoroutineScope()
     var comments by remember(key) { mutableStateOf<List<Comment>?>(null) }
@@ -378,9 +382,11 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: B
     member?.let { m -> stats[m.userId]?.let { st -> MemberCardDialog(m.username, st) { member = null } } }
     if (Forum.spamWarning) SpamWarningDialog { Forum.spamWarning = false }
     if (pickSheet) {
+        // oyuncu tahmini yalnızca sunucu hazırsa (forum_v55.sql) ve maç canlı skor tablosundaysa (sonuç oradan yazılır)
+        val players = if (Forum.playerPicksOn == true && live?.fxId != null) pickPlayers else emptyList()
         PickSheet(
             com.mactahmin.app.core.Names.display(a.home), com.mactahmin.app.core.Names.display(a.away), pick,
-            onDismiss = { pickSheet = false },
+            onDismiss = { pickSheet = false }, players = players,
         ) { pick = it; pickSheet = false }
     }
 }

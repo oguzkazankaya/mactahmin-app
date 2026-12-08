@@ -405,9 +405,9 @@ class ScreenshotTest {
         val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", 20 + i * 30, i * 7, 20 + i * 37, "2026-03-14T10:00:00+00:00") }
         val rows = listOf(
             Triple("1&BY", null as Boolean?, "Ev sahibi formda ama savunma her maç gol yiyor, iki takım da atar."),
-            Triple("O2.5", true, "Son beş maçın dördünde 3 ve üstü gol vardı."),
+            Triple("G2:V. Osimhen", true, "Son beş maçın dördünde gol attı, yine atar."),
             Triple("U2.5&BN", false, "Deplasman kapalı oynar, az gollü bir maç bekliyorum."),
-            Triple(null, null, "Bu maçta orta saha çok iyi, ikinci yarı gol gelir."),
+            Triple("K16:M. Škriniar", null, "Sert maç olur, kartı görür."),
         )
         for (dark in listOf(false, true)) {
             val sfx = if (dark) "_koyu" else ""
@@ -421,7 +421,7 @@ class ScreenshotTest {
                             val c = com.mactahmin.app.data.Comment(i.toLong(), "u$i", names[i], text, "2026-12-07T19:${10 + i}:00Z", likes = i, pick = code)
                             com.mactahmin.app.ui.CommentBubble(
                                 c = c, mine = i == 1, reply = false, onLike = {}, onReply = {}, onReport = {}, onDelete = {}, stats = stats["u$i"],
-                                pick = com.mactahmin.app.data.ForumPick.label(code)?.let { com.mactahmin.app.ui.PickView(it, hit) },
+                                pick = com.mactahmin.app.data.ForumPick.label(code)?.let { com.mactahmin.app.ui.PickView(it, hit, void = i == 3) },
                             )
                         }
                     }
@@ -446,6 +446,18 @@ class ScreenshotTest {
                         androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
                             com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", initial) {}
                         }
+                    }
+                }
+            }
+            // oyuncu tahmini (forum_v55.sql): panelin sonuna kaydırılmış, "Kart görür" seçili
+            val pls = listOf(
+                "1" to "M. Icardi", "2" to "V. Osimhen", "3" to "B. Yılmaz", "4" to "L. Sané", "5" to "G. Sara", "6" to "D. Sánchez",
+                "11" to "E. Džeko", "12" to "Y. En-Nesyri", "13" to "D. Tadić", "14" to "S. Amrabat", "15" to "F. Kostić", "16" to "M. Škriniar",
+            ).mapIndexed { i, (id, n) -> com.mactahmin.app.data.ForumPick.PickPlayer(id, n, i < 6) }
+            shot("forum_tahmin_secici_oyuncu$sfx", dark) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
+                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", "K16:M. Škriniar", pls, androidx.compose.foundation.ScrollState(100000)) {}
                     }
                 }
             }

@@ -225,6 +225,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     'U2.5': '2,5 ALT', 'O2.5': '2,5 ÜST', 'U3.5': '3,5 ALT', 'O3.5': '3,5 ÜST', 'BY': 'KG VAR', 'BN': 'KG YOK' };
   function pickTag(c) {
     if (!c.pick || c.parent_id || !c.pick_ko || !(Date.parse(c.created_at) < Date.parse(c.pick_ko))) return '';
+    // oyuncu tahmini (forum_v55.sql): "G<kimlik>:<ad>" gol atar, "K<kimlik>:<ad>" kart görür; sonucu sunucu yazar (pick_hit)
+    var pl = /^([GK])[0-9]{1,10}:([^:&]{2,32})$/.exec(c.pick);
+    if (pl) {
+      var h = c.pick_hit;
+      return '<div class="pick"><span>TAHMİN</span><b>' + esc(pl[2] + (pl[1] === 'G' ? ' gol atar' : ' kart görür')) + '</b>' +
+        (h === 1 ? ' <span>✓ Tuttu</span>' : h === 0 ? ' <span>✕ Tutmadı</span>' : h === 2 ? ' <span>Oynamadı</span>' : '') + '</div>';
+    }
     var p = String(c.pick).split('&');
     if (p.some(function (x) { return !PICKL[x]; })) return '';
     return '<div class="pick"><span>TAHMİN</span><b>' + esc(p.map(function (x) { return PICKL[x]; }).join(' & ')) + '</b></div>';
@@ -232,7 +239,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   async function load() {
     var cols = 'id,match_key,body,created_at,parent_id,hidden,comment_likes(count)';
     var q = function (c) { return sb.from('comments').select(c).eq('user_id', me).order('created_at', { ascending: false }).limit(1000); };
-    var r = await q(cols + ',pick,pick_ko');
+    var r = await q(cols + ',pick,pick_ko,pick_hit');
+    if (r.error && (r.status === 400 || r.error.code === '42703')) r = await q(cols + ',pick,pick_ko');
     if (r.error && (r.status === 400 || r.error.code === '42703')) r = await q(cols);
     show('loading', false);
     if (r.error) return msg(S.tr(r.error));
