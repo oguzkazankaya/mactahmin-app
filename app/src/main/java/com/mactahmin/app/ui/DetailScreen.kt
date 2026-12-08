@@ -296,7 +296,7 @@ fun DetailScreen(
             // her maçın kendi forumu: yorum listesi ve altta yazma kutusu
             if (tabs[page] == FORUM_TAB) {
                 // forum öğreticisi yalnızca Forum sekmesi ekranda yerleşmişken (yan sayfa olarak çizilirken değil)
-                ForumPane(a, onLogin, focusComment, onScreen = pager.settledPage == page)
+                ForumPane(a, onLogin, focusComment, onScreen = pager.settledPage == page, live = live)
                 return@HorizontalPager
             }
             LazyColumn(

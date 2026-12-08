@@ -207,7 +207,13 @@ private val DAY = java.time.format.DateTimeFormatter.ofPattern("d MMM", TR)
  * bir yenilenir. Maç başlığına ya da Yanıtla'ya dokununca maçın forumu (yorum vurgulanarak) açılır.
  */
 @Composable
-fun ForumFeedPage(engine: Engine, onOpen: (Match, Long?) -> Unit, onLogin: () -> Unit, onClosed: () -> Unit) {
+fun ForumFeedPage(
+    engine: Engine,
+    onOpen: (Match, Long?) -> Unit,
+    onLogin: () -> Unit,
+    onClosed: () -> Unit,
+    liveAll: Map<String, com.mactahmin.app.core.LiveScore> = emptyMap(),
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<Comment>?>(null) }
@@ -327,6 +333,7 @@ fun ForumFeedPage(engine: Engine, onOpen: (Match, Long?) -> Unit, onLogin: () ->
                         reply = false,
                         stats = stats[c.userId],
                         onMember = { member = c },
+                        pick = byKey[c.matchKey].let { m -> pickView(c, m, m?.let { liveAll[it.key] }) },
                         onLike = {
                             if (!requireLogin()) {
                                 val like = !c.likedByMe

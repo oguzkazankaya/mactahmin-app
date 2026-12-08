@@ -103,7 +103,7 @@ private val REPORT_REASONS = listOf("Hakaret / küfür", "Spam / reklam", "Yanı
 
 /** Detay sayfasındaki Forum sekmesi: yorumlar (yanıtlarıyla), beğeni, şikâyet ve en altta yazma kutusu */
 @Composable
-fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: Boolean = true) {
+fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: Boolean = true, live: com.mactahmin.app.core.LiveScore? = null) {
     val key = remember(a) { forumKey(a) }
     val scope = rememberCoroutineScope()
     var comments by remember(key) { mutableStateOf<List<Comment>?>(null) }
@@ -111,6 +111,9 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: B
     var info by remember(key) { mutableStateOf<String?>(null) }
     var text by rememberSaveable(key) { mutableStateOf("") }
     var replyTo by remember(key) { mutableStateOf<Comment?>(null) }
+    /** yoruma eklenen tahmin ([com.mactahmin.app.data.ForumPick] kodu) ve seçme paneli */
+    var pick by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    var pickSheet by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
     /** bu oturumda şikâyet edilip gizlenen yorumlar */
@@ -227,6 +230,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: B
                             highlight = cm.id == highlight,
                             stats = stats[cm.userId],
                             onMember = { member = cm },
+                            pick = pickView(cm, a.match, live),
                             onLike = {
                                 if (!requireLogin()) {
                                     val like = !cm.likedByMe
@@ -306,12 +310,35 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: B
                     TextButton(onClick = { replyTo = null }) { Text("Vazgeç") }
                 }
             }
+            // tahmin paylaşma: yalnızca maç başlamadan, ana yorumda, maç başına bir kez (sunucu da denetler)
+            val m = a.match
+            val canPick = Forum.picksOn == true && replyTo == null && m != null && !m.played &&
+                (live == null || live.state == "pre") && java.time.Instant.now().isBefore(kickoffInstant(m)) &&
+                comments?.none { it.userId == session.userId && it.pick != null && it.parentId == null } == true
+            val attached = pick?.takeIf { canPick }
+            attached?.let { code ->
+                PickAttached(
+                    com.mactahmin.app.data.ForumPick.label(code).orEmpty(),
+                    onEdit = { pickSheet = true },
+                    onRemove = { pick = null },
+                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp),
+                )
+            }
             Row(Modifier.fillMaxWidth().tutorialTarget("f_write").padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (canPick) PickAddButton({ pickSheet = true })
                 OutlinedTextField(
                     value = text,
                     onValueChange = { if (it.length <= 1000) text = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text(if (replyTo != null) "Yanıtını yaz…" else "${session.username} olarak yorum yaz…") },
+                    placeholder = {
+                        Text(
+                            when {
+                                replyTo != null -> "Yanıtını yaz…"
+                                attached != null -> "Tahminin hakkında yaz…"
+                                else -> "${session.username} olarak yorum yaz…"
+                            },
+                        )
+                    },
                     maxLines = 4,
                     shape = RoundedCornerShape(20.dp),
                 )
@@ -323,9 +350,14 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: B
                         sending = true
                         scope.launch {
                             try {
-                                Forum.post(key, text, replyTo?.id)
+                                Forum.post(
+                                    key, text, replyTo?.id,
+                                    pick = attached, pickFx = live?.fxId,
+                                    pickKo = m?.let { kickoffInstant(it).toString() },
+                                )
                                 Forum.dropStats(session.userId)
                                 text = ""
+                                if (attached != null) pick = null
                                 replyTo = null
                                 reload++
                             } catch (e: ForumException) {
@@ -345,6 +377,12 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null, onScreen: B
     }
     member?.let { m -> stats[m.userId]?.let { st -> MemberCardDialog(m.username, st) { member = null } } }
     if (Forum.spamWarning) SpamWarningDialog { Forum.spamWarning = false }
+    if (pickSheet) {
+        PickSheet(
+            com.mactahmin.app.core.Names.display(a.home), com.mactahmin.app.core.Names.display(a.away), pick,
+            onDismiss = { pickSheet = false },
+        ) { pick = it; pickSheet = false }
+    }
 }
 
 /** Yazma molası: yorum alanının yerinde, kalan süreyle (forum_v47.sql comment_timeouts) */
@@ -403,6 +441,8 @@ internal fun CommentBubble(
     onBlock: () -> Unit = {},
     stats: com.mactahmin.app.data.MemberStats? = null,
     onMember: () -> Unit = {},
+    /** paylaşılan maç tahmini: yorumun başında başlık (forum_v54.sql) */
+    pick: PickView? = null,
 ) {
     var askDelete by remember { mutableStateOf(false) }
     var askBlock by remember { mutableStateOf(false) }
@@ -462,6 +502,11 @@ internal fun CommentBubble(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                 )
+            }
+            pick?.let {
+                Spacer(Modifier.height(6.dp))
+                PickHeader(it, Modifier.padding(end = 8.dp))
+                Spacer(Modifier.height(4.dp))
             }
             Spacer(Modifier.height(2.dp))
             Text(c.body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))

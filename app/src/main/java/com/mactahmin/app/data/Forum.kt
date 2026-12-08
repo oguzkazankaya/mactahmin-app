@@ -41,6 +41,9 @@ data class Comment(
     val hidden: Boolean = false,
     /** maçın forum anahtarı (yalnızca ortak forumda dolu) */
     val matchKey: String = "",
+    /** paylaşılan maç tahmini ([ForumPick] kodu, supabase/forum_v54.sql) ve maçın sunucunun bildiği başlama zamanı */
+    val pick: String? = null,
+    val pickKo: String? = null,
 )
 
 class ForumException(message: String, val code: Int = 0) : Exception(message)
@@ -569,9 +572,28 @@ object Forum {
 
     suspend fun comments(matchKey: String): List<Comment> {
         val bearer = tokenOrNull()
-        val q = "/rest/v1/comments?select=id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)" +
-            "&match_key=eq.${enc(matchKey)}&order=created_at.desc&limit=500"
-        return withMyLikes(parseComments(arr(call("GET", q, null, bearer))).asReversed(), bearer)
+        val q = "&match_key=eq.${enc(matchKey)}&order=created_at.desc&limit=500"
+        return withMyLikes(parseComments(selectComments("id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)", q, bearer)).asReversed(), bearer)
+    }
+
+    /**
+     * Sunucuda tahmin sütunları var mı (supabase/forum_v54.sql; uygulanmadıysa null/false: + düğmesi görünmez, yorumlar eski
+     * sorguyla okunur). İlk okumada öğrenilir.
+     */
+    var picksOn by mutableStateOf<Boolean?>(null)
+        private set
+
+    private suspend fun selectComments(cols: String, rest: String, bearer: String?): JSONArray {
+        if (picksOn != false) {
+            try {
+                return arr(call("GET", "/rest/v1/comments?select=$cols,pick,pick_ko$rest", null, bearer)).also { picksOn = true }
+            } catch (e: ForumException) {
+                // sütun yok (PostgREST 400 / 42703): dosya henüz uygulanmadı (eski sorgu da olmazsa başka bir hatadır)
+                if (e.code != 400) throw e
+                return arr(call("GET", "/rest/v1/comments?select=$cols$rest", null, bearer)).also { picksOn = false }
+            }
+        }
+        return arr(call("GET", "/rest/v1/comments?select=$cols$rest", null, bearer))
     }
 
     /** Ortak forumda bir istekte gelen yorum sayısı */
@@ -583,9 +605,8 @@ object Forum {
      */
     suspend fun feed(before: String? = null): List<Comment> {
         val bearer = tokenOrNull()
-        val q = "/rest/v1/comments?select=id,match_key,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)" +
-            "&hidden=is.false&order=created_at.desc&limit=$FEED_PAGE" + (before?.let { "&created_at=lt.${enc(it)}" } ?: "")
-        return withMyLikes(parseComments(arr(call("GET", q, null, bearer))), bearer)
+        val q = "&hidden=is.false&order=created_at.desc&limit=$FEED_PAGE" + (before?.let { "&created_at=lt.${enc(it)}" } ?: "")
+        return withMyLikes(parseComments(selectComments("id,match_key,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)", q, bearer)), bearer)
     }
 
     private fun parseComments(arr: JSONArray): List<Comment> = (0 until arr.length()).mapNotNull { i ->
@@ -601,6 +622,8 @@ object Forum {
             likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0,
             hidden = o.optBoolean("hidden"),
             matchKey = if (o.isNull("match_key")) "" else o.optString("match_key"),
+            pick = if (o.isNull("pick")) null else o.optString("pick").takeIf { ForumPick.parts(it) != null },
+            pickKo = if (o.isNull("pick_ko")) null else o.optString("pick_ko"),
         )
     }
 
@@ -683,14 +706,13 @@ object Forum {
         val parentId: Long?,
         val hidden: Boolean,
         val likes: Int,
+        val pick: String? = null,
     )
 
     /** Oturumdaki üyenin bütün yorumları, en yeniden eskiye */
     suspend fun myComments(): List<MyComment> {
         val me = session?.userId ?: return emptyList()
-        val q = "/rest/v1/comments?select=id,match_key,body,created_at,parent_id,hidden,comment_likes(count)" +
-            "&user_id=eq.$me&order=created_at.desc&limit=1000"
-        val arr = arr(call("GET", q, null, token()))
+        val arr = selectComments("id,match_key,body,created_at,parent_id,hidden,comment_likes(count)", "&user_id=eq.$me&order=created_at.desc&limit=1000", token())
         return (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             if (o.isNull("id") || !o.has("id")) return@mapNotNull null
@@ -702,6 +724,7 @@ object Forum {
                 parentId = if (o.isNull("parent_id")) null else o.optLong("parent_id"),
                 hidden = o.optBoolean("hidden"),
                 likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0,
+                pick = if (o.isNull("pick")) null else o.optString("pick").takeIf { ForumPick.parts(it) != null },
             )
         }
     }
@@ -714,6 +737,7 @@ object Forum {
     var spamWarning by mutableStateOf(false)
     /** bir sonraki yazma molasının süresi (dakika; sunucu bildirmezse null), mola ekranında "Bir dahakine" satırı */
     var nextCooldownMin by mutableStateOf<Int?>(null)
+    const val PICK_CLOSED = "Maç başladı; tahmin yalnızca maç öncesinde paylaşılır"
     const val REPEAT_TEXT = "Bu mesajı daha önce gönderdin; aynı mesaj tekrar yayınlanmaz"
     const val SPAM_WARNING = "Kısa sürede çok fazla yorum gönderdin. Böyle devam edersen bir süre yorum yazman kısıtlanacak."
     const val COOLDOWN_TEXT = "Kısa sürede çok fazla yorum gönderdiğin için yorum yazman kısıtlandı."
@@ -735,12 +759,20 @@ object Forum {
         return js.optString("rejected").takeIf { !js.isNull("rejected") && it.isNotEmpty() }
     }
 
-    suspend fun post(matchKey: String, text: String, parentId: Long? = null) {
+    /**
+     * [pick]: paylaşılan tahmin ([ForumPick] kodu; yalnızca ana yorumda ve maç başlamadan), [pickFx] maçın API kimliği,
+     * [pickKo] başlama zamanı (ISO; sunucu canlı skor tablosundaki zamanı esas alır).
+     */
+    suspend fun post(matchKey: String, text: String, parentId: Long? = null, pick: String? = null, pickFx: Long? = null, pickKo: String? = null) {
         val t = text.trim()
         if (t.isEmpty()) return
         if (t.length > 1000) throw ForumException("Yorum en fazla 1000 karakter olabilir")
         val body = JSONObject().put("match_key", matchKey).put("body", t)
         if (parentId != null) body.put("parent_id", parentId)
+        if (pick != null && parentId == null && ForumPick.parts(pick) != null) {
+            body.put("pick", pick).put("pick_ko", pickKo)
+            if (pickFx != null) body.put("pick_fx", pickFx)
+        }
         cooldownUntil?.let { if (it > System.currentTimeMillis()) throw ForumException(COOLDOWN_TEXT) }
         try {
             call("POST", "/rest/v1/comments", body.toString(), token(), prefer = "return=minimal")
@@ -900,6 +932,10 @@ object Forum {
         return when {
             "same_password" in raw || "should be different" in raw -> "Yeni şifre eskisiyle aynı olamaz"
             "bad_parent" in raw -> "Yanıtlanan yorum bulunamadı"
+            // forumda tahmin paylaşma (supabase/forum_v54.sql)
+            "pick_closed" in raw -> PICK_CLOSED
+            "pick_taken" in raw -> "Bu maç için tahminini zaten paylaştın"
+            "pick_reply" in raw || "comments_pick_format" in raw -> "Bu tahmin paylaşılamaz"
             "profanity" in raw -> "Yorumunda uygunsuz bir ifade var; düzenleyip tekrar gönderebilirsin"
             "no_links" in raw -> "Yorumlarda bağlantı paylaşılamaz (santralive.com bağlantıları hariç)"
             "repeat_comment" in raw -> "Bu mesajı daha önce gönderdin; aynı mesaj tekrar yayınlanmaz"

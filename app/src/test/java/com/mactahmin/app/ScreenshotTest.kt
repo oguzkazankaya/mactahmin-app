@@ -1,5 +1,6 @@
 package com.mactahmin.app
 
+import androidx.compose.material.icons.automirrored.filled.Send
 import com.mactahmin.app.ui.GoalBoard
 import com.mactahmin.app.ui.SideMenu
 import com.mactahmin.app.ui.tutorialTarget
@@ -397,6 +398,60 @@ class ScreenshotTest {
             shot("seviye_hesap" + if (dark) "_koyu" else "", dark) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
                     com.mactahmin.app.ui.MyLevelCard("u3", names[3], preview = stats.getValue("u3"))
+                }
+            }
+        }
+    }
+
+    /** Forumda tahmin paylaşma (forum_v54.sql): yorumun başında tahmin başlığı, + düğmeli yorum kutusu, tahmin seçme paneli */
+    @Test
+    fun forumPick() {
+        val names = listOf("ali_1907", "kanarya.sari", "trabzonlu61", "gs.aslan")
+        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", 20 + i * 30, i * 7, 20 + i * 37, "2026-03-14T10:00:00+00:00") }
+        val rows = listOf(
+            Triple("1&BY", null as Boolean?, "Ev sahibi formda ama savunma her maç gol yiyor, iki takım da atar."),
+            Triple("O2.5", true, "Son beş maçın dördünde 3 ve üstü gol vardı."),
+            Triple("X2&U2.5", false, "Deplasman kapalı oynar, az gollü bir maç bekliyorum."),
+            Triple(null, null, "Bu maçta orta saha çok iyi, ikinci yarı gol gelir."),
+        )
+        for (dark in listOf(false, true)) {
+            val sfx = if (dark) "_koyu" else ""
+            shot("forum_tahmin$sfx", dark) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        rows.forEachIndexed { i, (code, hit, text) ->
+                            val c = com.mactahmin.app.data.Comment(i.toLong(), "u$i", names[i], text, "2026-12-07T19:${10 + i}:00Z", likes = i, pick = code)
+                            com.mactahmin.app.ui.CommentBubble(
+                                c = c, mine = i == 1, reply = false, onLike = {}, onReply = {}, onReport = {}, onDelete = {}, stats = stats["u$i"],
+                                pick = com.mactahmin.app.data.ForumPick.label(code)?.let { com.mactahmin.app.ui.PickView(it, hit) },
+                            )
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    com.mactahmin.app.ui.PickAttached("MS 1 & 2,5 ÜST", onEdit = {}, onRemove = {}, modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp))
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        com.mactahmin.app.ui.PickAddButton({})
+                        androidx.compose.material3.OutlinedTextField(
+                            value = "", onValueChange = {}, modifier = Modifier.weight(1f),
+                            placeholder = { androidx.compose.material3.Text("Tahminin hakkında yaz…") },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                        )
+                        androidx.compose.material3.IconButton(onClick = {}) {
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+            for ((name, initial) in listOf("forum_tahmin_secici" to "X2&O2.5&BY", "forum_tahmin_secici_alt" to "U1.5")) {
+                shot("$name$sfx", dark) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
+                            com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", initial) {}
+                        }
+                    }
                 }
             }
         }

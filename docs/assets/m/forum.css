@@ -97,3 +97,36 @@
 .fo-mo-wrap h2 { margin: 0 0 8px; font-size: 22px; line-height: 28px; font-weight: 700; }
 .fo-mo-wrap p { margin: 0 0 20px; font-size: 14px; line-height: 20px; color: var(--on-surface-variant); }
 .fo-mo-btn { width: 100%; font-weight: 700; }
+/* forumda tahmin paylaşma (ForumPickViews.kt): yorumun başında başlık, + düğmesi, seçme paneli */
+.fo-pk { --t: var(--primary); --bdg: var(--primary); display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 8px); margin: 6px 0 4px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--t) 10%, transparent); }
+.fo-pk .k { flex: none; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .8px; color: var(--t); opacity: .8; }
+.fo-pk b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; font-weight: 800; letter-spacing: .1px; color: var(--t); }
+.fo-pk .r { flex: none; padding: 2px 8px; border-radius: 99px; background: var(--bdg); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .5px; }
+.fo-pk.ok { --t: #13774A; --bdg: #13774A; }
+.fo-pk.no { --t: #C0392B; --bdg: #C0392B; }
+html.mapp[data-theme="dark"] .fo-pk.ok { --t: #6FD9A0; }
+html.mapp[data-theme="dark"] .fo-pk.no { --t: #FF8A7A; }
+@media (prefers-color-scheme: dark) {
+  html.mapp:not([data-theme="light"]) .fo-pk.ok { --t: #6FD9A0; }
+  html.mapp:not([data-theme="light"]) .fo-pk.no { --t: #FF8A7A; }
+}
+.fo-add { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+.fo-add::before { content: ''; position: absolute; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.fo-add { position: relative; color: var(--primary); }
+.fo-add svg { position: relative; width: 20px; height: 20px; fill: currentColor; }
+.fo-pka { display: flex; align-items: center; padding: 6px 4px 0 12px; }
+.fo-pka .fo-pk { margin: 0; max-width: 100%; }
+.fo-pke { min-width: 0; display: flex; padding: 0; border: 0; background: none; border-radius: 10px; }
+.fo-pka .ib { flex: none; width: 36px; height: 36px; color: var(--on-surface-variant); }
+.fo-pka .ib svg { width: 18px; height: 18px; fill: currentColor; }
+.fo-ps { padding: 0 4px 4px; }
+.fo-pst { font-size: 22px; line-height: 28px; font-weight: 700; color: var(--on-surface); }
+.fo-psm { font-size: 14px; line-height: 20px; letter-spacing: .25px; color: var(--on-surface-variant); }
+.fo-psg { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .8px; color: var(--on-surface-variant); }
+.fo-psg i { width: 3px; height: 14px; border-radius: 2px; background: var(--primary); }
+.fo-psc { display: flex; flex-wrap: wrap; gap: 8px; }
+.fo-psc .chip.off { opacity: .35; cursor: default; }
+.fo-psc .chip.off:active { transform: none; }
+.fo-psp { margin-top: 14px; }
+.fo-psp .fo-pk { margin: 0; }
+.fo-psf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }

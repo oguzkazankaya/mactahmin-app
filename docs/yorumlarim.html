@@ -170,6 +170,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 .myc h3{margin:0;font-size:16px}.myc .meta{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
 .myc small{color:var(--muted)}
 .myc .body{white-space:pre-wrap;word-break:break-word;margin:6px 0 10px}
+.myc .pick{display:inline-flex;align-items:center;gap:8px;margin:8px 0 0;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent,#13774A) 10%,transparent)}
+.myc .pick span{font-size:11px;font-weight:700;letter-spacing:.8px;opacity:.8;color:var(--accent,#13774A)}
+.myc .pick b{font-size:14px;font-weight:800;color:var(--accent,#13774A)}
 .myc .tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:6px}
 .myc .tag.r{background:color-mix(in srgb,var(--g1) 20%,transparent);color:var(--accent)}.myc .tag.h{background:color-mix(in srgb,var(--red) 22%,transparent);color:var(--red)}
 .myc .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
@@ -212,14 +215,25 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       return '<div class="myc" id="c' + c.id + '"><h3>' + esc(t.teams) + '</h3><div class="meta">' + esc(t.comp) + '</div>' +
         '<div>' + (c.parent_id ? '<span class="tag r">↪ Yanıt</span>' : '') + (c.hidden ? '<span class="tag h">Şikâyetler nedeniyle gizlendi</span>' : '') +
         '<small class="muted">' + esc(S.when(c.created_at)) + (likes ? ' • ♥ ' + likes : '') + '</small></div>' +
-        '<p class="body">' + esc(c.body) + '</p><div class="th"></div>' +
+        pickTag(c) + '<p class="body">' + esc(c.body) + '</p><div class="th"></div>' +
         '<div class="acts"><button class="btn small" data-v="' + c.id + '" type="button">Yerinde gör</button>' +
         '<button class="btn small danger" data-d="' + c.id + '" type="button">Sil</button></div></div>';
     }).join('');
   }
+  // forumda paylaşılan tahmin (supabase/forum_v54.sql; mobil kopyada forum.js PICK): maç başlamadan yazılmış ana yorumda başlık
+  var PICKL = { '1': 'MS 1', 'X': 'MS X', '2': 'MS 2', '1X': 'ÇŞ 1-X', '12': 'ÇŞ 1-2', 'X2': 'ÇŞ X-2', 'U1.5': '1,5 ALT', 'O1.5': '1,5 ÜST',
+    'U2.5': '2,5 ALT', 'O2.5': '2,5 ÜST', 'U3.5': '3,5 ALT', 'O3.5': '3,5 ÜST', 'BY': 'KG VAR', 'BN': 'KG YOK' };
+  function pickTag(c) {
+    if (!c.pick || c.parent_id || !c.pick_ko || !(Date.parse(c.created_at) < Date.parse(c.pick_ko))) return '';
+    var p = String(c.pick).split('&');
+    if (p.some(function (x) { return !PICKL[x]; })) return '';
+    return '<div class="pick"><span>TAHMİN</span><b>' + esc(p.map(function (x) { return PICKL[x]; }).join(' & ')) + '</b></div>';
+  }
   async function load() {
-    var r = await sb.from('comments').select('id,match_key,body,created_at,parent_id,hidden,comment_likes(count)')
-      .eq('user_id', me).order('created_at', { ascending: false }).limit(1000);
+    var cols = 'id,match_key,body,created_at,parent_id,hidden,comment_likes(count)';
+    var q = function (c) { return sb.from('comments').select(c).eq('user_id', me).order('created_at', { ascending: false }).limit(1000); };
+    var r = await q(cols + ',pick,pick_ko');
+    if (r.error && (r.status === 400 || r.error.code === '42703')) r = await q(cols);
     show('loading', false);
     if (r.error) return msg(S.tr(r.error));
     list = r.data || []; render();

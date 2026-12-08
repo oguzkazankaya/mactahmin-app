@@ -424,6 +424,9 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>, v
         "played" to (m?.played == true),
         "hg" to m?.homeGoals?.takeIf { m.played },
         "ag" to m?.awayGoals?.takeIf { m.played },
+        // uzatmaya giden kupa maçında 90 dakikanın skoru (forumda paylaşılan tahminler buna göre değerlendirilir)
+        "rhg" to m?.regHomeGoals?.takeIf { m.played },
+        "rag" to m?.regAwayGoals?.takeIf { m.played },
         // canlı veri kaynağındaki takım kimlikleri: site canlı skoru bunlarla eşleştirir
         "ha" to engine.data.teamInfo[a.home]?.apiId,
         "aa" to engine.data.teamInfo[a.away]?.apiId,

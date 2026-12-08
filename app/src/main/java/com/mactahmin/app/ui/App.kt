@@ -814,6 +814,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                         }
                         is Page.ForumFeed -> ForumFeedPage(
                             engine,
+                            liveAll = vm.live,
                             onOpen = { m, id -> openMatch(engine, m, id) },
                             onLogin = { if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth) },
                             onClosed = { appScope.launch { snackbar.showSnackbar("Bu maçın forumu artık açık değil.") } },

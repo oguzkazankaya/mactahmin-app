@@ -584,6 +584,7 @@
           '<div class="ac-cm">' + (c.parentId != null ? '<span class="t-ls c-pri">↪ Yanıt</span>' : '') +
           (c.hidden ? '<span class="t-ls ac-hid">Şikâyetler nedeniyle gizlendi</span>' : '') +
           '<span class="t-ls c-var">' + M.esc(timeText(c.createdAt)) + '</span>' + (c.likes > 0 ? '<span class="t-ls c-var">♥ ' + c.likes + '</span>' : '') + '</div>' +
+          (M.forum && M.forum.pickHtml ? M.forum.pickHtml(M.forum.pickView(c, f)) : '') +
           '<div class="t-bm ac-cb2">' + M.esc(c.body) + '</div>' +
           '<div class="ac-ca">' + (f ? '<button type="button" class="btn txt" data-see="' + c.id + '">Yerinde gör</button>' : '') +
           '<button type="button" class="btn txt c-err" data-del="' + c.id + '">Sil</button></div></div>', { attrs: ' data-id="' + c.id + '"' });
@@ -592,11 +593,15 @@
         var u = M.user(); S.uid = u ? u.id : null;
         if (!u || !sb()) { draw(); return; }
         S.list = null; S.error = null; draw();
-        sb().from('comments').select('id,match_key,body,created_at,parent_id,hidden,comment_likes(count)').eq('user_id', u.id)
-          .order('created_at', { ascending: false }).limit(1000).then(check).then(function (r) {
+        // tahmin başlıkları için forum.js (forum_v54.sql sütunları yoksa eski sorgu)
+        M.need('forum').catch(function () {}).then(function () {
+          var cols = 'id,match_key,body,created_at,parent_id,hidden,comment_likes(count)';
+          var q = function (x) { return x.eq('user_id', u.id).order('created_at', { ascending: false }).limit(1000); };
+          return M.forum && M.forum.select ? M.forum.select(sb(), cols, q) : q(sb().from('comments').select(cols));
+        }).then(check).then(function (r) {
             S.list = (r.data || []).filter(function (o) { return o && o.id != null; }).map(function (o) {
               return { id: o.id, matchKey: o.match_key || '', body: o.body || '', createdAt: o.created_at, parentId: o.parent_id == null ? null : o.parent_id, hidden: !!o.hidden,
-                likes: (o.comment_likes && o.comment_likes[0] && o.comment_likes[0].count) || 0 };
+                likes: (o.comment_likes && o.comment_likes[0] && o.comment_likes[0].count) || 0, pick: o.pick || null, pickKo: o.pick_ko || null };
             });
             S.error = null;
           }, function (e) { S.error = msgOf(e); }).then(function () {

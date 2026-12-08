@@ -129,6 +129,9 @@
     var raw = M.lower([e && e.code, e && e.message, e && e.details, e && e.hint, e && e.error_description].filter(Boolean).join(' '));
     var code = status || 0;
     if (/bad_parent/.test(raw)) return 'Yanıtlanan yorum bulunamadı';
+    if (/pick_closed/.test(raw)) return PICK_CLOSED;
+    if (/pick_taken/.test(raw)) return 'Bu maç için tahminini zaten paylaştın';
+    if (/pick_reply|comments_pick_format/.test(raw)) return 'Bu tahmin paylaşılamaz';
     if (/profanity/.test(raw)) return 'Yorumunda uygunsuz bir ifade var; düzenleyip tekrar gönderebilirsin';
     if (/no_links/.test(raw)) return 'Yorumlarda bağlantı paylaşılamaz (santralive.com bağlantıları hariç)';
     if (/repeat_comment/.test(raw)) return REPEAT_TEXT;
@@ -149,11 +152,128 @@
   function check(r) { if (r && r.error) { var x = new Error(errText(r.error, r.status)); x.status = r.status; x.code = r.error.code; throw x; } return r; }
   function fail(e) { return e && e.message && !(e instanceof TypeError) ? e.message : errText(e); }
 
+  // ---------------------------------------------------------------- forumda tahmin paylaşma (data/ForumPick.kt, supabase/forum_v54.sql)
+  var PICK = [
+    { title: 'MAÇ SONUCU', options: [
+      ['1', 'MS 1', function (h, a) { return h > a; }], ['X', 'MS X', function (h, a) { return h === a; }], ['2', 'MS 2', function (h, a) { return h < a; }],
+      ['1X', 'ÇŞ 1-X', function (h, a) { return h >= a; }], ['12', 'ÇŞ 1-2', function (h, a) { return h !== a; }], ['X2', 'ÇŞ X-2', function (h, a) { return h <= a; }]] },
+    { title: 'TOPLAM GOL', options: [
+      ['U1.5', '1,5 ALT', function (h, a) { return h + a <= 1; }], ['O1.5', '1,5 ÜST', function (h, a) { return h + a >= 2; }],
+      ['U2.5', '2,5 ALT', function (h, a) { return h + a <= 2; }], ['O2.5', '2,5 ÜST', function (h, a) { return h + a >= 3; }],
+      ['U3.5', '3,5 ALT', function (h, a) { return h + a <= 3; }], ['O3.5', '3,5 ÜST', function (h, a) { return h + a >= 4; }]] },
+    { title: 'KARŞILIKLI GOL', options: [
+      ['BY', 'KG VAR', function (h, a) { return h > 0 && a > 0; }], ['BN', 'KG YOK', function (h, a) { return h === 0 || a === 0; }]] },
+  ];
+  var PICK_BY = {};
+  PICK.forEach(function (g, gi) { g.options.forEach(function (o) { PICK_BY[o[0]] = { code: o[0], label: o[1], test: o[2], group: gi }; }); });
+  var PICK_CLOSED = 'Maç başladı; tahmin yalnızca maç öncesinde paylaşılır';
+  /** sunucuda tahmin sütunları var mı (forum_v54.sql uygulanmadıysa false: + düğmesi yok, yorumlar eski sorguyla) */
+  var pickOn = null;
+  function pickParts(code) {
+    if (!code) return null;
+    var p = String(code).split('&').map(function (x) { return PICK_BY[x]; });
+    if (!p.length || p.length > PICK.length || p.some(function (x) { return !x; })) return null;
+    return p;
+  }
+  function pickLabel(code) { var p = pickParts(code); return p ? p.map(function (x) { return x.label; }).join(' & ') : null; }
+  function pickPossible(parts) {
+    for (var h = 0; h <= 10; h++) for (var a = 0; a <= 10; a++) if (parts.every(function (x) { return x.test(h, a); })) return true;
+    return false;
+  }
+  /** maçın başlama anı (ms; saat belli değilse günün sonu) */
+  function koMs(m) {
+    var t = m && m.kickoff ? Date.parse(m.kickoff) : NaN;
+    if (isNaN(t)) return null;
+    // saat belli değilse İstanbul'da günün sonu (UTC+3; uygulamadaki kickoffInstant)
+    return m.timeTbd ? Math.floor((t + 108e5) / 864e5) * 864e5 + 864e5 - 108e5 : t;
+  }
+  /** maçın 90 dakika skoru (bitmediyse null) */
+  function finalScore(m) {
+    if (!m) return null;
+    if (m.played && m.hg != null && m.ag != null) return [m.rhg != null ? m.rhg : m.hg, m.rag != null ? m.rag : m.ag];
+    var L = M.liveJudge && M.liveJudge.of(m);
+    return L ? M.liveJudge.score(L) : null;
+  }
+  /** yorumun tahmin başlığı: yalnızca ana yorumda ve maç başlamadan yazılmışsa (ForumPickViews.kt pickView) */
+  function pickView(c, m) {
+    var label = pickLabel(c.pick);
+    if (!label || c.parentId != null) return null;
+    var w = Date.parse(c.createdAt), ko = koMs(m);
+    if (ko == null && c.pickKo) ko = Date.parse(c.pickKo);
+    if (isNaN(w) || ko == null || isNaN(ko) || w >= ko) return null;
+    var sc = finalScore(m), hit = null;
+    if (sc) hit = pickParts(c.pick).every(function (x) { return x.test(sc[0], sc[1]); });
+    return { label: label, hit: hit };
+  }
+  function pickHtml(v) {
+    if (!v) return '';
+    return '<div class="fo-pk' + (v.hit === true ? ' ok' : v.hit === false ? ' no' : '') + '"><span class="k">TAHMİN</span><b>' + M.esc(v.label) + '</b>' +
+      (v.hit != null ? '<span class="r">' + (v.hit ? '✓ Tuttu' : '✕ Tutmadı') + '</span>' : '') + '</div>';
+  }
+  /** tahmin seçme paneli (ForumPickViews.kt PickPicker) */
+  function pickSheet(home, away, initial, done) {
+    var sel = {};
+    (pickParts(initial) || []).forEach(function (x) { sel[x.group] = x.code; });
+    function code() { var c = []; PICK.forEach(function (g, gi) { if (sel[gi]) c.push(sel[gi]); }); return c.length ? c.join('&') : null; }
+    function body() {
+      var chosen = code(), h = '<div class="fo-ps"><div class="fo-pst">Tahminini ekle</div><div class="fo-psm ell">' + M.esc(home + ' - ' + away) + '</div>';
+      PICK.forEach(function (g, gi) {
+        var others = Object.keys(sel).filter(function (k) { return +k !== gi; }).map(function (k) { return PICK_BY[sel[k]]; });
+        h += '<div class="fo-psg"><i></i>' + g.title + '</div><div class="fo-psc">' + g.options.map(function (o) {
+          var on = sel[gi] === o[0], ok = on || pickPossible(others.concat([PICK_BY[o[0]]]));
+          return '<button type="button" class="chip' + (on ? ' on' : '') + (ok ? '' : ' off') + '" data-pc="' + o[0] + '"' + (ok ? '' : ' aria-disabled="true"') + '>' + M.esc(o[1]) + '</button>';
+        }).join('') + '</div>';
+      });
+      var lb = pickLabel(chosen);
+      // önizleme kendi satırında (üç parçalı tahmin de kesilmeden sığar), altında düğmeler
+      h += '<div class="fo-psp">' + (lb ? pickHtml({ label: lb, hit: null }) : '<span class="t-bs c-var">Her gruptan bir seçenek seçebilirsin</span>') + '</div>' +
+        '<div class="fo-psf">' + (chosen ? '<button type="button" class="btn txt" data-pclear>Temizle</button>' : '') +
+        '<button type="button" class="btn" data-pok' + (chosen || initial ? '' : ' disabled') + '>Ekle</button></div></div>';
+      return h;
+    }
+    M.dialog({
+      body: '<div class="fo-psw">' + body() + '</div>',
+      buttons: [],
+      mount: function (dlg, close) {
+        dlg.parentNode.classList.add('dt-sheet');
+        dlg.insertAdjacentHTML('afterbegin', '<div class="dt-grab"></div>');
+        var box = dlg.querySelector('.fo-psw');
+        dlg.addEventListener('click', function (e) {
+          var b = e.target.closest('button'); if (!b) return;
+          if (b.hasAttribute('data-pc')) {
+            if (b.classList.contains('off')) return;
+            var x = PICK_BY[b.getAttribute('data-pc')];
+            if (sel[x.group] === x.code) delete sel[x.group]; else sel[x.group] = x.code;
+          } else if (b.hasAttribute('data-pclear')) sel = {};
+          else if (b.hasAttribute('data-pok')) { close(); done(code()); return; }
+          box.innerHTML = body();
+        });
+        // aşağı çekince kapanır
+        var y0 = null, dy = 0;
+        dlg.addEventListener('touchstart', function (e) { if (dlg.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; dlg.style.transition = 'none'; } }, { passive: true });
+        dlg.addEventListener('touchmove', function (e) { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (dy > 0) dlg.style.transform = 'translateY(' + dy + 'px)'; }, { passive: true });
+        dlg.addEventListener('touchend', function () { if (y0 == null) return; y0 = null; dlg.style.transition = ''; if (dy > 110) close(); else dlg.style.transform = ''; });
+      },
+    });
+  }
+  /** tahmin sütunlarıyla okur; sütun yoksa (dosya uygulanmadı) eski sorguyla (Forum.kt selectComments) */
+  function selectComments(sb, cols, build) {
+    if (pickOn === false) return build(sb.from('comments').select(cols));
+    return build(sb.from('comments').select(cols + ',pick,pick_ko')).then(function (r) {
+      if (r && r.error && (r.status === 400 || r.error.code === '42703' || r.error.code === 'PGRST204')) {
+        return build(sb.from('comments').select(cols)).then(function (r2) { if (!r2.error) pickOn = false; return r2; });
+      }
+      if (r && !r.error) pickOn = true;
+      return r;
+    });
+  }
+
   function parseRows(data) {
     return (data || []).filter(function (o) { return o && o.id != null; }).map(function (o) {
       return {
         id: o.id, matchKey: o.match_key || '', userId: o.user_id || '', username: o.username || '', body: o.body || '', createdAt: o.created_at,
         parentId: o.parent_id == null ? null : o.parent_id, hidden: !!o.hidden, likedByMe: false,
+        pick: o.pick && pickParts(o.pick) ? o.pick : null, pickKo: o.pick_ko || null,
         likes: (o.comment_likes && o.comment_likes[0] && o.comment_likes[0].count) || 0,
       };
     });
@@ -171,17 +291,17 @@
       }, function () { return list; });
   }
   function load(sb, key) {
-    return sb.from('comments').select('id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)')
-      .eq('match_key', key).order('created_at', { ascending: false }).limit(500)
-      .then(check).then(function (r) { return withMyLikes(sb, parseRows(r.data).reverse()); });
+    return selectComments(sb, 'id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)', function (q) {
+      return q.eq('match_key', key).order('created_at', { ascending: false }).limit(500);
+    }).then(check).then(function (r) { return withMyLikes(sb, parseRows(r.data).reverse()); });
   }
   /** Ortak forum: en yeniden eskiye 50'şer (Forum.kt feed; created_at dizini, forum_v47.sql) */
   var FEED_PAGE = 50;
   function feed(sb, before) {
-    var q = sb.from('comments').select('id,match_key,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)')
-      .eq('hidden', false).order('created_at', { ascending: false }).limit(FEED_PAGE);
-    if (before) q = q.lt('created_at', before);
-    return q.then(check).then(function (r) { return withMyLikes(sb, parseRows(r.data)); });
+    return selectComments(sb, 'id,match_key,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)', function (q) {
+      q = q.eq('hidden', false).order('created_at', { ascending: false }).limit(FEED_PAGE);
+      return before ? q.lt('created_at', before) : q;
+    }).then(check).then(function (r) { return withMyLikes(sb, parseRows(r.data)); });
   }
   function blockedMap() { var s = window.SantraSync && window.SantraSync.state; return (s && s.user && s.blocked) || {}; }
 
@@ -202,7 +322,7 @@
   }
 
   /** Yorum balonu (ForumViews.kt CommentBubble): profil fotoğrafı seviye çerçevesiyle (rozet adı şimdilik yok) */
-  function bubbleHtml(c, me, st, hl, reply) {
+  function bubbleHtml(c, me, st, hl, reply, pv) {
     var mine = me && me === c.userId;
     return '<div class="fo-c' + (reply ? ' rep' : '') + (hl ? ' hl' : '') + '" data-id="' + c.id + '">' +
       '<div class="fo-h"><span class="fo-avw"' + (st ? ' data-member' : '') + '>' + M.avatar(c.username, st || null, reply ? 30 : 34) + '</span>' +
@@ -210,6 +330,7 @@
       '<span class="fo-t">' + M.esc(timeText(c.createdAt)) + '</span>' +
       '<button type="button" class="fo-mo" data-more aria-label="Seçenekler">' + svg('more', 18) + '</button></div>' +
       (c.hidden ? '<div class="fo-hid">Bu yorum şikâyetler nedeniyle diğer üyelerden gizlendi.</div>' : '') +
+      pickHtml(pv) +
       '<div class="fo-b">' + M.esc(c.body) + '</div>' +
       '<div class="fo-a"><button type="button" class="fo-tb fo-lk' + (c.likedByMe ? ' on' : '') + '" data-like aria-label="' + (c.likedByMe ? 'Beğeniyi kaldır' : 'Beğen') + '">' +
       svg(c.likedByMe ? HEART : HEART_O, 16) + (c.likes > 0 ? '<span>' + c.likes + '</span>' : '') + '</button>' +
@@ -294,7 +415,7 @@
       return out;
     }
 
-    function bubble(c, me) { return bubbleHtml(c, me, S.stats[c.userId], c.id === S.highlight, c.parentId != null); }
+    function bubble(c, me) { return bubbleHtml(c, me, S.stats[c.userId], c.id === S.highlight, c.parentId != null, pickView(c, m)); }
 
     function renderList() {
       if (!alive()) return;
@@ -350,7 +471,9 @@
         return;
       }
       inEl.innerHTML = '<div class="fo-rto hide"><span class="f1"></span><button type="button" class="btn txt" data-cancel>Vazgeç</button></div>' +
-        '<div class="fo-row"><label class="fo-tf"><textarea rows="1" maxlength="1000"></textarea></label>' +
+        '<div class="fo-pka hide"></div>' +
+        '<div class="fo-row"><button type="button" class="ib fo-add hide" data-pick aria-label="Tahmin ekle">' + svg('add', 20) + '</button>' +
+        '<label class="fo-tf"><textarea rows="1" maxlength="1000"></textarea></label>' +
         '<button type="button" class="ib fo-send" data-send aria-label="Gönder">' + svg('send', 24) + '</button></div>';
       ta = inEl.querySelector('textarea'); sendBtn = inEl.querySelector('[data-send]'); replyEl = inEl.querySelector('.fo-rto');
       ta.value = S.key ? store().text : '';
@@ -368,7 +491,24 @@
       var r = S.replyTo;
       replyEl.classList.toggle('hide', !r);
       replyEl.firstChild.textContent = r ? '↪ ' + r.username + ' kullanıcısına yanıt' : '';
-      if (ta) ta.placeholder = r ? 'Yanıtını yaz…' : (M.username() || '') + ' olarak yorum yaz…';
+      // tahmin paylaşma: + düğmesi ve eklenen tahmin (yalnızca maç başlamadan, ana yorumda, maç başına bir kez)
+      var can = canPick(), att = can && S.pick ? pickLabel(S.pick) : null;
+      var add = inEl.querySelector('[data-pick]'), pa = inEl.querySelector('.fo-pka');
+      if (add) add.classList.toggle('hide', !can);
+      if (pa) {
+        pa.classList.toggle('hide', !att);
+        pa.innerHTML = att ? '<button type="button" class="fo-pke" data-pick>' + pickHtml({ label: att, hit: null }) + '</button>' +
+          '<button type="button" class="ib" data-unpick aria-label="Tahmini kaldır">' + svg('close', 18) + '</button>' : '';
+      }
+      if (ta) ta.placeholder = r ? 'Yanıtını yaz…' : att ? 'Tahminin hakkında yaz…' : (M.username() || '') + ' olarak yorum yaz…';
+    }
+    function liveRow() { try { return M.live && M.live.find ? M.live.find(m) : null; } catch (e) { return null; } }
+    function canPick() {
+      var u = M.user(), ko = koMs(m);
+      if (!u || pickOn !== true || S.replyTo || !m || m.played || ko == null || Date.now() >= ko || !S.comments) return false;
+      var row = liveRow(), stt = row && M.live.state ? M.live.state(row) : null;
+      if (stt && stt !== 'pre' && stt !== 'off') return false;
+      return !S.comments.some(function (c) { return c.userId === u.id && c.pick && c.parentId == null; });
     }
 
     // ------------------------------------------------ yenileme
@@ -378,7 +518,7 @@
       return load(sb, S.key).then(function (c) {
         if (mine !== inflight || !alive()) return;
         S.comments = c; S.error = null;
-        renderList();
+        renderList(); renderReply();
         // forum öğreticisi (son adımı kuralları okutur): üyenin foruma ilk girişinde
         if (M.user() && M.forumTour && !M.forumTourSeen()) setTimeout(function () { if (alive() && onScreen()) tourClose = M.forumTour(); }, 300);
         M.memberStats(c.map(function (x) { return x.userId; })).then(function (m) {
@@ -454,6 +594,12 @@
       if (t.length > 1000) return setError('Yorum en fazla 1000 karakter olabilir');
       var body = { match_key: S.key, body: t };
       if (S.replyTo) body.parent_id = S.replyTo.id;
+      var sentPick = canPick() && S.pick ? S.pick : null;
+      if (sentPick) {
+        var row = liveRow();
+        body.pick = sentPick; body.pick_ko = new Date(koMs(m)).toISOString();
+        if (row && row.id != null) body.pick_fx = +row.id;
+      }
       S.sending = true; syncSend();
       sb.from('comments').insert(body).then(check).then(function () {
         // sunucu tekrar / hızlı yorumu hata vermeden kaydetmez: önce sebebi sorulur (forum_v49.sql)
@@ -463,6 +609,7 @@
         if (rejected === 'repeat') throw { message: REPEAT_TEXT };
         if (rejected === 'flood') return;
         ta.value = ''; store().text = ''; grow();
+        if (sentPick) S.pick = null;
         M.dropStats((M.user() || {}).id);
         S.replyTo = null; renderReply();
         S.reload++;
@@ -517,6 +664,11 @@
       if (b.hasAttribute('data-login')) return M.go('uyelik');
       if (b.hasAttribute('data-send')) return send();
       if (b.hasAttribute('data-cancel')) { S.replyTo = null; return renderReply(); }
+      if (b.hasAttribute('data-unpick')) { S.pick = null; return renderReply(); }
+      if (b.hasAttribute('data-pick')) {
+        if (requireLogin()) return;
+        return pickSheet(M.team(m.homeRaw || m.home || ''), M.team(m.awayRaw || m.away || ''), S.pick, function (c) { S.pick = c; renderReply(); });
+      }
       var box = b.closest('.fo-c'), c = box && byId(+box.getAttribute('data-id'));
       if (!c) return;
       if (b.hasAttribute('data-like')) return like(c);
@@ -590,7 +742,7 @@
           else v.forEach(function (c, i) {
             // art arda aynı maçın yorumları tek başlık altında
             if (i === 0 || v[i - 1].matchKey !== c.matchKey) h += header(c);
-            h += bubbleHtml(c, u.id, S.stats[c.userId], false, false);
+            h += bubbleHtml(c, u.id, S.stats[c.userId], false, false, pickView(c, S.found[c.matchKey]));
           });
           if (S.more) h += '<div class="fo-load sm"><div class="fo-spin sm"></div></div>';
         }
@@ -746,5 +898,5 @@
     leave: function (ctx) { if (ctx.leave) ctx.leave(); },
   });
 
-  M.forum = { mount: mount, key: forumKey };
+  M.forum = { mount: mount, key: forumKey, pickView: pickView, pickHtml: pickHtml, select: selectComments, pickParts: pickParts };
 })();

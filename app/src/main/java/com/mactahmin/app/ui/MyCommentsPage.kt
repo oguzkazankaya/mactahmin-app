@@ -201,6 +201,10 @@ private fun MyCommentCard(c: Forum.MyComment, m: Match?, onOpen: (Match) -> Unit
                     Text("♥ ${c.likes}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            // paylaşılan tahmin (forum_v54.sql): başlık
+            pickView(
+                com.mactahmin.app.data.Comment(c.id, "", "", c.body, c.createdAt, c.parentId, pick = c.pick), m, null,
+            )?.let { PickHeader(it, Modifier.padding(top = 6.dp, end = 8.dp)) }
             Text(c.body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, end = 8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (m != null) TextButton(onClick = { onOpen(m) }) { Text("Yerinde gör") }
