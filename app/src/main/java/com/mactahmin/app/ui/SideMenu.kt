@@ -95,6 +95,7 @@ fun BoxScope.SideMenu(
     onAbout: () -> Unit,
     onBug: () -> Unit,
     onMyComments: () -> Unit = {},
+    onForum: () -> Unit = {},
     onSearch: () -> Unit = {},
     onFavoriteTeams: () -> Unit = {},
     onRecord: () -> Unit = {},
@@ -230,6 +231,7 @@ fun BoxScope.SideMenu(
                     MenuItem(Icons.Filled.Search, "Takım ve oyuncu ara", onClick = onSearch)
                     MenuItem(Icons.AutoMirrored.Filled.List, "Puan durumları", onClick = onStandings)
                     MenuItem(Icons.Filled.CheckCircle, "Tahmin karnesi", onClick = onRecord)
+                    MenuItem(ThemeIcons.Forum, "Forum", onClick = onForum)
                     if (username != null) MenuItem(Icons.Filled.Edit, "Yorumlarım", onClick = onMyComments)
                     // sürüm notları (eski "Hakkında"; kullanıcı kararı: Yenilikler, kısayollarda)
                     MenuItem(ThemeIcons.News, "Yenilikler", onClick = onAbout)

@@ -139,6 +139,7 @@ section.alt .card { background: var(--bg); }
 .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin: 18px 0; }
 .box.warn { border-color: color-mix(in srgb, var(--spark) 60%, var(--line)); }
 .prose ol.install li { margin-bottom: 10px; }
+.prose ol.rules li { margin-bottom: 8px; }
 /* kurulum: telefon seçici kartlar (kurulum.html; telefondan girilince kendi sayfasına geçer) */
 .os-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 8px 0 22px; }
 @media (max-width: 520px) { .os-cards { grid-template-columns: 1fr; } }

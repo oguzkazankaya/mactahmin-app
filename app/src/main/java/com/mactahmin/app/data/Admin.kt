@@ -122,6 +122,16 @@ object Admin {
         Forum.adminCall("POST", "/rest/v1/rpc/admin_set_ban", js.toString())
     }
 
+    /** Uygunsuz profil fotoğrafını kaldırır (supabase/forum_v47.sql) */
+    suspend fun clearAvatar(uid: String) {
+        Forum.adminCall("POST", "/rest/v1/rpc/admin_clear_avatar", JSONObject().put("uid", uid).toString())
+        Forum.dropStats(uid)
+    }
+
+    /** Uygunsuz adı "uye123456" biçiminde yeni bir adla değiştirir (yorumlardaki ad da); yeni adı döner */
+    suspend fun resetUsername(uid: String): String =
+        Forum.adminCall("POST", "/rest/v1/rpc/admin_reset_username", JSONObject().put("uid", uid).toString()).trim().trim('"')
+
     suspend fun setAdmin(uid: String, make: Boolean) {
         Forum.adminCall("POST", "/rest/v1/rpc/admin_set_admin", JSONObject().put("uid", uid).put("make", make).toString())
     }

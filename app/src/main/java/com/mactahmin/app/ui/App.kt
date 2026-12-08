@@ -109,6 +109,8 @@ sealed interface Page {
     data object Auth : Page
     /** Üyenin kendi yorumları */
     data object MyComments : Page
+    /** Ortak forum: bütün maçların yorumları tek akışta */
+    data object ForumFeed : Page
     /** Eski sezon maçı: tahminsiz maç bilgisi */
     data class Info(val match: com.mactahmin.app.core.Match) : Page
     /** Takım ve oyuncu arama */
@@ -454,6 +456,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.Changelog -> "Yenilikler"
                                 is Page.Auth -> "Üyelik"
                                 is Page.MyComments -> "Yorumlarım"
+                                is Page.ForumFeed -> "Forum"
                                 is Page.Info -> "Maç bilgisi"
                                 is Page.Search -> "Ara"
                                 is Page.Player -> page.name
@@ -799,6 +802,12 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             // yeni hesabın ilk girişi: favori takımları sorulur
                             if (vm.takeNewAccount(email)) stack.add(Page.PickTeams(onboarding = true))
                         }
+                        is Page.ForumFeed -> ForumFeedPage(
+                            engine,
+                            onOpen = { m, id -> openMatch(engine, m, id) },
+                            onLogin = { if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth) },
+                            onClosed = { appScope.launch { snackbar.showSnackbar("Bu maçın forumu artık açık değil.") } },
+                        )
                         is Page.MyComments -> MyCommentsPage(engine) { m, id ->
                             if (!engine.predictable(m)) appScope.launch { snackbar.showSnackbar("Bu maçın forumu artık açık değil.") }
                             else openMatch(engine, m, id)
@@ -966,6 +975,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
         onAbout = { menu = false; if (stack.lastOrNull() != Page.Changelog) stack.add(Page.Changelog) },
         onBug = { menu = false; bugDialog = true },
         onMyComments = { menu = false; openSection({ it == Page.MyComments }) { Page.MyComments } },
+        onForum = { menu = false; openSection({ it == Page.ForumFeed }) { Page.ForumFeed } },
         onSearch = { menu = false; openSection({ it == Page.Search }) { Page.Search } },
         onFavoriteTeams = { menu = false; openSection({ it == Page.FavoriteTeams }) { Page.FavoriteTeams } },
         onRecord = { menu = false; openSection({ it == Page.Record }) { Page.Record } },
@@ -1004,6 +1014,13 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     ) { intro = false }
     // öğretici ana listenin üstünde (takım seçimi kapandıktan sonra)
     if (!intro && tutorial && onboard == 2 && stack.isEmpty() && !menu) TutorialOverlay { Tutorial.markSeen(ctx); tutorial = false }
+    // forum öğreticisi: foruma ilk girişte (maç forumu ya da ortak forum ister), bütün ekranın üstünde
+    else if (!intro && ForumTutorial.pending && !menu) TutorialOverlay(
+        steps = ForumTutorial.steps,
+        finish = "Foruma devam et",
+        // kurallar onaylanmadan geri: öğretici kapanır, forumdan çıkılır; bir sonraki girişte yeniden
+        onCancel = { ForumTutorial.cancel(); if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
+    ) { ForumTutorial.done(ctx) }
     // animasyon bitti (ya da ekran yeniden kurulurken zaten bitmişti): ertelenen ağır ekran değişiklikleri uygulanabilir
     LaunchedEffect(intro) { if (!intro) vm.introFinished() }
     }

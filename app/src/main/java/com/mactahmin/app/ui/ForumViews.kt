@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
@@ -95,7 +96,10 @@ private val TIME_FMT = DateTimeFormatter.ofPattern("d MMM HH:mm", TR)
 internal fun timeText(iso: String): String =
     runCatching { OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault()).format(TIME_FMT) }.getOrDefault("")
 
-private val REPORT_REASONS = listOf("Hakaret / küfür", "Spam / reklam", "Yanıltıcı ya da zararlı", "Diğer")
+/** Şikâyet sebepleri (site forum.js REASONS ile aynı). Ad ve fotoğraf şikâyetleri yorumu gizlemez, yöneticiye gider (supabase/forum_v47.sql). */
+internal const val REPORT_NAME = "Uygunsuz ad"
+internal const val REPORT_PHOTO = "Uygunsuz profil fotoğrafı"
+private val REPORT_REASONS = listOf("Hakaret / küfür", "Spam / reklam", "Yanıltıcı ya da zararlı", REPORT_NAME, REPORT_PHOTO, "Diğer")
 
 /** Detay sayfasındaki Forum sekmesi: yorumlar (yanıtlarıyla), beğeni, şikâyet ve en altta yazma kutusu */
 @Composable
@@ -123,6 +127,8 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
         }
         return
     }
+    // forum yalnızca üyelere açık (kullanıcı kararı)
+    if (session == null) { ForumMembersOnly(onLogin); return }
     // açıkken 15 saniyede bir yenilenir
     LaunchedEffect(key, reload, session?.userId) {
         while (true) {
@@ -154,7 +160,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
         val order = roots0.flatMap { listOf(it) + rep0[it.id].orEmpty() }
         val i = order.indexOfFirst { it.id == focus }
         if (i < 0) { info = "Bu yorum artık forumda yok."; return@LaunchedEffect }
-        list.scrollToItem(i)
+        list.scrollToItem(i + 1) // en üstte sabit kurallar kartı
         delay(4_000)
         highlight = null
     }
@@ -174,6 +180,9 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
     val visible = comments.orEmpty().filter { it.id !in reported && it.userId !in blocked }
     val roots = visible.filter { it.parentId == null }
     val replies = visible.filter { it.parentId != null }.groupBy { it.parentId }
+    // forum öğreticisi (son adımı kuralları okutur): foruma ilk girişte, yorumlar yüklenince
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(comments != null) { if (comments != null) ForumTutorial.request(ctx) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(
@@ -182,6 +191,8 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // kurallar her forumun en üstünde sabit (kullanıcı kararı)
+            item(key = "kurallar") { ForumRulesCard(Modifier.tutorialTarget("f_rules")) }
             when {
                 comments == null && error == null -> item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -262,7 +273,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
             )
         }
         if (session == null) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().tutorialTarget("f_write").padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Yorum yazmak, beğenmek ve yanıtlamak için üye girişi yap.",
                     Modifier.weight(1f),
@@ -282,7 +293,7 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
                     TextButton(onClick = { replyTo = null }) { Text("Vazgeç") }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().tutorialTarget("f_write").padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { if (it.length <= 1000) text = it },
@@ -294,6 +305,8 @@ fun ForumPane(a: Analysis, onLogin: () -> Unit, focus: Long? = null) {
                 IconButton(
                     enabled = text.isNotBlank() && !sending,
                     onClick = {
+                        // kurallar okunup onaylanmadan yorum gönderilmez (forum öğreticisi yeniden açılır)
+                        if (ForumTutorial.shouldShow(ctx)) { ForumTutorial.request(ctx); return@IconButton }
                         sending = true
                         scope.launch {
                             try {
@@ -349,16 +362,11 @@ internal fun CommentBubble(
     ) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(if (reply) 20.dp else 24.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            c.username.take(1).uppercase(TR),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                }
+                // profil fotoğrafı (yoksa baş harf); çerçevesi rozet renginde, altında seviye numarası
+                MemberAvatar(
+                    c.username, stats, if (reply) 30.dp else 34.dp,
+                    Modifier.tutorialTarget("f_avatar", c.id.toString()).clip(CircleShape).clickable(enabled = stats != null, onClick = onMember),
+                )
                 Spacer(Modifier.width(8.dp))
                 // ad ve seviye rozeti; dokununca üye kartı
                 Row(
@@ -375,13 +383,13 @@ internal fun CommentBubble(
                     )
                     if (stats != null) {
                         Spacer(Modifier.width(6.dp))
-                        LevelBadge(stats.level)
+                        TierBadge(com.mactahmin.app.data.Levels.tier(stats.level))
                     }
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(timeText(c.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp).tutorialTarget("f_menu", c.id.toString())) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "Seçenekler", modifier = Modifier.size(18.dp))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -404,7 +412,7 @@ internal fun CommentBubble(
             Spacer(Modifier.height(2.dp))
             Text(c.body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
             // beğeni ve yanıt
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.tutorialTarget("f_actions", c.id.toString()), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onLike, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Icon(
                         if (c.likedByMe) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
@@ -449,12 +457,13 @@ internal fun CommentBubble(
         var reason by remember { mutableStateOf(REPORT_REASONS.first()) }
         AlertDialog(
             onDismissRequest = { askReport = false },
-            title = { Text("Yorumu şikâyet et") },
+            title = { Text("Şikâyet et") },
             text = {
                 Column {
                     Text("Neden uygunsuz?", style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(6.dp))
-                    REPORT_REASONS.forEach { r ->
+                    // fotoğrafı olmayan üye için fotoğraf seçeneği çıkmaz
+                    REPORT_REASONS.filter { it != REPORT_PHOTO || stats?.avatar != null }.forEach { r ->
                         Row(
                             Modifier.fillMaxWidth().clickable { reason = r }.padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -465,7 +474,7 @@ internal fun CommentBubble(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Bir yorum 3 farklı üye tarafından şikâyet edilirse otomatik olarak gizlenir.",
+                        "Bir yorum 3 farklı üye tarafından şikâyet edilirse otomatik olarak gizlenir; ad ve fotoğraf şikâyetlerini yöneticiler inceler.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -720,21 +729,13 @@ private fun AccountView(session: com.mactahmin.app.data.Session, onMyComments: (
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(64.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    session.username.take(1).uppercase(TR),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        }
+        var levelKey by remember { mutableStateOf(0) }
+        AccountAvatar(session) { levelKey++ }
         Text(session.username, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (session.email.isNotEmpty()) {
             Text(session.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        MyLevelCard(session.userId, session.username)
+        androidx.compose.runtime.key(levelKey) { MyLevelCard(session.userId, session.username) }
         info?.let {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
                 Text(it, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -1057,6 +1058,105 @@ internal fun banNotice(until: java.time.OffsetDateTime, reason: String?, date: S
     val r = reason?.trim()?.trimEnd('.', '!', '?', ' ')?.takeIf { it.isNotEmpty() }
     val tail = if (until.year > 9000) "kalıcı olarak engellendi." else "$date tarihine kadar engellendi."
     return if (r != null) "$r nedeniyle hesabın $tail" else "Hesabın $tail"
+}
+
+/** Profil fotoğrafı: ortadan kare kırpılıp 256 piksele küçültülmüş JPEG (en fazla ~190 KB; depo sınırı 200 KB) */
+private fun avatarPhoto(ctx: android.content.Context, uri: android.net.Uri): ByteArray {
+    val src = shrinkPhoto(ctx, uri).second.asAndroidBitmap()
+    val side = minOf(src.width, src.height).coerceAtLeast(1)
+    val sq = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+    val small = android.graphics.Bitmap.createScaledBitmap(sq, 256, 256, true)
+    var q = 85
+    while (true) {
+        val out = java.io.ByteArrayOutputStream()
+        small.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, out)
+        if (out.size() <= 190_000 || q <= 35) return out.toByteArray()
+        q -= 10
+    }
+}
+
+/** Hesabım: profil fotoğrafı (çerçevesi seviye renginde) ve ekle / değiştir / kaldır */
+@Composable
+private fun AccountAvatar(session: com.mactahmin.app.data.Session, onChanged: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var stats by remember(session.userId) { mutableStateOf<com.mactahmin.app.data.MemberStats?>(null) }
+    var loaded by remember(session.userId) { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var askRemove by remember { mutableStateOf(false) }
+    var reload by remember { mutableStateOf(0) }
+    LaunchedEffect(session.userId, reload) {
+        stats = Forum.memberStats(listOf(session.userId), fresh = true)[session.userId]
+        loaded = true
+    }
+    fun save(bytes: ByteArray?) {
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                Forum.setAvatar(bytes, stats?.avatar)
+                reload++
+                onChanged()
+            } catch (e: ForumException) {
+                error = e.message
+            } finally {
+                busy = false
+            }
+        }
+    }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                val bytes = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { avatarPhoto(ctx, uri) } }.getOrNull()
+                if (bytes == null) { busy = false; error = "Fotoğraf açılamadı" } else save(bytes)
+            }
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
+            MemberAvatar(
+                session.username, stats, 96.dp,
+                Modifier.clip(CircleShape).clickable(enabled = !busy && loaded) {
+                    picker.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                        ),
+                    )
+                },
+            )
+            if (busy) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp)
+        }
+        // sunucuda fotoğraf desteği yoksa (seviye sayıları gelmiyorsa) düğmeler çizilmez
+        if (loaded && stats != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(enabled = !busy, onClick = {
+                    picker.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                        ),
+                    )
+                }) { Text(if (stats?.avatar == null) "Profil fotoğrafı ekle" else "Fotoğrafı değiştir") }
+                if (stats?.avatar != null) {
+                    TextButton(enabled = !busy, onClick = { askRemove = true }) {
+                        Text("Kaldır", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+    }
+    if (askRemove) {
+        AlertDialog(
+            onDismissRequest = { askRemove = false },
+            text = { Text("Profil fotoğrafın kaldırılsın mı?") },
+            confirmButton = { TextButton(onClick = { askRemove = false; save(null) }) { Text("Kaldır", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { askRemove = false }) { Text("Vazgeç") } },
+        )
+    }
 }
 
 /** Fotoğrafı en uzun kenarı 1600 px olacak şekilde küçültüp JPEG'e çevirir (yön bilgisi korunur) */

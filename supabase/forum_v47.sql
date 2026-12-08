@@ -165,3 +165,122 @@ create trigger profiles_username_check before insert or update of username on pu
 
 -- Var olan üyeler etkilenmez. Süzgece takılan eski adları görmek için:
 --   select username, public.username_banned(username) from public.profiles where public.username_banned(username) is not null;
+
+-- 3) Profil fotoğrafı (kullanıcı kararı): üye isterse fotoğraf ekler; forumda, üye kartında ve Hesabım'da
+--    seviyesinin renginde çerçeveyle görünür. Dosya herkese açık "avatars" deposunda <üye kimliği>/<rastgele>.jpg
+--    (telefonda / tarayıcıda 256 piksel kareye küçültülmüş JPEG, en fazla 200 KB); profilde yalnızca yolu durur.
+alter table public.profiles add column if not exists avatar text;
+alter table public.profiles add column if not exists avatar_at timestamptz;
+grant select (id, username, created_at, avatar) on public.profiles to anon, authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 204800, array['image/jpeg', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 204800, allowed_mime_types = array['image/jpeg', 'image/webp'];
+drop policy if exists "üye kendi fotoğrafını yükler" on storage.objects;
+create policy "üye kendi fotoğrafını yükler" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "üye kendi fotoğrafını görür" on storage.objects;
+create policy "üye kendi fotoğrafını görür" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "üye kendi fotoğrafını siler" on storage.objects;
+create policy "üye kendi fotoğrafını siler" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Yüklenen dosya profile bağlanır (null: fotoğrafı kaldır). Eski dosyayı uygulama / site siler.
+create or replace function public.set_avatar(p text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if p is not null then
+    if public.is_banned(auth.uid()) then raise exception 'banned'; end if;
+    if split_part(p, '/', 1) <> auth.uid()::text or p !~ '^[0-9a-f-]{36}/[A-Za-z0-9_-]{8,64}\.(jpg|webp)$' then
+      raise exception 'bad_path';
+    end if;
+    if not exists (select 1 from storage.objects o where o.bucket_id = 'avatars' and o.name = p) then
+      raise exception 'avatar_missing';
+    end if;
+  end if;
+  update public.profiles set avatar = p, avatar_at = case when p is null then null else now() end where id = auth.uid();
+end; $$;
+revoke all on function public.set_avatar(text) from public;
+grant execute on function public.set_avatar(text) to authenticated;
+
+-- Seviye sayıları + fotoğraf (level_v46.sql'deki fonksiyonun yerine; dönüş tipi değiştiği için önce silinir)
+drop function if exists public.member_stats(uuid[]);
+create or replace function public.member_stats(uids uuid[])
+returns table (user_id uuid, comments int, likes int, points int, since timestamptz, avatar text)
+language sql stable security definer set search_path = '' as $$
+  with u as (select distinct x as id from unnest(uids[1:200]) as x where x is not null),
+  per_hour as (select c.user_id, date_trunc('hour', c.created_at) as h, count(*) as n
+    from public.comments c join u on u.id = c.user_id where not c.hidden group by c.user_id, h),
+  cm as (select p.user_id, sum(p.n)::int as total, count(*)::int as counted from per_hour p group by p.user_id),
+  lk as (select c.user_id, count(*)::int as n from public.comments c join u on u.id = c.user_id
+    join public.comment_likes l on l.comment_id = c.id where not c.hidden and l.user_id <> c.user_id group by c.user_id)
+  select pr.id, coalesce(cm.total, 0), coalesce(lk.n, 0), coalesce(cm.counted, 0) + coalesce(lk.n, 0), pr.created_at, pr.avatar
+  from public.profiles pr join u on u.id = pr.id left join cm on cm.user_id = pr.id left join lk on lk.user_id = pr.id;
+$$;
+revoke all on function public.member_stats(uuid[]) from public;
+grant execute on function public.member_stats(uuid[]) to anon, authenticated;
+
+-- 4) Şikâyet seçenekleri: "Uygunsuz ad" ve "Uygunsuz profil fotoğrafı" yorumu gizlemez (yorumun kendisi suçlu değil);
+--    yönetici panelinde görünür. Fotoğrafı 3 farklı üye şikâyet edince fotoğraf kendiliğinden kalkar
+--    (yalnızca fotoğraf yüklendikten sonraki şikâyetler sayılır).
+create or replace function public.reports_after_insert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare author uuid;
+begin
+  if new.reason = 'Uygunsuz profil fotoğrafı' then
+    author := (select c.user_id from public.comments c where c.id = new.comment_id);
+    if (select count(distinct r.user_id) from public.comment_reports r
+          join public.comments c on c.id = r.comment_id
+          join public.profiles p on p.id = c.user_id
+        where c.user_id = author and r.reason = new.reason and p.avatar is not null and r.created_at >= p.avatar_at) >= 3 then
+      update public.profiles set avatar = null, avatar_at = null where id = author;
+    end if;
+    return new;
+  end if;
+  if new.reason = 'Uygunsuz ad' then
+    return new;
+  end if;
+  if (select count(*) from public.comment_reports r where r.comment_id = new.comment_id
+        and r.reason not in ('Uygunsuz ad', 'Uygunsuz profil fotoğrafı')) >= 3 then
+    update public.comments set hidden = true where id = new.comment_id;
+  end if;
+  return new;
+end; $$;
+
+-- Yönetici: fotoğrafı kaldır / uygunsuz adı "uye123456" biçiminde yeni bir adla değiştir (yorumlardaki ad da)
+create or replace function public.admin_clear_avatar(uid uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  update public.profiles set avatar = null, avatar_at = null where id = uid;
+end; $$;
+revoke all on function public.admin_clear_avatar(uuid) from public;
+grant execute on function public.admin_clear_avatar(uuid) to authenticated;
+
+create or replace function public.admin_reset_username(uid uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare n text;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  loop
+    n := 'uye' || lpad((floor(random() * 1000000))::int::text, 6, '0');
+    exit when not exists (select 1 from public.profiles p where lower(p.username) = n);
+  end loop;
+  update public.profiles set username = n where id = uid;
+  update public.comments set username = n where user_id = uid;
+  return n;
+end; $$;
+revoke all on function public.admin_reset_username(uuid) from public;
+grant execute on function public.admin_reset_username(uuid) to authenticated;
+
+-- 5) Forum yalnızca üyelere açık (kullanıcı kararı): yorumları ve beğenileri yalnızca giriş yapmış üyeler okur.
+--    (Uygulama ve site girişsiz kullanıcıya "Forum yalnızca üyelere açık" ekranını gösterir.)
+drop policy if exists "yorumlar herkese açık" on public.comments;
+drop policy if exists "yorumlar üyelere açık" on public.comments;
+create policy "yorumlar üyelere açık" on public.comments for select to authenticated
+  using (not hidden or user_id = auth.uid() or public.is_admin());
+drop policy if exists "beğeniler herkese açık" on public.comment_likes;
+drop policy if exists "beğeniler üyelere açık" on public.comment_likes;
+create policy "beğeniler üyelere açık" on public.comment_likes for select to authenticated using (true);

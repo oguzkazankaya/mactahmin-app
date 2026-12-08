@@ -39,6 +39,8 @@ data class Comment(
     val likedByMe: Boolean = false,
     /** şikâyetler nedeniyle gizlendi (yalnızca yazarı görür) */
     val hidden: Boolean = false,
+    /** maçın forum anahtarı (yalnızca ortak forumda dolu) */
+    val matchKey: String = "",
 )
 
 class ForumException(message: String, val code: Int = 0) : Exception(message)
@@ -525,25 +527,43 @@ object Forum {
         val bearer = tokenOrNull()
         val q = "/rest/v1/comments?select=id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)" +
             "&match_key=eq.${enc(matchKey)}&order=created_at.desc&limit=500"
-        val arr = arr(call("GET", q, null, bearer))
-        val list = (arr.length() - 1 downTo 0).mapNotNull { i ->
-            val o = arr.optJSONObject(i) ?: return@mapNotNull null
-            if (o.isNull("id") || !o.has("id")) return@mapNotNull null
-            val likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0
-            Comment(
-                id = o.optLong("id"),
-                userId = o.optString("user_id"),
-                username = o.optString("username"),
-                body = o.optString("body"),
-                createdAt = o.optString("created_at"),
-                parentId = if (o.isNull("parent_id")) null else o.optLong("parent_id"),
-                likes = likes,
-                hidden = o.optBoolean("hidden"),
-            )
-        }
+        return withMyLikes(parseComments(arr(call("GET", q, null, bearer))).asReversed(), bearer)
+    }
+
+    /** Ortak forumda bir istekte gelen yorum sayısı */
+    const val FEED_PAGE = 50
+
+    /**
+     * Ortak forum: bütün maçların yorumları en yeniden eskiye, [FEED_PAGE]'er [FEED_PAGE]'er
+     * ([before]: son görülen yorumun zamanı; supabase/forum_v47.sql comments_created dizini sayesinde her istek yalnızca bu kadar satır okur).
+     */
+    suspend fun feed(before: String? = null): List<Comment> {
+        val bearer = tokenOrNull()
+        val q = "/rest/v1/comments?select=id,match_key,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)" +
+            "&hidden=is.false&order=created_at.desc&limit=$FEED_PAGE" + (before?.let { "&created_at=lt.${enc(it)}" } ?: "")
+        return withMyLikes(parseComments(arr(call("GET", q, null, bearer))), bearer)
+    }
+
+    private fun parseComments(arr: JSONArray): List<Comment> = (0 until arr.length()).mapNotNull { i ->
+        val o = arr.optJSONObject(i) ?: return@mapNotNull null
+        if (o.isNull("id") || !o.has("id")) return@mapNotNull null
+        Comment(
+            id = o.optLong("id"),
+            userId = o.optString("user_id"),
+            username = o.optString("username"),
+            body = o.optString("body"),
+            createdAt = o.optString("created_at"),
+            parentId = if (o.isNull("parent_id")) null else o.optLong("parent_id"),
+            likes = o.optJSONArray("comment_likes")?.optJSONObject(0)?.optInt("count") ?: 0,
+            hidden = o.optBoolean("hidden"),
+            matchKey = if (o.isNull("match_key")) "" else o.optString("match_key"),
+        )
+    }
+
+    /** benim beğendiklerim işaretlenir */
+    private suspend fun withMyLikes(list: List<Comment>, bearer: String?): List<Comment> {
         val me = session?.userId
         if (me.isNullOrEmpty() || list.isEmpty()) return list
-        // benim beğendiklerim
         val ids = list.joinToString(",") { it.id.toString() }
         val mine = runCatching {
             val la = arr(call("GET", "/rest/v1/comment_likes?select=comment_id&user_id=eq.$me&comment_id=in.($ids)", null, bearer))
@@ -573,6 +593,7 @@ object Forum {
                     likes = o.optInt("likes"),
                     points = o.optInt("points"),
                     since = o.optString("since").takeIf { it.isNotEmpty() && it != "null" },
+                    avatar = o.optString("avatar").takeIf { !o.isNull("avatar") && it.isNotEmpty() },
                 ) to now
             }
         }
@@ -581,6 +602,30 @@ object Forum {
 
     /** Yorum yazınca kendi sayıları bir sonraki istekte yeniden alınır */
     fun dropStats(id: String) { statsCache.remove(id) }
+
+    /**
+     * Profil fotoğrafı (supabase/forum_v47.sql): [jpeg] telefonda 256 piksel kareye küçültülmüş JPEG.
+     * Yeni dosya <üye>/<rastgele>.jpg olarak yüklenir, profile bağlanır, eskisi silinir. [jpeg] null: fotoğrafı kaldır.
+     */
+    suspend fun setAvatar(jpeg: ByteArray?, old: String?) {
+        val me = session?.userId ?: throw ForumException("Önce giriş yap")
+        val bearer = token()
+        val path = jpeg?.let {
+            val p = "$me/${java.util.UUID.randomUUID().toString().replace("-", "")}.jpg"
+            upload("/storage/v1/object/avatars/$p", it, "image/jpeg", bearer)
+            p
+        }
+        try {
+            call("POST", "/rest/v1/rpc/set_avatar", JSONObject().put("p", path ?: JSONObject.NULL).toString(), bearer)
+        } catch (e: ForumException) {
+            path?.let { p -> runCatching { call("DELETE", "/storage/v1/object/avatars/$p", null, bearer) } }
+            throw if (e.code == 404) ForumException("Profil fotoğrafı henüz etkin değil") else e
+        }
+        old?.takeIf { it.startsWith("$me/") && it != path }?.let { o ->
+            runCatching { call("DELETE", "/storage/v1/object/avatars/$o", null, bearer) }
+        }
+        dropStats(me)
+    }
 
     /** Üyenin kendi yorumu (Yorumlarım sayfası) */
     data class MyComment(

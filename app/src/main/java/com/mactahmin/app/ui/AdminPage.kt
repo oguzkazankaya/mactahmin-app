@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -67,6 +69,8 @@ data class AdminData(
     val comments: List<Admin.AdminComment> = emptyList(),
     /** ek dosya yolu -> geçici adres */
     val photos: Map<String, String> = emptyMap(),
+    /** şikâyet edilen yorumların yazarlarının seviye sayıları ve profil fotoğrafları */
+    val authors: Map<String, com.mactahmin.app.data.MemberStats> = emptyMap(),
 )
 
 /** Kartlardaki düğmelerin işlemleri (onay / engel pencereleri AdminPage'de) */
@@ -83,6 +87,9 @@ class AdminActions(
     val openUrl: (String) -> Unit = {},
     /** süreli engelin geri sayımı bitti (anahtar: üye + bitiş): liste bir kez yenilenir, üye Üyeler sekmesine geçer */
     val banExpired: (String) -> Unit = {},
+    /** uygunsuz profil fotoğrafını kaldır / uygunsuz adı değiştir (şikâyet sebebine göre kartta görünür) */
+    val clearAvatar: (uid: String) -> Unit = {},
+    val resetName: (uid: String, username: String) -> Unit = { _, _ -> },
 )
 
 private val ADMIN_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", java.util.Locale.forLanguageTag("tr"))
@@ -191,6 +198,12 @@ fun AdminPage(openUrl: (String) -> Unit) {
         deleteBug = { b -> confirm = "Bildirim (ve fotoğrafları) silinsin mi?" to { Admin.deleteBug(b); "Bildirim silindi." } },
         openUrl = openUrl,
         banExpired = { key -> if (expiredSeen.add(key)) reload++ },
+        clearAvatar = { uid -> confirm = "Üyenin profil fotoğrafı kaldırılsın mı?" to { Admin.clearAvatar(uid); "Profil fotoğrafı kaldırıldı." } },
+        resetName = { uid, name ->
+            confirm = "$name adı \"uye123456\" biçiminde yeni bir adla değiştirilsin mi? Yorumlarındaki ad da değişir." to {
+                "Yeni adı: " + Admin.resetUsername(uid)
+            }
+        },
     )
     AdminContent(data, error, tab, { tab = it }, me, actions, message, onRefresh = { reload++ })
 
@@ -223,7 +236,9 @@ private suspend fun loadAdmin(): AdminData = coroutineScope {
     val c = async { Admin.comments() }
     val bugs = b.await()
     val photos = runCatching { Admin.signedUrls(bugs.flatMap { it.attachments }) }.getOrDefault(emptyMap())
-    AdminData(r.await(), bugs, m.await(), c.await(), photos)
+    val reports = r.await()
+    val authors = Forum.memberStats(reports.map { it.userId }, fresh = true)
+    AdminData(reports, bugs, m.await(), c.await(), photos, authors)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -331,7 +346,7 @@ fun AdminContent(
                         }
                     }) { x ->
                         when (x) {
-                            is Admin.Report -> ReportCard(x, me, actions)
+                            is Admin.Report -> ReportCard(x, me, actions, data.authors[x.userId])
                             is Admin.Bug -> BugCard(x, data.photos, actions)
                             is Admin.Member -> MemberCard(x, me, actions)
                             is Admin.AdminComment -> CommentCard(x, actions)
@@ -385,8 +400,14 @@ private fun AdminCard(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReportCard(c: Admin.Report, me: String?, a: AdminActions) = AdminCard {
-    Text(c.username, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+private fun ReportCard(c: Admin.Report, me: String?, a: AdminActions, author: com.mactahmin.app.data.MemberStats? = null) = AdminCard {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (author != null) {
+            MemberAvatar(c.username, author, 40.dp)
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(c.username, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    }
     Meta(Admin.matchName(c.matchKey) + " · " + c.createdAt.adminTime())
     Text(c.body, style = MaterialTheme.typography.bodyMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -399,6 +420,8 @@ private fun ReportCard(c: Admin.Report, me: String?, a: AdminActions) = AdminCar
         SoftChip(if (c.hidden) "Göster" else "Gizle", { a.hide(c.id, !c.hidden) })
         DangerChip("Sil") { a.deleteComment(c.id) }
         SoftChip("Şikâyetleri temizle", { a.clearReports(c.id) })
+        if (REPORT_PHOTO in c.reasons && author?.avatar != null) DangerChip("Fotoğrafı kaldır") { a.clearAvatar(c.userId) }
+        if (REPORT_NAME in c.reasons && !c.authorAdmin) DangerChip("Adı değiştir") { a.resetName(c.userId, c.username) }
         if (!c.authorAdmin && c.userId != me) {
             if (c.banned) SoftChip("Engeli kaldır", { a.unban(c.userId) }) else DangerChip("Üyeyi engelle") { a.ban(c.userId, c.username) }
         }

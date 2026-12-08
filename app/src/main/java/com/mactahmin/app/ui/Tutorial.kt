@@ -1,5 +1,9 @@
 package com.mactahmin.app.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -58,14 +62,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * İlk kurulumda bir kez açılan öğretici (site: docs/assets/m/core.js `tutorial`, aynı adımlar ve metinler).
+ * Uygulama öğreticisi (kullanıcının verdiği ad): ilk kurulumda bir kez açılır (site: docs/assets/m/core.js `tutorial`, aynı adımlar ve metinler).
  * Çizim yok: uygulamanın kendi ekranı karartılır, anlatılan gerçek öğe (gün şeridi, maç satırı, yıldız, menü)
  * aydınlık bir pencereyle açılır, yanında açıklama balonu durur. Öğeler kendilerini [tutorialTarget] ile bildirir;
  * ekranda olmayan öğenin adımı atlanır. Olasılık yüzdesi gösterilmez (kullanıcı kuralı).
  */
 object Tutorial {
     /** [target] null: ortada karşılama balonu */
-    class Step(val target: String?, val title: String, val text: String)
+    /** [rules]: forum öğreticisinin son adımı; kurallar okunur, "Okudum, anladım" işaretlenmeden bitmez */
+    class Step(val target: String?, val title: String, val text: String, val rules: Boolean = false)
 
     val steps: List<Step> = listOf(
         Step(
@@ -104,7 +109,65 @@ object Tutorial {
     }
 }
 
-/** Öğreticinin gösterdiği öğelerin ekrandaki yerleri (yalnızca öğretici açıkken tutulur) */
+/**
+ * Forum öğreticisi (kullanıcının verdiği ad): foruma ilk girişte bir kez açılır, uygulama öğreticisiyle aynı görünüm
+ * (site core.js `forumTour`): sabit kurallar kartı, seviye çerçevesi, beğen / yanıtla, şikâyet menüsü, (ortak forumda) maça git,
+ * yorum kutusu; son adımda kurallar okutulur ve "Okudum, anladım" işaretlenmeden devam edilmez (kullanıcı kararı: "Geç"
+ * de kurallara götürür, geri tuşu öğreticiyi kapatıp forumdan çıkar). Onaylanınca telefonda `forum_ogretici` işaretlenir;
+ * onaylanmadan yorum gönderilmez.
+ */
+object ForumTutorial {
+    /** forum ekranı forum öğreticisini ister; App.kt en üstte çizer (karartma bütün ekranı kaplasın) */
+    var pending by mutableStateOf(false)
+
+    val steps: List<Tutorial.Step> = listOf(
+        Tutorial.Step(
+            null, "Foruma hoş geldin",
+            "Maçları burada birlikte konuşuyoruz. Kısaca nelerin nerede olduğunu gösterelim.",
+        ),
+        Tutorial.Step(
+            "f_rules", "Forum kuralları",
+            "Kurallar forumun en üstünde sabit; dokununca hepsini okursun. Saygılı ol: küfür, hakaret ve reklam yok.",
+        ),
+        Tutorial.Step(
+            "f_avatar", "Seviye çerçevesi",
+            "Profil fotoğrafının çerçevesi seviyenin renginde, altındaki numara seviyen. Yorum yaparak ve beğeni toplayarak seviye atlarsın; fotoğrafa ya da ada dokununca üye kartı açılır.",
+        ),
+        Tutorial.Step("f_actions", "Beğen ve yanıtla", "Beğendiğin yoruma kalp bırak, Yanıtla ile sohbete katıl."),
+        Tutorial.Step(
+            "f_menu", "Şikâyet ve engelleme",
+            "Kurala aykırı bir yorum, uygunsuz ad ya da fotoğraf gördüğünde tartışmaya girme: buradan şikâyet et ya da yazanı engelle.",
+        ),
+        Tutorial.Step("f_open", "Maçın forumu", "Maç adına dokununca o maçın forumu açılır; yorumunu orada yazarsın."),
+        Tutorial.Step(
+            "f_write", "Yorum yaz",
+            "Yorumunu buraya yaz. Yazmak, beğenmek ve yanıtlamak için üye girişi gerekir; profil fotoğrafını Hesabım'dan eklersin.",
+        ),
+        Tutorial.Step(
+            null, "Son adım: forum kuralları",
+            "Foruma devam etmeden önce kuralları bir kez oku.",
+            rules = true,
+        ),
+    )
+
+    fun shouldShow(context: android.content.Context): Boolean =
+        !context.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE).getBoolean("forum_ogretici", false)
+
+    /** forum ekranında en az bir yorum görününce çağrılır */
+    fun request(context: android.content.Context) {
+        if (!pending && shouldShow(context)) pending = true
+    }
+
+    fun done(context: android.content.Context) {
+        context.getSharedPreferences("ayarlar", android.content.Context.MODE_PRIVATE).edit().putBoolean("forum_ogretici", true).apply()
+        pending = false
+    }
+
+    /** kurallar onaylanmadan kapatıldı (geri tuşu): bir sonraki forum açılışında yeniden */
+    fun cancel() { pending = false }
+}
+
+/** Öğreticilerin (uygulama ve forum öğreticisi) gösterdiği öğelerin ekrandaki yerleri (yalnızca öğretici açıkken tutulur) */
 object TutorialTargets {
     var active by mutableStateOf(false)
     private val rects = mutableStateMapOf<String, Rect>()
@@ -127,7 +190,13 @@ fun Modifier.tutorialTarget(id: String, instance: String = ""): Modifier = compo
 }
 
 @Composable
-fun TutorialOverlay(start: Int = 0, onDone: () -> Unit) {
+fun TutorialOverlay(
+    start: Int = 0,
+    steps: List<Tutorial.Step> = Tutorial.steps,
+    finish: String = "Başla",
+    onCancel: (() -> Unit)? = null,
+    onDone: () -> Unit,
+) {
     DisposableEffect(Unit) {
         TutorialTargets.active = true
         onDispose { TutorialTargets.active = false }
@@ -148,15 +217,19 @@ fun TutorialOverlay(start: Int = 0, onDone: () -> Unit) {
         // öğeler yerleşsin diye kısa bir bekleme; ekranda olmayan öğenin adımı atlanır
         var settled by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(350); settled = true }
-        val avail = Tutorial.steps.indices.filter { i ->
-            val t = Tutorial.steps[i].target
+        val avail = steps.indices.filter { i ->
+            val t = steps[i].target
             t == null || !settled || TutorialTargets.best(t, origin.y + screenH) != null
         }
         val pos = avail.indexOf(index).coerceAtLeast(0)
-        val step = Tutorial.steps[avail.getOrElse(pos) { 0 }]
+        val step = steps[avail.getOrElse(pos) { 0 }]
         val last = pos >= avail.lastIndex
+        // kural adımı atlanamaz: "Geç" oraya götürür
+        val rulesAt = avail.lastOrNull { steps[it].rules }
+        var agreed by remember { mutableStateOf(false) }
         fun next() { if (last) onDone() else index = avail[pos + 1] }
-        fun back() { if (pos > 0) index = avail[pos - 1] else onDone() }
+        fun skip() { if (rulesAt != null && index != rulesAt) index = rulesAt else onDone() }
+        fun back() { if (pos > 0) index = avail[pos - 1] else (onCancel ?: onDone)() }
         BackHandler { back() }
 
         // pencere: öğenin çevresi 6dp genişletilir; ilk adımda pencere yok (ekranın ortasında sıfır boyut)
@@ -203,6 +276,29 @@ fun TutorialOverlay(start: Int = 0, onDone: () -> Unit) {
                     Text(step.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = cs.onSurface)
                     Spacer(Modifier.height(8.dp))
                     Text(step.text, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                    if (step.rules) {
+                        Spacer(Modifier.height(10.dp))
+                        Column(
+                            Modifier.heightIn(max = with(density) { (screenH * 0.42f).toDp() })
+                                .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            RuleList()
+                            Text(
+                                "Kurallara uymayan yorumlar kaldırılır; tekrarında ya da ağır ihlalde hesap süreli veya kalıcı olarak engellenir.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { agreed = !agreed },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Checkbox(checked = agreed, onCheckedChange = { agreed = it })
+                            Text("Okudum, anladım", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // nokta göstergesi
@@ -214,15 +310,17 @@ fun TutorialOverlay(start: Int = 0, onDone: () -> Unit) {
                                 Box(Modifier.padding(end = 5.dp).width(w).height(7.dp).background(c, CircleShape))
                             }
                         }
-                        if (!last) TextButton(onClick = onDone) { Text("Geç", color = cs.onSurfaceVariant) }
+                        if (!last && !step.rules) TextButton(onClick = { skip() }) { Text("Geç", color = cs.onSurfaceVariant) }
+                        val canGo = !step.rules || agreed
                         Surface(
                             onClick = { next() },
+                            enabled = canGo,
                             shape = RoundedCornerShape(50),
-                            color = cs.primary,
-                            contentColor = cs.onPrimary,
+                            color = if (canGo) cs.primary else cs.onSurface.copy(alpha = 0.12f),
+                            contentColor = if (canGo) cs.onPrimary else cs.onSurface.copy(alpha = 0.38f),
                         ) {
                             Text(
-                                if (last) "Başla" else "İleri",
+                                if (last) finish else "İleri",
                                 Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
                                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                             )

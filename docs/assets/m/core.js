@@ -877,7 +877,7 @@
   // ---------------------------------------------------------------- başlat
 
   // ---------------------------------------------------------------- ilk açılış (Tutorial.kt ile aynı sıra, adımlar ve metinler)
-  // Önce favori takım seçimi (takim-sec, "Şimdi değil" ile geçilir), ardından öğretici: çizim yok, sitenin kendi ekranı
+  // Önce favori takım seçimi (takim-sec, "Şimdi değil" ile geçilir), ardından uygulama öğreticisi: çizim yok, sitenin kendi ekranı
   // karartılır, anlatılan gerçek öğe (gün şeridi, maç satırı, yıldız, menü) aydınlık bir pencereyle açılır, yanında balon.
   // Ekranda olmayan öğenin adımı atlanır.
   var TUT = [
@@ -917,7 +917,7 @@
   function coach() {
     if (tutSeen()) return;
     var avail = TUT.filter(function (t) { return !t[0] || tutTarget(t[0]); });
-    var w = M.h('<div class="m-tut" role="dialog" aria-label="Santra Live öğretici"><div class="tu-hole none"></div><div class="tu-bub"><div class="tu-bar"></div><h2></h2><p></p>' +
+    var w = M.h('<div class="m-tut" role="dialog" aria-label="Uygulama öğreticisi"><div class="tu-hole none"></div><div class="tu-bub"><div class="tu-bar"></div><h2></h2><p></p>' +
       '<div class="tu-bt"><span class="tu-dots">' + avail.map(function () { return '<i></i>'; }).join('') + '</span>' +
       '<button type="button" class="tu-skip">Geç</button><button type="button" class="tu-next">İleri</button></div></div></div>');
     D.body.appendChild(w);

@@ -183,6 +183,10 @@ object ThemeIcons {
     val More: ImageVector by lazy { icon("Diğer", "M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2s0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2s-0.9,-2 -2,-2z") }
 
     /** Yenilikler (Material "new_releases") */
+    /** Ortak forum (Material "forum") */
+    val Forum: ImageVector by lazy { icon("Forum", "M21,6h-2v9H6v2c0,0.55 0.45,1 1,1h11l4,4V7c0,-0.55 -0.45,-1 -1,-1zM17,12V3c0,-0.55 -0.45,-1 -1,-1H3c-0.55,0 -1,0.45 -1,1v14l4,-4h10c0.55,0 1,-0.45 1,-1z") }
+    /** Sabitlenmiş (Material "push_pin") */
+    val Pin: ImageVector by lazy { icon("Sabit", "M16,9V4l1,0c0.55,0 1,-0.45 1,-1v0c0,-0.55 -0.45,-1 -1,-1H7C6.45,2 6,2.45 6,3v0c0,0.55 0.45,1 1,1l1,0v5c0,1.66 -1.34,3 -3,3h0v2h5.97v7l1,1l1,-1v-7H19v-2h0C17.34,12 16,10.66 16,9z") }
     val News: ImageVector by lazy { icon("Yenilikler", "M23,12l-2.44,-2.78l0.34,-3.68l-3.61,-0.82l-1.89,-3.18L12,3L8.6,1.54L6.71,4.72L3.1,5.53l0.34,3.68L1,12l2.44,2.78l-0.34,3.69l3.61,0.82l1.89,3.18L12,21l3.4,1.46l1.89,-3.18l3.61,-0.82l-0.34,-3.68L23,12zM13,17h-2v-2h2v2zM13,13h-2V7h2v6z") }
 
     val Moon: ImageVector by lazy {

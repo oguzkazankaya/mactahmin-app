@@ -73,6 +73,11 @@ data class MemberStats(
     val points: Int,
     /** üyelik başlangıcı (ISO) */
     val since: String?,
+    /** profil fotoğrafının depodaki yolu (supabase/forum_v47.sql; yoksa null) */
+    val avatar: String? = null,
 ) {
+    /** profil fotoğrafının adresi (herkese açık "avatars" deposu) */
+    val avatarUrl: String? get() = avatar?.let { "$SUPABASE_URL/storage/v1/object/public/avatars/$it" }
+
     val level: Int get() = Levels.level(points)
 }

@@ -1,6 +1,7 @@
 package com.mactahmin.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,9 +67,65 @@ fun LevelBadge(level: Int, modifier: Modifier = Modifier, large: Boolean = false
     }
 }
 
-/** Yalnızca rozet adı (Bütün rozetler listesi) */
+/**
+ * Üye fotoğrafı (site core.js M.avatar ile aynı): fotoğraf yoksa baş harf. Seviyesi biliniyorsa çerçeve rozetin renginde
+ * ve çerçevenin altında seviye numarası (kullanıcı kararı: seviye profil fotoğrafının çerçevesinde görünür).
+ */
 @Composable
-private fun TierBadge(t: Levels.Tier) {
+fun MemberAvatar(username: String, stats: MemberStats?, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val tier = stats?.let { Levels.tier(it.level) }
+    val ring = (size.value * 0.07f).coerceIn(2f, 4f).dp
+    // numara çerçevenin alt kenarına biner: kutu, numaranın yarısı kadar aşağı uzar
+    val chip = (size.value * 0.3f).coerceIn(9f, 16f)
+    Box(modifier.size(width = size, height = if (tier != null) size + (chip * 0.45f).dp else size), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.size(size).clip(CircleShape)
+                .background(tier?.brush() ?: androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primaryContainer)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val inner = if (tier != null) size - ring * 2 else size
+            Box(
+                Modifier.size(inner).clip(CircleShape)
+                    .background(if (tier != null) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    username.take(1).uppercase(TR),
+                    fontSize = (inner.value * 0.42f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (tier != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                stats?.avatarUrl?.let { url ->
+                    coil.compose.AsyncImage(
+                        model = url,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            }
+        }
+        if (tier != null && stats != null) {
+            Text(
+                "${stats.level}",
+                Modifier.align(Alignment.BottomCenter)
+                    .clip(RoundedCornerShape(50))
+                    .background(tier.brush())
+                    .border(1.dp, MaterialTheme.colorScheme.surface, RoundedCornerShape(50))
+                    .padding(horizontal = (chip * 0.3f).dp),
+                fontSize = (chip * 0.72f).sp,
+                lineHeight = (chip * 0.9f).sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(tier.ink),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** Yalnızca rozet adı (forumda adın yanında; numara fotoğrafın çerçevesinde) */
+@Composable
+fun TierBadge(t: Levels.Tier) {
     Box(Modifier.clip(RoundedCornerShape(50)).background(t.brush())) { TierName(t, false) }
 }
 
@@ -98,14 +155,7 @@ fun MemberSummary(username: String, s: MemberStats, modifier: Modifier = Modifie
     val tier = Levels.tier(level)
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(tier.brush()), contentAlignment = Alignment.Center) {
-                Text(
-                    username.take(1).uppercase(TR),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(tier.ink),
-                )
-            }
+            MemberAvatar(username, s, 56.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
