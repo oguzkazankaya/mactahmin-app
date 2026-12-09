@@ -614,13 +614,13 @@ class Engine(
         // verisi yetersiz maç (kupada alt lig takımı) hesaplanmaz: tahmin ve öneri yok
         val odds = match?.odds?.takeIf { !limited }
         val mkGoals = odds?.let { MarketFit.lambdas(it, modelPrediction.lambdaHome to modelPrediction.lambdaAway) }
-        val cornerScale = if (odds != null && modelCorners != null) MarketFit.countScale(modelCorners, odds, "C") else null
+        val cornerScale = if (odds != null && modelCorners != null) MarketFit.countFit(modelCorners, odds, "C") else null
         val cardFit = if (odds != null && modelCards != null) MarketFit.countFit(modelCards, odds, "K") else null
         val blended = if (mkGoals == null) modelPrediction else Prediction.of(
             Blend.mix(modelPrediction.lambdaHome, mkGoals.first, 1 - Blend.MARKET_GOALS),
             Blend.mix(modelPrediction.lambdaAway, mkGoals.second, 1 - Blend.MARKET_GOALS),
         )
-        val corners = Blend.scaleCounts(modelCorners, cornerScale)
+        val corners = Blend.scaleCounts(modelCorners, cornerScale)?.let { c -> odds?.let { MarketFit.shareFit(c, it, "C") } ?: c }
         val cards = Blend.scaleCounts(modelCards, cardFit, Blend.MARKET_CARDS)
         if (mkGoals != null) method += Blend.marketNote(cornerScale != null, cardFit != null)
         val elo = if (comp.domestic) leagueElo(comp) else knockoutElo(comp)

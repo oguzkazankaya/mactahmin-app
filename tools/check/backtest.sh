@@ -22,3 +22,5 @@ if ! "$KC/kotlinc/bin/kotlinc" "$ROOT"/app/src/main/java/com/mactahmin/app/core/
 fi
 java -cp "$OUT/bt.jar" com.mactahmin.tools.BacktestKt "$DATA" "$OUT/preds.csv" "$FROM" ${3:+"$3"} 2>&1 | grep -v '^Picked up' || true
 python3 "$ROOT/tools/check/backtest.py" "$OUT/preds.csv"
+# BT_TRACE=<klasör>: bütün aday seçenekler ve öneriler o klasöre kopyalanır (seçim kurallarını denemek için)
+if [ -n "${BT_TRACE:-}" ]; then mkdir -p "$BT_TRACE" && cp "$OUT"/preds*.csv "$BT_TRACE"/; fi

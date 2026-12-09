@@ -129,6 +129,32 @@ object MarketFit {
         return exp((a + b) / 2).takeIf { it.isFinite() }
     }
 
+    /**
+     * "Daha çok korner" payı: piyasanın C1 / C2 oranlarına göre ev / deplasman payı (toplam aynı kalır). Piyasa
+     * beraberliği (eşit korner) yazmadığı için yalnızca iki tarafın oranı eşlenir: P(ev çok) / (P(ev çok) + P(dep. çok)).
+     * Oran yoksa ya da bozuksa null (modelin payı kalır).
+     */
+    fun shareFit(model: CountPrediction, o: Odds, prefix: String): CountPrediction? {
+        val a = o.book[prefix + "1"] ?: return null
+        val b = o.book[prefix + "2"] ?: return null
+        if (!ok(a) || !ok(b)) return null
+        val target = (1 / a) / (1 / a + 1 / b)
+        val total = model.home + model.away
+        if (!(total > 0) || !target.isFinite()) return null
+        fun ratio(s: Double): Double {
+            val c = CountPrediction(total * s, total * (1 - s), model.dispersion)
+            return c.homeMore / (c.homeMore + c.awayMore)
+        }
+        var lo = 0.15; var hi = 0.85
+        if (ratio(lo) > target || ratio(hi) < target) return null
+        repeat(30) {
+            val mid = (lo + hi) / 2
+            if (ratio(mid) < target) lo = mid else hi = mid
+        }
+        val s = (lo + hi) / 2
+        return CountPrediction(total * s, total * (1 - s), model.dispersion)
+    }
+
     fun countScale(model: CountPrediction, line: Double?, over: Double?, under: Double?, prob: Double? = null): Double? {
         if (line == null || line < 0.5 || line > 40) return null
         val pOver = prob ?: twoWay(over, under) ?: return null

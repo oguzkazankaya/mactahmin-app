@@ -22,7 +22,7 @@ fun main(args: Array<String>) {
     val data = DataAssembler.build(plan, { texts[it] }, offline = false)
     // kayıtsız: kilitli kayıtlar ölçümü etkilemesin, her maç yeniden hesaplanır
     val engine = Engine(data, today, useRecords = false)
-    var ms = (data.league.values.flatten() + data.euro + data.cup).filter { it.played && it.season >= from && engine.predictable(it) }.sortedBy { it.date }
+    var ms = (data.league.values.flatten() + data.euro + data.cup).filter { it.played && it.season >= from && it.season >= engine.previousSeason }.sortedBy { it.date }
     // isteğe bağlı 4. argüman: maç öncesi tam oran defteri (Comp,HomeApi,AwayApi,Kickoff,Mk; prematch.csv biçimi).
     // Verilince yalnızca defteri olan maçlar, bütün pazarlarla değerlendirilir.
     args.getOrNull(3)?.let { path ->
@@ -47,8 +47,38 @@ fun main(args: Array<String>) {
         out.write("comp,season,date,home,away,hg,ag,pH,pD,pA,pO25,lh,la,oH,oD,oA,oO,oU\n")
         val recOut = File(args[1].removeSuffix(".csv") + "_recs.csv").bufferedWriter()
         recOut.write("comp,season,date,home,away,rank,family,label,prob,odds,hit,sure\n")
+        // BT_TRACE=1: her maçın bütün aday seçenekleri (simülasyon, piyasasız model olasılığı, oran, sonuç) <çıktı>_cand.csv
+        val trace = System.getenv("BT_TRACE") != null
+        val candOut = if (trace) File(args[1].removeSuffix(".csv") + "_cand.csv").bufferedWriter().also {
+            it.write("mid,comp,date,family,key,kind,prob,model,odds,hit,pick\n")
+        } else null
+        class Cand(val family: String, val key: String?, val kind: String, val prob: Double, val price: Double?, val test: (Int, Int) -> Boolean, val hit: Boolean?)
+        val buf = ArrayList<Cand>()
+        if (trace) com.mactahmin.app.core.Simulator.trace = { fa, k, kd, p, pr, t, h -> buf += Cand(fa, k, kd, p, pr, t, h) }
         ms.forEachIndexed { i, m ->
+            buf.clear()
             val a = engine.analyze(m)
+            if (candOut != null && !a.limited) {
+                val mp = com.mactahmin.app.core.Prediction.of(a.model.lambdaHome, a.model.lambdaAway)
+                fun count(c: com.mactahmin.app.core.CountPrediction?, t: (Int, Int) -> Boolean): Double? {
+                    c ?: return null
+                    var s = 0.0
+                    for (x in c.homePmf.indices) for (y in c.awayPmf.indices) if (t(x, y)) s += c.homePmf[x] * c.awayPmf[y]
+                    return s
+                }
+                val picks = mapOf(a.sim.surprise?.key to "S", a.sim.joker?.key to "J", a.sim.ideal?.key to "I") +
+                    (a.sim.recs.firstOrNull { it.sure }?.key to "A")
+                for (c in buf) {
+                    if (c.hit == null || c.price == null) continue
+                    val model = when (c.kind) {
+                        "GOALS" -> { var s = 0.0; for (x in 0..10) for (y in 0..10) if (c.test(x, y)) s += mp.prob(x, y); s }
+                        "CORNERS" -> count(a.model.corners, c.test)
+                        else -> count(a.model.cards, c.test)
+                    }
+                    candOut.write(listOf(i, m.comp.code, m.date, c.family.replace(",", " "), c.key, c.kind, f(c.prob), f(model), f(c.price),
+                        if (c.hit) 1 else 0, picks[c.key] ?: "").joinToString(",") + "\n")
+                }
+            }
             // verisi yetersiz maç (kupada alt lig takımı): tahmin yapılmaz, ölçüme girmez
             if (a.limited) return@forEachIndexed
             val p = a.prediction
@@ -68,5 +98,6 @@ fun main(args: Array<String>) {
             if ((i + 1) % 1000 == 0) System.err.println("${i + 1} / ${ms.size}")
         }
         recOut.close()
+        candOut?.close()
     }
 }

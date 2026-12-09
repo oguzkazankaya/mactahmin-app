@@ -36,8 +36,13 @@ object Blend {
      * olasılıklar tamamen piyasadan. Bizim model ikinci görüş olarak kalır ([Confidence]) ve canlı motorun girdisidir.
      */
     const val MARKET_GOALS = 1.0
-    /** Korner toplamında piyasanın payı (ana çizgiden); ev / deplasman payı ve dağılım bizim modelden */
-    const val MARKET_COUNTS = 0.7
+    /**
+     * Korner toplamında piyasanın payı: toplam bütün Korner Alt/Üst çizgilerine oturtulur ([MarketFit.countFit]); ev /
+     * deplasman payı "daha çok korner" (C1 / C2) oranlarına ([MarketFit.shareFit]), dağılım genişliği bizim modelden.
+     * 0,7 ve modelin payıyla "daha çok korner" seçilen kartlarda beklenenin çok altında tutuyordu (backtest: sürpriz %40,
+     * beklenen %50; joker %9, beklenen %29); piyasa payıyla log-loss 0,618 → 0,613 (2025-26 + 2026-27, 198 maç).
+     */
+    const val MARKET_COUNTS = 1.0
 
     /**
      * Kart toplamında piyasanın payı: toplam bütün Kart Alt/Üst çizgilerine oturtulur ([MarketFit.countFit]); bizim
@@ -148,6 +153,12 @@ object Simulator {
     private const val C = 41 // 0..40 korner / kart
 
     private enum class Kind { GOALS, CORNERS, CARDS }
+
+    /**
+     * Yalnızca ölçüm araçları için (tools/check/Backtest.kt): maç öncesi her aday seçenek (aile, kod, tür, simülasyon
+     * olasılığı, oran, sınama, tuttu mu). Uygulamada hep null.
+     */
+    @Volatile var trace: ((family: String, key: String?, kind: String, prob: Double, price: Double?, test: (Int, Int) -> Boolean, hit: Boolean?) -> Unit)? = null
 
     private class Event(
         val family: String,
@@ -347,7 +358,14 @@ object Simulator {
             }
             val p = cnt.toDouble() / N
             if (p.isNaN()) continue
-            if (anyPrice != null && p <= MAX_PROB) idealPool += Triple(e, p, anyPrice)
+            trace?.let { t ->
+                val act = when (e.kind) { Kind.GOALS -> actualGoals; Kind.CORNERS -> actualCorners; Kind.CARDS -> actualCards }
+                t(e.family, e.key, e.kind.name, p, anyPrice, e.test, act?.let { e.test(it.first, it.second) })
+            }
+            // altın dışındaki kartların seçiminde seçenek, oranının söylediğinden (kâr payı dahil 1 / oran) olası sayılmaz:
+            // simülasyon piyasadan iyimser kaldığında ölçümde piyasa haklı çıkıyor (seçilen kartlar beklenenin altında tutuyordu)
+            val q = if (anyPrice != null) minOf(p, 1.0 / anyPrice) else p
+            if (anyPrice != null && q <= MAX_PROB) idealPool += Triple(e, q, anyPrice)
             if (anyPrice != null && anyPrice < MarketBook.MIN_ODDS) continue
             val price = anyPrice
             val actual = when (e.kind) {
@@ -356,7 +374,7 @@ object Simulator {
                 Kind.CARDS -> actualCards
             }
             // sürpriz / joker adayı: oranı yüksek seçenekler (olasılık alt sınırından bağımsız); seçim döngüden sonra
-            if (price != null && price >= Surprise.MIN_ODDS && p >= Surprise.FLOOR) longshots += Triple(e, p, price)
+            if (price != null && price >= Surprise.MIN_ODDS && q >= Surprise.FLOOR) longshots += Triple(e, q, price)
             // üst sınır: oran varsa eşik zaten uygulandı; oran yoksa (canlı oranı gelmeyen maç) olasılıktan çevrilen eşik
             if (p < MIN_PROB || p > (if (market == null) LIVE_MAX_PROB else MAX_PROB)) continue
             val rec = Rec(
