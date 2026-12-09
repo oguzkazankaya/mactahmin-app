@@ -1072,7 +1072,7 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
 .thread .c.rep{margin-left:22px}.thread .c.me{outline:2px solid var(--spark);background:color-mix(in srgb,var(--spark) 12%,var(--surface))}
 .thread .c b{font-size:13px}.thread .c small{color:var(--muted);margin-left:6px}.thread .c p{margin:4px 0 0;white-space:pre-wrap;word-break:break-word}
 </style>
-""", SB + """
+""", SB + '<script src="assets/m/pick.js?v=' + _v("m/pick.js") + '"></script>' + """
 <script>
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc;
@@ -1097,21 +1097,15 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
         '<button class="btn small danger" data-d="' + c.id + '" type="button">Sil</button></div></div>';
     }).join('');
   }
-  // forumda paylaşılan tahmin (supabase/forum_v54.sql; mobil kopyada forum.js PICK): maç başlamadan yazılmış ana yorumda başlık
-  var PICKL = { '1': 'MS 1', 'X': 'MS X', '2': 'MS 2', '1X': 'ÇŞ 1-X', '12': 'ÇŞ 1-2', 'X2': 'ÇŞ X-2', 'U1.5': '1,5 ALT', 'O1.5': '1,5 ÜST',
-    'U2.5': '2,5 ALT', 'O2.5': '2,5 ÜST', 'U3.5': '3,5 ALT', 'O3.5': '3,5 ÜST', 'BY': 'KG VAR', 'BN': 'KG YOK' };
+  // forumda paylaşılan tahmin (supabase/forum_v54..v56.sql; katalog assets/m/pick.js = uygulamadaki ForumPick.kt):
+  // maç başlamadan yazılmış ana yorumda başlık; sonucu sunucu yazar (pick_hit: 1 tuttu, 0 tutmadı, 2 iade)
   function pickTag(c) {
     if (!c.pick || c.parent_id || !c.pick_ko || !(Date.parse(c.created_at) < Date.parse(c.pick_ko))) return '';
-    // oyuncu tahmini (forum_v55.sql): "G<kimlik>:<ad>" gol atar, "K<kimlik>:<ad>" kart görür; sonucu sunucu yazar (pick_hit)
-    var pl = /^([GK])[0-9]{1,10}:([^:&]{2,32})$/.exec(c.pick);
-    if (pl) {
-      var h = c.pick_hit;
-      return '<div class="pick"><span>TAHMİN</span><b>' + esc(pl[2] + (pl[1] === 'G' ? ' gol atar' : ' kart görür')) + '</b>' +
-        (h === 1 ? ' <span>✓ Tuttu</span>' : h === 0 ? ' <span>✕ Tutmadı</span>' : h === 2 ? ' <span>Oynamadı</span>' : '') + '</div>';
-    }
-    var p = String(c.pick).split('&');
-    if (p.some(function (x) { return !PICKL[x]; })) return '';
-    return '<div class="pick"><span>TAHMİN</span><b>' + esc(p.map(function (x) { return PICKL[x]; }).join(' & ')) + '</b></div>';
+    var lb = window.SantraPick && SantraPick.label(c.pick);
+    if (!lb) return '';
+    var h = c.pick_hit;
+    return '<div class="pick"><span>TAHMİN</span><b>' + esc(lb) + '</b>' +
+      (h === 1 ? ' <span>✓ Tuttu</span>' : h === 0 ? ' <span>✕ Tutmadı</span>' : h === 2 ? ' <span>İade</span>' : '') + '</div>';
   }
   async function load() {
     var cols = 'id,match_key,body,created_at,parent_id,hidden,comment_likes(count)';

@@ -100,7 +100,7 @@
 /* forumda tahmin paylaşma (ForumPickViews.kt): yorumun başında başlık, + düğmesi, seçme paneli */
 .fo-pk { --t: var(--primary); --bdg: var(--primary); display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 8px); margin: 6px 0 4px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--t) 10%, transparent); }
 .fo-pk .k { flex: none; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .8px; color: var(--t); opacity: .8; }
-.fo-pk b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; font-weight: 800; letter-spacing: .1px; color: var(--t); }
+.fo-pk b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; font-weight: 800; letter-spacing: .1px; color: var(--t); }
 .fo-pk .r { flex: none; padding: 2px 8px; border-radius: 99px; background: var(--bdg); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .5px; }
 .fo-pk.ok { --t: #13774A; --bdg: #13774A; }
 .fo-pk.no { --t: #C0392B; --bdg: #C0392B; }
@@ -129,6 +129,13 @@ html.mapp[data-theme="dark"] .fo-pk.no { --t: #FF8A7A; }
 .m-dlg-w.fo-sheet .m-dlg .da { display: none; }
 @keyframes fo-up { from { transform: translateY(100%); } }
 .fo-grab { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); opacity: .6; margin: 12px auto 14px; }
+/* başlık + sekmeler üstte sabit (ForumPickViews.kt PickPicker: PillTabRow kaydırılan seçeneklerin üstünde) */
+.fo-phd { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 0 16px; background: var(--bg); }
+.fo-phd .tabs { margin: 6px -16px 0; }
+html.mapp[data-dark="0"] .fo-phd { background: #fff; }
+.fo-psb { padding-top: 2px; }
+.fo-psb > .fo-psg:first-child { margin-top: 10px; }
+.fo-psg .ell { min-width: 0; }
 .fo-pft { position: sticky; bottom: 0; z-index: 1; margin: 10px -16px 0; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -10px 12px -10px rgba(0,0,0,.18); }
 html.mapp[data-dark="0"] .fo-pft { background: #fff; }
 .fo-pst { font-size: 22px; line-height: 28px; font-weight: 700; color: var(--on-surface); }
@@ -138,8 +145,6 @@ html.mapp[data-dark="0"] .fo-pft { background: #fff; }
 /* oyuncu tahmininde takım adı (ForumPickViews.kt: labelMedium, yarı kalın) */
 .fo-pst2 { margin: 12px 0 8px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; color: var(--on-surface-variant); }
 .fo-psc { display: flex; flex-wrap: wrap; gap: 8px; }
-.fo-psc .chip.off { opacity: .35; cursor: default; }
-.fo-psc .chip.off:active { transform: none; }
 .fo-psp { margin: 0; }
 .fo-psp .fo-pk { margin: 0; }
 .fo-psf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }

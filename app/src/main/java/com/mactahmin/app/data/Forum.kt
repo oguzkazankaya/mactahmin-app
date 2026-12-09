@@ -589,12 +589,28 @@ object Forum {
     var playerPicksOn by mutableStateOf<Boolean?>(null)
         private set
 
+    /**
+     * Sunucu İddaa'nın bütün maç pazarlarını biliyor mu (supabase/forum_v56.sql `forum_pick_version`; yoksa seçicide
+     * yalnızca v54 seçenekleri). Oyuncu tahmini sütunu okunabildiğinde bir kez sorulur.
+     */
+    var marketsOn by mutableStateOf<Boolean?>(null)
+        private set
+
+    private suspend fun checkMarkets(bearer: String?) {
+        if (marketsOn != null) return
+        marketsOn = try {
+            (call("POST", "/rest/v1/rpc/forum_pick_version", "{}", bearer).trim().toIntOrNull() ?: 0) >= 56
+        } catch (e: ForumException) {
+            if (e.code == 404 || e.code == 400) false else return
+        }
+    }
+
     private suspend fun selectComments(cols: String, rest: String, bearer: String?): JSONArray {
         // sütun yok (PostgREST 400 / 42703): dosya henüz uygulanmadı; bir önceki sorguya inilir (o da olmazsa başka bir hatadır)
         if (picksOn != false && playerPicksOn != false) {
             try {
                 return arr(call("GET", "/rest/v1/comments?select=$cols,pick,pick_ko,pick_hit$rest", null, bearer))
-                    .also { picksOn = true; playerPicksOn = true }
+                    .also { picksOn = true; playerPicksOn = true; runCatching { checkMarkets(bearer) } }
             } catch (e: ForumException) {
                 if (e.code != 400) throw e
                 playerPicksOn = false

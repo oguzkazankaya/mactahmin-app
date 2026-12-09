@@ -585,9 +585,16 @@
   var defs = {}, loading = {};
   M.page = function (name, def) { defs[name] = def; };
   var VER = (D.currentScript && D.currentScript.src.split('?')[1]) || '';
+  // önce yüklenmesi gereken ortak dosyalar (forum.js tahmin kataloğunu pick.js'ten alır)
+  var DEPS = { forum: ['pick'] };
   function needFile(file) {
     if (loading[file]) return loading[file];
-    return (loading[file] = new Promise(function (ok, bad) {
+    var deps = DEPS[file];
+    if (deps) return (loading[file] = Promise.all(deps.map(needFile)).then(function () { return loadFile(file); }, function (e) { delete loading[file]; throw e; }));
+    return (loading[file] = loadFile(file));
+  }
+  function loadFile(file) {
+    return new Promise(function (ok, bad) {
       var s = D.createElement('script');
       s.src = 'assets/m/' + file + '.js' + (window.MVER && window.MVER[file] ? '?v=' + window.MVER[file] : (VER ? '?' + VER : ''));
       s.onload = ok; s.onerror = function () { delete loading[file]; bad(new Error(file)); };
@@ -595,7 +602,7 @@
       var cv = window.MVER && window.MVER[file + '.css'];
       if (cv) { var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/m/' + file + '.css?v=' + cv; D.head.appendChild(l); }
       D.head.appendChild(s);
-    }));
+    });
   }
   M.need = needFile;
   function getDef(name) {

@@ -406,8 +406,8 @@ class ScreenshotTest {
         val rows = listOf(
             Triple("1&BY", null as Boolean?, "Ev sahibi formda ama savunma her maç gol yiyor, iki takım da atar."),
             Triple("G2:V. Osimhen", true, "Son beş maçın dördünde gol attı, yine atar."),
-            Triple("U2.5&BN", false, "Deplasman kapalı oynar, az gollü bir maç bekliyorum."),
-            Triple("K16:M. Škriniar", null, "Sert maç olur, kartı görür."),
+            Triple("IM.21", false, "İlk yarı geride kalır ama ikinci yarı döner."),
+            Triple("CO9.5", null, "Kanatlardan çok orta açılır, korner bol olur."),
         )
         for (dark in listOf(false, true)) {
             val sfx = if (dark) "_koyu" else ""
@@ -440,11 +440,16 @@ class ScreenshotTest {
                     }
                 }
             }
-            for ((name, initial) in listOf("forum_tahmin_secici" to "1&O2.5", "forum_tahmin_secici_alt" to "X2")) {
+            // İddaa pazarlarının tamamı (forum_v56.sql): sekmeler; "_temel" sunucu hazır değilken (yalnızca temel seçenekler)
+            for ((name, initial, markets) in listOf(
+                Triple("forum_tahmin_secici", "1&O2.5", true), Triple("forum_tahmin_secici_yari", "IM.21", true),
+                Triple("forum_tahmin_secici_handikap", "HC01.X", true), Triple("forum_tahmin_secici_skor", "S2-1", true),
+                Triple("forum_tahmin_secici_korner", "CO9.5", true), Triple("forum_tahmin_secici_temel", "X2", false),
+            )) {
                 shot("$name$sfx", dark) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
-                            com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", initial) {}
+                            com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", initial, markets = markets) {}
                         }
                     }
                 }
@@ -457,7 +462,7 @@ class ScreenshotTest {
             shot("forum_tahmin_secici_oyuncu$sfx", dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
-                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", "K16:M. Škriniar", pls, androidx.compose.foundation.ScrollState(100000)) {}
+                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", "K16:M. Škriniar", pls, markets = true, scroll = androidx.compose.foundation.ScrollState(100000)) {}
                     }
                 }
             }
