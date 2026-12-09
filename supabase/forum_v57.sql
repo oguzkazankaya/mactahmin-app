@@ -1,15 +1,18 @@
 -- Forumda İddaa'nın maç pazarları (kullanıcı isteği: "Normalde bu maça 1521 tane yasal bahis varken bizim uygulamada
 -- neden 14 seçenek var"). forum_v55.sql'i de içerir (oyuncu tahmini); v55 uygulanmadıysa yalnızca bu dosya yeter.
--- Dosya yeniden çalıştırılabilir. Uygulama ve site `forum_pick_version()` 56 dönmeden yeni pazarları göstermez.
+-- Dosya yeniden çalıştırılabilir. Uygulama ve site `forum_pick_version()` 57 dönmeden yeni pazarları göstermez.
 --
 -- Kodlar (uygulama data/ForumPick.kt, site assets/m/pick.js ile aynı):
 --   MS 1 X 2 | ÇŞ 1X 12 X2 | toplam gol U0.5..O5.5 | KG BY BN                     (v54: 1,5 / 2,5 / 3,5 ve ÇŞ, MS, KG)
 --   İY sonucu IY.1 IY.X IY.2 | İY çifte şans IYC.1X IYC.12 IYC.X2 | İY/MS IM.11 .. IM.22 | 2. yarı 2Y.1 2Y.X 2Y.2
 --   İY alt/üst IU0.5 .. IO2.5 | en çok gol olan yarı CY.1 CY.X CY.2 | yarı kazanır YK.E1 YK.E0 YK.D1 YK.D0
---   iki yarıyı da kazanır HY.E1 HY.E0 HY.D1 HY.D0 | ev / dep. alt/üst EU0.5 .. EO2.5, DU0.5 .. DO2.5
+--   iki yarıyı da kazanır HY.E1 HY.E0 HY.D1 HY.D0 | ev / dep. alt/üst EU0.5 .. EO3.5, DU0.5 .. DO3.5
+--   İY karşılıklı gol IKG.1 IKG.0 | İY skoru IS0-0 .. IS2-2 | 2. yarı alt/üst 2U0.5 .. 2O2.5 (toplam gol 6,5'e kadar)
+--   gol yemeden kazanır GY.E1 GY.E0 GY.D1 GY.D0 | kalesini gole kapatır KS.E1 KS.E0 KS.D1 KS.D0
 --   gol aralığı TA01 TA23 TA45 TA6 | tek / çift TEK CIFT | ilk gol IG.1 IG.0 IG.2 | fark FK.E3 FK.E2 FK.E1 FK.0 FK.D1 FK.D2 FK.D3
---   handikap HC01.1 .. HC20.2 ((0:1), (0:2), (1:0), (2:0)) | skor S0-0 .. S4-4
---   korner alt/üst CU7.5 .. CO11.5 | kart alt/üst KU2.5 .. KO5.5 | kırmızı kart KK.1 KK.0 | penaltı PN.1 PN.0
+--   handikap HC01.1 .. HC30.2 ((0:1), (0:2), (0:3), (1:0), (2:0), (3:0)) | skor S0-0 .. S4-4
+--   korner alt/üst CU7.5 .. CO11.5 | en çok korner CR.1 CR.X CR.2 | kart alt/üst KU2.5 .. KO5.5 | kırmızı kart KK.1 KK.0
+--   penaltı PN.1 PN.0
 --   oyuncu G<kimlik>:<kısa ad> gol atar, K<kimlik>:<kısa ad> kart görür (v55)
 -- Birleşik yalnızca İddaa'daki gibi: MS (1 / X / 2) & 1,5 / 2,5 / 3,5 Alt-Üst, MS & KG, 2,5 Alt-Üst & KG.
 --
@@ -51,19 +54,23 @@ language sql immutable set search_path = '' as $$
   select x in ('1', 'X', '2', '1X', '12', 'X2', 'BY', 'BN', 'TEK', 'CIFT', 'TA01', 'TA23', 'TA45', 'TA6',
                'CY.1', 'CY.X', 'CY.2', 'IG.1', 'IG.0', 'IG.2', 'KK.1', 'KK.0', 'PN.1', 'PN.0',
                'YK.E1', 'YK.E0', 'YK.D1', 'YK.D0', 'HY.E1', 'HY.E0', 'HY.D1', 'HY.D0',
-               'FK.E3', 'FK.E2', 'FK.E1', 'FK.0', 'FK.D1', 'FK.D2', 'FK.D3')
-      or x ~ '^[OU][0-5]\.5$' or x ~ '^I[OU][0-2]\.5$' or x ~ '^[ED][OU][0-2]\.5$'
+               'FK.E3', 'FK.E2', 'FK.E1', 'FK.0', 'FK.D1', 'FK.D2', 'FK.D3', 'IKG.1', 'IKG.0',
+               'GY.E1', 'GY.E0', 'GY.D1', 'GY.D0', 'KS.E1', 'KS.E0', 'KS.D1', 'KS.D0', 'CR.1', 'CR.X', 'CR.2')
+      or x ~ '^[OU][0-6]\.5$' or x ~ '^I[OU][0-2]\.5$' or x ~ '^2[OU][0-2]\.5$' or x ~ '^[ED][OU][0-3]\.5$'
+      or x ~ '^IS(0-0|1-0|0-1|1-1|2-0|0-2|2-1|1-2|2-2)$'
       or x ~ '^(IY|2Y)\.[1X2]$' or x ~ '^IYC\.(1X|12|X2)$' or x ~ '^IM\.[1X2][1X2]$'
-      or x ~ '^HC(01|02|10|20)\.[1X2]$' or x ~ '^S[0-4]-[0-4]$'
+      or x ~ '^HC(01|02|03|10|20|30)\.[1X2]$' or x ~ '^S[0-4]-[0-4]$'
       or x ~ '^C[OU]([7-9]|1[01])\.5$' or x ~ '^K[OU][2-5]\.5$';
 $$;
 
 -- tek seçeneğin sonucu: 1 tuttu, 0 tutmadı, null veri yok (iade)
 --   h, a: 90 dakika skoru; hh, ha: ilk yarı; fg: ilk golü atan (1 ev, 2 deplasman, 0 gol yok);
 --   co: toplam korner; ka: toplam kart; red: kırmızı kart çıktı mı; pen: penaltı verildi mi
-create or replace function public.forum_pick_part(x text, h int, a int, hh int, ha int, fg int, co int, ka int, red boolean, pen boolean)
+-- v56 taslağının imzası (köşe vuruşu ev / dep ayrı geldi)
+drop function if exists public.forum_pick_part(text, int, int, int, int, int, int, int, boolean, boolean);
+create or replace function public.forum_pick_part(x text, h int, a int, hh int, ha int, fg int, ch int, cd int, ka int, red boolean, pen boolean)
 returns smallint language plpgsql immutable set search_path = '' as $$
-declare r boolean; l numeric; sh int; sa int; dx int; dy int; t text;
+declare r boolean; l numeric; sh int; sa int; dx int; dy int; t text; co int := ch + cd;
 begin
   if h is null or a is null then return null; end if;
   sh := h - hh; sa := a - ha; -- ikinci yarı (ilk yarı yoksa null)
@@ -71,6 +78,10 @@ begin
     l := substring(x from 2)::numeric; r := case left(x, 1) when 'O' then h + a > l else h + a < l end;
   elsif x ~ '^I[OU][0-9]\.5$' then
     l := substring(x from 3)::numeric; r := case substr(x, 2, 1) when 'O' then hh + ha > l else hh + ha < l end;
+  elsif x ~ '^2[OU][0-9]\.5$' then
+    l := substring(x from 3)::numeric; r := case substr(x, 2, 1) when 'O' then sh + sa > l else sh + sa < l end;
+  elsif x ~ '^IS[0-9]-[0-9]$' then
+    r := hh = substr(x, 3, 1)::int and ha = substr(x, 5, 1)::int;
   elsif x ~ '^E[OU][0-9]\.5$' then
     l := substring(x from 3)::numeric; r := case substr(x, 2, 1) when 'O' then h > l else h < l end;
   elsif x ~ '^D[OU][0-9]\.5$' then
@@ -107,6 +118,11 @@ begin
       when 'IG.1' then case when h + a = 0 then false else fg = 1 end
       when 'IG.2' then case when h + a = 0 then false else fg = 2 end
       when 'IG.0' then h + a = 0
+      when 'IKG.1' then hh > 0 and ha > 0 when 'IKG.0' then hh = 0 or ha = 0
+      when 'GY.E1' then h > a and a = 0 when 'GY.E0' then not (h > a and a = 0)
+      when 'GY.D1' then a > h and h = 0 when 'GY.D0' then not (a > h and h = 0)
+      when 'KS.E1' then a = 0 when 'KS.E0' then a > 0 when 'KS.D1' then h = 0 when 'KS.D0' then h > 0
+      when 'CR.1' then ch > cd when 'CR.X' then ch = cd when 'CR.2' then ch < cd
       when 'KK.1' then red when 'KK.0' then not red
       when 'PN.1' then pen when 'PN.0' then not pen
     end;
@@ -139,7 +155,7 @@ begin
     for a in 0..10 loop
       ok := true;
       foreach x in array parts loop
-        ok := ok and public.forum_pick_part(x, h, a, null, null, null, null, null, null, null) = 1;
+        ok := ok and public.forum_pick_part(x, h, a, null, null, null, null, null, null, null, null) = 1;
       end loop;
       if ok then return true; end if;
     end loop;
@@ -147,9 +163,9 @@ begin
   return false;
 end; $$;
 
--- istemcinin sürüm denetimi (56 ve üstü: bütün pazarlar)
+-- istemcinin sürüm denetimi (57 ve üstü: bütün pazarlar)
 create or replace function public.forum_pick_version() returns int
-language sql immutable set search_path = '' as $$ select 56 $$;
+language sql immutable set search_path = '' as $$ select 57 $$;
 grant execute on function public.forum_pick_version() to anon, authenticated;
 
 -- ---------------------------------------------------------------- paylaşma denetimi
@@ -209,7 +225,7 @@ declare
   has_ev boolean := f.events is not null and jsonb_typeof(f.events) = 'array';
   extra boolean := f.status in ('AET', 'PEN');
   voided boolean := f.status in ('CANC', 'ABD', 'AWD', 'WO');
-  h int; a int; fg int; co int; ka int; red boolean; pen boolean; gh int; ga int;
+  h int; a int; fg int; ch int; cd int; ka int; red boolean; pen boolean; gh int; ga int;
 begin
   if not voided and (f.state <> 'post' or coalesce(f.status, '') not in ('FT', 'AET', 'PEN')) then return; end if;
   -- 90 dakika skoru: uzatmalı maçta uzatma devrelerindeki goller çıkarılır
@@ -236,7 +252,7 @@ begin
     pen := exists (select 1 from jsonb_array_elements(ev) e where e ->> 'k' in ('pen', 'kp') and public.fx_regular_minute(e ->> 'm'));
   end if;
   if not extra then
-    co := public.jnum(f.home_stats -> 'Corner Kicks') + public.jnum(f.away_stats -> 'Corner Kicks');
+    ch := public.jnum(f.home_stats -> 'Corner Kicks'); cd := public.jnum(f.away_stats -> 'Corner Kicks');
   end if;
   for c in select y.id, y.pick, y.pick_hit from public.comments y where y.pick_fx = f.id and y.pick is not null loop
     if voided then
@@ -270,7 +286,7 @@ begin
       -- birleşikte: biri tutmadıysa 0, hepsi tuttuysa 1, sonucu belli olmayan varsa iade
       hit := 1;
       foreach x in array string_to_array(c.pick, '&') loop
-        r := public.forum_pick_part(x, h, a, f.ht_home, f.ht_away, fg, co, ka, red, pen);
+        r := public.forum_pick_part(x, h, a, f.ht_home, f.ht_away, fg, ch, cd, ka, red, pen);
         if r = 0 then hit := 0; exit; end if;
         if r is null then hit := 2; end if;
       end loop;

@@ -82,7 +82,7 @@ internal fun pickView(c: Comment, m: Match?, live: LiveScore?): PickView? {
     val written = runCatching { OffsetDateTime.parse(c.createdAt).toInstant() }.getOrNull() ?: return null
     val ko = m?.let(::kickoffInstant) ?: c.pickKo?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() } ?: return null
     if (!written.isBefore(ko)) return null
-    // sonucu sunucu yazar (forum_v56.sql pick_hit: 1 tuttu, 0 tutmadı, 2 iade: oyuncu oynamadı / maç iptal / veri yok);
+    // sonucu sunucu yazar (forum_v57.sql pick_hit: 1 tuttu, 0 tutmadı, 2 iade: oyuncu oynamadı / maç iptal / veri yok);
     // yazmadıysa skorla belli olan seçenekte 90 dakika skorundan
     c.pickHit?.let { h -> return PickView(label, when (h) { 1 -> true; 0 -> false; else -> null }, void = h == 2) }
     if (ForumPick.player(c.pick) != null) return PickView(label, null)
@@ -172,7 +172,7 @@ fun PickAttached(label: String, onEdit: () -> Unit, onRemove: () -> Unit, modifi
 
 /**
  * Tahmin seçme paneli ([players]: maçın oyuncu pazarındaki oyuncular; boşsa oyuncu tahmini yok; [markets]: sunucu
- * forum_v56.sql'i biliyor ve maç canlı skor tablosunda: bütün pazarlar, değilse yalnızca v54 seçenekleri)
+ * forum_v57.sql'i biliyor ve maç canlı skor tablosunda: bütün pazarlar, değilse yalnızca v54 seçenekleri)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -196,7 +196,7 @@ private fun PickGroupTitle(title: String) {
     }
 }
 
-/** Seçicinin sekmeleri: v56 yoksa yalnızca v54 seçenekleri tek sekmede, oyuncu pazarı varsa sonda "Oyuncu" */
+/** Seçicinin sekmeleri: v57 yoksa yalnızca v54 seçenekleri tek sekmede, oyuncu pazarı varsa sonda "Oyuncu" */
 internal fun pickTabs(markets: Boolean, players: Boolean): List<ForumPick.Category?> {
     val cats = if (markets) ForumPick.CATEGORIES else listOf(
         ForumPick.Category(

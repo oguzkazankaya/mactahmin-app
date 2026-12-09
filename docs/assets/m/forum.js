@@ -152,7 +152,7 @@
   function check(r) { if (r && r.error) { var x = new Error(errText(r.error, r.status)); x.status = r.status; x.code = r.error.code; throw x; } return r; }
   function fail(e) { return e && e.message && !(e instanceof TypeError) ? e.message : errText(e); }
 
-  // ---------------------------------------------------------------- forumda tahmin paylaşma (data/ForumPick.kt = pick.js, supabase/forum_v54..v56.sql)
+  // ---------------------------------------------------------------- forumda tahmin paylaşma (data/ForumPick.kt = pick.js, supabase/forum_v54..v57.sql)
   // seçenek kataloğu, birleşik pazar kuralları ve skordan sonuç pick.js'te (masaüstü yorumlarım sayfası da kullanır)
   var P = window.SantraPick;
   var PICK_CLOSED = 'Maç başladı; tahmin yalnızca maç öncesinde paylaşılır';
@@ -160,7 +160,7 @@
   var pickOn = null;
   /** sunucuda oyuncu tahmini var mı (forum_v55.sql pick_hit; yoksa seçicide oyuncular yok) */
   var playerOn = null;
-  /** sunucuda İddaa pazarlarının tamamı var mı (forum_v56.sql forum_pick_version() ≥ 56; yoksa yalnızca temel seçenekler) */
+  /** sunucuda İddaa pazarlarının tamamı var mı (forum_v57.sql forum_pick_version() ≥ 57; yoksa yalnızca temel seçenekler) */
   var marketsOn = null, marketsAsk = false;
   /**
    * maça özel oyuncu tahmini (ForumPick.kt Player, forum_v55.sql): "G<kimlik>:<kısa ad>" gol atar, "K<kimlik>:<kısa ad>" kart görür;
@@ -191,7 +191,7 @@
     var w = Date.parse(c.createdAt), ko = koMs(m);
     if (ko == null && c.pickKo) ko = Date.parse(c.pickKo);
     if (isNaN(w) || ko == null || isNaN(ko) || w >= ko) return null;
-    // sonucu sunucu yazdıysa o (forum_v55 / v56 pick_hit: 1 tuttu, 0 tutmadı, 2 iade)
+    // sonucu sunucu yazdıysa o (forum_v55 / v57 pick_hit: 1 tuttu, 0 tutmadı, 2 iade)
     if (c.pickHit != null) return { label: label, hit: c.pickHit === 1 ? true : c.pickHit === 0 ? false : null, void: c.pickHit === 2 };
     // oyuncu ve skorla belli olmayan pazarlar (yarı, korner, kart …) sunucuyu bekler; skorla belli olanlar 90 dakika skorundan
     if (pickPlayer(c.pick)) return { label: label, hit: null };
@@ -212,7 +212,7 @@
   }
   /**
    * tahmin seçme paneli (ForumPickViews.kt PickPicker): başlık + sekmeler üstte, seçenekler kayar, önizleme + "Ekle" altta sabit.
-   * [players]: [kimlik, kısa ad, ev sahibinden mi] (oyuncu pazarı); [markets]: İddaa pazarlarının tamamı (forum_v56.sql)
+   * [players]: [kimlik, kısa ad, ev sahibinden mi] (oyuncu pazarı); [markets]: İddaa pazarlarının tamamı (forum_v57.sql)
    */
   function pickSheet(home, away, initial, players, markets, done) {
     players = players || [];
@@ -312,10 +312,10 @@
       if (missing(r)) { playerOn = false; return v54(); }
       if (r && !r.error) {
         pickOn = true; playerOn = true;
-        // İddaa pazarlarının tamamı (forum_v56.sql): sürüm fonksiyonu yoksa yalnızca temel seçenekler
+        // İddaa pazarlarının tamamı (forum_v57.sql): sürüm fonksiyonu yoksa yalnızca temel seçenekler
         if (marketsOn === null && !marketsAsk) {
           marketsAsk = true;
-          sb.rpc('forum_pick_version').then(function (v) { marketsOn = !v.error && +v.data >= 56; }, function () { marketsAsk = false; });
+          sb.rpc('forum_pick_version').then(function (v) { marketsOn = !v.error && +v.data >= 57; }, function () { marketsAsk = false; });
         }
       }
       return r;
@@ -721,7 +721,7 @@
       if (b.hasAttribute('data-unpick')) { S.pick = null; return renderReply(); }
       if (b.hasAttribute('data-pick')) {
         if (requireLogin()) return;
-        // oyuncu tahmini ve İddaa pazarlarının tamamı yalnızca sunucu hazırsa (forum_v55 / v56.sql) ve maç canlı skor tablosundaysa
+        // oyuncu tahmini ve İddaa pazarlarının tamamı yalnızca sunucu hazırsa (forum_v55 / v57.sql) ve maç canlı skor tablosundaysa
         // (sonucu sunucu oradan yazar)
         var lr = liveRow(), fx = !!(lr && lr.id != null), pls = playerOn === true && fx && m.pp ? m.pp : [];
         return pickSheet(M.team(m.homeRaw || m.home || ''), M.team(m.awayRaw || m.away || ''), S.pick, pls, marketsOn === true && fx, function (c) { S.pick = c; renderReply(); });

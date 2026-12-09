@@ -35,7 +35,7 @@
       { title: 'ÇİFTE ŞANS', options: [
         O('1X', 'ÇŞ 1-X', null, function (h, a) { return h >= a; }), O('12', 'ÇŞ 1-2', null, function (h, a) { return h !== a; }),
         O('X2', 'ÇŞ X-2', null, function (h, a) { return h <= a; })] },
-      { title: 'TOPLAM GOL ALT / ÜST', options: ou('', '', [0.5, 1.5, 2.5, 3.5, 4.5, 5.5], totalGoals, [1.5, 2.5, 3.5]) },
+      { title: 'TOPLAM GOL ALT / ÜST', options: ou('', '', [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5], totalGoals, [1.5, 2.5, 3.5]) },
       { title: 'KARŞILIKLI GOL', options: [
         O('BY', 'KG VAR', null, function (h, a) { return h > 0 && a > 0; }, 2), O('BN', 'KG YOK', null, function (h, a) { return h === 0 || a === 0; }, 2)] },
     ] },
@@ -45,6 +45,10 @@
       { title: 'İLK YARI / MAÇ SONUCU', options: [].concat.apply([], R3.map(function (a) { return R3.map(function (b) { return O('IM.' + a + b, 'İY/MS ' + a + '/' + b, a + '/' + b); }); })) },
       { title: 'İKİNCİ YARI SONUCU', options: R3.map(function (r) { return O('2Y.' + r, '2Y ' + r); }) },
       { title: 'İLK YARI ALT / ÜST', options: ou('I', 'İY ', [0.5, 1.5, 2.5], null) },
+      { title: 'İLK YARI KARŞILIKLI GOL', options: [O('IKG.1', 'İY KG VAR', 'Var'), O('IKG.0', 'İY KG YOK', 'Yok')] },
+      { title: 'İLK YARI SKORU', options: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2], [2, 2]].map(function (p) {
+        return O('IS' + p[0] + '-' + p[1], 'İY skor ' + p[0] + '-' + p[1], p[0] + '-' + p[1]); }) },
+      { title: 'İKİNCİ YARI ALT / ÜST', options: ou('2', '2Y ', [0.5, 1.5, 2.5], null) },
       { title: 'EN ÇOK GOL OLACAK YARI', options: [
         O('CY.1', 'En çok gol 1. yarıda', '1. yarı'), O('CY.X', 'Yarılarda eşit gol', 'Eşit'), O('CY.2', 'En çok gol 2. yarıda', '2. yarı')] },
       { title: '%E YARI KAZANIR', options: [O('YK.E1', 'Ev sahibi yarı kazanır', 'Evet'), O('YK.E0', 'Ev sahibi yarı kazanamaz', 'Hayır')] },
@@ -53,8 +57,18 @@
       { title: '%D HER İKİ YARIYI KAZANIR', options: [O('HY.D1', 'Deplasman iki yarıyı da kazanır', 'Evet'), O('HY.D0', 'Deplasman iki yarıyı da kazanamaz', 'Hayır')] },
     ] },
     { title: 'Goller', groups: [
-      { title: '%E ALT / ÜST', options: ou('E', 'Ev ', [0.5, 1.5, 2.5], function (h) { return h; }) },
-      { title: '%D ALT / ÜST', options: ou('D', 'Dep ', [0.5, 1.5, 2.5], function (h, a) { return a; }) },
+      { title: '%E ALT / ÜST', options: ou('E', 'Ev ', [0.5, 1.5, 2.5, 3.5], function (h) { return h; }) },
+      { title: '%D ALT / ÜST', options: ou('D', 'Dep ', [0.5, 1.5, 2.5, 3.5], function (h, a) { return a; }) },
+      { title: '%E GOL YEMEDEN KAZANIR', options: [
+        O('GY.E1', 'Ev sahibi gol yemeden kazanır', 'Evet', function (h, a) { return h > a && a === 0; }),
+        O('GY.E0', 'Ev sahibi gol yemeden kazanamaz', 'Hayır', function (h, a) { return !(h > a && a === 0); })] },
+      { title: '%D GOL YEMEDEN KAZANIR', options: [
+        O('GY.D1', 'Deplasman gol yemeden kazanır', 'Evet', function (h, a) { return a > h && h === 0; }),
+        O('GY.D0', 'Deplasman gol yemeden kazanamaz', 'Hayır', function (h, a) { return !(a > h && h === 0); })] },
+      { title: '%E KALESİNİ GOLE KAPATIR', options: [
+        O('KS.E1', 'Ev sahibi gol yemez', 'Evet', function (h, a) { return a === 0; }), O('KS.E0', 'Ev sahibi gol yer', 'Hayır', function (h, a) { return a > 0; })] },
+      { title: '%D KALESİNİ GOLE KAPATIR', options: [
+        O('KS.D1', 'Deplasman gol yemez', 'Evet', function (h) { return h === 0; }), O('KS.D0', 'Deplasman gol yer', 'Hayır', function (h) { return h > 0; })] },
       { title: 'TOPLAM GOL ARALIĞI', options: [
         O('TA01', 'Gol 0-1', '0-1', function (h, a) { return h + a <= 1; }), O('TA23', 'Gol 2-3', '2-3', function (h, a) { return h + a >= 2 && h + a <= 3; }),
         O('TA45', 'Gol 4-5', '4-5', function (h, a) { return h + a >= 4 && h + a <= 5; }), O('TA6', 'Gol 6+', '6+', function (h, a) { return h + a >= 6; })] },
@@ -68,7 +82,7 @@
         O('FK.D1', 'Dep 1 farkla', 'Dep 1', function (h, a) { return a - h === 1; }), O('FK.D2', 'Dep 2 farkla', 'Dep 2', function (h, a) { return a - h === 2; }),
         O('FK.D3', 'Dep 3+ farkla', 'Dep 3+', function (h, a) { return a - h >= 3; })] },
     ] },
-    { title: 'Handikap', groups: [hc(0, 1), hc(0, 2), hc(1, 0), hc(2, 0)] },
+    { title: 'Handikap', groups: [hc(0, 1), hc(0, 2), hc(0, 3), hc(1, 0), hc(2, 0), hc(3, 0)] },
     { title: 'Skor', groups: [
       { title: '%E KAZANIR', options: SCORES.filter(function (p) { return p[0] > p[1]; }).map(score) },
       { title: 'BERABERLİK', options: SCORES.filter(function (p) { return p[0] === p[1]; }).map(score) },
@@ -76,6 +90,8 @@
     ] },
     { title: 'Korner / Kart', groups: [
       { title: 'TOPLAM KORNER ALT / ÜST', options: ou('C', 'Korner ', [7.5, 8.5, 9.5, 10.5, 11.5], null) },
+      { title: 'EN ÇOK KORNER KULLANAN TAKIM', options: [
+        O('CR.1', 'Daha çok korner ev sahibinin', '%E'), O('CR.X', 'Kornerler eşit', 'Eşit'), O('CR.2', 'Daha çok korner deplasmanın', '%D')] },
       { title: 'TOPLAM KART ALT / ÜST', options: ou('K', 'Kart ', [2.5, 3.5, 4.5, 5.5], null) },
       { title: 'KIRMIZI KART', options: [O('KK.1', 'Kırmızı kart çıkar', 'Var'), O('KK.0', 'Kırmızı kart çıkmaz', 'Yok')] },
       { title: 'PENALTI', options: [O('PN.1', 'Penaltı olur', 'Var'), O('PN.0', 'Penaltı olmaz', 'Yok')] },

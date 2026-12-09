@@ -1,7 +1,7 @@
 package com.mactahmin.app.data
 
 /**
- * Forumda paylaşılan maç tahmini (sunucu supabase/forum_v56.sql `forum_pick_ok` / `forum_pick_part`, site
+ * Forumda paylaşılan maç tahmini (sunucu supabase/forum_v57.sql `forum_pick_ok` / `forum_pick_part`, site
  * docs/assets/m/pick.js ile aynı kodlar ve adlar; kullanıcı isteği: "1521 yasal bahis varken bizde 14 seçenek").
  * İddaa'nın maç pazarları sekmelere ayrılır ([CATEGORIES]); üye tek seçenek ya da İddaa'nın birleşik pazarlarından birini
  * seçer ([market]: MS & KG, MS & 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst & KG; kullanıcı kuralı). Yalnızca maç başlamadan,
@@ -50,7 +50,7 @@ object ForumPick {
                         Option("X2", "ÇŞ X-2", test = { h, a -> h <= a }),
                     ),
                 ),
-                Group("TOPLAM GOL ALT / ÜST", ou("", "", listOf(0.5, 1.5, 2.5, 3.5, 4.5, 5.5), { h, a -> h + a }, setOf(1.5, 2.5, 3.5))
+                Group("TOPLAM GOL ALT / ÜST", ou("", "", listOf(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5), { h, a -> h + a }, setOf(1.5, 2.5, 3.5))
                     .map { o -> Option(o.code, o.chip, o.chip, o.test, o.slot) }),
                 Group(
                     "KARŞILIKLI GOL",
@@ -69,6 +69,9 @@ object ForumPick {
                 Group("İLK YARI / MAÇ SONUCU", R3.flatMap { a -> R3.map { b -> Option("IM.$a$b", "İY/MS $a/$b", "$a/$b") } }),
                 Group("İKİNCİ YARI SONUCU", R3.map { r -> Option("2Y.$r", "2Y $r") }),
                 Group("İLK YARI ALT / ÜST", ou("I", "İY ", listOf(0.5, 1.5, 2.5), null)),
+                Group("İLK YARI KARŞILIKLI GOL", listOf(Option("IKG.1", "İY KG VAR", "Var"), Option("IKG.0", "İY KG YOK", "Yok"))),
+                Group("İLK YARI SKORU", HT_SCORES.map { (x, y) -> Option("IS$x-$y", "İY skor $x-$y", "$x-$y") }),
+                Group("İKİNCİ YARI ALT / ÜST", ou("2", "2Y ", listOf(0.5, 1.5, 2.5), null)),
                 Group(
                     "EN ÇOK GOL OLACAK YARI",
                     listOf(
@@ -92,8 +95,24 @@ object ForumPick {
         Category(
             "Goller",
             listOf(
-                Group("%E ALT / ÜST", ou("E", "Ev ", listOf(0.5, 1.5, 2.5), { h, _ -> h })),
-                Group("%D ALT / ÜST", ou("D", "Dep ", listOf(0.5, 1.5, 2.5), { _, a -> a })),
+                Group("%E ALT / ÜST", ou("E", "Ev ", listOf(0.5, 1.5, 2.5, 3.5), { h, _ -> h })),
+                Group("%D ALT / ÜST", ou("D", "Dep ", listOf(0.5, 1.5, 2.5, 3.5), { _, a -> a })),
+                Group(
+                    "%E GOL YEMEDEN KAZANIR",
+                    listOf(Option("GY.E1", "Ev sahibi gol yemeden kazanır", "Evet", { h, a -> h > a && a == 0 }), Option("GY.E0", "Ev sahibi gol yemeden kazanamaz", "Hayır", { h, a -> !(h > a && a == 0) })),
+                ),
+                Group(
+                    "%D GOL YEMEDEN KAZANIR",
+                    listOf(Option("GY.D1", "Deplasman gol yemeden kazanır", "Evet", { h, a -> a > h && h == 0 }), Option("GY.D0", "Deplasman gol yemeden kazanamaz", "Hayır", { h, a -> !(a > h && h == 0) })),
+                ),
+                Group(
+                    "%E KALESİNİ GOLE KAPATIR",
+                    listOf(Option("KS.E1", "Ev sahibi gol yemez", "Evet", { _, a -> a == 0 }), Option("KS.E0", "Ev sahibi gol yer", "Hayır", { _, a -> a > 0 })),
+                ),
+                Group(
+                    "%D KALESİNİ GOLE KAPATIR",
+                    listOf(Option("KS.D1", "Deplasman gol yemez", "Evet", { h, _ -> h == 0 }), Option("KS.D0", "Deplasman gol yer", "Hayır", { h, _ -> h > 0 })),
+                ),
                 Group(
                     "TOPLAM GOL ARALIĞI",
                     listOf(
@@ -125,7 +144,7 @@ object ForumPick {
                 ),
             ),
         ),
-        Category("Handikap", listOf(hc(0, 1), hc(0, 2), hc(1, 0), hc(2, 0))),
+        Category("Handikap", listOf(hc(0, 1), hc(0, 2), hc(0, 3), hc(1, 0), hc(2, 0), hc(3, 0))),
         Category(
             "Skor",
             listOf(
@@ -138,6 +157,10 @@ object ForumPick {
             "Korner / Kart",
             listOf(
                 Group("TOPLAM KORNER ALT / ÜST", ou("C", "Korner ", listOf(7.5, 8.5, 9.5, 10.5, 11.5), null)),
+                Group(
+                    "EN ÇOK KORNER KULLANAN TAKIM",
+                    listOf(Option("CR.1", "Daha çok korner ev sahibinin", "%E"), Option("CR.X", "Kornerler eşit", "Eşit"), Option("CR.2", "Daha çok korner deplasmanın", "%D")),
+                ),
                 Group("TOPLAM KART ALT / ÜST", ou("K", "Kart ", listOf(2.5, 3.5, 4.5, 5.5), null)),
                 Group("KIRMIZI KART", listOf(Option("KK.1", "Kırmızı kart çıkar", "Var"), Option("KK.0", "Kırmızı kart çıkmaz", "Yok"))),
                 Group("PENALTI", listOf(Option("PN.1", "Penaltı olur", "Var"), Option("PN.0", "Penaltı olmaz", "Yok"))),
@@ -149,9 +172,11 @@ object ForumPick {
         get() = buildList {
             for (s in 0..8) for (h in s downTo 0) { val a = s - h; if (h <= 4 && a <= 4) add(h to a) }
         }.sortedWith(compareBy({ maxOf(it.first, it.second) }, { minOf(it.first, it.second) }))
+    private val HT_SCORES: List<Pair<Int, Int>>
+        get() = listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1, 2 to 0, 0 to 2, 2 to 1, 1 to 2, 2 to 2)
     private fun score(p: Pair<Int, Int>) = p.let { (x, y) -> Option("S$x-$y", "Skor $x-$y", "$x-$y", { h, a -> h == x && a == y }) }
 
-    /** forum_v54.sql'in seçenekleri: sunucu bunları biliyor (v56 uygulanmadıysa seçici yalnızca bunları gösterir) */
+    /** forum_v54.sql'in seçenekleri: sunucu bunları biliyor (v57 uygulanmadıysa seçici yalnızca bunları gösterir) */
     val BASIC: Set<String> = setOf("1", "X", "2", "1X", "12", "X2", "U1.5", "O1.5", "U2.5", "O2.5", "U3.5", "O3.5", "BY", "BN")
 
     private val byCode: Map<String, Option> = CATEGORIES.flatMap { c -> c.groups.flatMap { it.options } }.associateBy { it.code }
@@ -176,7 +201,7 @@ object ForumPick {
     /** Geçerli bir tahmin kodu mu (skor ya da oyuncu tahmini) */
     fun valid(code: String?): Boolean = player(code) != null || parts(code) != null
 
-    /** Kod yalnızca forum_v54.sql'in bildiği seçeneklerden mi (sunucu v56'sız da kabul eder) */
+    /** Kod yalnızca forum_v54.sql'in bildiği seçeneklerden mi (sunucu v57'sız da kabul eder) */
     fun basic(code: String?): Boolean = parts(code)?.all { it.code in BASIC } == true
 
     /**

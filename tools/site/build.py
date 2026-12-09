@@ -1097,7 +1097,7 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
         '<button class="btn small danger" data-d="' + c.id + '" type="button">Sil</button></div></div>';
     }).join('');
   }
-  // forumda paylaşılan tahmin (supabase/forum_v54..v56.sql; katalog assets/m/pick.js = uygulamadaki ForumPick.kt):
+  // forumda paylaşılan tahmin (supabase/forum_v54..v57.sql; katalog assets/m/pick.js = uygulamadaki ForumPick.kt):
   // maç başlamadan yazılmış ana yorumda başlık; sonucu sunucu yazar (pick_hit: 1 tuttu, 0 tutmadı, 2 iade)
   function pickTag(c) {
     if (!c.pick || c.parent_id || !c.pick_ko || !(Date.parse(c.created_at) < Date.parse(c.pick_ko))) return '';

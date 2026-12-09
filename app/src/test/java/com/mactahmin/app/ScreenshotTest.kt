@@ -440,10 +440,10 @@ class ScreenshotTest {
                     }
                 }
             }
-            // İddaa pazarlarının tamamı (forum_v56.sql): sekmeler; "_temel" sunucu hazır değilken (yalnızca temel seçenekler)
+            // İddaa pazarlarının tamamı (forum_v57.sql): sekmeler; "_temel" sunucu hazır değilken (yalnızca temel seçenekler)
             for ((name, initial, markets) in listOf(
                 Triple("forum_tahmin_secici", "1&O2.5", true), Triple("forum_tahmin_secici_yari", "IM.21", true),
-                Triple("forum_tahmin_secici_handikap", "HC01.X", true), Triple("forum_tahmin_secici_skor", "S2-1", true),
+                Triple("forum_tahmin_secici_handikap", "HC03.2", true), Triple("forum_tahmin_secici_goller", "GY.E1", true), Triple("forum_tahmin_secici_skor", "S2-1", true),
                 Triple("forum_tahmin_secici_korner", "CO9.5", true), Triple("forum_tahmin_secici_temel", "X2", false),
             )) {
                 shot("$name$sfx", dark) {
