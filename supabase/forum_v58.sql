@@ -1,6 +1,7 @@
 -- Forumda İddaa'nın maç pazarları (kullanıcı isteği: "Normalde bu maça 1521 tane yasal bahis varken bizim uygulamada
--- neden 14 seçenek var"). forum_v55.sql'i de içerir (oyuncu tahmini); v55 uygulanmadıysa yalnızca bu dosya yeter.
--- Dosya yeniden çalıştırılabilir. Uygulama ve site `forum_pick_version()` 57 dönmeden yeni pazarları göstermez.
+-- neden 14 seçenek var") ve dilediği tahmin (kullanıcı kuralı: "Kullanıcı dilediği tahmini paylaşabilmeli").
+-- forum_v55.sql'i de içerir (oyuncu tahmini); v55 uygulanmadıysa yalnızca bu dosya yeter. v56 / v57 taslaklarının yerine
+-- geçer. Dosya yeniden çalıştırılabilir. Uygulama ve site `forum_pick_version()` 58 dönmeden yeni pazarları göstermez.
 --
 -- Kodlar (uygulama data/ForumPick.kt, site assets/m/pick.js ile aynı):
 --   MS 1 X 2 | ÇŞ 1X 12 X2 | toplam gol U0.5..O5.5 | KG BY BN                     (v54: 1,5 / 2,5 / 3,5 ve ÇŞ, MS, KG)
@@ -14,13 +15,14 @@
 --   korner alt/üst CU7.5 .. CO11.5 | en çok korner CR.1 CR.X CR.2 | kart alt/üst KU2.5 .. KO5.5 | kırmızı kart KK.1 KK.0
 --   penaltı PN.1 PN.0
 --   oyuncu G<kimlik>:<kısa ad> gol atar, K<kimlik>:<kısa ad> kart görür (v55)
--- Birleşik yalnızca İddaa'daki gibi: MS (1 / X / 2) & 1,5 / 2,5 / 3,5 Alt-Üst, MS & KG, 2,5 Alt-Üst & KG.
+-- Birleşik: seçenekler ve oyuncu tahminleri dilediğince ("&" ile, en çok 8 parça; skorla belli olanlar birlikte olabilmeli).
 --
 -- Sonuç (İddaa kuralları; maç bitince live_fx tetikleyicisi comments.pick_hit'i yazar: 1 tuttu, 0 tutmadı, 2 iade):
 --   90 dakika + uzatmalar (uzatma devreleri ve penaltı atışları sayılmaz); ilk yarı skoru API'nin devre skoru;
 --   korner maç istatistiğinden (uzatmalı maçta iade: istatistik uzatmayı da sayar); kart sarı + kırmızı olaylarından;
 --   penaltı: verilen penaltı (atılan ya da kaçan); ilk gol: olay listesindeki ilk gol (liste skorla uyuşmazsa iade);
 --   maç iptal / ertelenip oynanmadıysa (CANC, ABD, AWD, WO) iade; gereken veri yoksa iade.
+--   Birleşikte biri tutmadıysa tutmadı; iade olan parça sayılmaz, kalanların hepsi tuttuysa tuttu.
 
 -- ---------------------------------------------------------------- v55: oyuncu tahmini
 create or replace function public.forum_pick_player_ok(p text) returns boolean
@@ -132,30 +134,31 @@ end; $$;
 
 create or replace function public.forum_pick_ok(p text) returns boolean
 language plpgsql immutable set search_path = '' as $$
-declare parts text[]; x text; h int; a int; ok boolean;
+declare parts text[]; x text; h int; a int; ok boolean; n int;
 begin
   if p is null then return true; end if;
-  -- oyuncu tahmini: tek başına
-  if p ~ '^[GK][0-9]' then return char_length(p) <= 44 and public.forum_pick_player_ok(p); end if;
-  if char_length(p) > 30 then return false; end if;
+  -- üye dilediği tahmini paylaşır (kullanıcı kuralı): katalogdaki seçenekler ve oyuncu tahminleri dilediğince birleşir,
+  -- en çok 8 parça, aynısı iki kez yok (istemci her gruptan birini ve olabilirliği de denetler)
+  if char_length(p) > 400 then return false; end if;
   parts := string_to_array(p, '&');
-  if coalesce(array_length(parts, 1), 0) not between 1 and 2 then return false; end if;
+  n := coalesce(array_length(parts, 1), 0);
+  if n not between 1 and 8 then return false; end if;
+  if (select count(distinct y) from unnest(parts) y) <> n then return false; end if;
   foreach x in array parts loop
-    if not public.forum_pick_single(x) then return false; end if;
+    if x ~ '^[GK][0-9]' then
+      if char_length(x) > 44 or not public.forum_pick_player_ok(x) then return false; end if;
+    elsif not public.forum_pick_single(x) then
+      return false;
+    end if;
   end loop;
-  if array_length(parts, 1) = 1 then return true; end if;
-  -- yalnızca İddaa'da açılan birleşikler: MS ve 1,5 / 2,5 / 3,5 A/Ü, MS ve KG, 2,5 A/Ü ve KG (ör. "ÇŞ X-2 & 2,5 Alt" yok)
-  if not (
-    (parts[1] in ('1', 'X', '2') and parts[2] in ('U1.5', 'O1.5', 'U2.5', 'O2.5', 'U3.5', 'O3.5'))
-    or (parts[1] in ('1', 'X', '2') and parts[2] in ('BY', 'BN'))
-    or (parts[1] in ('U2.5', 'O2.5') and parts[2] in ('BY', 'BN'))
-  ) then return false; end if;
-  -- seçenekler birlikte gerçekleşebilmeli (ör. 1,5 Alt & KG Var olamaz)
+  -- skorla belli olan seçenekler birlikte gerçekleşebilmeli (ör. 1,5 Alt & KG Var olamaz)
   for h in 0..10 loop
     for a in 0..10 loop
       ok := true;
       foreach x in array parts loop
-        ok := ok and public.forum_pick_part(x, h, a, null, null, null, null, null, null, null, null) = 1;
+        if x !~ '^[GK][0-9]' then
+          ok := ok and public.forum_pick_part(x, h, a, null, null, null, null, null, null, null, null) is distinct from 0;
+        end if;
       end loop;
       if ok then return true; end if;
     end loop;
@@ -163,9 +166,9 @@ begin
   return false;
 end; $$;
 
--- istemcinin sürüm denetimi (57 ve üstü: bütün pazarlar)
+-- istemcinin sürüm denetimi (58 ve üstü: bütün pazarlar, dilediğince birleşim)
 create or replace function public.forum_pick_version() returns int
-language sql immutable set search_path = '' as $$ select 57 $$;
+language sql immutable set search_path = '' as $$ select 58 $$;
 grant execute on function public.forum_pick_version() to anon, authenticated;
 
 -- ---------------------------------------------------------------- paylaşma denetimi
@@ -217,10 +220,41 @@ create trigger comments_pick_check before insert on public.comments
 -- üye pick_hit'i yazamaz: ekleme izni yalnızca v54'teki sütunlarda, güncelleme izni yalnızca hidden'da (yalnızca sunucu yazar)
 
 -- ---------------------------------------------------------------- sonuç
+-- oyuncu tahmini (forum_v55.sql): 1 tuttu, 0 tutmadı, null oynamadı (iade); 90 dakika + uzatmalar, kendi kalesine gol ve
+-- VAR'ın iptal ettiği gol sayılmaz, sarı ya da kırmızı kart
+create or replace function public.forum_pick_player_hit(f public.live_fx, x text) returns smallint
+language plpgsql stable security definer set search_path = '' as $$
+declare pid int := substring(x from '^[GK]([0-9]+)')::int; ev jsonb := coalesce(f.events, '[]'::jsonb); n int;
+begin
+  -- oynadı mı: maçtaki dakikası (oyuncu istatistikleri), yoksa ilk 11'de ya da oyuna girdi
+  if not (coalesce((f.pstats -> pid::text ->> 0)::int > 0, false)
+      or exists (select 1 from jsonb_array_elements(coalesce(f.lineups, '[]'::jsonb)) t,
+                   jsonb_array_elements(coalesce(t -> 'startXI', '[]'::jsonb)) s
+                 where (s -> 'player' ->> 'id')::int = pid)
+      or exists (select 1 from jsonb_array_elements(ev) e
+                 where e ->> 'k' = 'deg' and ((e ->> 'pi')::int = pid or (e ->> 'ai')::int = pid))
+      or exists (select 1 from jsonb_array_elements(ev) e
+                 where (e ->> 'pi')::int = pid and e ->> 'k' in ('gol', 'pen', 'sari', 'kirmizi'))) then
+    return null;
+  end if;
+  if left(x, 1) = 'G' then
+    n := (select count(*) from jsonb_array_elements(ev) e
+          where (e ->> 'pi')::int = pid and e ->> 'k' in ('gol', 'pen') and public.fx_regular_minute(e ->> 'm'))
+       - (select count(*) from jsonb_array_elements(ev) e
+          where (e ->> 'pi')::int = pid and e ->> 'k' = 'var' and e ->> 'd' ilike 'goal cancelled%'
+            and public.fx_regular_minute(e ->> 'm'));
+    return case when n > 0 then 1 else 0 end;
+  end if;
+  return case when exists (select 1 from jsonb_array_elements(ev) e
+                           where (e ->> 'pi')::int = pid and e ->> 'k' in ('sari', 'kirmizi')
+                             and public.fx_regular_minute(e ->> 'm')) then 1 else 0 end;
+end; $$;
+revoke all on function public.forum_pick_player_hit(public.live_fx, text) from public, anon, authenticated;
+
 create or replace function public.forum_pick_settle(f public.live_fx) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  c record; pid int; played boolean; n int; hit smallint; x text; r smallint;
+  c record; won int; hit smallint; x text; r smallint;
   ev jsonb := coalesce(f.events, '[]'::jsonb);
   has_ev boolean := f.events is not null and jsonb_typeof(f.events) = 'array';
   extra boolean := f.status in ('AET', 'PEN');
@@ -257,39 +291,18 @@ begin
   for c in select y.id, y.pick, y.pick_hit from public.comments y where y.pick_fx = f.id and y.pick is not null loop
     if voided then
       hit := 2;
-    elsif c.pick ~ '^[GK][0-9]' then
-      pid := substring(c.pick from '^[GK]([0-9]+)')::int;
-      -- oynadı mı: maçtaki dakikası (oyuncu istatistikleri), yoksa ilk 11'de ya da oyuna girdi
-      played := coalesce((f.pstats -> pid::text ->> 0)::int > 0, false)
-        or exists (select 1 from jsonb_array_elements(coalesce(f.lineups, '[]'::jsonb)) t,
-                     jsonb_array_elements(coalesce(t -> 'startXI', '[]'::jsonb)) s
-                   where (s -> 'player' ->> 'id')::int = pid)
-        or exists (select 1 from jsonb_array_elements(ev) e
-                   where e ->> 'k' = 'deg' and ((e ->> 'pi')::int = pid or (e ->> 'ai')::int = pid))
-        or exists (select 1 from jsonb_array_elements(ev) e
-                   where (e ->> 'pi')::int = pid and e ->> 'k' in ('gol', 'pen', 'sari', 'kirmizi'));
-      if not played then
-        hit := 2;
-      elsif left(c.pick, 1) = 'G' then
-        n := (select count(*) from jsonb_array_elements(ev) e
-              where (e ->> 'pi')::int = pid and e ->> 'k' in ('gol', 'pen') and public.fx_regular_minute(e ->> 'm'))
-           - (select count(*) from jsonb_array_elements(ev) e
-              where (e ->> 'pi')::int = pid and e ->> 'k' = 'var' and e ->> 'd' ilike 'goal cancelled%'
-                and public.fx_regular_minute(e ->> 'm'));
-        hit := case when n > 0 then 1 else 0 end;
-      else
-        hit := case when exists (select 1 from jsonb_array_elements(ev) e
-                                 where (e ->> 'pi')::int = pid and e ->> 'k' in ('sari', 'kirmizi')
-                                   and public.fx_regular_minute(e ->> 'm')) then 1 else 0 end;
-      end if;
     else
-      -- birleşikte: biri tutmadıysa 0, hepsi tuttuysa 1, sonucu belli olmayan varsa iade
-      hit := 1;
+      -- birleşikte (İddaa'daki gibi): biri tutmadıysa 0; sonucu belli olmayan / oynamayan parça sayılmaz (iade), kalanların
+      -- hepsi tuttuysa 1; hiçbiri sayılmadıysa iade
+      hit := 2; won := 0;
       foreach x in array string_to_array(c.pick, '&') loop
-        r := public.forum_pick_part(x, h, a, f.ht_home, f.ht_away, fg, ch, cd, ka, red, pen);
+        if x ~ '^[GK][0-9]' then r := public.forum_pick_player_hit(f, x);
+        else r := public.forum_pick_part(x, h, a, f.ht_home, f.ht_away, fg, ch, cd, ka, red, pen);
+        end if;
         if r = 0 then hit := 0; exit; end if;
-        if r is null then hit := 2; end if;
+        if r = 1 then won := won + 1; end if;
       end loop;
+      if hit <> 0 and won > 0 then hit := 1; end if;
     end if;
     if c.pick_hit is distinct from hit then
       update public.comments set pick_hit = hit where id = c.id;

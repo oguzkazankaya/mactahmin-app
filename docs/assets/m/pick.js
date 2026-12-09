@@ -1,18 +1,22 @@
-// Forumda paylaşılan maç tahmini: İddaa'nın maç pazarları (uygulamada data/ForumPick.kt, sunucuda supabase/forum_v56.sql
+// Forumda paylaşılan maç tahmini: İddaa'nın maç pazarları (uygulamada data/ForumPick.kt, sunucuda supabase/forum_v58.sql
 // ile aynı kodlar ve adlar). Mobil kopyada forum.js, masaüstünde yorumlarim sayfası kullanır (window.SantraPick).
-// Birleşik yalnızca İddaa'daki gibi: MS (1 / X / 2) & 1,5 / 2,5 / 3,5 Alt-Üst, MS & KG, 2,5 Alt-Üst & KG; öteki seçenekler tek başına.
+// Üye dilediği tahmini paylaşır (kullanıcı kuralı): seçenekler ve oyuncu tahminleri dilediği gibi birleşir, her gruptan bir,
+// en çok MAX_PARTS parça, birlikte gerçekleşebilecek olanlar.
 // Sonucu sunucu yazar (pick_hit: 1 tuttu, 0 tutmadı, 2 iade); yazmadıysa skorla belli olan seçenekte 90 dakika skorundan (judge).
 (function () {
   'use strict';
-  // o: [kod, başlık (yorumda), düğme (seçicide; yoksa başlık), sınama (yalnızca 90 dk skoruyla belli olanda), birleşik yeri]
-  function O(code, label, chip, test, slot) { return { code: code, label: label, chip: chip || label, test: test || null, slot: slot == null ? null : slot }; }
+  // o: [kod, başlık (yorumda), düğme (seçicide; yoksa başlık), sınama (yalnızca 90 dk skoruyla belli olanda),
+  //     koşul (skorla belli olmayanda 90 dk skorunun sağlaması gereken: birleşimde olamayacak seçim kalmasın)]
+  function O(code, label, chip, test, need) { return { code: code, label: label, chip: chip || label, test: test || null, need: need || null }; }
   function line(x) { return String(x).replace('.', ','); }
-  function ou(prefix, lp, lines, total, slotLines) {
+  // [half]: yarı alt/üst (üst için maçta da en az o kadar gol olmalı)
+  function ou(prefix, lp, lines, total, half) {
     var out = [];
     lines.forEach(function (l) {
-      var n = line(l), sl = slotLines && slotLines.indexOf(l) >= 0 ? 1 : null;
-      out.push(O(prefix + 'U' + l, lp + n + ' ALT', n + ' ALT', total ? function (h, a) { return total(h, a) < l; } : null, sl));
-      out.push(O(prefix + 'O' + l, lp + n + ' ÜST', n + ' ÜST', total ? function (h, a) { return total(h, a) > l; } : null, sl));
+      var n = line(l);
+      out.push(O(prefix + 'U' + l, lp + n + ' ALT', n + ' ALT', total ? function (h, a) { return total(h, a) < l; } : null));
+      out.push(O(prefix + 'O' + l, lp + n + ' ÜST', n + ' ÜST', total ? function (h, a) { return total(h, a) > l; } : null,
+        half ? function (h, a) { return h + a > l; } : null));
     });
     return out;
   }
@@ -31,30 +35,30 @@
 
   var CATEGORIES = [
     { title: 'Genel', groups: [
-      { title: 'MAÇ SONUCU', options: R3.map(function (r) { return O(r, 'MS ' + r, null, function (h, a) { return res(r, h, a); }, 0); }) },
+      { title: 'MAÇ SONUCU', options: R3.map(function (r) { return O(r, 'MS ' + r, null, function (h, a) { return res(r, h, a); }); }) },
       { title: 'ÇİFTE ŞANS', options: [
         O('1X', 'ÇŞ 1-X', null, function (h, a) { return h >= a; }), O('12', 'ÇŞ 1-2', null, function (h, a) { return h !== a; }),
         O('X2', 'ÇŞ X-2', null, function (h, a) { return h <= a; })] },
-      { title: 'TOPLAM GOL ALT / ÜST', options: ou('', '', [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5], totalGoals, [1.5, 2.5, 3.5]) },
+      { title: 'TOPLAM GOL ALT / ÜST', options: ou('', '', [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5], totalGoals) },
       { title: 'KARŞILIKLI GOL', options: [
-        O('BY', 'KG VAR', null, function (h, a) { return h > 0 && a > 0; }, 2), O('BN', 'KG YOK', null, function (h, a) { return h === 0 || a === 0; }, 2)] },
+        O('BY', 'KG VAR', null, function (h, a) { return h > 0 && a > 0; }), O('BN', 'KG YOK', null, function (h, a) { return h === 0 || a === 0; })] },
     ] },
     { title: 'Yarılar', groups: [
-      { title: 'İLK YARI SONUCU', options: R3.map(function (r) { return O('IY.' + r, 'İY ' + r); }) },
+      { title: 'İLK YARI SONUCU', options: R3.map(function (r) { return O('IY.' + r, 'İY ' + r, null, null, r === '1' ? function (h) { return h > 0; } : r === '2' ? function (h, a) { return a > 0; } : null); }) },
       { title: 'İLK YARI ÇİFTE ŞANS', options: [['1X', '1-X'], ['12', '1-2'], ['X2', 'X-2']].map(function (x) { return O('IYC.' + x[0], 'İY ÇŞ ' + x[1], x[1]); }) },
-      { title: 'İLK YARI / MAÇ SONUCU', options: [].concat.apply([], R3.map(function (a) { return R3.map(function (b) { return O('IM.' + a + b, 'İY/MS ' + a + '/' + b, a + '/' + b); }); })) },
+      { title: 'İLK YARI / MAÇ SONUCU', options: [].concat.apply([], R3.map(function (a) { return R3.map(function (b) { return O('IM.' + a + b, 'İY/MS ' + a + '/' + b, a + '/' + b, null, function (h, x) { return res(b, h, x); }); }); })) },
       { title: 'İKİNCİ YARI SONUCU', options: R3.map(function (r) { return O('2Y.' + r, '2Y ' + r); }) },
-      { title: 'İLK YARI ALT / ÜST', options: ou('I', 'İY ', [0.5, 1.5, 2.5], null) },
-      { title: 'İLK YARI KARŞILIKLI GOL', options: [O('IKG.1', 'İY KG VAR', 'Var'), O('IKG.0', 'İY KG YOK', 'Yok')] },
+      { title: 'İLK YARI ALT / ÜST', options: ou('I', 'İY ', [0.5, 1.5, 2.5], null, true) },
+      { title: 'İLK YARI KARŞILIKLI GOL', options: [O('IKG.1', 'İY KG VAR', 'Var', null, function (h, a) { return h > 0 && a > 0; }), O('IKG.0', 'İY KG YOK', 'Yok')] },
       { title: 'İLK YARI SKORU', options: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2], [2, 2]].map(function (p) {
-        return O('IS' + p[0] + '-' + p[1], 'İY skor ' + p[0] + '-' + p[1], p[0] + '-' + p[1]); }) },
-      { title: 'İKİNCİ YARI ALT / ÜST', options: ou('2', '2Y ', [0.5, 1.5, 2.5], null) },
+        return O('IS' + p[0] + '-' + p[1], 'İY skor ' + p[0] + '-' + p[1], p[0] + '-' + p[1], null, function (h, a) { return h >= p[0] && a >= p[1]; }); }) },
+      { title: 'İKİNCİ YARI ALT / ÜST', options: ou('2', '2Y ', [0.5, 1.5, 2.5], null, true) },
       { title: 'EN ÇOK GOL OLACAK YARI', options: [
         O('CY.1', 'En çok gol 1. yarıda', '1. yarı'), O('CY.X', 'Yarılarda eşit gol', 'Eşit'), O('CY.2', 'En çok gol 2. yarıda', '2. yarı')] },
       { title: '%E YARI KAZANIR', options: [O('YK.E1', 'Ev sahibi yarı kazanır', 'Evet'), O('YK.E0', 'Ev sahibi yarı kazanamaz', 'Hayır')] },
       { title: '%D YARI KAZANIR', options: [O('YK.D1', 'Deplasman yarı kazanır', 'Evet'), O('YK.D0', 'Deplasman yarı kazanamaz', 'Hayır')] },
-      { title: '%E HER İKİ YARIYI KAZANIR', options: [O('HY.E1', 'Ev sahibi iki yarıyı da kazanır', 'Evet'), O('HY.E0', 'Ev sahibi iki yarıyı da kazanamaz', 'Hayır')] },
-      { title: '%D HER İKİ YARIYI KAZANIR', options: [O('HY.D1', 'Deplasman iki yarıyı da kazanır', 'Evet'), O('HY.D0', 'Deplasman iki yarıyı da kazanamaz', 'Hayır')] },
+      { title: '%E HER İKİ YARIYI KAZANIR', options: [O('HY.E1', 'Ev sahibi iki yarıyı da kazanır', 'Evet', null, function (h, a) { return h > a && h >= 2; }), O('HY.E0', 'Ev sahibi iki yarıyı da kazanamaz', 'Hayır')] },
+      { title: '%D HER İKİ YARIYI KAZANIR', options: [O('HY.D1', 'Deplasman iki yarıyı da kazanır', 'Evet', null, function (h, a) { return a > h && a >= 2; }), O('HY.D0', 'Deplasman iki yarıyı da kazanamaz', 'Hayır')] },
     ] },
     { title: 'Goller', groups: [
       { title: '%E ALT / ÜST', options: ou('E', 'Ev ', [0.5, 1.5, 2.5, 3.5], function (h) { return h; }) },
@@ -75,7 +79,7 @@
       { title: 'TOPLAM GOL TEK / ÇİFT', options: [
         O('TEK', 'Gol tek', 'Tek', function (h, a) { return (h + a) % 2 === 1; }), O('CIFT', 'Gol çift', 'Çift', function (h, a) { return (h + a) % 2 === 0; })] },
       { title: 'İLK GOLÜ ATAN TAKIM', options: [
-        O('IG.1', 'İlk gol ev sahibinin', '%E'), O('IG.0', 'Gol olmaz', 'Gol yok', function (h, a) { return h + a === 0; }), O('IG.2', 'İlk gol deplasmanın', '%D')] },
+        O('IG.1', 'İlk gol ev sahibinin', '%E', null, function (h) { return h > 0; }), O('IG.0', 'Gol olmaz', 'Gol yok', function (h, a) { return h + a === 0; }), O('IG.2', 'İlk gol deplasmanın', '%D', null, function (h, a) { return a > 0; })] },
       { title: 'HANGİ TAKIM KAÇ FARKLA KAZANIR', options: [
         O('FK.E3', 'Ev 3+ farkla', 'Ev 3+', function (h, a) { return h - a >= 3; }), O('FK.E2', 'Ev 2 farkla', 'Ev 2', function (h, a) { return h - a === 2; }),
         O('FK.E1', 'Ev 1 farkla', 'Ev 1', function (h, a) { return h - a === 1; }), O('FK.0', 'Beraberlik', 'Berabere', function (h, a) { return h === a; }),
@@ -97,68 +101,64 @@
       { title: 'PENALTI', options: [O('PN.1', 'Penaltı olur', 'Var'), O('PN.0', 'Penaltı olmaz', 'Yok')] },
     ] },
   ];
-  // forum_v54.sql'in seçenekleri (sunucu v56'sız da kabul eder)
+  // forum_v54.sql'in seçenekleri (sunucu v58'siz de kabul eder)
   var BASIC = ['1', 'X', '2', '1X', '12', 'X2', 'U1.5', 'O1.5', 'U2.5', 'O2.5', 'U3.5', 'O3.5', 'BY', 'BN'];
-  var BY = {};
-  CATEGORIES.forEach(function (c) { c.groups.forEach(function (g) { g.options.forEach(function (o) { BY[o.code] = o; }); }); });
+  /** bir tahminde en çok bu kadar parça (ForumPick.kt MAX_PARTS, forum_v58.sql) */
+  var MAX_PARTS = 8;
+  // seçeneğin grubu (her gruptan bir) ve katalogdaki sırası (birleşik kod bu sırayla)
+  var BY = {}, GROUP = {}, RANK = {}, gi = 0, ri = 0;
+  CATEGORIES.forEach(function (c) { c.groups.forEach(function (g) { g.options.forEach(function (o) { BY[o.code] = o; GROUP[o.code] = gi; RANK[o.code] = ri++; }); gi++; }); });
 
-  var MS = ['1', 'X', '2'], MS_GOALS = ['U1.5', 'O1.5', 'U2.5', 'O2.5', 'U3.5', 'O3.5'], KG = ['BY', 'BN'], KG_GOALS = ['U2.5', 'O2.5'];
-  function within(x, list) { return list.indexOf(x) >= 0; }
-  /** İddaa'da açılan tahmin mi: tek seçenek ya da MS & 1,5 / 2,5 / 3,5 A/Ü, MS & KG, 2,5 A/Ü & KG (ForumPick.kt market) */
-  function market(codes) {
-    if (codes.length <= 1) return true;
-    if (codes.length > 2) return false;
-    var a = codes[0], b = codes[1];
-    return (within(a, MS) && within(b, MS_GOALS)) || (within(a, MS) && within(b, KG)) || (within(a, KG_GOALS) && within(b, KG));
-  }
-  function possible(parts) {
-    if (parts.some(function (x) { return !x.test; })) return false;
-    for (var h = 0; h <= 10; h++) for (var a = 0; a <= 10; a++) if (parts.every(function (x) { return x.test(h, a); })) return true;
-    return false;
-  }
-  function parts(code) {
-    if (!code) return null;
-    var p = String(code).split('&').map(function (x) { return BY[x]; });
-    if (!p.length || p.length > 2 || p.some(function (x) { return !x; })) return null;
-    if (p.length === 2 && !(market(p.map(function (x) { return x.code; })) && possible(p))) return null;
-    return p;
-  }
   /** maça özel oyuncu tahmini (forum_v55.sql): "G<kimlik>:<kısa ad>" gol atar, "K<kimlik>:<kısa ad>" kart görür */
   function player(code) {
     var x = /^([GK])([0-9]{1,10}):([^:&]{2,32})$/.exec(code || '');
     return x ? { goal: x[1] === 'G', id: x[2], name: x[3], code: code, label: x[3] + (x[1] === 'G' ? ' gol atar' : ' kart görür') } : null;
   }
-  function label(code) {
-    var pl = player(code); if (pl) return pl.label;
-    var p = parts(code); return p ? p.map(function (x) { return x.label; }).join(' & ') : null;
+  /** tahminin bir parçası: katalogdaki seçenek ya da oyuncu tahmini (ForumPick.kt Part) */
+  function part(x) {
+    var o = BY[x]; if (o) return { code: o.code, label: o.label, test: o.test, need: o.test || o.need, group: 'g' + GROUP[x] };
+    var pl = player(x); return pl ? { code: pl.code, label: pl.label, test: null, group: 'p' + pl.code } : null;
   }
-  /** dokununca yeni seçim (ForumPick.kt toggle): aynısı kalkar; birleşebiliyorsa eklenir, yoksa tek başına seçilir */
+  /** parçalar birlikte gerçekleşebilir mi: 90 dk skorunun sağlaması gerekenlerle (ör. "1,5 ALT & KG VAR", "MS 2 & İY/MS 2/1" olamaz) */
+  function possible(ps) {
+    var t = ps.filter(function (x) { return x.need; });
+    if (!t.length) return true;
+    for (var h = 0; h <= 10; h++) for (var a = 0; a <= 10; a++) if (t.every(function (x) { return x.need(h, a); })) return true;
+    return false;
+  }
+  function parts(code) {
+    if (!code) return null;
+    var p = String(code).split('&').map(part), seen = {};
+    if (!p.length || p.length > MAX_PARTS || p.some(function (x) { return !x || seen[x.group] || !(seen[x.group] = 1); })) return null;
+    return possible(p) ? p : null;
+  }
+  function label(code) { var p = parts(code); return p ? p.map(function (x) { return x.label; }).join(' & ') : null; }
+  /** dokununca yeni seçim (ForumPick.kt toggle): seçili olan kalkar; yoksa eklenir, aynı gruptaki ve onunla olamayanlar bırakılır */
   function toggle(cur, code) {
     if (cur.indexOf(code) >= 0) return cur.filter(function (x) { return x !== code; });
-    var o = BY[code]; if (!o) return cur;
-    var c = cur.map(function (x) { return BY[x]; }).filter(Boolean);
-    if (o.slot != null && c.length && c.every(function (x) { return x.slot != null; })) {
-      // önce hepsiyle, olmazsa son seçilenden başlayarak tek tek eşiyle (ör. MS 1 & 2,5 ÜST varken KG VAR: 2,5 ÜST & KG VAR)
-      var rest = c.filter(function (x) { return x.slot !== o.slot; });
-      var tries = [rest].concat(rest.slice().reverse().map(function (x) { return [x]; }));
-      for (var i = 0; i < tries.length; i++) {
-        var next = tries[i].concat([o]).sort(function (x, y) { return x.slot - y.slot; });
-        if (market(next.map(function (x) { return x.code; })) && possible(next)) return next.map(function (x) { return x.code; });
-      }
+    var p = part(code); if (!p) return cur;
+    var kept = [p];
+    for (var i = cur.length - 1; i >= 0 && kept.length < MAX_PARTS; i--) {
+      var q = part(cur[i]);
+      if (!q || kept.some(function (x) { return x.group === q.group; })) continue;
+      if (possible(kept.concat([q]))) kept.push(q);
     }
-    return [code];
+    return kept.sort(function (x, y) {
+      var a = RANK[x.code] == null ? Infinity : RANK[x.code], b = RANK[y.code] == null ? Infinity : RANK[y.code];
+      return a !== b ? (a < b ? -1 : 1) : x.code < y.code ? -1 : x.code > y.code ? 1 : 0;
+    }).map(function (x) { return x.code; });
   }
-  /** 90 dakika skoruna göre tuttu mu (yalnızca skorla belli olan seçeneklerde; öteki pazarlarda null) */
+  /** 90 dakika skoruna göre tuttu mu (yalnızca bütün parçaları skorla belli olanda; ötekilerde null) */
   function judge(code, h, a) {
     var p = parts(code);
     if (!p || p.some(function (x) { return !x.test; })) return null;
     return p.every(function (x) { return x.test(h, a); });
   }
   function named(t, home, away) { return String(t).replace('%E', home).replace('%D', away); }
-  function basic(code) { var p = parts(code); return !!p && p.every(function (x) { return within(x.code, BASIC); }); }
+  function basic(code) { var p = parts(code); return !!p && p.every(function (x) { return BASIC.indexOf(x.code) >= 0; }); }
 
   window.SantraPick = {
-    CATEGORIES: CATEGORIES, BASIC: BASIC, option: function (c) { return BY[c] || null; }, parts: parts, player: player, label: label,
-    valid: function (c) { return !!(player(c) || parts(c)); }, basic: basic, market: market, possible: possible, toggle: toggle, judge: judge, named: named,
+    CATEGORIES: CATEGORIES, BASIC: BASIC, MAX_PARTS: MAX_PARTS, option: function (c) { return BY[c] || null; }, parts: parts, player: player, label: label,
+    valid: function (c) { return !!parts(c); }, basic: basic, possible: possible, toggle: toggle, judge: judge, named: named,
   };
 })();

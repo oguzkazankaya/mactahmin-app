@@ -82,10 +82,9 @@ internal fun pickView(c: Comment, m: Match?, live: LiveScore?): PickView? {
     val written = runCatching { OffsetDateTime.parse(c.createdAt).toInstant() }.getOrNull() ?: return null
     val ko = m?.let(::kickoffInstant) ?: c.pickKo?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() } ?: return null
     if (!written.isBefore(ko)) return null
-    // sonucu sunucu yazar (forum_v57.sql pick_hit: 1 tuttu, 0 tutmadı, 2 iade: oyuncu oynamadı / maç iptal / veri yok);
+    // sonucu sunucu yazar (forum_v58.sql pick_hit: 1 tuttu, 0 tutmadı, 2 iade: oyuncu oynamadı / maç iptal / veri yok);
     // yazmadıysa skorla belli olan seçenekte 90 dakika skorundan
     c.pickHit?.let { h -> return PickView(label, when (h) { 1 -> true; 0 -> false; else -> null }, void = h == 2) }
-    if (ForumPick.player(c.pick) != null) return PickView(label, null)
     val hit = finalScore(m, live)?.let { (h, a) -> ForumPick.judge(c.pick, h, a) }
     return PickView(label, hit)
 }
@@ -126,8 +125,8 @@ fun PickHeader(p: PickView, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
             color = if (p.hit == null) cs.primary else tone,
-            // uzun pazar adları ("Ev sahibi iki yarıyı da kazanamaz") iki satıra iner
-            maxLines = 2,
+            // birleşik tahmin ("MS 1 & 2,5 ÜST & … & M. Salah gol atar") alt satırlara iner
+            maxLines = 4,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -172,17 +171,18 @@ fun PickAttached(label: String, onEdit: () -> Unit, onRemove: () -> Unit, modifi
 
 /**
  * Tahmin seçme paneli ([players]: maçın oyuncu pazarındaki oyuncular; boşsa oyuncu tahmini yok; [markets]: sunucu
- * forum_v57.sql'i biliyor ve maç canlı skor tablosunda: bütün pazarlar, değilse yalnızca v54 seçenekleri)
+ * forum_v58.sql'i biliyor ve maç canlı skor tablosunda: bütün pazarlar, değilse yalnızca v54 seçenekleri; [combine]:
+ * sunucu v58'i biliyor: seçenekler dilediğince birleşir, değilse tek seçenek)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PickSheet(
     home: String, away: String, initial: String?, onDismiss: () -> Unit,
-    players: List<ForumPick.PickPlayer> = emptyList(), markets: Boolean = false, onPick: (String?) -> Unit,
+    players: List<ForumPick.PickPlayer> = emptyList(), markets: Boolean = false, combine: Boolean = false, onPick: (String?) -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.background) {
-        PickPicker(home, away, initial, players, markets, onPick = onPick)
+        PickPicker(home, away, initial, players, markets, combine, onPick = onPick)
     }
 }
 
@@ -196,7 +196,7 @@ private fun PickGroupTitle(title: String) {
     }
 }
 
-/** Seçicinin sekmeleri: v57 yoksa yalnızca v54 seçenekleri tek sekmede, oyuncu pazarı varsa sonda "Oyuncu" */
+/** Seçicinin sekmeleri: v58 yoksa yalnızca v54 seçenekleri tek sekmede, oyuncu pazarı varsa sonda "Oyuncu" */
 internal fun pickTabs(markets: Boolean, players: Boolean): List<ForumPick.Category?> {
     val cats = if (markets) ForumPick.CATEGORIES else listOf(
         ForumPick.Category(
@@ -213,23 +213,31 @@ internal fun pickTabs(markets: Boolean, players: Boolean): List<ForumPick.Catego
 @Composable
 fun PickPicker(
     home: String, away: String, initial: String?, players: List<ForumPick.PickPlayer> = emptyList(), markets: Boolean = false,
-    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), onPick: (String?) -> Unit,
+    combine: Boolean = markets, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), onPick: (String?) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val tabs = remember(markets, players.isNotEmpty()) { pickTabs(markets, players.isNotEmpty()) }
-    val shown = remember(tabs) { tabs.filterNotNull().flatMap { c -> c.groups.flatMap { g -> g.options.map { it.code } } }.toSet() }
-    var sel by remember { mutableStateOf(ForumPick.parts(initial).orEmpty().map { it.code }.filter { it in shown }) }
-    // oyuncu tahmini: tek başına (oyuncu seçilince skor seçimi kalkar, skor seçilince oyuncu)
-    var player by remember { mutableStateOf(ForumPick.player(initial)?.takeIf { p -> players.any { it.id == p.id } }) }
-    var goalMode by remember { mutableStateOf(player?.goal ?: true) }
+    // seçicide görünenler (sunucunun bilmediği ya da maçta olmayan oyuncunun seçimi bırakılır)
+    val shown = remember(tabs, players) {
+        tabs.filterNotNull().flatMap { c -> c.groups.flatMap { g -> g.options.map { it.code } } }.toSet() +
+            players.flatMap { p -> listOf(true, false).map { ForumPick.Player(it, p.id, p.name).code } }
+    }
+    // seçim: katalogdaki seçenekler ve oyuncu tahminleri; sunucu hazırsa dilediğince birleşir (kullanıcı kuralı), değilse tek
+    var sel by remember { mutableStateOf(ForumPick.parts(initial).orEmpty().map { it.code }.filter { it in shown }.let { if (combine) it else it.take(1) }) }
+    fun tap(code: String) {
+        sel = if (combine) ForumPick.toggle(sel, code) else if (code in sel) emptyList() else listOf(code)
+    }
+    var goalMode by remember { mutableStateOf(sel.asReversed().firstNotNullOfOrNull { ForumPick.player(it)?.goal } ?: true) }
     var tab by remember {
         mutableStateOf(
-            if (player != null) tabs.lastIndex
-            else sel.firstOrNull()?.let { c -> tabs.indexOfFirst { t -> t?.groups?.any { g -> g.options.any { it.code == c } } == true } }?.coerceAtLeast(0) ?: 0,
+            sel.firstOrNull()?.let { c ->
+                if (ForumPick.player(c) != null) tabs.lastIndex
+                else tabs.indexOfFirst { t -> t?.groups?.any { g -> g.options.any { it.code == c } } == true }
+            }?.coerceAtLeast(0) ?: 0,
         )
     }
-    val chosen = player?.code ?: sel.takeIf { it.isNotEmpty() }?.joinToString("&")
+    val chosen = sel.takeIf { it.isNotEmpty() }?.joinToString("&")
     // seçenekler kaydırılır, başlık + sekmeler üstte, önizleme + düğmeler altta sabit ("Ekle" hep görünür; site forum.js pickSheet)
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -259,10 +267,7 @@ fun PickPicker(
                         PickGroupTitle(ForumPick.named(g.title, home.uppercase(TR), away.uppercase(TR)))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             g.options.forEach { o ->
-                                SoftChip(ForumPick.named(o.chip, home, away), onClick = {
-                                    sel = ForumPick.toggle(sel, o.code)
-                                    player = null
-                                }, selected = player == null && o.code in sel)
+                                SoftChip(ForumPick.named(o.chip, home, away), onClick = { tap(o.code) }, selected = o.code in sel)
                             }
                         }
                     }
@@ -272,9 +277,7 @@ fun PickPicker(
                     PickGroupTitle("OYUNCU")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(true to "Gol atar", false to "Kart görür").forEach { (g, t) ->
-                            SoftChip(t, onClick = {
-                                if (goalMode != g) { goalMode = g; player = player?.let { ForumPick.Player(g, it.id, it.name) } }
-                            }, selected = goalMode == g)
+                            SoftChip(t, onClick = { goalMode = g }, selected = goalMode == g)
                         }
                     }
                     listOf(true to home, false to away).forEach { (isHome, team) ->
@@ -291,11 +294,8 @@ fun PickPicker(
                             )
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 list.forEach { pl ->
-                                    val on = player?.id == pl.id
-                                    SoftChip(pl.name, onClick = {
-                                        player = if (on) null else ForumPick.Player(goalMode, pl.id, pl.name)
-                                        sel = emptyList()
-                                    }, selected = on)
+                                    val code = ForumPick.Player(goalMode, pl.id, pl.name).code
+                                    SoftChip(pl.name, onClick = { tap(code) }, selected = code in sel)
                                 }
                             }
                         }
@@ -311,12 +311,12 @@ fun PickPicker(
             val label = ForumPick.label(chosen)
             if (label != null) PickHeader(PickView(label, null))
             else Text(
-                "Yalnızca İddaa'da açılan tahminler. Birleşik: MS & KG, MS & 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst & KG; öteki seçenekler tek başına.",
+                if (combine) "Dilediğin seçenekleri birleştirebilirsin: her gruptan bir, en çok ${ForumPick.MAX_PARTS}." else "Bir seçenek seç.",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (chosen != null) TextButton(onClick = { sel = emptyList(); player = null }) { Text("Temizle") }
+                if (chosen != null) TextButton(onClick = { sel = emptyList() }) { Text("Temizle") }
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = { onPick(chosen) }, enabled = chosen != null || initial != null) { Text("Ekle") }
             }

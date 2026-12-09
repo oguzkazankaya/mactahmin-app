@@ -404,7 +404,7 @@ class ScreenshotTest {
         val names = listOf("ali_1907", "kanarya.sari", "trabzonlu61", "gs.aslan")
         val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", 20 + i * 30, i * 7, 20 + i * 37, "2026-03-14T10:00:00+00:00") }
         val rows = listOf(
-            Triple("1&BY", null as Boolean?, "Ev sahibi formda ama savunma her maç gol yiyor, iki takım da atar."),
+            Triple("1&O2.5&BY&IM.21&G2:V. Osimhen", null as Boolean?, "İlk yarı geride kalır, ikinci yarı döner; Osimhen de atar."),
             Triple("G2:V. Osimhen", true, "Son beş maçın dördünde gol attı, yine atar."),
             Triple("IM.21", false, "İlk yarı geride kalır ama ikinci yarı döner."),
             Triple("CO9.5", null, "Kanatlardan çok orta açılır, korner bol olur."),
@@ -440,9 +440,9 @@ class ScreenshotTest {
                     }
                 }
             }
-            // İddaa pazarlarının tamamı (forum_v57.sql): sekmeler; "_temel" sunucu hazır değilken (yalnızca temel seçenekler)
+            // İddaa pazarlarının tamamı (forum_v58.sql): sekmeler; "_temel" sunucu hazır değilken (yalnızca temel seçenekler)
             for ((name, initial, markets) in listOf(
-                Triple("forum_tahmin_secici", "1&O2.5", true), Triple("forum_tahmin_secici_yari", "IM.21", true),
+                Triple("forum_tahmin_secici", "1&O2.5&BY", true), Triple("forum_tahmin_secici_yari", "IM.21", true),
                 Triple("forum_tahmin_secici_handikap", "HC03.2", true), Triple("forum_tahmin_secici_goller", "GY.E1", true), Triple("forum_tahmin_secici_skor", "S2-1", true),
                 Triple("forum_tahmin_secici_korner", "CO9.5", true), Triple("forum_tahmin_secici_temel", "X2", false),
             )) {
@@ -462,7 +462,7 @@ class ScreenshotTest {
             shot("forum_tahmin_secici_oyuncu$sfx", dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
-                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", "K16:M. Škriniar", pls, markets = true, scroll = androidx.compose.foundation.ScrollState(100000)) {}
+                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", "1&K16:M. Škriniar&G2:V. Osimhen", pls, markets = true, scroll = androidx.compose.foundation.ScrollState(100000)) {}
                     }
                 }
             }

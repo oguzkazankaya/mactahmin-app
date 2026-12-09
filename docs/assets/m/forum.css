@@ -100,7 +100,7 @@
 /* forumda tahmin paylaşma (ForumPickViews.kt): yorumun başında başlık, + düğmesi, seçme paneli */
 .fo-pk { --t: var(--primary); --bdg: var(--primary); display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 8px); margin: 6px 0 4px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--t) 10%, transparent); }
 .fo-pk .k { flex: none; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .8px; color: var(--t); opacity: .8; }
-.fo-pk b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; font-weight: 800; letter-spacing: .1px; color: var(--t); }
+.fo-pk b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; font-weight: 800; letter-spacing: .1px; color: var(--t); }
 .fo-pk .r { flex: none; padding: 2px 8px; border-radius: 99px; background: var(--bdg); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .5px; }
 .fo-pk.ok { --t: #13774A; --bdg: #13774A; }
 .fo-pk.no { --t: #C0392B; --bdg: #C0392B; }

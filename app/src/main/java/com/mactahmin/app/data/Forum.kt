@@ -590,7 +590,7 @@ object Forum {
         private set
 
     /**
-     * Sunucu İddaa'nın bütün maç pazarlarını biliyor mu (supabase/forum_v57.sql `forum_pick_version`; yoksa seçicide
+     * Sunucu İddaa'nın bütün maç pazarlarını biliyor mu (supabase/forum_v58.sql `forum_pick_version`; yoksa seçicide
      * yalnızca v54 seçenekleri). Oyuncu tahmini sütunu okunabildiğinde bir kez sorulur.
      */
     var marketsOn by mutableStateOf<Boolean?>(null)
@@ -599,7 +599,7 @@ object Forum {
     private suspend fun checkMarkets(bearer: String?) {
         if (marketsOn != null) return
         marketsOn = try {
-            (call("POST", "/rest/v1/rpc/forum_pick_version", "{}", bearer).trim().toIntOrNull() ?: 0) >= 57
+            (call("POST", "/rest/v1/rpc/forum_pick_version", "{}", bearer).trim().toIntOrNull() ?: 0) >= 58
         } catch (e: ForumException) {
             if (e.code == 404 || e.code == 400) false else return
         }

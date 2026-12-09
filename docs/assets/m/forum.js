@@ -152,7 +152,7 @@
   function check(r) { if (r && r.error) { var x = new Error(errText(r.error, r.status)); x.status = r.status; x.code = r.error.code; throw x; } return r; }
   function fail(e) { return e && e.message && !(e instanceof TypeError) ? e.message : errText(e); }
 
-  // ---------------------------------------------------------------- forumda tahmin paylaşma (data/ForumPick.kt = pick.js, supabase/forum_v54..v57.sql)
+  // ---------------------------------------------------------------- forumda tahmin paylaşma (data/ForumPick.kt = pick.js, supabase/forum_v54..v58.sql)
   // seçenek kataloğu, birleşik pazar kuralları ve skordan sonuç pick.js'te (masaüstü yorumlarım sayfası da kullanır)
   var P = window.SantraPick;
   var PICK_CLOSED = 'Maç başladı; tahmin yalnızca maç öncesinde paylaşılır';
@@ -160,7 +160,7 @@
   var pickOn = null;
   /** sunucuda oyuncu tahmini var mı (forum_v55.sql pick_hit; yoksa seçicide oyuncular yok) */
   var playerOn = null;
-  /** sunucuda İddaa pazarlarının tamamı var mı (forum_v57.sql forum_pick_version() ≥ 57; yoksa yalnızca temel seçenekler) */
+  /** sunucuda İddaa pazarlarının tamamı var mı (forum_v58.sql forum_pick_version() ≥ 58; yoksa yalnızca temel seçenekler) */
   var marketsOn = null, marketsAsk = false;
   /**
    * maça özel oyuncu tahmini (ForumPick.kt Player, forum_v55.sql): "G<kimlik>:<kısa ad>" gol atar, "K<kimlik>:<kısa ad>" kart görür;
@@ -191,10 +191,9 @@
     var w = Date.parse(c.createdAt), ko = koMs(m);
     if (ko == null && c.pickKo) ko = Date.parse(c.pickKo);
     if (isNaN(w) || ko == null || isNaN(ko) || w >= ko) return null;
-    // sonucu sunucu yazdıysa o (forum_v55 / v57 pick_hit: 1 tuttu, 0 tutmadı, 2 iade)
+    // sonucu sunucu yazdıysa o (forum_v55 / v58 pick_hit: 1 tuttu, 0 tutmadı, 2 iade)
     if (c.pickHit != null) return { label: label, hit: c.pickHit === 1 ? true : c.pickHit === 0 ? false : null, void: c.pickHit === 2 };
     // oyuncu ve skorla belli olmayan pazarlar (yarı, korner, kart …) sunucuyu bekler; skorla belli olanlar 90 dakika skorundan
-    if (pickPlayer(c.pick)) return { label: label, hit: null };
     var sc = finalScore(m);
     return { label: label, hit: sc ? P.judge(c.pick, sc[0], sc[1]) : null };
   }
@@ -212,28 +211,30 @@
   }
   /**
    * tahmin seçme paneli (ForumPickViews.kt PickPicker): başlık + sekmeler üstte, seçenekler kayar, önizleme + "Ekle" altta sabit.
-   * [players]: [kimlik, kısa ad, ev sahibinden mi] (oyuncu pazarı); [markets]: İddaa pazarlarının tamamı (forum_v57.sql)
+   * [players]: [kimlik, kısa ad, ev sahibinden mi] (oyuncu pazarı); [markets]: İddaa pazarlarının tamamı (forum_v58.sql);
+   * [combine]: sunucu v58'i biliyor: seçenekler ve oyuncular dilediğince birleşir (kullanıcı kuralı), değilse tek seçenek
    */
-  function pickSheet(home, away, initial, players, markets, done) {
+  function pickSheet(home, away, initial, players, markets, combine, done) {
     players = players || [];
     var tabs = pickTabs(markets, players.length > 0), shown = {};
     tabs.forEach(function (t) { if (t) t.groups.forEach(function (g) { g.options.forEach(function (o) { shown[o.code] = 1; }); }); });
+    players.forEach(function (p) { shown['G' + p[0] + ':' + p[1]] = 1; shown['K' + p[0] + ':' + p[1]] = 1; });
     var sel = (pickParts(initial) || []).map(function (x) { return x.code; }).filter(function (c) { return shown[c]; });
-    // oyuncu tahmini tek başına: oyuncu seçilince skor seçimi kalkar, skor seçilince oyuncu
-    var pl = pickPlayer(initial);
-    if (pl && !players.some(function (p) { return String(p[0]) === pl.id; })) pl = null;
-    var goalMode = pl ? pl.goal : true;
+    if (!combine) sel = sel.slice(0, 1);
+    function tap(c) { sel = combine ? P.toggle(sel, c) : sel.indexOf(c) >= 0 ? [] : [c]; }
+    var goalMode = true;
+    sel.forEach(function (c) { var x = pickPlayer(c); if (x) goalMode = x.goal; });
     var tab = 0;
-    if (pl) tab = tabs.length - 1;
+    if (sel.length && pickPlayer(sel[0])) tab = tabs.length - 1;
     else if (sel.length) tabs.forEach(function (t, i) { if (t && !tab && t.groups.some(function (g) { return g.options.some(function (o) { return o.code === sel[0]; }); })) tab = i; });
     var HOME = home.toLocaleUpperCase('tr'), AWAY = away.toLocaleUpperCase('tr');
-    function code() { return pl ? pl.code : sel.length ? sel.join('&') : null; }
+    function code() { return sel.length ? sel.join('&') : null; }
     function chip(text, on, attr) { return '<button type="button" class="chip' + (on ? ' on' : '') + '" ' + attr + '>' + M.esc(text) + '</button>'; }
     function list() {
       var cat = tabs[tab], h = '';
       if (cat) cat.groups.forEach(function (g) {
         h += '<div class="fo-psg"><i></i><span class="ell">' + M.esc(P.named(g.title, HOME, AWAY)) + '</span></div><div class="fo-psc">' + g.options.map(function (o) {
-          return chip(P.named(o.chip, home, away), !pl && sel.indexOf(o.code) >= 0, 'data-pc="' + M.esc(o.code) + '"');
+          return chip(P.named(o.chip, home, away), sel.indexOf(o.code) >= 0, 'data-pc="' + M.esc(o.code) + '"');
         }).join('') + '</div>';
       });
       else {
@@ -244,7 +245,8 @@
           var ps = players.filter(function (p) { return +p[2] === t[0]; });
           if (!ps.length) return;
           h += '<div class="fo-pst2 ell">' + M.esc(t[1]) + '</div><div class="fo-psc">' + ps.map(function (p) {
-            return chip(p[1], !!pl && pl.id === String(p[0]), 'data-pp="' + M.esc(String(p[0])) + '"');
+            var c = (goalMode ? 'G' : 'K') + p[0] + ':' + p[1];
+            return chip(p[1], sel.indexOf(c) >= 0, 'data-pc="' + M.esc(c) + '"');
           }).join('') + '</div>';
         });
       }
@@ -254,7 +256,7 @@
       var chosen = code(), lb = pickLabel(chosen);
       // önizleme kendi satırında (birleşik tahmin de kesilmeden sığar), altında düğmeler
       return '<div class="fo-psp">' + (lb ? pickHtml({ label: lb, hit: null }) :
-        '<span class="t-bs c-var">Yalnızca İddaa\'da açılan tahminler. Birleşik: MS &amp; KG, MS &amp; 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst &amp; KG; öteki seçenekler tek başına.</span>') + '</div>' +
+        '<span class="t-bs c-var">' + (combine ? 'Dilediğin seçenekleri birleştirebilirsin: her gruptan bir, en çok ' + P.MAX_PARTS + '.' : 'Bir seçenek seç.') + '</span>') + '</div>' +
         '<div class="fo-psf">' + (chosen ? '<button type="button" class="btn txt" data-pclear>Temizle</button>' : '') +
         '<button type="button" class="btn" data-pok' + (chosen || initial ? '' : ' disabled') + '>Ekle</button></div>';
     }
@@ -274,15 +276,9 @@
         }
         dlg.addEventListener('click', function (e) {
           var b = e.target.closest('button'); if (!b || b.classList.contains('tab')) return;
-          if (b.hasAttribute('data-pc')) { sel = P.toggle(sel, b.getAttribute('data-pc')); pl = null; }
-          else if (b.hasAttribute('data-pm')) {
-            goalMode = b.getAttribute('data-pm') === 'G';
-            if (pl) pl = pickPlayer((goalMode ? 'G' : 'K') + pl.id + ':' + pl.name);
-          } else if (b.hasAttribute('data-pp')) {
-            var id = b.getAttribute('data-pp'), p = players.filter(function (q) { return String(q[0]) === id; })[0];
-            pl = pl && pl.id === id ? null : p ? pickPlayer((goalMode ? 'G' : 'K') + id + ':' + p[1]) : null;
-            sel = [];
-          } else if (b.hasAttribute('data-pclear')) { sel = []; pl = null; }
+          if (b.hasAttribute('data-pc')) tap(b.getAttribute('data-pc'));
+          else if (b.hasAttribute('data-pm')) goalMode = b.getAttribute('data-pm') === 'G';
+          else if (b.hasAttribute('data-pclear')) sel = [];
           else if (b.hasAttribute('data-pok')) { close(); done(code()); return; }
           else return;
           redraw();
@@ -312,10 +308,10 @@
       if (missing(r)) { playerOn = false; return v54(); }
       if (r && !r.error) {
         pickOn = true; playerOn = true;
-        // İddaa pazarlarının tamamı (forum_v57.sql): sürüm fonksiyonu yoksa yalnızca temel seçenekler
+        // İddaa pazarlarının tamamı (forum_v58.sql): sürüm fonksiyonu yoksa yalnızca temel seçenekler
         if (marketsOn === null && !marketsAsk) {
           marketsAsk = true;
-          sb.rpc('forum_pick_version').then(function (v) { marketsOn = !v.error && +v.data >= 57; }, function () { marketsAsk = false; });
+          sb.rpc('forum_pick_version').then(function (v) { marketsOn = !v.error && +v.data >= 58; }, function () { marketsAsk = false; });
         }
       }
       return r;
@@ -721,10 +717,10 @@
       if (b.hasAttribute('data-unpick')) { S.pick = null; return renderReply(); }
       if (b.hasAttribute('data-pick')) {
         if (requireLogin()) return;
-        // oyuncu tahmini ve İddaa pazarlarının tamamı yalnızca sunucu hazırsa (forum_v55 / v57.sql) ve maç canlı skor tablosundaysa
+        // oyuncu tahmini ve İddaa pazarlarının tamamı yalnızca sunucu hazırsa (forum_v55 / v58.sql) ve maç canlı skor tablosundaysa
         // (sonucu sunucu oradan yazar)
         var lr = liveRow(), fx = !!(lr && lr.id != null), pls = playerOn === true && fx && m.pp ? m.pp : [];
-        return pickSheet(M.team(m.homeRaw || m.home || ''), M.team(m.awayRaw || m.away || ''), S.pick, pls, marketsOn === true && fx, function (c) { S.pick = c; renderReply(); });
+        return pickSheet(M.team(m.homeRaw || m.home || ''), M.team(m.awayRaw || m.away || ''), S.pick, pls, marketsOn === true && fx, marketsOn === true, function (c) { S.pick = c; renderReply(); });
       }
       var box = b.closest('.fo-c'), c = box && byId(+box.getAttribute('data-id'));
       if (!c) return;

@@ -1,33 +1,39 @@
 package com.mactahmin.app.data
 
 /**
- * Forumda paylaşılan maç tahmini (sunucu supabase/forum_v57.sql `forum_pick_ok` / `forum_pick_part`, site
+ * Forumda paylaşılan maç tahmini (sunucu supabase/forum_v58.sql `forum_pick_ok` / `forum_pick_part`, site
  * docs/assets/m/pick.js ile aynı kodlar ve adlar; kullanıcı isteği: "1521 yasal bahis varken bizde 14 seçenek").
- * İddaa'nın maç pazarları sekmelere ayrılır ([CATEGORIES]); üye tek seçenek ya da İddaa'nın birleşik pazarlarından birini
- * seçer ([market]: MS & KG, MS & 1,5 / 2,5 / 3,5 Alt-Üst, 2,5 Alt-Üst & KG; kullanıcı kuralı). Yalnızca maç başlamadan,
- * yalnızca ana yorumda, maç başına bir kez. Birleşik kod "&" ile: "1&BY", "X&O2.5".
+ * İddaa'nın maç pazarları sekmelere ayrılır ([CATEGORIES]); üye dilediği tahmini paylaşır (kullanıcı kuralı): seçenekleri ve
+ * oyuncu tahminlerini dilediği gibi birleştirir, her gruptan bir tane, en çok [MAX_PARTS] parça, birlikte gerçekleşebilecek
+ * olanlar ([toggle], [possible]). Yalnızca maç başlamadan, yalnızca ana yorumda, maç başına bir kez. Birleşik kod "&" ile:
+ * "1&BY", "IM.21&CO9.5&G306:M. Salah".
  * Sonucu sunucu canlı skor tablosundan yazar (`pick_hit`); v54 seçeneklerinde (MS, ÇŞ, 1,5-3,5 Alt-Üst, KG) sunucu
  * yazmadıysa istemci 90 dakika skorundan hesaplar ([judge]).
  */
 object ForumPick {
     /**
      * [label]: yorum başlığında ("İY/MS 1/2"), [chip]: seçicideki düğme ("1/2"); "%E" / "%D" ev sahibi / deplasman adı.
-     * [test]: yalnızca 90 dakika skoruyla belli olan seçenekte (istemci yedeği); [slot]: birleşik pazardaki yeri (MS 0, A/Ü 1, KG 2).
+     * [test]: yalnızca 90 dakika skoruyla belli olan seçenekte (istemci yedeği); [need]: skorla belli olmayanda 90 dakika skorunun
+     * sağlaması gereken (birleşimde olamayacak seçim kalmasın: "MS 2 & İY/MS 2/1" olmaz).
      */
     class Option(
         val code: String, val label: String, val chip: String = label,
-        val test: ((Int, Int) -> Boolean)? = null, val slot: Int? = null,
+        val test: ((Int, Int) -> Boolean)? = null, val need: ((Int, Int) -> Boolean)? = null,
     )
     class Group(val title: String, val options: List<Option>)
     class Category(val title: String, val groups: List<Group>)
 
     private fun line(x: Double) = x.toString().replace('.', ',')
-    private fun ou(prefix: String, labelPrefix: String, lines: List<Double>, total: ((Int, Int) -> Int)?, slotLines: Set<Double> = emptySet()) =
+    /** [half]: yarı alt/üst (üst için maçta da en az o kadar gol olmalı) */
+    private fun ou(prefix: String, labelPrefix: String, lines: List<Double>, total: ((Int, Int) -> Int)?, half: Boolean = false) =
         lines.flatMap { l ->
             val n = line(l)
             listOf(
-                Option("${prefix}U$l", "$labelPrefix$n ALT", "$n ALT", total?.let { t -> { h: Int, a: Int -> t(h, a) < l } }, if (l in slotLines) 1 else null),
-                Option("${prefix}O$l", "$labelPrefix$n ÜST", "$n ÜST", total?.let { t -> { h: Int, a: Int -> t(h, a) > l } }, if (l in slotLines) 1 else null),
+                Option("${prefix}U$l", "$labelPrefix$n ALT", "$n ALT", total?.let { t -> { h: Int, a: Int -> t(h, a) < l } }),
+                Option(
+                    "${prefix}O$l", "$labelPrefix$n ÜST", "$n ÜST", total?.let { t -> { h: Int, a: Int -> t(h, a) > l } },
+                    if (half) { h: Int, a: Int -> h + a > l } else null,
+                ),
             )
         }
     private val R3 = listOf("1", "X", "2")
@@ -41,7 +47,7 @@ object ForumPick {
         Category(
             "Genel",
             listOf(
-                Group("MAÇ SONUCU", R3.map { r -> Option(r, "MS $r", test = { h, a -> res(r, h, a) }, slot = 0) }),
+                Group("MAÇ SONUCU", R3.map { r -> Option(r, "MS $r", test = { h, a -> res(r, h, a) }) }),
                 Group(
                     "ÇİFTE ŞANS",
                     listOf(
@@ -50,13 +56,13 @@ object ForumPick {
                         Option("X2", "ÇŞ X-2", test = { h, a -> h <= a }),
                     ),
                 ),
-                Group("TOPLAM GOL ALT / ÜST", ou("", "", listOf(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5), { h, a -> h + a }, setOf(1.5, 2.5, 3.5))
-                    .map { o -> Option(o.code, o.chip, o.chip, o.test, o.slot) }),
+                Group("TOPLAM GOL ALT / ÜST", ou("", "", listOf(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5), { h, a -> h + a })
+                    .map { o -> Option(o.code, o.chip, o.chip, o.test) }),
                 Group(
                     "KARŞILIKLI GOL",
                     listOf(
-                        Option("BY", "KG VAR", test = { h, a -> h > 0 && a > 0 }, slot = 2),
-                        Option("BN", "KG YOK", test = { h, a -> h == 0 || a == 0 }, slot = 2),
+                        Option("BY", "KG VAR", test = { h, a -> h > 0 && a > 0 }),
+                        Option("BN", "KG YOK", test = { h, a -> h == 0 || a == 0 }),
                     ),
                 ),
             ),
@@ -64,14 +70,20 @@ object ForumPick {
         Category(
             "Yarılar",
             listOf(
-                Group("İLK YARI SONUCU", R3.map { r -> Option("IY.$r", "İY $r") }),
+                Group(
+                    "İLK YARI SONUCU",
+                    R3.map { r -> Option("IY.$r", "İY $r", need = when (r) { "1" -> { h, _ -> h > 0 }; "2" -> { _, a -> a > 0 }; else -> null }) },
+                ),
                 Group("İLK YARI ÇİFTE ŞANS", listOf("1X" to "1-X", "12" to "1-2", "X2" to "X-2").map { (c, t) -> Option("IYC.$c", "İY ÇŞ $t", t) }),
-                Group("İLK YARI / MAÇ SONUCU", R3.flatMap { a -> R3.map { b -> Option("IM.$a$b", "İY/MS $a/$b", "$a/$b") } }),
+                Group("İLK YARI / MAÇ SONUCU", R3.flatMap { a -> R3.map { b -> Option("IM.$a$b", "İY/MS $a/$b", "$a/$b", need = { h, x -> res(b, h, x) }) } }),
                 Group("İKİNCİ YARI SONUCU", R3.map { r -> Option("2Y.$r", "2Y $r") }),
-                Group("İLK YARI ALT / ÜST", ou("I", "İY ", listOf(0.5, 1.5, 2.5), null)),
-                Group("İLK YARI KARŞILIKLI GOL", listOf(Option("IKG.1", "İY KG VAR", "Var"), Option("IKG.0", "İY KG YOK", "Yok"))),
-                Group("İLK YARI SKORU", HT_SCORES.map { (x, y) -> Option("IS$x-$y", "İY skor $x-$y", "$x-$y") }),
-                Group("İKİNCİ YARI ALT / ÜST", ou("2", "2Y ", listOf(0.5, 1.5, 2.5), null)),
+                Group("İLK YARI ALT / ÜST", ou("I", "İY ", listOf(0.5, 1.5, 2.5), null, half = true)),
+                Group(
+                    "İLK YARI KARŞILIKLI GOL",
+                    listOf(Option("IKG.1", "İY KG VAR", "Var", need = { h, a -> h > 0 && a > 0 }), Option("IKG.0", "İY KG YOK", "Yok")),
+                ),
+                Group("İLK YARI SKORU", HT_SCORES.map { (x, y) -> Option("IS$x-$y", "İY skor $x-$y", "$x-$y", need = { h, a -> h >= x && a >= y }) }),
+                Group("İKİNCİ YARI ALT / ÜST", ou("2", "2Y ", listOf(0.5, 1.5, 2.5), null, half = true)),
                 Group(
                     "EN ÇOK GOL OLACAK YARI",
                     listOf(
@@ -84,11 +96,11 @@ object ForumPick {
                 Group("%D YARI KAZANIR", listOf(Option("YK.D1", "Deplasman yarı kazanır", "Evet"), Option("YK.D0", "Deplasman yarı kazanamaz", "Hayır"))),
                 Group(
                     "%E HER İKİ YARIYI KAZANIR",
-                    listOf(Option("HY.E1", "Ev sahibi iki yarıyı da kazanır", "Evet"), Option("HY.E0", "Ev sahibi iki yarıyı da kazanamaz", "Hayır")),
+                    listOf(Option("HY.E1", "Ev sahibi iki yarıyı da kazanır", "Evet", need = { h, a -> h > a && h >= 2 }), Option("HY.E0", "Ev sahibi iki yarıyı da kazanamaz", "Hayır")),
                 ),
                 Group(
                     "%D HER İKİ YARIYI KAZANIR",
-                    listOf(Option("HY.D1", "Deplasman iki yarıyı da kazanır", "Evet"), Option("HY.D0", "Deplasman iki yarıyı da kazanamaz", "Hayır")),
+                    listOf(Option("HY.D1", "Deplasman iki yarıyı da kazanır", "Evet", need = { h, a -> a > h && a >= 2 }), Option("HY.D0", "Deplasman iki yarıyı da kazanamaz", "Hayır")),
                 ),
             ),
         ),
@@ -128,7 +140,7 @@ object ForumPick {
                 ),
                 Group(
                     "İLK GOLÜ ATAN TAKIM",
-                    listOf(Option("IG.1", "İlk gol ev sahibinin", "%E"), Option("IG.0", "Gol olmaz", "Gol yok", { h, a -> h + a == 0 }), Option("IG.2", "İlk gol deplasmanın", "%D")),
+                    listOf(Option("IG.1", "İlk gol ev sahibinin", "%E", need = { h, _ -> h > 0 }), Option("IG.0", "Gol olmaz", "Gol yok", { h, a -> h + a == 0 }), Option("IG.2", "İlk gol deplasmanın", "%D", need = { _, a -> a > 0 })),
                 ),
                 Group(
                     "HANGİ TAKIM KAÇ FARKLA KAZANIR",
@@ -176,37 +188,73 @@ object ForumPick {
         get() = listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1, 2 to 0, 0 to 2, 2 to 1, 1 to 2, 2 to 2)
     private fun score(p: Pair<Int, Int>) = p.let { (x, y) -> Option("S$x-$y", "Skor $x-$y", "$x-$y", { h, a -> h == x && a == y }) }
 
-    /** forum_v54.sql'in seçenekleri: sunucu bunları biliyor (v57 uygulanmadıysa seçici yalnızca bunları gösterir) */
+    /** forum_v54.sql'in seçenekleri: sunucu bunları biliyor (v58 uygulanmadıysa seçici yalnızca bunları, tek tek gösterir) */
     val BASIC: Set<String> = setOf("1", "X", "2", "1X", "12", "X2", "U1.5", "O1.5", "U2.5", "O2.5", "U3.5", "O3.5", "BY", "BN")
 
     private val byCode: Map<String, Option> = CATEGORIES.flatMap { c -> c.groups.flatMap { it.options } }.associateBy { it.code }
+    /** seçeneğin grubu (her gruptan bir seçenek) ve katalogdaki sırası (birleşik kod bu sırayla yazılır) */
+    private val groupOf: Map<String, Int> = CATEGORIES.flatMap { it.groups }.flatMapIndexed { i, g -> g.options.map { it.code to i } }.toMap()
+    private val rank: Map<String, Int> = byCode.keys.withIndex().associate { (i, c) -> c to i }
+
+    /** Bir tahminde en çok bu kadar parça (yorum başlığı okunur kalsın; sunucu forum_v58.sql de aynı) */
+    const val MAX_PARTS = 8
 
     fun option(code: String): Option? = byCode[code]
 
     /** Grup başlığı / düğme yazısındaki takım adları */
     fun named(text: String, home: String, away: String): String = text.replace("%E", home).replace("%D", away)
 
-    /** Kodun seçenekleri (geçersiz ya da İddaa'da açılmayan birleşikse null) */
-    fun parts(code: String?): List<Option>? {
+    /** Tahminin bir parçası: katalogdaki seçenek ya da oyuncu tahmini ([test] yalnızca skorla belli olanda, [need] olabilirlik koşulu) */
+    class Part(val code: String, val label: String, val test: ((Int, Int) -> Boolean)?, val need: ((Int, Int) -> Boolean)?, val group: String)
+
+    private fun part(x: String): Part? =
+        byCode[x]?.let { Part(it.code, it.label, it.test, it.test ?: it.need, "g" + groupOf[x]) }
+            ?: player(x)?.let { Part(it.code, it.label, null, null, "p" + it.code) }
+
+    /** Kodun parçaları (geçersiz, her gruptan birden çok, [MAX_PARTS]'tan fazla ya da birlikte gerçekleşemeyecekse null) */
+    fun parts(code: String?): List<Part>? {
         if (code.isNullOrEmpty()) return null
-        val p = code.split('&').map { byCode[it] ?: return null }
-        if (p.isEmpty() || p.size > 2) return null
-        if (p.size == 2 && !(market(p.map { it.code }) && possible(p))) return null
+        val p = code.split('&').map { part(it) ?: return null }
+        if (p.isEmpty() || p.size > MAX_PARTS || p.map { it.group }.distinct().size != p.size || !possible(p)) return null
         return p
     }
 
-    /** Ekranda görünen başlık: "MS 1 & KG VAR", oyuncu tahmininde "M. Salah gol atar" (geçersiz kodda null) */
-    fun label(code: String?): String? = player(code)?.label ?: parts(code)?.joinToString(" & ") { it.label }
+    /** Ekranda görünen başlık: "MS 1 & KG VAR", "M. Salah gol atar" (geçersiz kodda null) */
+    fun label(code: String?): String? = parts(code)?.joinToString(" & ") { it.label }
 
-    /** Geçerli bir tahmin kodu mu (skor ya da oyuncu tahmini) */
-    fun valid(code: String?): Boolean = player(code) != null || parts(code) != null
+    /** Geçerli bir tahmin kodu mu */
+    fun valid(code: String?): Boolean = parts(code) != null
 
-    /** Kod yalnızca forum_v54.sql'in bildiği seçeneklerden mi (sunucu v57'sız da kabul eder) */
+    /** Kod yalnızca forum_v54.sql'in bildiği seçeneklerden mi (sunucu v58'siz de kabul eder) */
     fun basic(code: String?): Boolean = parts(code)?.all { it.code in BASIC } == true
+
+    /** Parçalar birlikte gerçekleşebilir mi: 90 dakika skorunun sağlaması gerekenlerle ("1,5 ALT & KG VAR", "MS 2 & İY/MS 2/1" olamaz) */
+    fun possible(parts: List<Part>): Boolean {
+        val t = parts.mapNotNull { it.need }
+        return t.isEmpty() || (0..10).any { h -> (0..10).any { a -> t.all { it(h, a) } } }
+    }
+
+    /**
+     * Seçime dokunulunca yeni seçim (kullanıcı kuralı: dilediği tahmin): seçili olan kalkar; yoksa eklenir, aynı gruptaki
+     * önceki seçim ve onunla birlikte gerçekleşemeyen seçimler bırakılır, [MAX_PARTS]'ı aşınca en eskisi düşer.
+     * Kod katalog sırasıyla (oyuncular sonda).
+     */
+    fun toggle(current: List<String>, code: String): List<String> {
+        if (code in current) return current - code
+        val p = part(code) ?: return current
+        var kept = listOf(p)
+        for (c in current.asReversed()) {
+            if (kept.size >= MAX_PARTS) break
+            val q = part(c) ?: continue
+            if (kept.any { it.group == q.group }) continue
+            if (possible(kept + q)) kept = kept + q
+        }
+        return kept.sortedWith(compareBy({ rank[it.code] ?: Int.MAX_VALUE }, { it.code })).map { it.code }
+    }
 
     /**
      * Maça özel oyuncu tahmini (supabase/forum_v55.sql; kullanıcı isteği): "G<kimlik>:<kısa ad>" oyuncu gol atar,
-     * "K<kimlik>:<kısa ad>" oyuncu kart görür. Yalnızca tek başına (İddaa'da birleşik oynanmaz), yalnızca maçın oyuncu
+     * "K<kimlik>:<kısa ad>" oyuncu kart görür. Öteki seçeneklerle birleşebilir (forum_v58.sql), yalnızca maçın oyuncu
      * pazarı açıksa (veri hattının pazar kaydında "G<kimlik>" oranları); sonucu sunucu canlı skor tablosundan yazar
      * (`pick_hit`: 90 dakika, kendi kalesine gol ve VAR'ın iptal ettiği gol sayılmaz, sarı ya da kırmızı kart, oynamazsa iade).
      */
@@ -237,50 +285,9 @@ object ForumPick {
         book.orEmpty().entries.filter { it.key.length > 1 && it.key[0] == 'G' && it.key.drop(1).all(Char::isDigit) }
             .sortedBy { it.value }.map { it.key.drop(1) }
 
-    /**
-     * Seçime dokunulunca yeni seçim: aynı seçenek kalkar; birleşebiliyorsa (aynı yerdekinin yerine) eklenir, yoksa tek başına
-     * seçilir (önceki seçim bırakılır). Kod birleşik pazardaki sırayla (MS, Alt/Üst, KG).
-     */
-    fun toggle(current: List<String>, code: String): List<String> {
-        if (code in current) return current - code
-        val o = byCode[code] ?: return current
-        val cur = current.mapNotNull { byCode[it] }
-        if (o.slot != null && cur.isNotEmpty() && cur.all { it.slot != null }) {
-            // önce hepsiyle, olmazsa son seçilenden başlayarak tek tek eşiyle (ör. MS 1 & 2,5 ÜST varken KG VAR: 2,5 ÜST & KG VAR)
-            val rest = cur.filter { it.slot != o.slot }
-            for (t in listOf(rest) + rest.reversed().map { listOf(it) }) {
-                val next = (t + o).sortedBy { it.slot }
-                if (market(next.map { it.code }) && possible(next)) return next.map { it.code }
-            }
-        }
-        return listOf(code)
-    }
-
-    /**
-     * Seçim Türkiye'de yasal bahiste (İddaa) açılan bir tahmin mi (kullanıcı kuralları: "ÇŞ X-2 & 2,5 Alt" diye bir seçenek
-     * yok; yalnızca İddaa'da açılan seçenekler): tek seçenek ya da İddaa'nın birleşik pazarları: Maç Sonucu ve 1,5 / 2,5 /
-     * 3,5 Alt-Üst, Maç Sonucu ve Karşılıklı Gol, 2,5 Alt-Üst ve Karşılıklı Gol. Öteki pazarlar hiçbir şeyle birleşmez; üçlü yok.
-     */
-    fun market(codes: List<String>): Boolean {
-        if (codes.size <= 1) return true
-        if (codes.size > 2) return false
-        val (a, b) = codes
-        return (a in MS && b in MS_GOALS) || (a in MS && b in KG) || (a in KG_GOALS && b in KG)
-    }
-
-    private val MS = setOf("1", "X", "2")
-    private val MS_GOALS = setOf("U1.5", "O1.5", "U2.5", "O2.5", "U3.5", "O3.5")
-    private val KG = setOf("BY", "BN")
-    private val KG_GOALS = setOf("U2.5", "O2.5")
-
-    /** Seçenekler birlikte gerçekleşebilir mi (ör. "1,5 ALT & KG VAR" olamaz) */
-    fun possible(parts: List<Option>): Boolean =
-        parts.all { it.test != null } && (0..10).any { h -> (0..10).any { a -> parts.all { it.test!!(h, a) } } }
-
-    /** 90 dakika skoruna göre tuttu mu: yalnızca skorla belli olan seçeneklerde (öteki pazarlarda sonucu sunucu yazar), yoksa null */
+    /** 90 dakika skoruna göre tuttu mu: yalnızca bütün parçaları skorla belli olan tahminde (ötekilerin sonucunu sunucu yazar), yoksa null */
     fun judge(code: String?, home: Int, away: Int): Boolean? {
-        val p = parts(code) ?: return null
-        if (p.any { it.test == null }) return null
-        return p.all { it.test!!(home, away) }
+        val t = parts(code)?.map { it.test ?: return null } ?: return null
+        return t.all { it(home, away) }
     }
 }

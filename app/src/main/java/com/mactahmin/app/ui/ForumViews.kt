@@ -382,12 +382,13 @@ fun ForumPane(
     member?.let { m -> stats[m.userId]?.let { st -> MemberCardDialog(m.username, st) { member = null } } }
     if (Forum.spamWarning) SpamWarningDialog { Forum.spamWarning = false }
     if (pickSheet) {
-        // oyuncu tahmini ve v54 dışındaki pazarlar yalnızca sunucu hazırsa (forum_v55 / v57.sql) ve maç canlı skor
+        // oyuncu tahmini ve v54 dışındaki pazarlar yalnızca sunucu hazırsa (forum_v55 / v58.sql) ve maç canlı skor
         // tablosundaysa (sonucu sunucu oradan yazar)
         val players = if (Forum.playerPicksOn == true && live?.fxId != null) pickPlayers else emptyList()
         PickSheet(
             com.mactahmin.app.core.Names.display(a.home), com.mactahmin.app.core.Names.display(a.away), pick,
             onDismiss = { pickSheet = false }, players = players, markets = Forum.marketsOn == true && live?.fxId != null,
+            combine = Forum.marketsOn == true,
         ) { pick = it; pickSheet = false }
     }
 }
