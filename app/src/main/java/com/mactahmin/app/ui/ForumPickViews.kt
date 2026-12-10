@@ -170,19 +170,18 @@ fun PickAttached(label: String, onEdit: () -> Unit, onRemove: () -> Unit, modifi
 }
 
 /**
- * Tahmin seçme paneli ([players]: maçın oyuncu pazarındaki oyuncular; boşsa oyuncu tahmini yok; [markets]: sunucu
- * forum_v58.sql'i biliyor ve maç canlı skor tablosunda: bütün pazarlar, değilse yalnızca v54 seçenekleri; [combine]:
+ * Tahmin seçme paneli ([tabs]: [pickTabs] ile süzülmüş sekmeler; [players]: maçın oyuncu pazarlarındaki oyuncular; [combine]:
  * sunucu v58'i biliyor: seçenekler dilediğince birleşir, değilse tek seçenek)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PickSheet(
     home: String, away: String, initial: String?, onDismiss: () -> Unit,
-    players: List<ForumPick.PickPlayer> = emptyList(), markets: Boolean = false, combine: Boolean = false, onPick: (String?) -> Unit,
+    players: List<ForumPick.PickPlayer> = emptyList(), tabs: List<ForumPick.Category?>, combine: Boolean = false, onPick: (String?) -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.background) {
-        PickPicker(home, away, initial, players, markets, combine, onPick = onPick)
+        PickPicker(home, away, initial, players, tabs, combine, onPick = onPick)
     }
 }
 
@@ -196,39 +195,49 @@ private fun PickGroupTitle(title: String) {
     }
 }
 
-/** Seçicinin sekmeleri: v58 yoksa yalnızca v54 seçenekleri tek sekmede, oyuncu pazarı varsa sonda "Oyuncu" */
-internal fun pickTabs(markets: Boolean, players: Boolean): List<ForumPick.Category?> {
-    val cats = if (markets) ForumPick.CATEGORIES else listOf(
-        ForumPick.Category(
-            "Genel",
-            ForumPick.CATEGORIES.first().groups.map { g -> ForumPick.Group(g.title, g.options.filter { it.code in ForumPick.BASIC }) }
-                .filter { it.options.isNotEmpty() },
-        ),
+/**
+ * Seçicinin sekmeleri: [markets] (sunucu v58'i biliyor, maç canlı skor tablosunda) yoksa yalnızca v54 seçenekleri tek sekmede;
+ * yalnızca [open]daki (maçta oranı açılmış) seçenekler, boş kalan grup ve sekme gösterilmez; oyuncu varsa sonda "Oyuncu" (null)
+ */
+internal fun pickTabs(markets: Boolean, players: List<ForumPick.PickPlayer>, open: Set<String>?): List<ForumPick.Category?> {
+    fun keep(c: ForumPick.Category, ok: (String) -> Boolean) = ForumPick.Category(
+        c.title,
+        c.groups.map { g -> ForumPick.Group(g.title, g.options.filter { ok(it.code) }) }.filter { it.options.isNotEmpty() },
     )
-    return cats + if (players) listOf(null) else emptyList()
+    val avail: (String) -> Boolean = { open == null || it in open }
+    val cats = if (markets) ForumPick.CATEGORIES.map { keep(it, avail) }
+    else listOf(keep(ForumPick.CATEGORIES.first()) { it in ForumPick.BASIC && avail(it) })
+    return cats.filter { it.groups.isNotEmpty() } + if (players.isNotEmpty()) listOf(null) else emptyList()
 }
 
 /** Panelin içeriği (ekran görüntüsü testinde de bu çizilir) */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PickPicker(
-    home: String, away: String, initial: String?, players: List<ForumPick.PickPlayer> = emptyList(), markets: Boolean = false,
-    combine: Boolean = markets, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), onPick: (String?) -> Unit,
+    home: String, away: String, initial: String?, players: List<ForumPick.PickPlayer> = emptyList(),
+    tabs: List<ForumPick.Category?> = pickTabs(true, players, null),
+    combine: Boolean = true, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), onPick: (String?) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    val tabs = remember(markets, players.isNotEmpty()) { pickTabs(markets, players.isNotEmpty()) }
     // seçicide görünenler (sunucunun bilmediği ya da maçta olmayan oyuncunun seçimi bırakılır)
     val shown = remember(tabs, players) {
         tabs.filterNotNull().flatMap { c -> c.groups.flatMap { g -> g.options.map { it.code } } }.toSet() +
-            players.flatMap { p -> listOf(true, false).map { ForumPick.Player(it, p.id, p.name).code } }
+            players.flatMap { p -> listOfNotNull(true.takeIf { p.goal }, false.takeIf { p.card }).map { ForumPick.Player(it, p.id, p.name).code } }
     }
     // seçim: katalogdaki seçenekler ve oyuncu tahminleri; sunucu hazırsa dilediğince birleşir (kullanıcı kuralı), değilse tek
     var sel by remember { mutableStateOf(ForumPick.parts(initial).orEmpty().map { it.code }.filter { it in shown }.let { if (combine) it else it.take(1) }) }
     fun tap(code: String) {
         sel = if (combine) ForumPick.toggle(sel, code) else if (code in sel) emptyList() else listOf(code)
     }
-    var goalMode by remember { mutableStateOf(sel.asReversed().firstNotNullOfOrNull { ForumPick.player(it)?.goal } ?: true) }
+    // oyuncu pazarları: yalnızca oranı açık olan ("Gol atar" / "Kart görür")
+    val modes = listOfNotNull(
+        (true to "Gol atar").takeIf { players.any { it.goal } },
+        (false to "Kart görür").takeIf { players.any { it.card } },
+    )
+    var goalMode by remember {
+        mutableStateOf(sel.asReversed().firstNotNullOfOrNull { ForumPick.player(it)?.goal } ?: modes.firstOrNull()?.first ?: true)
+    }
     var tab by remember {
         mutableStateOf(
             sel.firstOrNull()?.let { c ->
@@ -237,6 +246,8 @@ fun PickPicker(
             }?.coerceAtLeast(0) ?: 0,
         )
     }
+    // sekmeler panel açıkken değişebilir (oyuncu listesi sonradan gelir): seçili sekme hep listede kalır
+    if (tab > tabs.lastIndex) tab = tabs.lastIndex.coerceAtLeast(0)
     val chosen = sel.takeIf { it.isNotEmpty() }?.joinToString("&")
     // seçenekler kaydırılır, başlık + sekmeler üstte, önizleme + düğmeler altta sabit ("Ekle" hep görünür; site forum.js pickSheet)
     Column(Modifier.fillMaxWidth()) {
@@ -276,12 +287,12 @@ fun PickPicker(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PickGroupTitle("OYUNCU")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(true to "Gol atar", false to "Kart görür").forEach { (g, t) ->
+                        modes.forEach { (g, t) ->
                             SoftChip(t, onClick = { goalMode = g }, selected = goalMode == g)
                         }
                     }
                     listOf(true to home, false to away).forEach { (isHome, team) ->
-                        val list = players.filter { it.home == isHome }
+                        val list = players.filter { it.home == isHome && (if (goalMode) it.goal else it.card) }
                         if (list.isNotEmpty()) {
                             Text(
                                 team,

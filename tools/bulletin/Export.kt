@@ -51,7 +51,14 @@ fun main(args: Array<String>) {
         if (list.isEmpty()) { file.delete(); continue }
         val analyses = engine.dayAnalyses(day)
         val matches = analyses.sortedWith(compareBy({ it.comp.ordinal }, { it.match?.kickoff })).map { a ->
-            matchJson(engine, a, logos, venues).also { o -> pickPlayers(engine, a)?.let { o["pp"] = it } }
+            matchJson(engine, a, logos, venues).also { o ->
+                pickPlayers(engine, a)?.let { o["pp"] = it }
+                // forumda paylaşılabilen, oranı açılmış seçenekler (kullanıcı kuralı; uygulama MarketBook.forumPicks ile aynı küme)
+                a.match?.takeIf { !it.played && it.season == engine.currentSeason }?.let { m ->
+                    o["pk"] = com.mactahmin.app.core.MarketBook.forumPicks(m.picks, m.odds?.book)
+                        .filter { !(it.length > 1 && it[0] == 'K' && it[1].isDigit()) }.sorted().joinToString(" ")
+                }
+            }
         }
         file.writeText(Json.write(mapOf("date" to day.toString(), "generated" to OffsetDateTime.now(ISTANBUL).toString(), "matches" to matches)))
         index += mapOf("date" to day.toString(), "count" to matches.size)
@@ -355,7 +362,8 @@ private fun venueInfo(f: File): Map<String, List<Pair<LocalDate, List<String?>>>
 
 /**
  * Forumda oyuncu tahmini (supabase/forum_v55.sql; uygulama DetailScreen pickPlayers ile aynı liste): başlamamış maçta oyuncu
- * pazarı açıksa ("G<kimlik>" gol atar oranları) pazardaki oyuncular, en olasıdan başlayarak: [kimlik, kısa ad, ev sahibinden mi 1/0].
+ * pazarı açıksa (gol atar "G<kimlik>" oranları, kart görür "K<kimlik>" açık seçenekleri) pazardaki oyuncular: [kimlik, kısa ad,
+ * ev sahibinden mi 1/0, açık pazarlar "g" / "k" / "gk"].
  * Adlar takım kadrolarından (data/players/<sezon>/team/<id>.json, ayrılan oyuncu yok). Oran yazılmaz.
  */
 private class PickPlayers(val dataDir: File, val season: String) {
@@ -376,13 +384,18 @@ private class PickPlayers(val dataDir: File, val season: String) {
     operator fun invoke(engine: Engine, a: Analysis): List<List<Any>>? {
         val m = a.match ?: return null
         if (m.played || m.season != engine.currentSeason) return null
-        val ids = m.odds?.book.orEmpty().entries
+        // gol atar ("G<kimlik>" oranları, en olasıdan) ve kart görür ("K<kimlik>" açık seçenekleri) pazarlarındaki oyuncular
+        val goals = m.odds?.book.orEmpty().entries
             .filter { it.key.length > 1 && it.key[0] == 'G' && it.key.drop(1).all(Char::isDigit) }
             .sortedBy { it.value }.map { it.key.drop(1) }
+        val cards = m.picks.orEmpty().filter { it.length > 1 && it[0] == 'K' && it.drop(1).all(Char::isDigit) }.map { it.drop(1) }.sorted().toSet()
+        val ids = (goals + cards).distinct()
         if (ids.isEmpty()) return null
         val h = squad(engine.data.teamInfo[a.home]?.id ?: return null)
         val aw = squad(engine.data.teamInfo[a.away]?.id ?: return null)
-        return ids.mapNotNull { id -> h[id]?.let { listOf(id, it, 1) } ?: aw[id]?.let { listOf(id, it, 0) } }.takeIf { it.isNotEmpty() }
+        // [kimlik, kısa ad, ev sahibinden mi 1/0, açık pazarlar "g" / "k" / "gk"]
+        fun mk(id: String) = (if (id in goals) "g" else "") + (if (id in cards) "k" else "")
+        return ids.mapNotNull { id -> h[id]?.let { listOf(id, it, 1, mk(id)) } ?: aw[id]?.let { listOf(id, it, 0, mk(id)) } }.takeIf { it.isNotEmpty() }
     }
 
     /** uygulamadaki ForumPick.cleanName ile aynı (sunucu forum_pick_player_ok: rakam ve işaret yok, en çok 32 harf) */

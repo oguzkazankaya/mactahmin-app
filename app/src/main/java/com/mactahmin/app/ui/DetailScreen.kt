@@ -129,12 +129,15 @@ fun DetailScreen(
         val aw = engine.data.teamInfo[a.away]?.let { it.apiId ?: it.id?.toIntOrNull() } ?: return@produceState
         value = runCatching { com.mactahmin.app.data.MatchData.extra(appCtx, engine.currentSeason, m.date, h, aw) }.getOrNull()
     }
-    // forumda oyuncu tahmini (forum_v55.sql): maçın oyuncu pazarındaki oyuncular ("G<kimlik>" oranları), adları kadrolardan;
+    // forumda oyuncu tahmini (forum_v55.sql): maçın oyuncu pazarlarındaki oyuncular, adları kadrolardan;
     // site aynı listeyi bültenin "pp" alanından okur (tools/bulletin/Export.kt pickPlayers)
     val pickPlayers by produceState(emptyList<com.mactahmin.app.data.ForumPick.PickPlayer>(), a.key) {
         val m = m0 ?: return@produceState
         if (m.played || !currentSeason) return@produceState
-        val ids = com.mactahmin.app.data.ForumPick.marketPlayers(m.odds?.book)
+        // gol atar ("G<kimlik>" oranları, en olasıdan) ve kart görür ("K<kimlik>" açık seçenekleri) pazarlarındaki oyuncular
+        val goals = com.mactahmin.app.data.ForumPick.marketPlayers(m.odds?.book)
+        val cards = com.mactahmin.app.data.ForumPick.cardPlayers(m.picks).toSet()
+        val ids = (goals + cards).distinct()
         if (ids.isEmpty()) return@produceState
         val home = engine.data.teamInfo[a.home]?.id ?: return@produceState
         val away = engine.data.teamInfo[a.away]?.id ?: return@produceState
@@ -144,7 +147,9 @@ fun DetailScreen(
             val hp = sh?.player(id)?.takeIf { !it.left }
             val ap = if (hp == null) sa?.player(id)?.takeIf { !it.left } else null
             val p = hp ?: ap ?: return@mapNotNull null
-            com.mactahmin.app.data.ForumPick.cleanName(p.short ?: p.name)?.let { com.mactahmin.app.data.ForumPick.PickPlayer(id, it, hp != null) }
+            com.mactahmin.app.data.ForumPick.cleanName(p.short ?: p.name)?.let {
+                com.mactahmin.app.data.ForumPick.PickPlayer(id, it, hp != null, goal = id in goals, card = id in cards)
+            }
         }
     }
     // canlı maçta sahadaki kadronun gücü: (ilk 11, şu an sahada olanlar) — oyuncu değişikliklerinin etkisi canlı tahmine

@@ -269,6 +269,29 @@ object MarketBook {
 
     fun line(l: Double): String = l.toString()
 
+    /**
+     * Forumda paylaşılabilen seçenekler (kullanıcı kuralı: oranı açılmamış seçenek gösterilmez): veri hattının "Pk" listesi
+     * ([Match.picks]); o yoksa (eski kayıt) oran defterinden ("Mk") bilinenler; ikisi de yoksa hiçbiri.
+     * Site aynı kümeyi bültenin "pk" alanından okur (tools/bulletin/Export.kt).
+     */
+    fun forumPicks(picks: Set<String>?, book: Map<String, Double>?): Set<String> {
+        if (picks != null) return picks
+        val out = HashSet<String>()
+        for (k in book.orEmpty().keys) {
+            when {
+                k == "1" || k == "X" || k == "2" || k == "BY" || k == "BN" -> out += k
+                k == "C1" -> out += "CR.1"
+                k == "C2" -> out += "CR.2"
+                k == "RY" -> out += "KK.1"
+                k == "RN" -> out += "KK.0"
+                k.length > 2 && (k[0] == 'O' || k[0] == 'U') && k[1].isDigit() -> out += k
+                k.length > 3 && k[0] in "HACK" && (k[1] == 'O' || k[1] == 'U') && k[2].isDigit() ->
+                    out += when (k[0]) { 'H' -> "E"; 'A' -> "D"; else -> k[0].toString() } + k.substring(1)
+            }
+        }
+        return out
+    }
+
     /** Yalnızca pazar kodlarından oranlar (maç öncesi motorun son oranları); 1/X/2 yoksa null */
     fun odds(book: Map<String, Double>): Odds? {
         val h = book["1"] ?: return null

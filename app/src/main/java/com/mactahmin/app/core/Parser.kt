@@ -48,6 +48,10 @@ object Parser {
         )
     }
 
+    /** "Pk" sütunu: maçta oranı açılmış forum tahmini seçenekleri (boşlukla); boşsa bilinmiyor */
+    private fun picks(r: Map<String, String>): Set<String>? =
+        r["Pk"]?.trim()?.takeIf { it.isNotEmpty() }?.split(' ')?.filter { it.isNotEmpty() }?.toSet()
+
     private fun stats(r: Map<String, String>): MatchStats? {
         val s = MatchStats(
             r.int("HS"), r.int("AS"), r.int("HST"), r.int("AST"),
@@ -62,7 +66,7 @@ object Parser {
         "HS", "AS", "HST", "AST", "HC", "AC", "HY", "AY", "HR", "AR",
         "AvgH", "B365H", "AvgD", "B365D", "AvgA", "B365A", "Avg>2.5", "B365>2.5", "Avg<2.5", "B365<2.5",
         "AHh", "AvgAHH", "B365AHH", "AvgAHA", "B365AHA",
-        "Mk",
+        "Mk", "Pk",
     )
 
     /** football-data.co.uk biçimindeki lig ya da fikstür dosyası. */
@@ -80,7 +84,7 @@ object Parser {
                 homeGoals = if (hg != null && ag != null) hg else null,
                 awayGoals = if (hg != null && ag != null) ag else null,
                 homeXg = r.dbl("HxG"), awayXg = r.dbl("AxG"),
-                stats = stats(r), odds = odds(r),
+                stats = stats(r), odds = odds(r), picks = picks(r),
             )
         }
 
@@ -117,6 +121,7 @@ object Parser {
                 neutral = r["Neutral"]?.trim() == "1" || stage == "final",
                 cup = cup,
                 odds = if (r["Mk"].isNullOrBlank()) null else odds(r),
+                picks = picks(r),
             )
         }
 

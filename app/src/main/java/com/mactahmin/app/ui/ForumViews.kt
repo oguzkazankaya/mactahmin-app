@@ -118,6 +118,12 @@ fun ForumPane(
     /** yoruma eklenen tahmin ([com.mactahmin.app.data.ForumPick] kodu) ve seçme paneli */
     var pick by rememberSaveable(key) { mutableStateOf<String?>(null) }
     var pickSheet by remember { mutableStateOf(false) }
+    // tahmin seçicisi: oyuncu tahmini ve v54 dışındaki pazarlar yalnızca sunucu hazırsa (forum_v55 / v58.sql) ve maç canlı skor
+    // tablosundaysa (sonucu sunucu oradan yazar); yalnızca maçta oranı açılmış seçenekler (kullanıcı kuralı), hiçbiri yoksa + yok
+    val pickPlayerList = if (Forum.playerPicksOn == true && live?.fxId != null) pickPlayers else emptyList()
+    val pickMarkets = Forum.marketsOn == true && live?.fxId != null
+    val pickOpen = remember(a.match) { com.mactahmin.app.core.MarketBook.forumPicks(a.match?.picks, a.match?.odds?.book) }
+    val pickTabList = remember(pickMarkets, pickPlayerList, pickOpen) { pickTabs(pickMarkets, pickPlayerList, pickOpen) }
     var sending by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
     /** bu oturumda şikâyet edilip gizlenen yorumlar */
@@ -316,7 +322,7 @@ fun ForumPane(
             }
             // tahmin paylaşma: yalnızca maç başlamadan, ana yorumda, maç başına bir kez (sunucu da denetler)
             val m = a.match
-            val canPick = Forum.picksOn == true && replyTo == null && m != null && !m.played &&
+            val canPick = Forum.picksOn == true && replyTo == null && m != null && !m.played && pickTabList.isNotEmpty() &&
                 (live == null || live.state == "pre") && java.time.Instant.now().isBefore(kickoffInstant(m)) &&
                 comments?.none { it.userId == session.userId && it.pick != null && it.parentId == null } == true
             val attached = pick?.takeIf { canPick }
@@ -381,13 +387,10 @@ fun ForumPane(
     }
     member?.let { m -> stats[m.userId]?.let { st -> MemberCardDialog(m.username, st) { member = null } } }
     if (Forum.spamWarning) SpamWarningDialog { Forum.spamWarning = false }
-    if (pickSheet) {
-        // oyuncu tahmini ve v54 dışındaki pazarlar yalnızca sunucu hazırsa (forum_v55 / v58.sql) ve maç canlı skor
-        // tablosundaysa (sonucu sunucu oradan yazar)
-        val players = if (Forum.playerPicksOn == true && live?.fxId != null) pickPlayers else emptyList()
+    if (pickSheet && pickTabList.isNotEmpty()) {
         PickSheet(
             com.mactahmin.app.core.Names.display(a.home), com.mactahmin.app.core.Names.display(a.away), pick,
-            onDismiss = { pickSheet = false }, players = players, markets = Forum.marketsOn == true && live?.fxId != null,
+            onDismiss = { pickSheet = false }, players = pickPlayerList, tabs = pickTabList,
             combine = Forum.marketsOn == true,
         ) { pick = it; pickSheet = false }
     }

@@ -440,7 +440,23 @@ class ScreenshotTest {
                     }
                 }
             }
-            // İddaa pazarlarının tamamı (forum_v58.sql): sekmeler; "_temel" sunucu hazır değilken (yalnızca temel seçenekler)
+            // İddaa pazarları (forum_v58.sql): sekmeler; yalnızca maçta oranı açılmış seçenekler (bu örnekte kırmızı kart, penaltı,
+            // "yarı kazanamaz" ve 3:0 handikap kapalı); "_temel" sunucu hazır değilken (yalnızca temel seçenekler)
+            val open = buildSet {
+                addAll(listOf("1", "X", "2", "1X", "12", "X2", "BY", "BN", "TEK", "CIFT", "YK.E1", "YK.D1", "FK.0", "IG.0", "IG.1", "IG.2"))
+                for (l in listOf("0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5")) { add("O$l"); add("U$l") }
+                for (p in listOf("I", "2")) for (l in listOf("0.5", "1.5", "2.5")) { add("${p}O$l"); add("${p}U$l") }
+                for (p in listOf("E", "D")) for (l in listOf("0.5", "1.5", "2.5", "3.5")) { add("${p}O$l"); add("${p}U$l") }
+                for (l in listOf("7.5", "8.5", "9.5", "10.5", "11.5")) { add("CO$l"); add("CU$l") }
+                for (l in listOf("2.5", "3.5", "4.5", "5.5")) { add("KO$l"); add("KU$l") }
+                for (r in listOf("1", "X", "2")) { add("IY.$r"); add("2Y.$r"); add("CY.$r"); add("CR.$r"); for (b in listOf("1", "X", "2")) add("IM.$r$b") }
+                for (r in listOf("1", "X", "2")) for (h in listOf("01", "02", "03", "10", "20")) add("HC$h.$r")
+                addAll(listOf("IYC.1X", "IYC.12", "IYC.X2", "IKG.1", "IKG.0", "TA01", "TA23", "TA45", "TA6"))
+                for (t in listOf("HY", "GY", "KS")) for (x in listOf("E1", "E0", "D1", "D0")) add("$t.$x")
+                for (x in 1..3) { add("FK.E$x"); add("FK.D$x") }
+                for (h in 0..2) for (a in 0..2) add("IS$h-$a")
+                for (h in 0..4) for (a in 0..4) add("S$h-$a")
+            }
             for ((name, initial, markets) in listOf(
                 Triple("forum_tahmin_secici", "1&O2.5&BY", true), Triple("forum_tahmin_secici_yari", "IM.21", true),
                 Triple("forum_tahmin_secici_handikap", "HC03.2", true), Triple("forum_tahmin_secici_goller", "GY.E1", true), Triple("forum_tahmin_secici_skor", "S2-1", true),
@@ -449,7 +465,9 @@ class ScreenshotTest {
                 shot("$name$sfx", dark) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
-                            com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", initial, markets = markets) {}
+                            com.mactahmin.app.ui.PickPicker(
+                                "Galatasaray", "Fenerbahçe", initial, tabs = com.mactahmin.app.ui.pickTabs(markets, emptyList(), open), combine = markets,
+                            ) {}
                         }
                     }
                 }
@@ -458,11 +476,11 @@ class ScreenshotTest {
             val pls = listOf(
                 "1" to "M. Icardi", "2" to "V. Osimhen", "3" to "B. Yılmaz", "4" to "L. Sané", "5" to "G. Sara", "6" to "D. Sánchez",
                 "11" to "E. Džeko", "12" to "Y. En-Nesyri", "13" to "D. Tadić", "14" to "S. Amrabat", "15" to "F. Kostić", "16" to "M. Škriniar",
-            ).mapIndexed { i, (id, n) -> com.mactahmin.app.data.ForumPick.PickPlayer(id, n, i < 6) }
+            ).mapIndexed { i, (id, n) -> com.mactahmin.app.data.ForumPick.PickPlayer(id, n, i < 6, goal = i != 11, card = i % 4 != 0) }
             shot("forum_tahmin_secici_oyuncu$sfx", dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
-                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", "1&K16:M. Škriniar&G2:V. Osimhen", pls, markets = true, scroll = androidx.compose.foundation.ScrollState(100000)) {}
+                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", "1&K16:M. Škriniar&G2:V. Osimhen", pls, scroll = androidx.compose.foundation.ScrollState(100000)) {}
                     }
                 }
             }

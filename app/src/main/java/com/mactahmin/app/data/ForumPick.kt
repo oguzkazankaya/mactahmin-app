@@ -263,8 +263,11 @@ object ForumPick {
         val label: String get() = name + if (goal) " gol atar" else " kart görür"
     }
 
-    /** Seçicideki oyuncu: kimlik, görünen kısa ad, ev sahibinden mi */
-    class PickPlayer(val id: String, val name: String, val home: Boolean)
+    /**
+     * Seçicideki oyuncu: kimlik, görünen kısa ad, ev sahibinden mi; [goal] gol atar pazarında, [card] kart görür pazarında
+     * oranı açık (yalnızca açık olan seçenek gösterilir)
+     */
+    class PickPlayer(val id: String, val name: String, val home: Boolean, val goal: Boolean = true, val card: Boolean = false)
 
     private val PLAYER = Regex("^([GK])([0-9]{1,10}):([^:&]{2,32})$")
 
@@ -279,6 +282,10 @@ object ForumPick {
             .replace(Regex("\\s+"), " ").trim().take(32).trim()
         return t.takeIf { it.length >= 2 }
     }
+
+    /** Açık seçeneklerdeki ("Pk") kart görür pazarının oyuncu kimlikleri ("K<kimlik>") */
+    fun cardPlayers(picks: Set<String>?): List<String> =
+        picks.orEmpty().filter { it.length > 1 && it[0] == 'K' && it.drop(1).all(Char::isDigit) }.map { it.drop(1) }.sorted()
 
     /** Pazar kaydındaki oyuncu gol atar oranlarından ("G<kimlik>" kodları) oyuncu kimlikleri, en olasıdan başlayarak */
     fun marketPlayers(book: Map<String, Double>?): List<String> =
