@@ -596,13 +596,22 @@ object Forum {
     var marketsOn by mutableStateOf<Boolean?>(null)
         private set
 
+    /**
+     * Sunucu hesaplanabilen bütün pazarları biliyor mu (supabase/forum_v59.sql: `forum_pick_version` 59; yoksa seçicide
+     * yalnızca v58'in bildiği seçenekler ([ForumPick.known58]), oyuncularda yalnızca gol atar / kart görür)
+     */
+    var allMarketsOn by mutableStateOf<Boolean?>(null)
+        private set
+
     private suspend fun checkMarkets(bearer: String?) {
         if (marketsOn != null) return
-        marketsOn = try {
-            (call("POST", "/rest/v1/rpc/forum_pick_version", "{}", bearer).trim().toIntOrNull() ?: 0) >= 58
+        val v = try {
+            call("POST", "/rest/v1/rpc/forum_pick_version", "{}", bearer).trim().toIntOrNull() ?: 0
         } catch (e: ForumException) {
-            if (e.code == 404 || e.code == 400) false else return
+            if (e.code == 404 || e.code == 400) 0 else return
         }
+        allMarketsOn = v >= 59
+        marketsOn = v >= 58
     }
 
     private suspend fun selectComments(cols: String, rest: String, bearer: String?): JSONArray {

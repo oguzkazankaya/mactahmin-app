@@ -476,11 +476,23 @@ class ScreenshotTest {
             val pls = listOf(
                 "1" to "M. Icardi", "2" to "V. Osimhen", "3" to "B. Yılmaz", "4" to "L. Sané", "5" to "G. Sara", "6" to "D. Sánchez",
                 "11" to "E. Džeko", "12" to "Y. En-Nesyri", "13" to "D. Tadić", "14" to "S. Amrabat", "15" to "F. Kostić", "16" to "M. Škriniar",
-            ).mapIndexed { i, (id, n) -> com.mactahmin.app.data.ForumPick.PickPlayer(id, n, i < 6, goal = i != 11, card = i % 4 != 0) }
-            shot("forum_tahmin_secici_oyuncu$sfx", dark) {
+            ).mapIndexed { i, (id, n) ->
+                // forum_v59: gol / ilk gol / son gol / asist / gol veya asist / kart / şut eşikleri
+                val mk = buildSet {
+                    if (i != 11) { add("G"); add("PF"); add("PL"); add("PB") }
+                    if (i % 3 == 0) add("PA")
+                    if (i % 4 != 0) add("K")
+                    for (n2 in 1..(if (i < 3 || i in 6..8) 4 else 2)) { add("PS$n2"); add("PT$n2") }
+                }
+                com.mactahmin.app.data.ForumPick.PickPlayer(id, n, i < 6, mk)
+            }
+            for ((name, initial) in listOf(
+                "forum_tahmin_secici_oyuncu" to "1&K16:M. Škriniar&G2:V. Osimhen",
+                "forum_tahmin_secici_oyuncu_sut" to "PS2.1:M. Icardi",
+            )) shot("$name$sfx", dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp)) {
-                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", "1&K16:M. Škriniar&G2:V. Osimhen", pls, scroll = androidx.compose.foundation.ScrollState(100000)) {}
+                        com.mactahmin.app.ui.PickPicker("Galatasaray", "Fenerbahçe", initial, pls, scroll = androidx.compose.foundation.ScrollState(100000)) {}
                     }
                 }
             }

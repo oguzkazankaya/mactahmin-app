@@ -197,18 +197,25 @@ private fun PickGroupTitle(title: String) {
 
 /**
  * Seçicinin sekmeleri: [markets] (sunucu v58'i biliyor, maç canlı skor tablosunda) yoksa yalnızca v54 seçenekleri tek sekmede;
- * yalnızca [open]daki (maçta oranı açılmış) seçenekler, boş kalan grup ve sekme gösterilmez; oyuncu varsa sonda "Oyuncu" (null)
+ * [all] (sunucu v59'u biliyor) yoksa yalnızca v58'in bildikleri; yalnızca [open]daki (maçta oranı açılmış) seçenekler, boş
+ * kalan grup ve sekme gösterilmez; oyuncu varsa sonda "Oyuncu" (null)
  */
-internal fun pickTabs(markets: Boolean, players: List<ForumPick.PickPlayer>, open: Set<String>?): List<ForumPick.Category?> {
+internal fun pickTabs(markets: Boolean, players: List<ForumPick.PickPlayer>, open: Set<String>?, all: Boolean = true): List<ForumPick.Category?> {
     fun keep(c: ForumPick.Category, ok: (String) -> Boolean) = ForumPick.Category(
         c.title,
         c.groups.map { g -> ForumPick.Group(g.title, g.options.filter { ok(it.code) }) }.filter { it.options.isNotEmpty() },
     )
-    val avail: (String) -> Boolean = { open == null || it in open }
+    val avail: (String) -> Boolean = { (open == null || it in open) && (all || ForumPick.known58(it)) }
     val cats = if (markets) ForumPick.CATEGORIES.map { keep(it, avail) }
     else listOf(keep(ForumPick.CATEGORIES.first()) { it in ForumPick.BASIC && avail(it) })
     return cats.filter { it.groups.isNotEmpty() } + if (players.isNotEmpty()) listOf(null) else emptyList()
 }
+
+/** Oyuncuların pazarları sunucunun bildikleriyle ([all] yoksa yalnızca gol atar / kart görür); pazarı kalmayan oyuncu çıkar */
+internal fun pickPlayersFor(players: List<ForumPick.PickPlayer>, all: Boolean): List<ForumPick.PickPlayer> =
+    if (all) players.filter { it.markets.isNotEmpty() }
+    else players.map { ForumPick.PickPlayer(it.id, it.name, it.home, it.markets.filter { m -> m == "G" || m == "K" }.toSet()) }
+        .filter { it.markets.isNotEmpty() }
 
 /** Panelin içeriği (ekran görüntüsü testinde de bu çizilir) */
 @OptIn(ExperimentalLayoutApi::class)
@@ -223,21 +230,25 @@ fun PickPicker(
     // seçicide görünenler (sunucunun bilmediği ya da maçta olmayan oyuncunun seçimi bırakılır)
     val shown = remember(tabs, players) {
         tabs.filterNotNull().flatMap { c -> c.groups.flatMap { g -> g.options.map { it.code } } }.toSet() +
-            players.flatMap { p -> listOfNotNull(true.takeIf { p.goal }, false.takeIf { p.card }).map { ForumPick.Player(it, p.id, p.name).code } }
+            players.flatMap { p -> p.markets.mapNotNull { ForumPick.fromToken(it, p.id, p.name)?.code } }
     }
     // seçim: katalogdaki seçenekler ve oyuncu tahminleri; sunucu hazırsa dilediğince birleşir (kullanıcı kuralı), değilse tek
     var sel by remember { mutableStateOf(ForumPick.parts(initial).orEmpty().map { it.code }.filter { it in shown }.let { if (combine) it else it.take(1) }) }
     fun tap(code: String) {
         sel = if (combine) ForumPick.toggle(sel, code) else if (code in sel) emptyList() else listOf(code)
     }
-    // oyuncu pazarları: yalnızca oranı açık olan ("Gol atar" / "Kart görür")
-    val modes = listOfNotNull(
-        (true to "Gol atar").takeIf { players.any { it.goal } },
-        (false to "Kart görür").takeIf { players.any { it.card } },
-    )
-    var goalMode by remember {
-        mutableStateOf(sel.asReversed().firstNotNullOfOrNull { ForumPick.player(it)?.goal } ?: modes.firstOrNull()?.first ?: true)
+    // oyuncu pazarları: yalnızca oranı açık olanlar (tür düğmeleri; şut / faul / kurtarışta eşik düğmeleri "1+", "2+" …)
+    val modes = remember(players) {
+        ForumPick.PLAYER_TYPES.filter { t -> players.any { p -> p.markets.any { ForumPick.tokenType(it) == t.code } } }
     }
+    val lastPlayer = sel.asReversed().firstNotNullOfOrNull { ForumPick.player(it) }
+    var mode by remember { mutableStateOf(lastPlayer?.type ?: modes.firstOrNull()?.code ?: "G") }
+    if (modes.isNotEmpty() && modes.none { it.code == mode }) mode = modes.first().code
+    val levels = remember(players, mode) {
+        players.flatMap { p -> p.markets.filter { ForumPick.tokenType(it) == mode }.map { ForumPick.tokenLevel(it) } }.distinct().sorted()
+    }
+    var level by remember { mutableStateOf(lastPlayer?.n ?: 0) }
+    if (level !in levels) level = levels.firstOrNull() ?: 0
     var tab by remember {
         mutableStateOf(
             sel.firstOrNull()?.let { c ->
@@ -286,13 +297,19 @@ fun PickPicker(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PickGroupTitle("OYUNCU")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        modes.forEach { (g, t) ->
-                            SoftChip(t, onClick = { goalMode = g }, selected = goalMode == g)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        modes.forEach { t ->
+                            SoftChip(t.chip, onClick = { mode = t.code }, selected = mode == t.code)
                         }
                     }
+                    if (levels.size > 1 || levels.firstOrNull()?.let { it > 0 } == true) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            levels.forEach { n -> SoftChip("$n+", onClick = { level = n }, selected = level == n) }
+                        }
+                    }
+                    val token = ForumPick.token(mode, level)
                     listOf(true to home, false to away).forEach { (isHome, team) ->
-                        val list = players.filter { it.home == isHome && (if (goalMode) it.goal else it.card) }
+                        val list = players.filter { it.home == isHome && token in it.markets }
                         if (list.isNotEmpty()) {
                             Text(
                                 team,
@@ -305,7 +322,7 @@ fun PickPicker(
                             )
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 list.forEach { pl ->
-                                    val code = ForumPick.Player(goalMode, pl.id, pl.name).code
+                                    val code = ForumPick.Player(mode, level, pl.id, pl.name).code
                                     SoftChip(pl.name, onClick = { tap(code) }, selected = code in sel)
                                 }
                             }

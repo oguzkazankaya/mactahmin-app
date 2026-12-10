@@ -152,7 +152,7 @@
   function check(r) { if (r && r.error) { var x = new Error(errText(r.error, r.status)); x.status = r.status; x.code = r.error.code; throw x; } return r; }
   function fail(e) { return e && e.message && !(e instanceof TypeError) ? e.message : errText(e); }
 
-  // ---------------------------------------------------------------- forumda tahmin paylaşma (data/ForumPick.kt = pick.js, supabase/forum_v54..v58.sql)
+  // ---------------------------------------------------------------- forumda tahmin paylaşma (data/ForumPick.kt = pick.js, supabase/forum_v54..v59.sql)
   // seçenek kataloğu, birleşik pazar kuralları ve skordan sonuç pick.js'te (masaüstü yorumlarım sayfası da kullanır)
   var P = window.SantraPick;
   var PICK_CLOSED = 'Maç başladı; tahmin yalnızca maç öncesinde paylaşılır';
@@ -162,6 +162,8 @@
   var playerOn = null;
   /** sunucuda İddaa pazarlarının tamamı var mı (forum_v58.sql forum_pick_version() ≥ 58; yoksa yalnızca temel seçenekler) */
   var marketsOn = null, marketsAsk = false;
+  /** sunucu hesaplanabilen bütün pazarları biliyor mu (forum_v59.sql: ≥ 59; yoksa yalnızca v58'in bildikleri, oyuncuda gol / kart) */
+  var allOn = null;
   /**
    * maça özel oyuncu tahmini (ForumPick.kt Player, forum_v55.sql): "G<kimlik>:<kısa ad>" gol atar, "K<kimlik>:<kısa ad>" kart görür;
    * yalnızca tek başına, yalnızca oyuncu pazarı açık maçta (bültenin "pp" alanı); sonucu sunucu yazar (pick_hit: 1 / 0 / 2 iade)
@@ -206,13 +208,13 @@
    * seçicinin sekmeleri (ForumPickViews.kt pickTabs): pazarlar kapalıysa yalnızca temel seçenekler; yalnızca [open]daki (maçta
    * oranı açılmış, bültenin "pk" alanı; yoksa hepsi) seçenekler, boş kalan grup ve sekme gösterilmez; null = Oyuncu sekmesi
    */
-  function pickTabs(markets, players, open) {
+  function pickTabs(markets, players, open, all) {
     function keep(c, ok) {
       return { title: c.title, groups: c.groups.map(function (g) {
         return { title: g.title, options: g.options.filter(function (o) { return ok(o.code); }) };
       }).filter(function (g) { return g.options.length; }) };
     }
-    function avail(c) { return !open || open[c] === 1; }
+    function avail(c) { return (!open || open[c] === 1) && (all !== false || P.known58(c)); }
     var cats = markets ? P.CATEGORIES.map(function (c) { return keep(c, avail); })
       : [keep(P.CATEGORIES[0], function (c) { return P.BASIC.indexOf(c) >= 0 && avail(c); })];
     cats = cats.filter(function (c) { return c.groups.length; });
@@ -225,9 +227,34 @@
     m.pk.split(' ').forEach(function (c) { if (c) o[c] = 1; });
     return o;
   }
-  /** oyuncunun açık pazarları (bültenin "pp" satırının 4. alanı "g" / "k" / "gk"; eski bültende yalnızca gol atar) */
-  function ppGoal(p) { return p[3] == null || String(p[3]).indexOf('g') >= 0; }
-  function ppCard(p) { return p[3] != null && String(p[3]).indexOf('k') >= 0; }
+  /**
+   * oyuncunun açık pazarları (ForumPick.kt PickPlayer.markets): bültenin "pp" satırının 4. alanı "G,K,PF,PS2" (eski bültende
+   * "g" / "k" / "gk", daha eskisinde yok: yalnızca gol atar)
+   */
+  function ppMarkets(p) {
+    var x = p[3];
+    if (x == null) return ['G'];
+    x = String(x);
+    if (/^[gk]*$/.test(x)) return (x.indexOf('g') >= 0 ? ['G'] : []).concat(x.indexOf('k') >= 0 ? ['K'] : []);
+    return x.split(',').filter(Boolean);
+  }
+  function tokType(t) { return t.replace(/[0-9]+$/, ''); }
+  function tokLevel(t) { var n = /([0-9]+)$/.exec(t); return n ? +n[1] : 0; }
+  /** belirteçten ("PS2") oyuncu tahmini kodu (geçersizse null) */
+  function tokCode(t, id, name) {
+    var ty = tokType(t), def = null;
+    P.PLAYER_TYPES.forEach(function (x) { if (x[0] === ty) def = x; });
+    if (!def) return null;
+    var c = P.playerCode(ty, def[3] ? tokLevel(t) : 0, id, name);
+    return P.player(c) ? c : null;
+  }
+  /** oyuncuların pazarları sunucunun bildikleriyle ([all] yoksa yalnızca gol atar / kart görür; ForumPickViews.kt pickPlayersFor) */
+  function pickPlayersFor(players, all) {
+    return (players || []).map(function (p) {
+      var mk = ppMarkets(p).filter(function (t) { return all || t === 'G' || t === 'K'; });
+      return [p[0], p[1], p[2], mk.join(',')];
+    }).filter(function (p) { return p[3]; });
+  }
   /**
    * tahmin seçme paneli (ForumPickViews.kt PickPicker): başlık + sekmeler üstte, seçenekler kayar, önizleme + "Ekle" altta sabit.
    * [players]: [kimlik, kısa ad, ev sahibinden mi, açık pazarlar "g" / "k" / "gk"] (oyuncu pazarları); [tabs]: [pickTabs] ile
@@ -237,16 +264,21 @@
     players = players || [];
     var shown = {};
     tabs.forEach(function (t) { if (t) t.groups.forEach(function (g) { g.options.forEach(function (o) { shown[o.code] = 1; }); }); });
-    players.forEach(function (p) { if (ppGoal(p)) shown['G' + p[0] + ':' + p[1]] = 1; if (ppCard(p)) shown['K' + p[0] + ':' + p[1]] = 1; });
+    players.forEach(function (p) { ppMarkets(p).forEach(function (t) { var c = tokCode(t, p[0], p[1]); if (c) shown[c] = 1; }); });
     var sel = (pickParts(initial) || []).map(function (x) { return x.code; }).filter(function (c) { return shown[c]; });
     if (!combine) sel = sel.slice(0, 1);
     function tap(c) { sel = combine ? P.toggle(sel, c) : sel.indexOf(c) >= 0 ? [] : [c]; }
-    // oyuncu pazarları: yalnızca oranı açık olan ("Gol atar" / "Kart görür")
-    var modes = [];
-    if (players.some(ppGoal)) modes.push([true, 'Gol atar']);
-    if (players.some(ppCard)) modes.push([false, 'Kart görür']);
-    var goalMode = modes.length ? modes[0][0] : true;
-    sel.forEach(function (c) { var x = pickPlayer(c); if (x) goalMode = x.goal; });
+    // oyuncu pazarları: yalnızca oranı açık olanlar (tür düğmeleri; şut / faul / kurtarışta eşik düğmeleri "1+", "2+" …)
+    var modes = P.PLAYER_TYPES.filter(function (t) { return players.some(function (p) { return ppMarkets(p).some(function (k) { return tokType(k) === t[0]; }); }); });
+    var mode = modes.length ? modes[0][0] : 'G', level = 0;
+    sel.forEach(function (c) { var x = pickPlayer(c); if (x) { mode = x.type; level = x.n; } });
+    function levels() {
+      var o = [];
+      players.forEach(function (p) { ppMarkets(p).forEach(function (k) { if (tokType(k) === mode && o.indexOf(tokLevel(k)) < 0) o.push(tokLevel(k)); }); });
+      return o.sort(function (a, b) { return a - b; });
+    }
+    function fixLevel() { var l = levels(); if (l.indexOf(level) < 0) level = l.length ? l[0] : 0; }
+    fixLevel();
     var tab = 0;
     if (sel.length && pickPlayer(sel[0])) tab = tabs.length - 1;
     else if (sel.length) tabs.forEach(function (t, i) { if (t && !tab && t.groups.some(function (g) { return g.options.some(function (o) { return o.code === sel[0]; }); })) tab = i; });
@@ -262,13 +294,17 @@
       });
       else {
         h += '<div class="fo-psg"><i></i>OYUNCU</div><div class="fo-psc">' + modes.map(function (x) {
-          return chip(x[1], goalMode === x[0], 'data-pm="' + (x[0] ? 'G' : 'K') + '"');
+          return chip(x[1], mode === x[0], 'data-pm="' + x[0] + '"');
+        }).join('') + '</div>';
+        var lv = levels(), tk = level > 0 ? mode + level : mode;
+        if (lv.length > 1 || (lv.length && lv[0] > 0)) h += '<div class="fo-psc">' + lv.map(function (n) {
+          return chip(n + '+', level === n, 'data-pl="' + n + '"');
         }).join('') + '</div>';
         [[1, home], [0, away]].forEach(function (t) {
-          var ps = players.filter(function (p) { return +p[2] === t[0] && (goalMode ? ppGoal(p) : ppCard(p)); });
+          var ps = players.filter(function (p) { return +p[2] === t[0] && ppMarkets(p).indexOf(tk) >= 0; });
           if (!ps.length) return;
           h += '<div class="fo-pst2 ell">' + M.esc(t[1]) + '</div><div class="fo-psc">' + ps.map(function (p) {
-            var c = (goalMode ? 'G' : 'K') + p[0] + ':' + p[1];
+            var c = tokCode(tk, p[0], p[1]);
             return chip(p[1], sel.indexOf(c) >= 0, 'data-pc="' + M.esc(c) + '"');
           }).join('') + '</div>';
         });
@@ -300,7 +336,8 @@
         dlg.addEventListener('click', function (e) {
           var b = e.target.closest('button'); if (!b || b.classList.contains('tab')) return;
           if (b.hasAttribute('data-pc')) tap(b.getAttribute('data-pc'));
-          else if (b.hasAttribute('data-pm')) goalMode = b.getAttribute('data-pm') === 'G';
+          else if (b.hasAttribute('data-pm')) { mode = b.getAttribute('data-pm'); fixLevel(); }
+          else if (b.hasAttribute('data-pl')) level = +b.getAttribute('data-pl');
           else if (b.hasAttribute('data-pclear')) sel = [];
           else if (b.hasAttribute('data-pok')) { close(); done(code()); return; }
           else return;
@@ -334,7 +371,7 @@
         // İddaa pazarlarının tamamı (forum_v58.sql): sürüm fonksiyonu yoksa yalnızca temel seçenekler
         if (marketsOn === null && !marketsAsk) {
           marketsAsk = true;
-          sb.rpc('forum_pick_version').then(function (v) { marketsOn = !v.error && +v.data >= 58; }, function () { marketsAsk = false; });
+          sb.rpc('forum_pick_version').then(function (v) { marketsOn = !v.error && +v.data >= 58; allOn = !v.error && +v.data >= 59; }, function () { marketsAsk = false; });
         }
       }
       return r;
@@ -579,8 +616,9 @@
     // seçicinin içeriği: oyuncu tahmini ve İddaa pazarlarının tamamı yalnızca sunucu hazırsa (forum_v55 / v58.sql) ve maç canlı
     // skor tablosundaysa (sonucu sunucu oradan yazar); yalnızca maçta oranı açılmış seçenekler (kullanıcı kuralı), hiçbiri yoksa + yok
     function pickCtx() {
-      var lr = liveRow(), fx = !!(lr && lr.id != null), pls = playerOn === true && fx && m.pp ? m.pp : [];
-      return { players: pls, tabs: pickTabs(marketsOn === true && fx, pls, openSet(m)) };
+      var lr = liveRow(), fx = !!(lr && lr.id != null), all = allOn === true;
+      var pls = playerOn === true && fx && m.pp ? pickPlayersFor(m.pp, all) : [];
+      return { players: pls, tabs: pickTabs(marketsOn === true && fx, pls, openSet(m), all) };
     }
     function canPick() {
       var u = M.user(), ko = koMs(m);

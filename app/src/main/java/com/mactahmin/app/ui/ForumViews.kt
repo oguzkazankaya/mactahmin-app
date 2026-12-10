@@ -120,10 +120,14 @@ fun ForumPane(
     var pickSheet by remember { mutableStateOf(false) }
     // tahmin seçicisi: oyuncu tahmini ve v54 dışındaki pazarlar yalnızca sunucu hazırsa (forum_v55 / v58.sql) ve maç canlı skor
     // tablosundaysa (sonucu sunucu oradan yazar); yalnızca maçta oranı açılmış seçenekler (kullanıcı kuralı), hiçbiri yoksa + yok
-    val pickPlayerList = if (Forum.playerPicksOn == true && live?.fxId != null) pickPlayers else emptyList()
+    // v59 yoksa (forum_pick_version < 59) yalnızca v58'in bildiği seçenekler ve oyuncularda gol atar / kart görür
+    val pickAll = Forum.allMarketsOn == true
+    val pickPlayerList = remember(pickPlayers, pickAll, Forum.playerPicksOn, live?.fxId) {
+        if (Forum.playerPicksOn == true && live?.fxId != null) pickPlayersFor(pickPlayers, pickAll) else emptyList()
+    }
     val pickMarkets = Forum.marketsOn == true && live?.fxId != null
     val pickOpen = remember(a.match) { com.mactahmin.app.core.MarketBook.forumPicks(a.match?.picks, a.match?.odds?.book) }
-    val pickTabList = remember(pickMarkets, pickPlayerList, pickOpen) { pickTabs(pickMarkets, pickPlayerList, pickOpen) }
+    val pickTabList = remember(pickMarkets, pickPlayerList, pickOpen, pickAll) { pickTabs(pickMarkets, pickPlayerList, pickOpen, pickAll) }
     var sending by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
     /** bu oturumda şikâyet edilip gizlenen yorumlar */

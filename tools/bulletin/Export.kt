@@ -56,7 +56,7 @@ fun main(args: Array<String>) {
                 // forumda paylaşılabilen, oranı açılmış seçenekler (kullanıcı kuralı; uygulama MarketBook.forumPicks ile aynı küme)
                 a.match?.takeIf { !it.played && it.season == engine.currentSeason }?.let { m ->
                     o["pk"] = com.mactahmin.app.core.MarketBook.forumPicks(m.picks, m.odds?.book)
-                        .filter { !(it.length > 1 && it[0] == 'K' && it[1].isDigit()) }.sorted().joinToString(" ")
+                        .filter { PickPlayers.token(it) == null }.sorted().joinToString(" ")
                 }
             }
         }
@@ -361,9 +361,9 @@ private fun venueInfo(f: File): Map<String, List<Pair<LocalDate, List<String?>>>
 }
 
 /**
- * Forumda oyuncu tahmini (supabase/forum_v55.sql; uygulama DetailScreen pickPlayers ile aynı liste): başlamamış maçta oyuncu
- * pazarı açıksa (gol atar "G<kimlik>" oranları, kart görür "K<kimlik>" açık seçenekleri) pazardaki oyuncular: [kimlik, kısa ad,
- * ev sahibinden mi 1/0, açık pazarlar "g" / "k" / "gk"].
+ * Forumda oyuncu tahmini (supabase/forum_v55 / v59.sql; uygulama DetailScreen pickPlayers ile aynı liste): başlamamış maçta
+ * oyuncu pazarı açıksa (gol atar "G<kimlik>" oranları, açık seçeneklerdeki "K<kimlik>", "PF.<kimlik>", "PS2.<kimlik>" …)
+ * pazardaki oyuncular: [kimlik, kısa ad, ev sahibinden mi 1/0, açık pazarlar virgülle "G,K,PF,PS2"].
  * Adlar takım kadrolarından (data/players/<sezon>/team/<id>.json, ayrılan oyuncu yok). Oran yazılmaz.
  */
 private class PickPlayers(val dataDir: File, val season: String) {
@@ -384,18 +384,29 @@ private class PickPlayers(val dataDir: File, val season: String) {
     operator fun invoke(engine: Engine, a: Analysis): List<List<Any>>? {
         val m = a.match ?: return null
         if (m.played || m.season != engine.currentSeason) return null
-        // gol atar ("G<kimlik>" oranları, en olasıdan) ve kart görür ("K<kimlik>" açık seçenekleri) pazarlarındaki oyuncular
-        val goals = m.odds?.book.orEmpty().entries
+        // gol atar ("G<kimlik>" oranları, en olasıdan) ve açık seçeneklerdeki oyuncu pazarları (uygulama ForumPick.playerMarkets)
+        val markets = LinkedHashMap<String, MutableSet<String>>()
+        m.odds?.book.orEmpty().entries
             .filter { it.key.length > 1 && it.key[0] == 'G' && it.key.drop(1).all(Char::isDigit) }
-            .sortedBy { it.value }.map { it.key.drop(1) }
-        val cards = m.picks.orEmpty().filter { it.length > 1 && it[0] == 'K' && it.drop(1).all(Char::isDigit) }.map { it.drop(1) }.sorted().toSet()
-        val ids = (goals + cards).distinct()
-        if (ids.isEmpty()) return null
+            .sortedBy { it.value }.forEach { markets.getOrPut(it.key.drop(1)) { linkedSetOf() } += "G" }
+        m.picks.orEmpty().sorted().forEach { t -> token(t)?.let { (id, k) -> markets.getOrPut(id) { linkedSetOf() } += k } }
+        if (markets.isEmpty()) return null
         val h = squad(engine.data.teamInfo[a.home]?.id ?: return null)
         val aw = squad(engine.data.teamInfo[a.away]?.id ?: return null)
-        // [kimlik, kısa ad, ev sahibinden mi 1/0, açık pazarlar "g" / "k" / "gk"]
-        fun mk(id: String) = (if (id in goals) "g" else "") + (if (id in cards) "k" else "")
-        return ids.mapNotNull { id -> h[id]?.let { listOf(id, it, 1, mk(id)) } ?: aw[id]?.let { listOf(id, it, 0, mk(id)) } }.takeIf { it.isNotEmpty() }
+        // [kimlik, kısa ad, ev sahibinden mi 1/0, açık pazarlar "G,K,PF,PS2"]
+        return markets.mapNotNull { (id, ks) ->
+            val mk = ks.joinToString(",")
+            h[id]?.let { listOf(id, it, 1, mk) } ?: aw[id]?.let { listOf(id, it, 0, mk) }
+        }.takeIf { it.isNotEmpty() }
+    }
+
+    companion object {
+        private val TOKEN = Regex("^([GK])([0-9]{1,10})$")
+        private val TOKEN_P = Regex("^(P[FLAB]|P[STUV][1-9])\\.([0-9]{1,10})$")
+        /** açık seçeneklerdeki oyuncu belirteci (uygulama ForumPick.playerToken): "PS2.123" -> (123, "PS2"); değilse null */
+        fun token(t: String): Pair<String, String>? =
+            TOKEN.matchEntire(t)?.let { it.groupValues[2] to it.groupValues[1] }
+                ?: TOKEN_P.matchEntire(t)?.let { it.groupValues[2] to it.groupValues[1] }
     }
 
     /** uygulamadaki ForumPick.cleanName ile aynı (sunucu forum_pick_player_ok: rakam ve işaret yok, en çok 32 harf) */
