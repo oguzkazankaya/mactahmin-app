@@ -605,6 +605,28 @@
     });
   }
   M.need = needFile;
+  /**
+   * TeamNameText kuralı (puan tabloları): [data-fit] öğesindeki tam ad tek satıra sığmazsa kısa ad (MT.shortest,
+   * data-fit = ham ad), o da sığmazsa CSS'in "…"si. Takım kütüphanesi gerekince yüklenir.
+   */
+  var fitWait = null;
+  M.fitShort = function (root) {
+    if (!window.MT || !MT.L || !MT.shortest) {
+      if (!fitWait) fitWait = needFile('team').then(function () { return MT.lib(); }).then(function () { M.fitShort(D); }).catch(function () { fitWait = null; });
+      return;
+    }
+    Array.prototype.forEach.call((root || D).querySelectorAll('[data-fit]'), function (el) {
+      var full = el.getAttribute('data-f') || el.textContent, short = MT.shortest(el.getAttribute('data-fit'));
+      el.setAttribute('data-f', full);
+      if (!el.offsetParent) return;
+      el.textContent = full;
+      if (!short || short === full) return;
+      var rg = D.createRange(); rg.selectNodeContents(el);
+      if (rg.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.25) el.textContent = short;
+    });
+  };
+  var fitT2 = 0;
+  window.addEventListener('resize', function () { clearTimeout(fitT2); fitT2 = setTimeout(function () { if (window.MT && MT.L) M.fitShort(D); }, 150); });
   function getDef(name) {
     if (defs[name]) return Promise.resolve(defs[name]);
     var file = ROUTES[name];

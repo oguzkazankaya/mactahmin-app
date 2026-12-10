@@ -15,9 +15,10 @@
 .pt-tbl { display: flex; flex-direction: column; }
 .pt-hd { display: flex; align-items: center; padding: 4px; }
 .pt-hd .rk { width: 30px; flex: none; }
-.pt-tbl .o, .pt-grp .o { width: 26px; flex: none; text-align: right; }
-.pt-tbl .av, .pt-grp .av { width: 36px; flex: none; text-align: right; }
-.pt-tbl .p, .pt-grp .p { width: 32px; flex: none; text-align: right; }
+.pt-tbl .o, .pt-grp .o { width: 22px; flex: none; text-align: right; white-space: nowrap; }
+.pt-tbl .wdl, .pt-grp .wdl { width: 20px; flex: none; text-align: right; white-space: nowrap; }
+.pt-tbl .av, .pt-grp .av { width: 30px; flex: none; text-align: right; white-space: nowrap; }
+.pt-tbl .p, .pt-grp .p { width: 26px; flex: none; text-align: right; white-space: nowrap; }
 .pt-dv { height: 1px; border: 0; margin: 0; background: var(--outline-variant); }
 .pt-dv.soft { background: color-mix(in srgb, var(--outline-variant) 40%, transparent); }
 .pt-r { display: flex; align-items: center; width: 100%; text-align: left; padding: 5px 4px; border-radius: 6px; font-size: 12px; line-height: 16px; letter-spacing: .4px; }
@@ -29,6 +30,9 @@
 .pt-r .rk .up { color: var(--win); } .pt-r .rk .dn { color: var(--loss); }
 .pt-r .crest { margin-right: 6px; }
 .pt-r .nm { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.pt-r .nm .t { display: flex; min-width: 0; white-space: nowrap; }
+.pt-r .nm .tn { flex: 0 1 auto; min-width: 0; }
+.pt-r .nm small { flex: none; padding-left: .25em; }
 .pt-r .nm small { font-size: 11px; font-weight: 300; color: var(--on-surface-variant); letter-spacing: .5px; }
 .pt-r .ded { font-size: 11px; line-height: 16px; letter-spacing: .5px; font-weight: 600; color: var(--loss); }
 .pt-r .p { font-weight: 700; }

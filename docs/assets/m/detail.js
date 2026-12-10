@@ -972,28 +972,28 @@
     if (!base) return sectionCard(title, M.spinner());
     if (!base.length) return sectionCard(title, '<div class="t-bm">Bu sezon için puan durumu henüz yok.</div>');
     // oynanmakta olan maçlar "şu an bitse"
-    var lines = base.map(function (r) { return { raw: r.raw, team: r.team, logo: r.logo, p: r.p, gf: r.gf, ga: r.ga, pts: r.pts, ded: r.ded, base: r.rank }; });
+    var lines = base.map(function (r) { return { raw: r.raw, team: r.team, logo: r.logo, p: r.p, w: r.w || 0, d: r.d || 0, l: r.l || 0, gf: r.gf, ga: r.ga, pts: r.pts, ded: r.ded, base: r.rank }; });
     var by = {}; lines.forEach(function (l) { by[l.raw] = l; });
     var any = false;
     (liveRows || []).forEach(function (x) {
       var L = x.L; if (!L || L.state !== 'in' || L.home == null) return;
       var h = by[x.m.homeRaw], a = by[x.m.awayRaw]; if (!h || !a) return;
       any = true;
-      [[h, L.home, L.away], [a, L.away, L.home]].forEach(function (s) { s[0].p++; s[0].gf += s[1]; s[0].ga += s[2]; s[0].pts += s[1] > s[2] ? 3 : s[1] === s[2] ? 1 : 0; });
+      [[h, L.home, L.away], [a, L.away, L.home]].forEach(function (s) { s[0].p++; s[0].w += s[1] > s[2] ? 1 : 0; s[0].d += s[1] === s[2] ? 1 : 0; s[0].l += s[1] < s[2] ? 1 : 0; s[0].gf += s[1]; s[0].ga += s[2]; s[0].pts += s[1] > s[2] ? 3 : s[1] === s[2] ? 1 : 0; });
     });
     if (any) lines.sort(function (x, y) { return (y.pts - x.pts) || ((y.gf - y.ga) - (x.gf - x.ga)) || (y.gf - x.gf) || (x.base - y.base); });
     var zoneByRank = {}; if (c.domestic) base.forEach(function (r) { zoneByRank[r.rank] = r.zone; });
     var zc = {}; ((t && t.zones) || []).forEach(function (z) { zc[z.code] = z.color; });
     var hl = [m.homeRaw, m.awayRaw];
-    var out = '<div class="dt-lt"><div class="hd"><span class="c1">#</span><span class="f1">Takım (Reyting)</span><span class="c2">O</span><span class="c3">AV</span><span class="c4">P</span></div><hr class="dt-hr0">';
+    var out = '<div class="dt-lt"><div class="hd"><span class="c1">#</span><span class="f1">Takım (Reyting)</span><span class="c2">O</span><span class="cw">G</span><span class="cw">B</span><span class="cw">M</span><span class="c3">AV</span><span class="c4">P</span></div><hr class="dt-hr0">';
     out += lines.map(function (l, i) {
       var rank = i + 1, mine = hl.indexOf(l.raw) >= 0, gd = l.gf - l.ga;
       var zone = c.domestic ? (zc[zoneByRank[rank]] || 'transparent') : rank <= 8 ? WIN : rank <= 24 ? TIER : 'transparent';
       var arrow = rank < l.base ? '<span class="ar" style="color:' + WIN + '">▲</span>' : rank > l.base ? '<span class="ar" style="color:' + LOSS + '">▼</span>' : '';
       var e = elo[l.raw];
       return '<a class="rw' + (mine ? ' on' : '') + '" href="' + teamLink(l.raw) + '"><span class="c1"><i style="background:' + zone + '"></i> ' + rank + arrow + '</span>' + crest(l.raw, 16, l.logo) +
-        '<span class="f1 col"><span class="ell">' + esc(l.team) + (e != null ? '<span class="el"> (' + Math.round(e) + ')</span>' : '') + '</span>' +
-        (l.ded ? '<span class="ded">−' + l.ded + ' puan ceza</span>' : '') + '</span><span class="c2">' + l.p + '</span><span class="c3">' + (gd > 0 ? '+' + gd : gd) + '</span><span class="c4">' + l.pts + '</span></a>';
+        '<span class="f1 col"><span class="nmr"><span class="ell" data-fit="' + esc(l.raw) + '">' + esc(l.team) + '</span>' + (e != null ? '<span class="el"> (' + Math.round(e) + ')</span>' : '') + '</span>' +
+        (l.ded ? '<span class="ded">−' + l.ded + ' puan ceza</span>' : '') + '</span><span class="c2">' + l.p + '</span><span class="cw">' + l.w + '</span><span class="cw">' + l.d + '</span><span class="cw">' + l.l + '</span><span class="c3">' + (gd > 0 ? '+' + gd : gd) + '</span><span class="c4">' + l.pts + '</span></a>';
     }).join('') + '<div class="sp4"></div>';
     if (c.domestic && t.zones && t.zones.length) {
       out += '<div class="dt-zl">' + t.zones.map(function (z) { return '<span><i style="background:' + z.color + '"></i>' + esc(z.label) + '</span>'; }).join('') + '</div>';
@@ -1298,6 +1298,7 @@
       if (!setHtml(p, html)) return;
       if (!firstPaint) M.$$('.dt-in', p).forEach(function (x) { x.classList.remove('dt-in'); });
       fitText(p);
+      if (name === 'Canlı puan durumu') M.fitShort(p);
     }
     function setHtml(x, html) { if (x._html === html) return false; x._html = html; x.innerHTML = html; return true; }
     function paint() {

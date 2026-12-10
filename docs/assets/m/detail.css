@@ -248,15 +248,19 @@ html.mapp[data-theme="dark"] .dt-lr .mo { color: #F2C94C; }
 .dt-tfh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 
 /* ---------------------------------------------------------------- canlı puan durumu */
-.dt-lt .hd { display: flex; align-items: center; gap: 4px; padding: 0 4px 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); }
+.dt-lt .hd { display: flex; align-items: center; gap: 0; padding: 0 4px 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--on-surface-variant); }
 .dt-lt .c1 { width: 30px; flex: none; display: flex; align-items: center; white-space: nowrap; }
-.dt-lt .c2 { width: 26px; flex: none; text-align: center; } .dt-lt .c3 { width: 36px; flex: none; text-align: center; } .dt-lt .c4 { width: 32px; flex: none; text-align: center; }
-.dt-lt .rw { display: flex; align-items: center; gap: 4px; padding: 5px 4px; border-radius: 6px; font-size: 12px; line-height: 16px; }
+.dt-lt .c2 { width: 22px; flex: none; text-align: right; } .dt-lt .cw { width: 20px; flex: none; text-align: right; } .dt-lt .c3 { width: 30px; flex: none; text-align: right; } .dt-lt .c4 { width: 26px; flex: none; text-align: right; }
+.dt-lt .c2, .dt-lt .cw, .dt-lt .c3, .dt-lt .c4 { white-space: nowrap; }
+.dt-lt .rw { display: flex; align-items: center; gap: 0; padding: 5px 4px; border-radius: 6px; font-size: 12px; line-height: 16px; }
 .dt-lt .rw.on { background: color-mix(in srgb, var(--primary) 16%, transparent); font-weight: 600; }
-.dt-lt .rw .crest { width: 16px; height: 16px; margin-right: 2px; }
+.dt-lt .rw .crest { width: 16px; height: 16px; margin-right: 6px; }
 .dt-lt .rw .c4 { font-weight: 700; }
 .dt-lt .c1 i { margin-right: 3px; display: inline-block; width: 3px; height: 16px; border-radius: 2px; flex: none; }
 .dt-lt .ar { font-size: 8px; margin-left: 1px; }
+.dt-lt .nmr { display: flex; min-width: 0; white-space: nowrap; }
+.dt-lt .nmr .ell { flex: 0 1 auto; }
+.dt-lt .el { flex: none; padding-left: .25em; }
 .dt-lt .el { font-size: 10px; font-weight: 300; color: var(--on-surface-variant); }
 .dt-lt .ded { font-size: 10px; line-height: 13px; color: #D65151; }
 .dt-zl { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; line-height: 16px; color: var(--on-surface-variant); }

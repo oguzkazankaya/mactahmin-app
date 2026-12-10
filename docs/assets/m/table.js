@@ -159,13 +159,19 @@
     }
     return rank <= 8 ? 'var(--win)' : rank <= 24 ? '#3F88C5' : 'transparent';
   }
+  // puan tablosu sütunları (Table.kt STAT_COLS): O, G, B, M, AV, P
+  var STAT_HD = '<span class="o">O</span><span class="wdl">G</span><span class="wdl">B</span><span class="wdl">M</span><span class="av">AV</span><span class="p">P</span>';
+  function statCells(p, w, d, l, gd, pt) {
+    return '<span class="o">' + p + '</span><span class="wdl">' + w + '</span><span class="wdl">' + d + '</span><span class="wdl">' + l + '</span>' +
+      '<span class="av">' + signed(gd) + '</span><span class="p">' + pt + '</span>';
+  }
   function tableHtml(c, cd, lines, elo) {
     if (!lines.length) return '<div class="t-bm">Bu sezon için puan durumu henüz yok.</div>';
     var anyLive = lines.some(function (l) { return l.live; });
     // bölge sıraya bağlı: canlı sıralamada da yeni sıranın bölgesi (Zones.of(comp, rank, n))
     var zoneByRank = {};
     if (c.domestic) (cd.rows || []).forEach(function (r, i) { zoneByRank[i + 1] = r.zone; });
-    var h = '<div class="pt-tbl"><div class="pt-hd t-lm"><span class="rk">#</span><span class="f1">Takım (Reyting)</span><span class="o">O</span><span class="av">AV</span><span class="p">P</span></div><hr class="pt-dv">';
+    var h = '<div class="pt-tbl"><div class="pt-hd t-lm"><span class="rk">#</span><span class="f1">Takım (Reyting)</span>' + STAT_HD + '</div><hr class="pt-dv">';
     lines.forEach(function (l, i) {
       var rank = i + 1;
       l.zoneCode = zoneByRank[rank];
@@ -174,9 +180,9 @@
         '<span class="rk"><i style="background:' + zoneColor(c, cd, rank, l) + '"></i><span class="n">' + rank + '</span>' +
         (rank < l.base ? '<span class="mv up">▲</span>' : rank > l.base ? '<span class="mv dn">▼</span>' : '') + '</span>' +
         M.crest(l.team, 16, l.logo) +
-        '<span class="nm"><span class="t ell">' + esc(l.name || M.team(l.team)) + (e != null ? '<small> (' + Math.round(e) + ')</small>' : '') + '</span>' +
+        '<span class="nm"><span class="t"><span class="tn ell" data-fit="' + esc(l.team) + '">' + esc(l.name || M.team(l.team)) + '</span>' + (e != null ? '<small> (' + Math.round(e) + ')</small>' : '') + '</span>' +
         (l.ded ? '<span class="ded">−' + l.ded + ' puan ceza</span>' : '') + '</span>' +
-        '<span class="o">' + l.p + '</span><span class="av">' + signed(l.gf - l.ga) + '</span><span class="p">' + pts(l) + '</span></button>';
+        statCells(l.p, l.w, l.d, l.l, l.gf - l.ga, pts(l)) + '</button>';
     });
     h += '<div class="sp4" style="height:6px"></div>';
     if (c.domestic && (cd.zones || []).length) {
@@ -237,11 +243,11 @@
       tieTeam(t.b, t.rawB, t.logoB, t.gb, t.winner, t.winner === 'b') + '<div class="pt-lg t-ls">' + esc(legs) + '</div></div>';
   }
   function groupTable(g) {
-    return '<div class="pt-grp"><div class="gh"><span class="f1 t-ll w6">' + esc(g.name) + '</span><span class="o t-lm">O</span><span class="av t-lm">AV</span><span class="p t-lm">P</span></div>' +
+    return '<div class="pt-grp"><div class="gh"><span class="f1 t-ll w6">' + esc(g.name) + '</span>' + STAT_HD.replace(/class="/g, 'class="t-lm ') + '</div>' +
       g.rows.map(function (r) {
         var gd = r.gf - r.ga;
         return '<div class="gr" data-team="' + esc(r.raw) + '"><span class="rk">' + r.rank + '</span>' + M.crest(r.raw, 16, r.logo) +
-          '<span class="nm ell">' + esc(r.team) + '</span><span class="o">' + r.p + '</span><span class="av">' + signed(gd) + '</span><span class="p">' + r.pts + '</span></div>';
+          '<span class="nm ell" data-fit="' + esc(r.raw) + '">' + esc(r.team) + '</span>' + statCells(r.p, r.w, r.d, r.l, gd, r.pts) + '</div>';
       }).join('') + '</div>';
   }
   function chevron(closed) { return '<span class="pt-chev' + (closed ? ' cl' : '') + '">' + M.icon('up') + '</span>'; }
@@ -438,7 +444,7 @@
           root.querySelector('.tb-w').appendChild(tabs);
         } else root.querySelector('.tb-w').remove();
 
-        function drawTable() { card.innerHTML = tableHtml(c, cd, lines, elo); hdg.textContent = heading(); }
+        function drawTable() { card.innerHTML = tableHtml(c, cd, lines, elo); hdg.textContent = heading(); M.fitShort(card); }
         function draw() {
           hdg.textContent = heading();
           if (tab() === 1) {
@@ -467,6 +473,7 @@
               '<div class="t-ls c-var">Sıralar ve puanlar resmi puan durumundan.</div></div>'
               : '<div class="t-bm">Grup maçları başlayınca puan durumu burada gösterilir.</div>';
           } else drawTable();
+          M.fitShort(card);
         }
         draw();
 

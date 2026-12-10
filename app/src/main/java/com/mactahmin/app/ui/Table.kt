@@ -403,7 +403,29 @@ private fun NationalGroups(engine: Engine, comp: Competition, onTeam: ((String) 
     }
 }
 
-/** Kupa grubu: sıra, takım, oynanan, averaj, puan (oynanmış maçlardan); takıma dokununca takım sayfası */
+/** Puan tablosu sütunları (uygulama ve site aynı): O (oynanan), G, B, M, AV, P; dar ekranda da sığacak genişlikte */
+private val STAT_COLS = listOf("O" to 22, "G" to 20, "B" to 20, "M" to 20, "AV" to 30, "P" to 26)
+
+@Composable
+private fun StatHeader() {
+    STAT_COLS.forEach { (h, w) ->
+        Text(h, Modifier.width(w.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun StatCells(played: Int, won: Int, drawn: Int, lost: Int, goalDiff: Int, points: Int) {
+    val v = listOf("$played", "$won", "$drawn", "$lost", if (goalDiff > 0) "+$goalDiff" else "$goalDiff", "$points")
+    v.forEachIndexed { i, t ->
+        Text(
+            t, Modifier.width(STAT_COLS[i].second.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End,
+            fontWeight = if (i == v.lastIndex) FontWeight.Bold else null,
+            maxLines = 1, softWrap = false,
+        )
+    }
+}
+
+/** Kupa grubu: sıra, takım, oynanan, galibiyet, beraberlik, mağlubiyet, averaj, puan (oynanmış maçlardan); takıma dokununca takım sayfası */
 @Composable
 private fun GroupTable(name: String, rows: List<CupTableRow>, onTeam: ((String) -> Unit)? = null) {
     Surface(
@@ -415,9 +437,7 @@ private fun GroupTable(name: String, rows: List<CupTableRow>, onTeam: ((String) 
         Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Text("O", Modifier.width(26.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-                Text("AV", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-                Text("P", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+                StatHeader()
             }
             rows.forEach { r ->
                 val gd = r.goalsFor - r.goalsAgainst
@@ -430,10 +450,8 @@ private fun GroupTable(name: String, rows: List<CupTableRow>, onTeam: ((String) 
                     Text("${r.rank}", Modifier.width(20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TeamLogo(r.team, 16.dp)
                     Spacer(Modifier.width(6.dp))
-                    Text(Names.display(r.team), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${r.played}", Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                    Text(if (gd > 0) "+$gd" else "$gd", Modifier.width(36.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                    Text("${r.points}", Modifier.width(32.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
+                    TeamNameText(r.team, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    StatCells(r.played, r.won, r.drawn, r.lost, gd, r.points)
                 }
             }
         }
@@ -505,9 +523,7 @@ fun LeagueTable(
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
             Text("#", Modifier.width(30.dp), style = MaterialTheme.typography.labelMedium)
             Text("Takım (Reyting)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            Text("O", Modifier.width(26.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-            Text("AV", Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
-            Text("P", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+            StatHeader()
         }
         HorizontalDivider()
         lines.forEachIndexed { i, l ->
@@ -541,21 +557,22 @@ fun LeagueTable(
                 TeamLogo(l.team, 16.dp)
                 Spacer(Modifier.width(6.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        teamWithRating(Names.display(l.team), elo(l.team)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = color,
-                        fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    // ad sığmazsa kısa ad (TeamNameText), reyting hep görünür
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TeamNameText(
+                            l.team, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal, color = color,
+                        )
+                        Text(
+                            teamWithRating("", elo(l.team)), style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1, softWrap = false,
+                        )
+                    }
                     if (l.deduction != 0) {
                         Text("−${l.deduction} puan ceza", style = MaterialTheme.typography.labelSmall, color = ResultColors.loss, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Text("${l.played}", Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, color = color)
-                Text(if (l.goalDiff > 0) "+${l.goalDiff}" else "${l.goalDiff}", Modifier.width(36.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, color = color)
-                Text("${l.points}", Modifier.width(32.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, fontWeight = FontWeight.Bold, color = color)
+                StatCells(l.played, l.won, l.drawn, l.lost, l.goalDiff, l.points)
             }
         }
         Spacer(Modifier.height(6.dp))
