@@ -348,6 +348,15 @@ class Engine(
     fun seasonPlayed(comp: Competition): List<Match> =
         data.league[comp].orEmpty().filter { it.season == currentSeason && it.played }
 
+    private val rankCache = HashMap<Competition, Map<String, List<LeagueStats.RankPoint>>>()
+
+    /** Bu sezon takımların oyun günlerindeki lig sırası ([LeagueStats.positions]); son gün puan durumundaki sıra */
+    fun rankHistory(comp: Competition): Map<String, List<LeagueStats.RankPoint>> = synchronized(rankCache) {
+        rankCache.getOrPut(comp) {
+            LeagueStats.positions(seasonPlayed(comp), standings(comp).map { it.team }, data.deductions[comp].orEmpty())
+        }
+    }
+
     private val splitCache = HashMap<String, List<StandingRow>>()
     private val summaryCache = HashMap<Competition, Any>()
 

@@ -130,4 +130,40 @@ object LeagueStats {
             ?.let { leaders += Leader("card", "En çok kart (maç başı)", it.team, dec(it.cards.toDouble() / it.cardGames)) }
         return Summary(ms.size, goals, hw, dr, aw, three, both, nil, cg, cs, kg, ys, rs, leaders)
     }
+
+    /** Sıralama grafiğinin bir noktası: [date] oyun günü (İngiltere tarihi, veri dosyasındaki gibi), o günün sonundaki sıra */
+    class RankPoint(val date: java.time.LocalDate, val rank: Int)
+
+    /**
+     * Takımların sezon boyunca lig sırası (takım sayfası "Lig sıralaması" grafiği; bülten `positions.json`): her oyun gününün
+     * sonunda bütün takımlar puan (silme cezası baştan düşülür), averaj, atılan gol ve ada göre sıralanır; takımın maç yaptığı
+     * günler kaydedilir. Son oyun gününde sıra [finalOrder] (puan durumundaki resmi sıra, ikili averaj gibi kurallarla) olur.
+     */
+    fun positions(played: List<Match>, finalOrder: List<String>, deductions: Map<String, Int>): Map<String, List<RankPoint>> {
+        val ms = played.filter { it.played }
+        if (ms.isEmpty() || finalOrder.isEmpty()) return emptyMap()
+        val pts = HashMap<String, Int>(); val gd = HashMap<String, Int>(); val gf = HashMap<String, Int>()
+        for (t in finalOrder) { pts[t] = -(deductions[t] ?: 0); gd[t] = 0; gf[t] = 0 }
+        val byDate = ms.groupBy { it.date }.toSortedMap()
+        val last = byDate.lastKey()
+        val out = HashMap<String, MutableList<RankPoint>>()
+        for ((date, day) in byDate) {
+            val playedToday = HashSet<String>()
+            for (m in day) {
+                val hg = m.homeGoals!!; val ag = m.awayGoals!!
+                for (t in listOf(m.home, m.away)) { pts.putIfAbsent(t, -(deductions[t] ?: 0)); gd.putIfAbsent(t, 0); gf.putIfAbsent(t, 0) }
+                pts[m.home] = pts[m.home]!! + when { hg > ag -> 3; hg == ag -> 1; else -> 0 }
+                pts[m.away] = pts[m.away]!! + when { ag > hg -> 3; hg == ag -> 1; else -> 0 }
+                gd[m.home] = gd[m.home]!! + hg - ag; gd[m.away] = gd[m.away]!! + ag - hg
+                gf[m.home] = gf[m.home]!! + hg; gf[m.away] = gf[m.away]!! + ag
+                playedToday += m.home; playedToday += m.away
+            }
+            val order = if (date == last && finalOrder.size == pts.size) finalOrder
+            else pts.keys.sortedWith(
+                compareByDescending<String> { pts[it] }.thenByDescending { gd[it] }.thenByDescending { gf[it] }.thenBy { Names.display(it) }
+            )
+            order.forEachIndexed { i, t -> if (t in playedToday) out.getOrPut(t) { ArrayList() } += RankPoint(date, i + 1) }
+        }
+        return out
+    }
 }

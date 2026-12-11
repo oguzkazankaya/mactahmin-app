@@ -524,6 +524,8 @@
       stats: {}, // yazanların seviye sayıları (sunucuda yoksa boş: rozet çizilmez)
       // en yeni sayfanın dışında kalanlar ("Daha eski yorumlar" sayfaları, yanıtların dışarıda kalmış ana yorumları)
       older: [], hasOlder: false, loadingOlder: false,
+      // son alınan en yeni sayfa, eski sayfaların en küçük kimliği (imleç), getirilemeyen ana yorumlar, süren eski sayfa isteği
+      lastPage: [], pagedMin: null, noParent: {}, olderP: null,
     };
     var dead = false, timer = null, infoT = null, unsub = null, inflight = 0, lastHtml = null, ro = null, tourClose = null;
     el.innerHTML = '<div class="fo"><div class="fo-list">' + spinner() + '</div><div class="fo-bar"><hr class="fo-dv"><div class="fo-msg hide"></div><div class="fo-in"></div></div></div>';
@@ -665,33 +667,53 @@
 
     // ------------------------------------------------ yenileme
     /** en yeni sayfa + eski sayfalar (kimliğe göre, eskiden yeniye); sayfada olmayan ana yorumlar da getirilir */
+    function uniq(l) { var seen = {}; return l.filter(function (c) { if (seen[c.id]) return false; seen[c.id] = 1; return true; }); }
+    function minId(l) { return l.length ? Math.min.apply(null, l.map(function (c) { return c.id; })) : null; }
     function merged(latest) {
+      // eski sayfa açıldıysa en yeni sayfadan taşan yorumlar (yeni yorum geldikçe) eskilere geçer, aradan kaybolmaz
+      var prev = S.lastPage; S.lastPage = latest;
+      if (S.pagedMin != null && latest.length) {
+        var lo = minId(latest);
+        S.older = uniq(S.older.concat(prev.filter(function (c) { return c.id < lo; })));
+      }
       var have = {}; S.older.concat(latest).forEach(function (c) { have[c.id] = 1; });
-      var miss = []; S.older.concat(latest).forEach(function (c) { if (c.parentId != null && !have[c.parentId] && miss.indexOf(c.parentId) < 0) miss.push(c.parentId); });
-      return (miss.length ? loadIds(sb, miss).catch(function () { return []; }) : Promise.resolve([])).then(function (extra) {
-        var seen = {}; S.older = S.older.concat(extra).filter(function (c) { if (seen[c.id]) return false; seen[c.id] = 1; return true; });
+      // getirilemeyen (gizlenmiş / silinmiş) ana yorum her yoklamada yeniden istenmez
+      var miss = []; S.older.concat(latest).forEach(function (c) {
+        if (c.parentId != null && !have[c.parentId] && !S.noParent[c.parentId] && miss.indexOf(c.parentId) < 0) miss.push(c.parentId);
+      });
+      return (miss.length ? loadIds(sb, miss).then(function (got) {
+        var g = {}; got.forEach(function (c) { g[c.id] = 1; });
+        miss.forEach(function (id) { if (!g[id]) S.noParent[id] = 1; });
+        return got;
+      }, function () { return []; }) : Promise.resolve([])).then(function (extra) {
+        S.older = uniq(S.older.concat(extra));
         var fresh = {}; latest.forEach(function (c) { fresh[c.id] = 1; });
         return S.older.filter(function (c) { return !fresh[c.id]; }).concat(latest).sort(function (a, b) { return a.id - b.id; });
       });
     }
     function loadOlder() {
-      if (S.loadingOlder || !S.comments) return Promise.resolve();
-      var first = (S.comments.filter(function (c) { return c.parentId == null; })[0] || S.comments[0] || {}).id;
+      // süren istek varsa ona bağlanılır (Yorumlarım'dan gelen yorum aranırken denemeler boşa sayılmasın)
+      if (S.olderP) return S.olderP;
+      if (!S.comments) return Promise.resolve();
+      // imleç: yalnızca sayfa isteklerinin en küçük kimliği (ayrıca getirilen eski ana yorumlar araya boşluk açmasın)
+      var first = S.pagedMin != null ? S.pagedMin : minId(S.lastPage);
       if (first == null) return Promise.resolve();
       S.loadingOlder = true; renderList();
-      return load(sb, S.key, first).then(function (page) {
+      return (S.olderP = load(sb, S.key, first).then(function (page) {
         S.hasOlder = page.length >= COMMENT_PAGE;
-        var seen = {}; S.older = page.concat(S.older).filter(function (c) { if (seen[c.id]) return false; seen[c.id] = 1; return true; });
-        return merged(S.comments.filter(function (c) { return !seen[c.id]; }));
-      }).then(function (c) { S.loadingOlder = false; if (!alive()) return; S.comments = c; renderList(); }, function (e) {
-        S.loadingOlder = false; if (alive()) setError(fail(e));
-      });
+        var lo = minId(page);
+        S.pagedMin = lo != null && lo < first ? lo : first;
+        S.older = uniq(page.concat(S.older));
+        return merged(S.lastPage);
+      }).then(function (c) { S.olderP = null; S.loadingOlder = false; if (!alive()) return; S.comments = c; renderList(); }, function (e) {
+        S.olderP = null; S.loadingOlder = false; if (alive()) setError(fail(e));
+      }));
     }
     function fetchNow() {
       if (!S.key || !alive() || !sb) return Promise.resolve();
       var mine = ++inflight, before = S.comments ? S.comments.length : 0, rl = S.reload;
       return load(sb, S.key).then(function (latest) {
-        if (!S.older.length) S.hasOlder = latest.length >= COMMENT_PAGE;
+        if (S.pagedMin == null) S.hasOlder = latest.length >= COMMENT_PAGE;
         return merged(latest);
       }).then(function (c) {
         if (mine !== inflight || !alive()) return;

@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
@@ -123,6 +126,14 @@ fun TeamPage(
     // süzgeç: null = bütün turnuvalar tarih sırasıyla tek listede (kupa maçları lig maçlarının arasında görünür)
     var only by rememberSaveable(team, season) { mutableStateOf<String?>(null) }
     val onlyComp = groups.keys.firstOrNull { it.code == only }
+    // lig sıralaması grafiği (İstatistik sekmesi): yalnızca bu sezon
+    val rankData = remember(engine, team, isCurrent) {
+        engine.teamLeague(team)?.takeIf { isCurrent }?.let { lg ->
+            val pts = engine.rankHistory(lg)[team].orEmpty()
+            val table = engine.standings(lg)
+            if (pts.size < 2) null else RankData(lg, pts, table.size, table.indexOfFirst { it.team == team } + 1)
+        }
+    }
     // sayfa her zaman en üstten (takım özeti) açılır
     LazyColumn(
         state = listState,
@@ -284,11 +295,17 @@ fun TeamPage(
         onTribune?.let { open -> item(key = "tribun") { TribuneEntry(team, open, Modifier.padding(bottom = 10.dp)) } }
         // sekmeler: Maçlar, Kadro (güncel sezon kulüp takımı), İstatistik (oynanmış maç varsa)
         val hasStats = done.isNotEmpty()
+        // seçili sekme bu sezonda / takımda yoksa (kadrosuz sezon, oynanmış maçı olmayan sezon) Maçlar seçili görünür
+        val shown = when {
+            tab == 1 && !hasSquad -> 0
+            tab == 2 && !hasStats -> 0
+            else -> tab
+        }
         if (hasSquad || hasStats) item(key = "tabs") {
             Row(Modifier.padding(start = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftChip("Maçlar", { tab = 0 }, selected = tab == 0)
-                if (hasSquad) SoftChip("Kadro", { tab = 1 }, selected = tab == 1)
-                if (hasStats) SoftChip("İstatistik", { tab = 2 }, selected = tab == 2)
+                SoftChip("Maçlar", { tab = 0 }, selected = shown == 0)
+                if (hasSquad) SoftChip("Kadro", { tab = 1 }, selected = shown == 1)
+                if (hasStats) SoftChip("İstatistik", { tab = 2 }, selected = shown == 2)
             }
         }
         if (squad != null) {
@@ -328,7 +345,9 @@ fun TeamPage(
             if (compChip != null) item(key = "sfilter") { compChip() }
             val sel = done.filter { onlyComp == null || it.first.comp == onlyComp }
             val st = TeamStats.compute(team, sel)
-            if (st != null) teamStatsItems(team, st, live, onMatch)
+            val rank = rankData?.takeIf { onlyComp == null || onlyComp == it.comp }
+            if (st != null) teamStatsItems(team, st, live, onMatch, rank, done)
+            else item(key = "snone") { InfoCard("Bu turnuvada henüz oynanmış maç yok.") }
             return@LazyColumn
         }
         item(key = "title") {
@@ -527,7 +546,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.teamStatsItems(
     st: TeamStats.Result,
     live: Map<String, LiveScore>,
     onMatch: (Match) -> Unit,
+    rank: RankData? = null,
+    done: List<Pair<Match, Pair<Int, Int>>> = emptyList(),
 ) {
+    if (rank != null) item(key = "st_rank") {
+        val byDate = remember(done, rank) { done.map { it.first }.filter { it.comp == rank.comp }.associateBy { it.date } }
+        RankChart(rank) { d -> byDate[d]?.let { m -> { SeasonRow(m, team, live[m.key], showComp = false) { onMatch(m) } } } }
+    }
     item(key = "st_rec") {
         ThemedSection("Sezon dökümü", Modifier.padding(bottom = 10.dp), trailing = "${st.all.games} maç", padding = 14.dp) {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -678,5 +703,82 @@ internal fun CompareLine(left: String, label: String, right: String, lv: Double?
                 if (rv > 0) Box(Modifier.weight(rv.toFloat()).height(5.dp).background(other))
             }
         }
+    }
+}
+
+/** Takımın bu sezonki lig sırası ([Engine.rankHistory]); [now] puan durumundaki şu anki sıra */
+internal class RankData(val comp: com.mactahmin.app.core.Competition, val points: List<LeagueStats.RankPoint>, val teams: Int, val now: Int)
+
+/**
+ * "Lig sıralaması": oynadığı her lig maçından sonraki sıra (1. üstte). Dokunulan noktanın maçı altında satır olarak
+ * ([row]); seçili noktanın sırası noktanın üstünde etiket (oyuncu sayfasındaki maç puanı grafiğiyle aynı düzen).
+ */
+@Composable
+private fun RankChart(rank: RankData, row: (java.time.LocalDate) -> (@Composable () -> Unit)?) {
+    val pts = rank.points
+    var sel by remember(pts) { androidx.compose.runtime.mutableIntStateOf(pts.lastIndex) }
+    val line = MaterialTheme.colorScheme.primary
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val surface = MaterialTheme.colorScheme.surface
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val tipStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val n = maxOf(rank.teams, pts.maxOf { it.rank })
+    // ızgara: 1., her 5. sıra ve son sıra (son sıraya çok yakın 5'in katı atlanır)
+    val ticks = remember(n) { (listOf(1) + (5 until n step 5).filter { n - it >= 4 } + n).distinct() }
+    ThemedSection("Lig sıralaması", Modifier.padding(bottom = 10.dp), padding = 14.dp,
+        trailing = rank.now.takeIf { it > 0 }?.let { "Şu an $it." }) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            androidx.compose.foundation.Canvas(
+                Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .semantics { contentDescription = "Lig sıralaması grafiği: ${pts.size} maç, şu an ${rank.now}. sırada" }
+                    .pointerInput(pts) {
+                        detectTapGestures { pos ->
+                            val left = 28.dp.toPx(); val w = size.width - left - 8.dp.toPx()
+                            if (pts.size > 1) sel = kotlin.math.round((pos.x - left) / (w / (pts.size - 1))).toInt().coerceIn(0, pts.lastIndex)
+                        }
+                    },
+            ) {
+                val left = 28.dp.toPx(); val right = 8.dp.toPx(); val top = 10.dp.toPx(); val bottom = 10.dp.toPx()
+                val w = size.width - left - right; val h = size.height - top - bottom
+                fun y(r: Int) = top + if (n <= 1) h / 2 else h * (r - 1) / (n - 1)
+                fun x(i: Int) = left + if (pts.size == 1) w / 2 else w * i / (pts.size - 1)
+                for (t in ticks) {
+                    val yy = y(t)
+                    drawLine(grid.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(left, yy), androidx.compose.ui.geometry.Offset(size.width - right, yy), 1.dp.toPx())
+                    val tl = measurer.measure("$t.", labelStyle.copy(color = ink))
+                    drawText(tl, topLeft = androidx.compose.ui.geometry.Offset(left - tl.size.width - 6.dp.toPx(), yy - tl.size.height / 2))
+                }
+                if (sel in pts.indices) drawLine(grid, androidx.compose.ui.geometry.Offset(x(sel), top), androidx.compose.ui.geometry.Offset(x(sel), top + h), 1.dp.toPx())
+                val path = androidx.compose.ui.graphics.Path()
+                pts.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(i), y(p.rank)) else path.lineTo(x(i), y(p.rank)) }
+                drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                pts.forEachIndexed { i, p ->
+                    val c = androidx.compose.ui.geometry.Offset(x(i), y(p.rank))
+                    val r = (if (i == sel) 6.dp else 4.dp).toPx()
+                    drawCircle(surface, r + 2.dp.toPx(), c)
+                    drawCircle(line, r, c)
+                }
+                pts.getOrNull(sel)?.let { p ->
+                    val t = measurer.measure("${p.rank}.", tipStyle)
+                    val pw = t.size.width + 12.dp.toPx(); val ph = t.size.height + 4.dp.toPx()
+                    val cx = x(sel); val cy = y(p.rank)
+                    val bx = (cx - pw / 2).coerceIn(0f, (size.width - pw).coerceAtLeast(0f))
+                    val by = (cy - 12.dp.toPx() - ph).let { if (it < 0f) cy + 12.dp.toPx() else it }
+                    drawRoundRect(line, androidx.compose.ui.geometry.Offset(bx, by), androidx.compose.ui.geometry.Size(pw, ph), androidx.compose.ui.geometry.CornerRadius(ph / 2))
+                    drawText(t, topLeft = androidx.compose.ui.geometry.Offset(bx + 6.dp.toPx(), by + 2.dp.toPx()))
+                }
+            }
+            Text(
+                "Her lig maçından sonraki sıra · ${rank.teams} takım",
+                Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = ink,
+            )
+        }
+        pts.getOrNull(sel)?.let { p -> row(p.date)?.let { r -> Box(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) { r() } } }
     }
 }

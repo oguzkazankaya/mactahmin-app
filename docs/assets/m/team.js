@@ -841,6 +841,10 @@
           var tb = r[3] && r[3].comps && data.league && r[3].comps[data.league];
           var row = tb && (tb.rows || []).filter(function (x) { return x.raw === team; })[0];
           data.rank = row ? row.rank : null;
+          // lig sıralaması grafiği (TeamPage.kt RankChart): oyun günleri ve takımın her lig maçından sonraki sırası
+          var pos = tb && tb.pos && tb.pos[team];
+          data.rankPts = pos && pos.length >= 2 && tb.pd ? pos.map(function (p) { return { date: tb.pd[p[0]], rank: p[1] }; }) : null;
+          data.rankTeams = tb ? (tb.rows || []).length : 0;
           MT.latestCoach(team, season).then(function (c) { if (!ctx.alive() || !c) return; data.coach = c; draw(); });
         }
         draw();
@@ -913,14 +917,16 @@
         if (!ctx.alive()) return;
         var y = el.scrollTop;
         el.innerHTML = '<div class="tpg">' + summary() + tribuneEntry() +
-          (hasSquad || hasStats() ? '<div class="tchips">' + M.chip('Maçlar', { on: st.tab === 0, attrs: ' data-tab="0"' }) +
-            (hasSquad ? M.chip('Kadro', { on: st.tab === 1, attrs: ' data-tab="1"' }) : '') +
-            (hasStats() ? M.chip('İstatistik', { on: st.tab === 2, attrs: ' data-tab="2"' }) : '') + '</div>' : '') +
+          (hasSquad || hasStats() ? '<div class="tchips">' + M.chip('Maçlar', { on: shownTab() === 0, attrs: ' data-tab="0"' }) +
+            (hasSquad ? M.chip('Kadro', { on: shownTab() === 1, attrs: ' data-tab="1"' }) : '') +
+            (hasStats() ? M.chip('İstatistik', { on: shownTab() === 2, attrs: ' data-tab="2"' }) : '') + '</div>' : '') +
           '<div class="tbody"></div></div>';
         drawList();
         el.scrollTop = y;
         MT.fit(el);
       }
+      /** gösterilen sekme (TeamPage.kt shown): seçili sekme yoksa Maçlar */
+      function shownTab() { return st.tab === 1 && !hasSquad ? 0 : st.tab === 2 && !hasStats() ? 0 : st.tab; }
       /** oynanmış maç varsa İstatistik sekmesi */
       function hasStats() { return (data.matches || []).some(function (m) { return scoreOf(m); }); }
       function drawList() {
@@ -945,8 +951,10 @@
           var sel = [];
           ms.forEach(function (m) { var sc = scoreOf(m); if (sc && (!st.only || m.comp === st.only)) sel.push([m, sc]); });
           var ts = MT.teamStats(team, sel);
-          box.innerHTML = h + (ts ? MT.statsHtml(team, ts, data.live) : '');
+          var rk = ts && data.rankPts && (!st.only || st.only === data.league);
+          box.innerHTML = h + (ts ? (rk ? rankCard() : '') + MT.statsHtml(team, ts, data.live) : MT.info('Bu turnuvada henüz oynanmış maç yok.'));
           MT.fit(box); M.fitShort(box);
+          if (rk) drawRank();
           return;
         }
         codes.filter(function (c) { return !st.only || c === st.only; }).forEach(function (code) {
@@ -960,6 +968,47 @@
         box.innerHTML = h;
         MT.fit(box);
       }
+
+      function rankCard() {
+        var n = Math.max(data.rankTeams, Math.max.apply(null, data.rankPts.map(function (p) { return p.rank; })));
+        return M.section('Lig sıralaması', '<div class="ls-in"><div class="tsrk" role="img" aria-label="Lig sıralaması grafiği: ' + data.rankPts.length + ' maç' +
+          (data.rank ? ', şu an ' + data.rank + '. sırada' : '') + '"></div><div class="pfoot tsrk-f">Her lig maçından sonraki sıra · ' + n + ' takım</div></div>' +
+          '<div class="tsrk-sel"></div>', { pad: 14, trailing: data.rank ? 'Şu an ' + data.rank + '.' : null, flush: true, cls: 'tsx' });
+      }
+      function drawRank() {
+        var box = M.$('.tsrk', el); if (!box) return;
+        var pts = data.rankPts;
+        if (st.rankSel == null || st.rankSel < 0 || st.rankSel >= pts.length) st.rankSel = pts.length - 1;
+        var sel = st.rankSel;
+        var n = Math.max(data.rankTeams, Math.max.apply(null, pts.map(function (p) { return p.rank; })));
+        var W = box.clientWidth || 300, H = 150, left = 28, right = 8, top = 10, bottom = 10, w = W - left - right, h = H - top - bottom;
+        function y(r) { return top + (n <= 1 ? h / 2 : h * (r - 1) / (n - 1)); }
+        function x(i) { return left + (pts.length === 1 ? w / 2 : w * i / (pts.length - 1)); }
+        // ızgara: 1., her 5. sıra ve son sıra (son sıraya çok yakın 5'in katı atlanır)
+        var ticks = [1]; for (var t = 5; t < n; t += 5) if (n - t >= 4) ticks.push(t); if (n > 1) ticks.push(n);
+        var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
+        ticks.forEach(function (t) {
+          var yy = y(t).toFixed(1);
+          s += '<line x1="' + left + '" y1="' + yy + '" x2="' + (W - right) + '" y2="' + yy + '" class="gr"/><text x="' + (left - 6) + '" y="' + yy + '" class="lb">' + t + '.</text>';
+        });
+        s += '<line x1="' + x(sel).toFixed(1) + '" y1="' + top + '" x2="' + x(sel).toFixed(1) + '" y2="' + (top + h) + '" class="vl"/>';
+        s += '<polyline class="ln" points="' + pts.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.rank).toFixed(1); }).join(' ') + '"/>';
+        pts.forEach(function (p, i) {
+          var r = i === sel ? 6 : 4, cx = x(i).toFixed(1), cy = y(p.rank).toFixed(1);
+          s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 2) + '" class="rg"/><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" class="dt"/>';
+        });
+        var tx = pts[sel].rank + '.', pw = 12 + tx.length * 7.6, ph = 20, scx = x(sel), scy = y(pts[sel].rank);
+        var bx = Math.max(0, Math.min(W - pw, scx - pw / 2)), by = scy - 12 - ph; if (by < 0) by = scy + 12;
+        s += '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + pw.toFixed(1) + '" height="' + ph + '" rx="' + ph / 2 + '" class="tp"/>' +
+          '<text x="' + (bx + pw / 2).toFixed(1) + '" y="' + (by + ph / 2).toFixed(1) + '" class="tt">' + tx + '</text>';
+        box.innerHTML = s + '</svg>';
+        // seçili noktanın maçı (TeamPage.kt SeasonRow)
+        var d = pts[sel].date, m = (data.matches || []).filter(function (x) { return x.comp === data.league && x.date === d; })[0];
+        var sb = M.$('.tsrk-sel', el);
+        if (sb) { sb.innerHTML = m ? '<div class="tsm">' + MT.seasonRow(m, team, data.live[m.key]) + '</div>' : ''; MT.fit(sb); }
+      }
+      var onRankResize = function () { if (!ctx.alive()) return window.removeEventListener('resize', onRankResize); if (M.$('.tsrk', el)) drawRank(); };
+      window.addEventListener('resize', onRankResize);
 
       function drawSquad(box) {
         if (!data.squad) {
@@ -978,6 +1027,12 @@
 
       // dokunuşlar
       el.addEventListener('click', function (e) {
+        var rc = e.target.closest('.tsrk');
+        if (rc && data.rankPts) {
+          var r = rc.getBoundingClientRect(), w = r.width - 28 - 8, n = data.rankPts.length;
+          st.rankSel = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left - 28) / (w / (n - 1)))));
+          return drawRank();
+        }
         var t = e.target.closest('button'); if (!t || !el.contains(t)) return;
         if (t.classList.contains('tstar')) return toggleFav();
         if (t.classList.contains('coach')) return M.go('td', data.coach, team);

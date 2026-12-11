@@ -988,6 +988,11 @@ class ScreenshotTest {
         val gs = e.knownTeams.firstOrNull { it == "Galatasaray" } ?: e.standings(Competition.T1).first().team
         shot("takim_istatistik") { TeamPage(e, gs, e.currentSeason, emptyMap(), followed = false, initialTab = 2, onMatch = {}) }
         shot("takim_istatistik_koyu", dark = true) { TeamPage(e, gs, e.currentSeason, emptyMap(), followed = true, initialTab = 2, onMatch = {}) }
+        // lig sıralaması grafiği: sezon boyunca sırası değişen bir takım (Fenerbahçe, yoksa ligin ortasındaki)
+        val fb = e.knownTeams.firstOrNull { it == "Fenerbahce" } ?: e.standings(Competition.T1).let { it[it.size / 2].team }
+        for (dark in listOf(false, true)) {
+            shot("takim_siralama" + if (dark) "_koyu" else "", dark) { TeamPage(e, fb, e.currentSeason, emptyMap(), followed = false, initialTab = 2, onMatch = {}) }
+        }
         // maç sayfası Karşılaştırma sekmesindeki "Bu sezon" kartı: bu sezonun oynanmamış ilk Süper Lig maçı
         e.calendar.values.flatten().filter { it.comp == Competition.T1 && !it.played }.minByOrNull { it.kickoff }?.let { nm ->
             com.mactahmin.app.core.TeamStats.compare(e, nm)?.let { lines ->

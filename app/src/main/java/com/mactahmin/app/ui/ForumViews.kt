@@ -150,6 +150,10 @@ internal fun ForumThread(
     var older by remember(key) { mutableStateOf<List<Comment>>(emptyList()) }
     var hasOlder by remember(key) { mutableStateOf(false) }
     var loadingOlder by remember(key) { mutableStateOf(false) }
+    /** son alınan en yeni sayfa, eski sayfaların en küçük kimliği (imleç) ve getirilemeyen ana yorumlar */
+    var lastPage by remember(key) { mutableStateOf<List<Comment>>(emptyList()) }
+    var pagedMin by remember(key) { mutableStateOf<Long?>(null) }
+    val noParent = remember(key) { HashSet<Long>() }
     var error by remember(key) { mutableStateOf<String?>(null) }
     var info by remember(key) { mutableStateOf<String?>(null) }
     var text by rememberSaveable(key) { mutableStateOf("") }
@@ -186,19 +190,33 @@ internal fun ForumThread(
     // açıkken 15 saniyede bir yenilenir
     /** en yeni sayfa + eski sayfalar (kimliğe göre, eskiden yeniye); yanıtı olup sayfada olmayan ana yorumlar da getirilir */
     suspend fun merged(latest: List<Comment>): List<Comment> {
+        // eski sayfa açıldıysa en yeni sayfadan taşan yorumlar (yeni yorum geldikçe) eskilere geçer, aradan kaybolmaz
+        val prev = lastPage
+        lastPage = latest
+        if (pagedMin != null && latest.isNotEmpty()) {
+            val lo = latest.minOf { it.id }
+            val dropped = prev.filter { it.id < lo }
+            if (dropped.isNotEmpty()) older = (older + dropped).distinctBy { it.id }
+        }
         val have = (older.asSequence() + latest.asSequence()).map { it.id }.toHashSet()
-        val missing = (older + latest).mapNotNull { it.parentId }.filter { it !in have }.toSet()
-        if (missing.isNotEmpty()) older = (older + runCatching { Forum.commentsById(missing) }.getOrDefault(emptyList())).distinctBy { it.id }
+        // getirilemeyen (gizlenmiş / silinmiş) ana yorum her yoklamada yeniden istenmez
+        val missing = (older + latest).mapNotNull { it.parentId }.filter { it !in have && it !in noParent }.toSet()
+        if (missing.isNotEmpty()) runCatching { Forum.commentsById(missing) }.onSuccess { got ->
+            noParent += missing - got.map { it.id }.toSet()
+            older = (older + got).distinctBy { it.id }
+        }
         val fresh = latest.associateBy { it.id }
         return (older.filter { it.id !in fresh } + latest).sortedBy { it.id }
     }
     suspend fun loadOlder() {
         if (loadingOlder) return
-        val first = comments?.firstOrNull { it.parentId == null }?.id ?: comments?.firstOrNull()?.id ?: return
+        // imleç: yalnızca sayfa isteklerinin en küçük kimliği (ayrıca getirilen eski ana yorumlar araya boşluk açmasın)
+        val first = pagedMin ?: lastPage.minOfOrNull { it.id } ?: return
         loadingOlder = true
         try {
             val page = Forum.comments(key, beforeId = first)
             hasOlder = page.size >= Forum.COMMENT_PAGE
+            pagedMin = minOf(first, page.minOfOrNull { it.id } ?: first)
             older = (page + older).distinctBy { it.id }
             comments = merged(comments.orEmpty())
         } catch (e: ForumException) {
@@ -211,7 +229,7 @@ internal fun ForumThread(
         while (true) {
             try {
                 val latest = Forum.comments(key)
-                if (older.isEmpty()) hasOlder = latest.size >= Forum.COMMENT_PAGE
+                if (pagedMin == null) hasOlder = latest.size >= Forum.COMMENT_PAGE
                 val c = merged(latest)
                 val grew = (comments?.size ?: 0) < c.size
                 comments = c
@@ -323,17 +341,20 @@ internal fun ForumThread(
                                 if (!requireLogin()) {
                                     val like = !cm.likedByMe
                                     // anında göster, sonra sunucuya yaz
-                                    comments = comments?.map {
-                                        if (it.id == cm.id) it.copy(likedByMe = like, likes = (it.likes + if (like) 1 else -1).coerceAtLeast(0)) else it
+                                    fun mark(on: Boolean) {
+                                        val f: (Comment) -> Comment = {
+                                            if (it.id == cm.id) it.copy(likedByMe = on, likes = (it.likes + if (on) 1 else -1).coerceAtLeast(0)) else it
+                                        }
+                                        // eski sayfalardaki kopya da (yoklama listeyi ondan yeniden kurar)
+                                        comments = comments?.map(f); older = older.map(f)
                                     }
+                                    mark(like)
                                     scope.launch {
                                         try {
                                             Forum.setLike(cm.id, like)
                                         } catch (e: ForumException) {
                                             // sunucu reddettiyse görünümü geri al
-                                            comments = comments?.map {
-                                                if (it.id == cm.id) it.copy(likedByMe = !like, likes = (it.likes + if (like) -1 else 1).coerceAtLeast(0)) else it
-                                            }
+                                            mark(!like)
                                             error = e.message
                                         }
                                     }

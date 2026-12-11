@@ -191,7 +191,16 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
                 "home" to splitRows(engine.splitTable(c, true)),
                 "away" to splitRows(engine.splitTable(c, false)),
                 "stats" to engine.leagueSummary(c)?.let { leagueStatsJson(it) },
-            )
+            ).also { j ->
+                // takım sayfası "Lig sıralaması" grafiği: oyun günleri ("pd") ve takım başına [gün sırası, lig sırası]
+                val hist = engine.rankHistory(c)
+                if (hist.isNotEmpty()) {
+                    val days = hist.values.flatten().map { it.date }.distinct().sorted()
+                    val idx = days.withIndex().associate { it.value to it.index }
+                    j["pd"] = days.map { it.toString() }
+                    j["pos"] = hist.toSortedMap().mapValues { (_, l) -> l.map { listOf(idx[it.date], it.rank) } }
+                }
+            }
         } else {
             val cup = engine.cups[c] ?: continue
             val table = cup.table.map { r ->
