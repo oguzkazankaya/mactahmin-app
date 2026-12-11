@@ -128,3 +128,31 @@
 .ttrib b { font-size: 14px; line-height: 20px; font-weight: 700; }
 .ttrib .col > span { font-size: 12px; line-height: 16px; letter-spacing: .4px; color: var(--on-surface-variant); }
 .ttrib .ttc { transform: rotate(-90deg); fill: var(--primary); flex: none; }
+/* İstatistik sekmesi (TeamPage.kt teamStatsItems); paylaşım çubukları table.css .ls-sh ile aynı */
+.tsx { margin-bottom: 10px; }
+.tsx .ls-in { padding: 0 16px; }
+.tsx .ls-sh { margin-bottom: 8px; }
+.tsx .ls-sh .r { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; letter-spacing: .4px; }
+.tsx .ls-sh .r .v { font-weight: 600; letter-spacing: .5px; white-space: nowrap; }
+.tsx .ls-sh .tr { margin-top: 4px; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--primary) 12%, transparent); overflow: hidden; }
+.tsx .ls-sh .tr i { display: block; height: 5px; border-radius: 99px; background: var(--primary); }
+.tsx .ls-dv { border: 0; height: 1px; margin: 0 16px; background: color-mix(in srgb, var(--outline-variant) 40%, transparent); }
+.tsr { display: flex; align-items: center; padding: 5px 0; font-size: 14px; line-height: 20px; letter-spacing: .25px; }
+.tsr .c { width: 30px; text-align: center; white-space: nowrap; flex: none; }
+.tsr .c.w { width: 52px; }
+.tsr.hd { padding: 2px 0; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .5px; color: var(--on-surface-variant); }
+.tsr.b { font-weight: 700; }
+.tsa-h { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; }
+.tsa-h .o { margin-left: 8px; color: var(--on-surface-variant); white-space: nowrap; }
+.tsa { padding: 5px 0; }
+.tsa .r { display: flex; align-items: center; }
+.tsa .r b { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; white-space: nowrap; }
+.tsa .r b.p { color: var(--primary); } .tsa .r b.t { color: var(--tertiary); }
+.tsa .r span { text-align: center; font-size: 12px; line-height: 16px; letter-spacing: .4px; }
+.tsa .bar { display: flex; gap: 2px; height: 5px; margin-top: 4px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.tsa .bar i { display: block; height: 5px; }
+.tsa .bar i.p { background: var(--primary); } .tsa .bar i.t { background: var(--tertiary); }
+.tsrun { display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 14px; line-height: 20px; letter-spacing: .25px; }
+.tsrun b { color: var(--primary); font-weight: 700; white-space: nowrap; }
+.tsn { padding: 10px 16px 2px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; color: var(--on-surface-variant); }
+.tsm { padding: 0 6px; }

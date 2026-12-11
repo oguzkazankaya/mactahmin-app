@@ -984,6 +984,10 @@ class ScreenshotTest {
             shot("lig_ic_saha$k", dark) { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}, initialView = 1) }
         }
         shot("lig_deplasman_eng") { StandingsPage(e, Competition.E0, emptyMap(), onTeam = {}, onComp = {}, initialView = 2) }
+        // takım sayfasının İstatistik sekmesi (Galatasaray: lig + Avrupa + kupa)
+        val gs = e.knownTeams.firstOrNull { it == "Galatasaray" } ?: e.standings(Competition.T1).first().team
+        shot("takim_istatistik") { TeamPage(e, gs, e.currentSeason, emptyMap(), followed = false, initialTab = 2, onMatch = {}) }
+        shot("takim_istatistik_koyu", dark = true) { TeamPage(e, gs, e.currentSeason, emptyMap(), followed = true, initialTab = 2, onMatch = {}) }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
     }
 }

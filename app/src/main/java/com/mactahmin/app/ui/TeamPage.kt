@@ -50,6 +50,8 @@ import com.mactahmin.app.core.LiveScore
 import com.mactahmin.app.core.Match
 import com.mactahmin.app.core.Names
 import com.mactahmin.app.core.Stages
+import com.mactahmin.app.core.TeamStats
+import com.mactahmin.app.core.LeagueStats
 import kotlin.math.roundToInt
 
 private val LIVE_RED_T = Color(0xFFE53935)
@@ -280,10 +282,13 @@ fun TeamPage(
         }
         // takım tribünü (forumda takıma özel sohbet)
         onTribune?.let { open -> item(key = "tribun") { TribuneEntry(team, open, Modifier.padding(bottom = 10.dp)) } }
-        if (hasSquad) item(key = "tabs") {
+        // sekmeler: Maçlar, Kadro (güncel sezon kulüp takımı), İstatistik (oynanmış maç varsa)
+        val hasStats = done.isNotEmpty()
+        if (hasSquad || hasStats) item(key = "tabs") {
             Row(Modifier.padding(start = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftChip("Maçlar", { tab = 0 }, selected = tab == 0)
-                SoftChip("Kadro", { tab = 1 }, selected = tab == 1)
+                if (hasSquad) SoftChip("Kadro", { tab = 1 }, selected = tab == 1)
+                if (hasStats) SoftChip("İstatistik", { tab = 2 }, selected = tab == 2)
             }
         }
         if (squad != null) {
@@ -318,6 +323,14 @@ fun TeamPage(
                 }
             }
         } }
+        if (tab == 2 && hasStats) {
+            // takımın sezon istatistikleri (turnuva seçiciyle tek turnuvaya daraltılır)
+            if (compChip != null) item(key = "sfilter") { compChip() }
+            val sel = done.filter { onlyComp == null || it.first.comp == onlyComp }
+            val st = TeamStats.compute(team, sel)
+            if (st != null) teamStatsItems(team, st, live, onMatch)
+            return@LazyColumn
+        }
         item(key = "title") {
             Text(
                 "${seasonLabel(season)} · ${matches.size} maç (${done.size} oynandı, ${matches.size - done.size} kaldı)",
@@ -507,3 +520,114 @@ internal fun SeasonRow(m: Match, team: String, live: LiveScore?, showComp: Boole
 }
 
 
+
+/** Takım sayfasının "İstatistik" sekmesi (site `team.js` statsHtml): sezon dökümü, maç başına, seriler, öne çıkan maçlar */
+private fun androidx.compose.foundation.lazy.LazyListScope.teamStatsItems(
+    team: String,
+    st: TeamStats.Result,
+    live: Map<String, LiveScore>,
+    onMatch: (Match) -> Unit,
+) {
+    item(key = "st_rec") {
+        ThemedSection("Sezon dökümü", Modifier.padding(bottom = 10.dp), trailing = "${st.all.games} maç", padding = 14.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                RecordLine(null, null)
+                RecordLine("Toplam", st.all, bold = true)
+                if (st.home.games > 0) RecordLine("İç saha", st.home)
+                if (st.away.games > 0) RecordLine("Deplasman", st.away)
+                Spacer(Modifier.height(10.dp))
+                val g = st.all.games
+                ShareRow("Gol yemeden biten maçlar", st.cleanSheets, g)
+                ShareRow("Gol atamadan biten maçlar", st.failedToScore, g)
+                ShareRow("İki takımın da gol attığı maçlar", st.bothScored, g)
+                ShareRow("3 ve üzeri gollü maçlar", st.threePlus, g)
+            }
+        }
+    }
+    item(key = "st_avg") {
+        ThemedSection("Maç başına", Modifier.padding(bottom = 10.dp), padding = 14.dp) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TeamLogo(team, 16.dp)
+                    Spacer(Modifier.width(6.dp))
+                    TeamNameText(team, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Rakipler", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                st.averages.forEach { AvgLine(it) }
+            }
+        }
+    }
+    val runs = buildList {
+        val unbDup = st.winRun >= 2 && st.winRun == st.unbeaten
+        if (st.unbeaten >= 2 && !unbDup) add("Süren yenilmezlik serisi" to st.unbeaten)
+        if (st.winRun >= 2) add("Süren galibiyet serisi" to st.winRun)
+        if (st.longestWin >= 2 && st.longestWin != st.winRun) add("Sezonun en uzun galibiyet serisi" to st.longestWin)
+    }
+    if (runs.isNotEmpty() || st.notable.isNotEmpty()) item(key = "st_more") {
+        ThemedSection("Seriler ve öne çıkanlar", Modifier.padding(bottom = 10.dp), padding = 14.dp) {
+            runs.forEachIndexed { i, (label, n) ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    Spacer(Modifier.width(8.dp))
+                    Text("$n maç", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                }
+            }
+            st.notable.forEach { nt ->
+                Text(
+                    nt.label,
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(Modifier.padding(horizontal = 6.dp)) {
+                    SeasonRow(nt.match, team, live[nt.match.key], showComp = !nt.match.comp.domestic) { onMatch(nt.match) }
+                }
+            }
+        }
+    }
+}
+
+/** Döküm satırı: başlık, O G B M, gol ("atılan-yenilen"); [r] null ise sütun başlıkları */
+@Composable
+private fun RecordLine(label: String?, r: TeamStats.Record?, bold: Boolean = false) {
+    val head = r == null
+    val style = if (head) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium
+    val color = if (head) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
+    val w = if (bold) FontWeight.Bold else if (head) FontWeight.SemiBold else FontWeight.Normal
+    val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    Row(Modifier.fillMaxWidth().padding(vertical = if (head) 2.dp else 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label.orEmpty(), Modifier.weight(1f), style = style, fontWeight = w, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val cells = if (r == null) listOf("O", "G", "B", "M", "Gol") else listOf("${r.games}", "${r.won}", "${r.drawn}", "${r.lost}", "${r.gf}-${r.ga}")
+        cells.forEachIndexed { i, c ->
+            Text(c, Modifier.width(((if (i == 4) 52 else 30) * fs).dp), style = style, fontWeight = w, color = color,
+                textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** Maç başına karşılaştırma: takımın değeri solda, rakiplerinki sağda, ortada başlık ve oran çubuğu */
+@Composable
+private fun AvgLine(a: TeamStats.Avg) {
+    val primary = MaterialTheme.colorScheme.primary
+    val other = MaterialTheme.colorScheme.tertiary
+    Column(Modifier.padding(vertical = 5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(LeagueStats.dec(a.own), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = primary, maxLines = 1)
+            Text(a.label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(LeagueStats.dec(a.opp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = other, maxLines = 1)
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(primary.copy(alpha = 0.12f)),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            // ağırlık hiçbir zaman 0 olmaz: sıfır olan parça çizilmez
+            if (a.own > 0) Box(Modifier.weight(a.own.toFloat()).height(5.dp).background(primary))
+            if (a.opp > 0) Box(Modifier.weight(a.opp.toFloat()).height(5.dp).background(other))
+        }
+    }
+}

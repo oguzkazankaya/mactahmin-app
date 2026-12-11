@@ -120,6 +120,11 @@
     return y + '-' + pad(+p[1]) + '-' + pad(+p[0]);
   }
   function int(v) { if (v == null || v === '') return null; var n = Number(v); return isFinite(n) ? Math.trunc(n) : null; }
+  /** Maç istatistiği (Parser.kt stats): şut, isabetli şut, korner, sarı kart; hiçbiri yoksa null */
+  function stats(r) {
+    var s = { hs: int(r.HS), as: int(r.AS), hst: int(r.HST), ast: int(r.AST), hc: int(r.HC), ac: int(r.AC), hy: int(r.HY), ay: int(r.AY) };
+    return s.hs == null && s.hc == null && s.hy == null ? null : s;
+  }
 
   /** Maç (core/Models.kt Match) */
   function match(o) {
@@ -142,7 +147,7 @@
         var date = dmy(r.Date); if (!date || !r.HomeTeam || !r.AwayTeam) return null;
         var hg = int(r.FTHG), ag = int(r.FTAG);
         return match({ comp: r.Div, season: season, date: date, time: r.Time || '', home: r.HomeTeam, away: r.AwayTeam,
-          hg: hg != null && ag != null ? hg : null, ag: hg != null && ag != null ? ag : null });
+          hg: hg != null && ag != null ? hg : null, ag: hg != null && ag != null ? ag : null, st: stats(r) });
       }).filter(Boolean);
     }).catch(function (e) { delete parsed[path]; if (/^404/.test(e.message)) return []; throw e; }));
   }
@@ -155,7 +160,7 @@
         var done = (r.Status || '').trim() === 'post', hg = int(r.FTHG), ag = int(r.FTAG), played = done && hg != null && ag != null;
         var stage = (r.Stage || '').trim();
         return match({ comp: r.Div, season: season, date: date, time: r.Time || '', home: MT.canonical(r.HomeTeam), away: MT.canonical(r.AwayTeam),
-          hg: played ? hg : null, ag: played ? ag : null, stage: stage });
+          hg: played ? hg : null, ag: played ? ag : null, stage: stage, st: played ? stats(r) : null, neutral: (r.Neutral || '').trim() === '1' || stage === 'final' });
       }).filter(Boolean);
     }).catch(function (e) { delete parsed[path]; if (/^404/.test(e.message)) return []; throw e; }));
   }
@@ -627,6 +632,93 @@
       }, function () { return {}; });
   };
 
+  // ---------------------------------------------------------------- takım istatistikleri (core/TeamStats.kt)
+  /** done: [[maç, [ev, dep]]] tarih sırasıyla; hiç yoksa null */
+  MT.teamStats = function (team, done) {
+    var own = done.filter(function (x) { return MT.involves(x[0], team); }).slice().sort(function (a, b) { return a[0].ko - b[0].ko; })
+      .map(function (x) { var h = x[0].home === team; return [x[0], h ? x[1][0] : x[1][1], h ? x[1][1] : x[1][0]]; });
+    if (!own.length) return null;
+    function rec(list) {
+      var r = { n: list.length, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+      list.forEach(function (x) { r.gf += x[1]; r.ga += x[2]; if (x[1] > x[2]) r.w++; else if (x[1] === x[2]) r.d++; else r.l++; });
+      return r;
+    }
+    var n = own.length, avgs = [];
+    avgs.push({ k: 'g', l: 'Gol', own: own.reduce(function (s, x) { return s + x[1]; }, 0) / n, opp: own.reduce(function (s, x) { return s + x[2]; }, 0) / n, n: n });
+    [['sh', 'Şut', 'hs', 'as'], ['st', 'İsabetli şut', 'hst', 'ast'], ['co', 'Korner', 'hc', 'ac'], ['ye', 'Sarı kart', 'hy', 'ay']].forEach(function (d) {
+      var c = 0, a = 0, b = 0;
+      own.forEach(function (x) {
+        var s = x[0].st; if (!s || s[d[2]] == null || s[d[3]] == null) return;
+        c++;
+        if (x[0].home === team) { a += s[d[2]]; b += s[d[3]]; } else { a += s[d[3]]; b += s[d[2]]; }
+      });
+      if (c) avgs.push({ k: d[0], l: d[1], own: a / c, opp: b / c, n: c });
+    });
+    var res = own.map(function (x) { return x[1] > x[2] ? 'G' : x[1] === x[2] ? 'B' : 'M'; });
+    var longest = 0, cur = 0;
+    res.forEach(function (c) { cur = c === 'G' ? cur + 1 : 0; if (cur > longest) longest = cur; });
+    function back(ok) { var k = 0; for (var i = res.length - 1; i >= 0 && ok(res[i]); i--) k++; return k; }
+    function best(list, diff, goals) {
+      var b = null;
+      list.forEach(function (x) { if (!b || diff(x) > diff(b) || (diff(x) === diff(b) && (goals(x) > goals(b) || (goals(x) === goals(b) && x[0].ko >= b[0].ko)))) b = x; });
+      return b;
+    }
+    var notable = [];
+    var bw = best(own.filter(function (x) { return x[1] > x[2]; }), function (x) { return x[1] - x[2]; }, function (x) { return x[1]; });
+    if (bw) notable.push(['En farklı galibiyet', bw[0]]);
+    var bl = best(own.filter(function (x) { return x[1] < x[2]; }), function (x) { return x[2] - x[1]; }, function (x) { return x[2]; });
+    if (bl) notable.push(['En farklı yenilgi', bl[0]]);
+    return {
+      all: rec(own),
+      home: rec(own.filter(function (x) { return x[0].home === team && !x[0].neutral; })),
+      away: rec(own.filter(function (x) { return x[0].away === team && !x[0].neutral; })),
+      avgs: avgs,
+      cs: own.filter(function (x) { return x[2] === 0; }).length,
+      fts: own.filter(function (x) { return x[1] === 0; }).length,
+      bs: own.filter(function (x) { return x[1] > 0 && x[2] > 0; }).length,
+      o3: own.filter(function (x) { return x[1] + x[2] >= 3; }).length,
+      unb: back(function (c) { return c !== 'M'; }), win: back(function (c) { return c === 'G'; }), longest: longest,
+      notable: notable,
+    };
+  };
+  function dec1(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
+  function pctOf(k, n) { return '%' + (n ? Math.round(100 * k / n) : 0); }
+  /** İstatistik sekmesi (TeamPage.kt teamStatsItems) */
+  MT.statsHtml = function (team, s, live) {
+    function line(label, r, cls) {
+      var cells = r ? [r.n, r.w, r.d, r.l, r.gf + '-' + r.ga] : ['O', 'G', 'B', 'M', 'Gol'];
+      return '<div class="tsr' + (cls ? ' ' + cls : '') + '"><span class="f1 ell">' + M.esc(label || '') + '</span>' +
+        cells.map(function (c, i) { return '<span class="c' + (i === 4 ? ' w' : '') + '">' + c + '</span>'; }).join('') + '</div>';
+    }
+    function share(label, k) {
+      return '<div class="ls-sh"><div class="r"><span class="f1 ell">' + M.esc(label) + '</span><span class="v">' + k + ' maç · ' + pctOf(k, s.all.n) + '</span></div>' +
+        '<div class="tr"><i style="width:' + (s.all.n ? Math.min(100, 100 * k / s.all.n) : 0) + '%"></i></div></div>';
+    }
+    var b = '<div class="ls-in">' + line(null, null, 'hd') + line('Toplam', s.all, 'b') + (s.home.n ? line('İç saha', s.home) : '') + (s.away.n ? line('Deplasman', s.away) : '') +
+      '<div style="height:10px"></div>' + share('Gol yemeden biten maçlar', s.cs) + share('Gol atamadan biten maçlar', s.fts) +
+      share('İki takımın da gol attığı maçlar', s.bs) + share('3 ve üzeri gollü maçlar', s.o3) + '</div>';
+    var h = M.section('Sezon dökümü', b, { pad: 14, trailing: s.all.n + ' maç', cls: 'ls tsx', flush: true });
+    var a = '<div class="ls-in"><div class="tsa-h">' + MT.crest(team, 16) + '<span class="f1 ell" data-fit="' + M.esc(team) + '">' + M.esc(MT.display(team)) + '</span><span class="o">Rakipler</span></div>' +
+      s.avgs.map(function (x) {
+        return '<div class="tsa"><div class="r"><b class="p">' + dec1(x.own) + '</b><span class="f1 ell">' + M.esc(x.l) + '</span><b class="t">' + dec1(x.opp) + '</b></div>' +
+          '<div class="bar">' + (x.own > 0 ? '<i class="p" style="flex:' + x.own + ' 1 0"></i>' : '') + (x.opp > 0 ? '<i class="t" style="flex:' + x.opp + ' 1 0"></i>' : '') + '</div></div>';
+      }).join('') + '</div>';
+    h += M.section('Maç başına', a, { pad: 14, cls: 'ls tsx', flush: true });
+    var runs = [];
+    var dup = s.win >= 2 && s.win === s.unb;
+    if (s.unb >= 2 && !dup) runs.push(['Süren yenilmezlik serisi', s.unb]);
+    if (s.win >= 2) runs.push(['Süren galibiyet serisi', s.win]);
+    if (s.longest >= 2 && s.longest !== s.win) runs.push(['Sezonun en uzun galibiyet serisi', s.longest]);
+    if (runs.length || s.notable.length) {
+      var m = runs.map(function (r, i) { return (i ? '<hr class="ls-dv">' : '') + '<div class="tsrun"><span class="f1">' + M.esc(r[0]) + '</span><b>' + r[1] + ' maç</b></div>'; }).join('') +
+        s.notable.map(function (x) {
+          return '<div class="tsn">' + M.esc(x[0]) + '</div><div class="tsm">' + MT.seasonRow(x[1], team, live[x[1].key], !M.comp(x[1].comp).domestic) + '</div>';
+        }).join('');
+      h += M.section('Seriler ve öne çıkanlar', m, { pad: 14, cls: 'ls tsx', flush: true });
+    }
+    return h;
+  };
+
   // ---------------------------------------------------------------- maç açma (App.kt openMatch)
   /** Tahmin yapılan maç (Engine.predictable) maç sayfasında, eskisi maç bilgisi sayfasında açılır */
   MT.openMatch = function (m) {
@@ -795,12 +887,16 @@
         if (!ctx.alive()) return;
         var y = el.scrollTop;
         el.innerHTML = '<div class="tpg">' + summary() + tribuneEntry() +
-          (hasSquad ? '<div class="tchips">' + M.chip('Maçlar', { on: st.tab === 0, attrs: ' data-tab="0"' }) + M.chip('Kadro', { on: st.tab === 1, attrs: ' data-tab="1"' }) + '</div>' : '') +
+          (hasSquad || hasStats() ? '<div class="tchips">' + M.chip('Maçlar', { on: st.tab === 0, attrs: ' data-tab="0"' }) +
+            (hasSquad ? M.chip('Kadro', { on: st.tab === 1, attrs: ' data-tab="1"' }) : '') +
+            (hasStats() ? M.chip('İstatistik', { on: st.tab === 2, attrs: ' data-tab="2"' }) : '') + '</div>' : '') +
           '<div class="tbody"></div></div>';
         drawList();
         el.scrollTop = y;
         MT.fit(el);
       }
+      /** oynanmış maç varsa İstatistik sekmesi */
+      function hasStats() { return (data.matches || []).some(function (m) { return scoreOf(m); }); }
       function drawList() {
         var box = M.$('.tbody', el); if (!box) return;
         if (hasSquad && st.tab === 1) return drawSquad(box);
@@ -809,13 +905,23 @@
         ms.forEach(function (m) { (groups[m.comp] = groups[m.comp] || []).push(m); });
         var codes = Object.keys(groups).sort(function (a, b) { return M.comp(a).ordinal - M.comp(b).ordinal; });
         if (st.only && !groups[st.only]) st.only = null;
-        var h = '<div class="ttl">' + MT.seasonLabel(season) + ' · ' + ms.length + ' maç (' + done + ' oynandı, ' + (ms.length - done) + ' kaldı)</div>';
+        var statsTab = st.tab === 2 && done > 0;
+        var h = statsTab ? '' : '<div class="ttl">' + MT.seasonLabel(season) + ' · ' + ms.length + ' maç (' + done + ' oynandı, ' + (ms.length - done) + ' kaldı)</div>';
         if (!ms.length) h += MT.info(data.failed && archived ? 'Arşiv indirilemedi (internet bağlantısını kontrol et).' : 'Bu sezon için kayıtlı maç yok.');
         if (codes.length > 1) {
           var oc = st.only;
           h += '<div class="tfilt">' + M.chip(oc ? M.comp(oc).title.replace(/^UEFA /, '') + ' (' + groups[oc].length + ')' : 'Tümü (' + ms.length + ')', {
             lead: oc && M.logosOn() ? '<img class="crest" style="width:18px;height:18px" src="' + M.leagueLogo(M.comp(oc).apiId) + '" alt="" onerror="this.remove()">' : null,
             trail: M.icon('down'), attrs: ' data-filt="1" aria-label="Turnuva seç"' }) + '</div>';
+        }
+        if (statsTab) {
+          // takımın sezon istatistikleri (turnuva seçiciyle tek turnuvaya daraltılır)
+          var sel = [];
+          ms.forEach(function (m) { var sc = scoreOf(m); if (sc && (!st.only || m.comp === st.only)) sel.push([m, sc]); });
+          var ts = MT.teamStats(team, sel);
+          box.innerHTML = h + (ts ? MT.statsHtml(team, ts, data.live) : '');
+          MT.fit(box); M.fitShort(box);
+          return;
         }
         codes.filter(function (c) { return !st.only || c === st.only; }).forEach(function (code) {
           var c = M.comp(code), list = groups[code], closed = !!st.closed[code];

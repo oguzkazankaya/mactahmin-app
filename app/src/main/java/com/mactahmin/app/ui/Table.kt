@@ -552,7 +552,7 @@ private fun LeagueStatsCard(engine: Engine, comp: Competition, onTeam: ((String)
 
 /** "3 ve üzeri gollü maçlar  %60" + ince çubuk */
 @Composable
-private fun ShareRow(label: String, n: Int, of: Int) {
+internal fun ShareRow(label: String, n: Int, of: Int) {
     Column(Modifier.padding(bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
