@@ -45,7 +45,14 @@ object Confidence {
         for ((k, ov) in odds.book) {
             val (pre, under) = OVER.firstOrNull { (p, _) -> k.startsWith(p) && k.length > p.length && k[p.length].isDigit() } ?: continue
             val line = k.substring(pre.length).toDoubleOrNull() ?: continue
-            if (!line.isFinite() || line < 0 || line > 40) continue
+            // yalnızca simülasyonun hesapladığı çizgiler: yoksa seçilen altının kartı çıkmaz, maçın geçerli altını da kaybolurdu
+            val lines = when (pre) {
+                "O" -> Simulator.GOAL_LINES
+                "HO", "AO" -> Simulator.TEAM_LINES
+                "CO" -> Simulator.CORNER_LINES
+                else -> Simulator.CARD_LINES
+            }
+            if (line !in lines) continue
             val market = MarketFit.twoWay(ov, odds.book[under + k.substring(pre.length)]) ?: continue
             val mine = when (pre) {
                 "O" -> model.over(line)

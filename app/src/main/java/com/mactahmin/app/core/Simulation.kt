@@ -135,6 +135,11 @@ class SimResult(
  * (ör. %75-80 denilenlerin %78'i gerçekleşti), bu yüzden seçim oranlara değil yalnızca olasılığa dayanır.
  */
 object Simulator {
+    /** Simülasyonun hesapladığı Alt / Üst çizgileri (altın tahmin yalnızca bunlardan seçilir: [Confidence]) */
+    val GOAL_LINES = listOf(0.5, 1.5, 2.5, 3.5, 4.5)
+    val TEAM_LINES = listOf(0.5, 1.5, 2.5)
+    val CORNER_LINES = (0..8).map { 5.5 + it }
+    val CARD_LINES = (0..6).map { 1.5 + it }
     const val N = 10_000
     /** Bu olasılığın altındaki durumlar öneri sayılmaz */
     const val MIN_PROB = 0.40
@@ -280,11 +285,11 @@ object Simulator {
         ev += Event("Maç sonucu", "MS 1 · $h kazanır", gk, { x, y -> x > y }, "1")
         ev += Event("Maç sonucu", "MS X · Beraberlik", gk, { x, y -> x == y }, "X")
         ev += Event("Maç sonucu", "MS 2 · $a kazanır", gk, { x, y -> x < y }, "2")
-        for (l in listOf(0.5, 1.5, 2.5, 3.5, 4.5)) {
+        for (l in GOAL_LINES) {
             ev += Event("Toplam gol", "Gol ${formatLine(l)} Üst", gk, { x, y -> x + y > l }, "O${MarketBook.line(l)}")
             ev += Event("Toplam gol", "Gol ${formatLine(l)} Alt", gk, { x, y -> x + y < l }, "U${MarketBook.line(l)}")
         }
-        for (l in listOf(0.5, 1.5, 2.5)) {
+        for (l in TEAM_LINES) {
             ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Üst gol", gk, { x, _ -> x > l }, "HO${MarketBook.line(l)}")
             ev += Event("Ev sahibi golü", "$h ${formatLine(l)} Alt gol", gk, { x, _ -> x < l }, "HU${MarketBook.line(l)}")
             ev += Event("Deplasman golü", "$a ${formatLine(l)} Üst gol", gk, { _, y -> y > l }, "AO${MarketBook.line(l)}")
@@ -313,8 +318,7 @@ object Simulator {
         ev += Event("Kombine", "KG Yok & 2,5 Üst", gk, { x, y -> (x == 0 || y == 0) && x + y > 2.5 }, "NO2.5")
         ev += Event("Kombine", "KG Yok & 2,5 Alt", gk, { x, y -> (x == 0 || y == 0) && x + y < 2.5 }, "NU2.5")
         if (corners != null) {
-            for (i in 0..8) {
-                val l = 5.5 + i
+            for (l in CORNER_LINES) {
                 ev += Event("Korner", "Korner ${formatLine(l)} Üst", Kind.CORNERS, { x, y -> x + y > l }, "CO${MarketBook.line(l)}")
                 ev += Event("Korner", "Korner ${formatLine(l)} Alt", Kind.CORNERS, { x, y -> x + y < l }, "CU${MarketBook.line(l)}")
             }
@@ -322,8 +326,7 @@ object Simulator {
             ev += Event("Korner üstünlüğü", "$a daha çok korner", Kind.CORNERS, { x, y -> x < y }, "C2")
         }
         if (cards != null) {
-            for (i in 0..6) {
-                val l = 1.5 + i
+            for (l in CARD_LINES) {
                 ev += Event("Kart", "Kart ${formatLine(l)} Üst", Kind.CARDS, { x, y -> x + y > l }, "KO${MarketBook.line(l)}")
                 ev += Event("Kart", "Kart ${formatLine(l)} Alt", Kind.CARDS, { x, y -> x + y < l }, "KU${MarketBook.line(l)}")
             }
