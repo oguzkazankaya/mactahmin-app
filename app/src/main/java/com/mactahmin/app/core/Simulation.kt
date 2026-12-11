@@ -317,7 +317,7 @@ object Simulator {
         ev += Event("Kombine", "KG Var & 2,5 Alt", gk, { x, y -> x > 0 && y > 0 && x + y < 2.5 }, "YU2.5")
         ev += Event("Kombine", "KG Yok & 2,5 Üst", gk, { x, y -> (x == 0 || y == 0) && x + y > 2.5 }, "NO2.5")
         ev += Event("Kombine", "KG Yok & 2,5 Alt", gk, { x, y -> (x == 0 || y == 0) && x + y < 2.5 }, "NU2.5")
-        if (corners != null && Iddaa.COUNTS) {
+        if (corners != null) {
             for (l in CORNER_LINES) {
                 ev += Event("Korner", "Korner ${formatLine(l)} Üst", Kind.CORNERS, { x, y -> x + y > l }, "CO${MarketBook.line(l)}")
                 ev += Event("Korner", "Korner ${formatLine(l)} Alt", Kind.CORNERS, { x, y -> x + y < l }, "CU${MarketBook.line(l)}")
@@ -325,7 +325,7 @@ object Simulator {
             ev += Event("Korner üstünlüğü", "$h daha çok korner", Kind.CORNERS, { x, y -> x > y }, "C1")
             ev += Event("Korner üstünlüğü", "$a daha çok korner", Kind.CORNERS, { x, y -> x < y }, "C2")
         }
-        if (cards != null && Iddaa.COUNTS) {
+        if (cards != null) {
             for (l in CARD_LINES) {
                 ev += Event("Kart", "Kart ${formatLine(l)} Üst", Kind.CARDS, { x, y -> x + y > l }, "KO${MarketBook.line(l)}")
                 ev += Event("Kart", "Kart ${formatLine(l)} Alt", Kind.CARDS, { x, y -> x + y < l }, "KU${MarketBook.line(l)}")
