@@ -214,7 +214,7 @@
         return { title: g.title, options: g.options.filter(function (o) { return ok(o.code); }) };
       }).filter(function (g) { return g.options.length; }) };
     }
-    function avail(c) { return (!open || open[c] === 1) && (all !== false || P.known58(c)); }
+    function avail(c) { return (!open || open[c] === 1) && (all !== false || !P.known58 || P.known58(c)); }
     var cats = markets ? P.CATEGORIES.map(function (c) { return keep(c, avail); })
       : [keep(P.CATEGORIES[0], function (c) { return P.BASIC.indexOf(c) >= 0 && avail(c); })];
     cats = cats.filter(function (c) { return c.groups.length; });
@@ -301,7 +301,7 @@
           return chip(n + '+', level === n, 'data-pl="' + n + '"');
         }).join('') + '</div>';
         [[1, home], [0, away]].forEach(function (t) {
-          var ps = players.filter(function (p) { return +p[2] === t[0] && ppMarkets(p).indexOf(tk) >= 0; });
+          var ps = players.filter(function (p) { return +p[2] === t[0] && ppMarkets(p).indexOf(tk) >= 0 && tokCode(tk, p[0], p[1]); });
           if (!ps.length) return;
           h += '<div class="fo-pst2 ell">' + M.esc(t[1]) + '</div><div class="fo-psc">' + ps.map(function (p) {
             var c = tokCode(tk, p[0], p[1]);
@@ -353,7 +353,8 @@
   }
 
   function selectComments(sb, cols, build) {
-    function missing(r) { return r && r.error && (r.status === 400 || r.error.code === '42703' || r.error.code === 'PGRST204'); }
+    // yalnızca "sütun yok" (dosya henüz uygulanmadı); başka bir 400 hatası tahmini oturum boyunca kapatmasın
+    function missing(r) { return !!(r && r.error && (r.error.code === '42703' || r.error.code === 'PGRST204' || /does not exist|could not find/i.test(r.error.message || ''))); }
     function v54() {
       if (pickOn === false) return build(sb.from('comments').select(cols));
       return build(sb.from('comments').select(cols + ',pick,pick_ko')).then(function (r) {
@@ -371,7 +372,11 @@
         // İddaa pazarlarının tamamı (forum_v58.sql): sürüm fonksiyonu yoksa yalnızca temel seçenekler
         if (marketsOn === null && !marketsAsk) {
           marketsAsk = true;
-          sb.rpc('forum_pick_version').then(function (v) { marketsOn = !v.error && +v.data >= 58; allOn = !v.error && +v.data >= 59; }, function () { marketsAsk = false; });
+          sb.rpc('forum_pick_version').then(function (v) {
+            marketsOn = !v.error && +v.data >= 58; allOn = !v.error && +v.data >= 59;
+            // açık forumun yorum kutusu yeni seçeneklerle yeniden çizilir (+ düğmesi)
+            try { document.dispatchEvent(new Event('santra-pick-version')); } catch (e) {}
+          }, function () { marketsAsk = false; });
         }
       }
       return r;
@@ -628,6 +633,10 @@
       if (stt && stt !== 'pre' && stt !== 'off') return false;
       return !S.comments.some(function (c) { return c.userId === u.id && c.pick && c.parentId == null; });
     }
+    document.addEventListener('santra-pick-version', function onVersion() {
+      if (!alive()) return document.removeEventListener('santra-pick-version', onVersion);
+      renderReply();
+    });
 
     // ------------------------------------------------ yenileme
     function fetchNow() {
@@ -712,6 +721,8 @@
       if (t.length > 1000) return setError('Yorum en fazla 1000 karakter olabilir');
       var body = { match_key: S.key, body: t };
       if (S.replyTo) body.parent_id = S.replyTo.id;
+      // maç başladıysa ekli tahmin sessizce düşmez: söylenir, yorum gönderilmez (kullanıcı tahminsiz göndermek isterse yeniden basar)
+      if (S.pick && !S.replyTo && !canPick()) { S.pick = null; renderReply(); return setError(PICK_CLOSED); }
       var sentPick = canPick() && S.pick ? S.pick : null;
       if (sentPick) {
         var row = liveRow();

@@ -146,7 +146,7 @@ object MarketFit {
             return c.homeMore / (c.homeMore + c.awayMore)
         }
         var lo = 0.15; var hi = 0.85
-        if (ratio(lo) > target || ratio(hi) < target) return null
+        if (!ratio(lo).isFinite() || !ratio(hi).isFinite() || ratio(lo) > target || ratio(hi) < target) return null
         repeat(30) {
             val mid = (lo + hi) / 2
             if (ratio(mid) < target) lo = mid else hi = mid

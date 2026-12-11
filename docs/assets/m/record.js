@@ -177,7 +177,7 @@
         var h = KINDS.map(function (k) { return tallyCard(k, rec); }).join('');
         if (!loaded) { body.innerHTML = h + progress() + note(); return; }
         // gün gün tür sayımı (1 Aralık 2026'dan bu yana) + canlı skorda biten maçlar
-        var from = M.date.shift(today, -13), per = {};
+        var from = /^\d{4}-\d{2}-\d{2}$/.test(rec && rec.since || '') ? rec.since : '2026-12-01', per = {};
         function slot(d) { return per[d] || (per[d] = { gold: tally(), ideal: tally(), surprise: tally(), joker: tally() }); }
         Object.keys(hist && hist.days || {}).forEach(function (d) {
           if (d < from || d > today) return;

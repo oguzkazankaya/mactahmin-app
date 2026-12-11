@@ -78,7 +78,8 @@ fun RecordPage(
         value = out
     }
     val stats = TrackRecordState.stats
-    val from = engine.today.minusDays(13)
+    // 1 Aralık 2026'dan bu yana bütün günler (kullanıcı kuralı: "son 7 / 14 gün" gibi dönem yok)
+    val from = com.mactahmin.app.core.Engine.PREDICTIONS_SINCE.toLocalDate()
     val days = (karne?.first?.keys.orEmpty() + liveDays.keys).filter { !it.isBefore(from) && !it.isAfter(engine.today) }.toSortedSet(compareByDescending { it }).map { d ->
         d to TrackKind.entries.associateWith { k ->
             Tally().apply {

@@ -48,7 +48,10 @@ data class Comment(
     val pickHit: Int? = null,
 )
 
-class ForumException(message: String, val code: Int = 0) : Exception(message)
+class ForumException(message: String, val code: Int = 0, val raw: String = "") : Exception(message) {
+    /** PostgREST "sütun yok" hatası (42703): sunucuda dosya henüz uygulanmadı */
+    val missingColumn get() = code == 400 && ("42703" in raw || "does not exist" in raw)
+}
 
 /**
  * Üyelik ve maç forumu (Supabase). Kayıt: kullanıcı adı, e-posta ve şifre; e-posta onaylanınca
@@ -621,7 +624,7 @@ object Forum {
                 return arr(call("GET", "/rest/v1/comments?select=$cols,pick,pick_ko,pick_hit$rest", null, bearer))
                     .also { picksOn = true; playerPicksOn = true; runCatching { checkMarkets(bearer) } }
             } catch (e: ForumException) {
-                if (e.code != 400) throw e
+                if (!e.missingColumn) throw e
                 playerPicksOn = false
             }
         }
@@ -629,7 +632,7 @@ object Forum {
             try {
                 return arr(call("GET", "/rest/v1/comments?select=$cols,pick,pick_ko$rest", null, bearer)).also { picksOn = true }
             } catch (e: ForumException) {
-                if (e.code != 400) throw e
+                if (!e.missingColumn) throw e
                 return arr(call("GET", "/rest/v1/comments?select=$cols$rest", null, bearer)).also { picksOn = false }
             }
         }
@@ -945,7 +948,7 @@ object Forum {
                 }
                 val code = c.responseCode
                 val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-                if (code !in 200..299) throw ForumException(errorText(code, text), code)
+                if (code !in 200..299) throw ForumException(errorText(code, text), code, text)
                 text
             } catch (e: IOException) {
                 throw ForumException("Bağlantı kurulamadı, internetini kontrol et")
