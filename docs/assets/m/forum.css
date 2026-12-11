@@ -157,3 +157,6 @@ html.mapp[data-dark="0"] .fo-pft { background: #fff; }
 .fo-tbo svg { fill: currentColor; flex: none; }
 .fo-tbn { font-size: 20px; line-height: 26px; font-weight: 700; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fo-tbb > b { flex: none; margin-left: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: rgba(255,255,255,.9); }
+/* "Daha eski yorumlar" (ForumViews.kt ForumThread: en yeni 500 yorumdan eskileri) */
+.fo-old { display: flex; justify-content: center; padding: 2px 0 10px; }
+.fo-old .fo-spin { width: 24px; height: 24px; margin: 8px; }

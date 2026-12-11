@@ -150,7 +150,8 @@ fun StandingsPage(
                 PillTabRow(tab, listOf("Gruplar", "Eleme turları"), { chosen = it }, scrollable = false)
             }
         }
-        if (comp.domestic) {
+        // sekmeler yalnızca bu sezon oynanmış lig maçı varsa (site table.js split ile aynı)
+        if (comp.domestic && engine.splitTable(comp, true).isNotEmpty()) {
             item(key = "gorunum") {
                 PillTabRow(view, listOf("Genel", "İç saha", "Deplasman"), { view = it }, scrollable = false)
             }

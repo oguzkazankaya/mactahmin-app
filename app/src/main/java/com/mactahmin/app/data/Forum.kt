@@ -575,11 +575,28 @@ object Forum {
     /** Oturum varsa geçerli anahtar, yoksa null (okuma isteklerinde: kendi gizlenen yorumlarını da görmek için) */
     private suspend fun tokenOrNull(): String? = if (session == null) null else runCatching { token() }.getOrNull()
 
-    suspend fun comments(matchKey: String): List<Comment> {
+    /** Bir istekte gelen en fazla yorum (en yeniler); daha eskileri [comments] `before` ile sayfa sayfa */
+    const val COMMENT_PAGE = 500
+
+    /**
+     * Forumun yorumları, eskiden yeniye: en yeni [COMMENT_PAGE] tanesi; [beforeId] verilirse o yorumdan eski olanların en yeni
+     * sayfası (tribünler hiç kapanmaz, yorumları sayfa sayfa açılır)
+     */
+    suspend fun comments(matchKey: String, beforeId: Long? = null): List<Comment> {
         val bearer = tokenOrNull()
-        val q = "&match_key=eq.${enc(matchKey)}&order=created_at.desc&limit=500"
-        return withMyLikes(parseComments(selectComments("id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)", q, bearer)).asReversed(), bearer)
+        val q = "&match_key=eq.${enc(matchKey)}" + (beforeId?.let { "&id=lt.$it" } ?: "") + "&order=id.desc&limit=$COMMENT_PAGE"
+        return withMyLikes(parseComments(selectComments(COMMENT_COLS, q, bearer)).asReversed(), bearer)
     }
+
+    /** Kimlikleri verilen yorumlar (sayfanın dışında kalan ana yorumlar: yanıtları sahipsiz görünmesin) */
+    suspend fun commentsById(ids: Collection<Long>): List<Comment> {
+        if (ids.isEmpty()) return emptyList()
+        val bearer = tokenOrNull()
+        val q = "&id=in.(${ids.distinct().take(100).joinToString(",")})&order=id.asc"
+        return withMyLikes(parseComments(selectComments(COMMENT_COLS, q, bearer)), bearer)
+    }
+
+    private const val COMMENT_COLS = "id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)"
 
     /**
      * Sunucuda tahmin sütunları var mı (supabase/forum_v54.sql; uygulanmadıysa null/false: + düğmesi görünmez, yorumlar eski

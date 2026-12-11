@@ -258,9 +258,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (r.error) return msg(S.tr(r.error));
     var th = r.data || [], total = res[1].count;
     if (!th.length) th = [c];
-    box.innerHTML = '<div class="thread"><div class="note" style="margin:0 0 4px">Maç forumunda' + (total != null ? ' (' + total + ' yorum)' : '') + ' bu konu:</div>' + th.map(function (x) {
+    var trib = String(c.match_key || '').indexOf('tribun|') === 0;
+    box.innerHTML = '<div class="thread"><div class="note" style="margin:0 0 4px">' + (trib ? 'Tribünde' : 'Maç forumunda') + (total != null ? ' (' + total + ' yorum)' : '') + ' bu konu:</div>' + th.map(function (x) {
       return '<div class="c' + (x.parent_id ? ' rep' : '') + (x.id === c.id ? ' me' : '') + '"><b>' + esc(x.username || 'Ben') + '</b><small>' + esc(S.when(x.created_at)) + '</small><p>' + esc(x.body) + '</p></div>';
-    }).join('') + '<div class="note" style="margin-top:6px">Forumun tamamı uygulamada maçın Forum sekmesinde.</div></div>';
+    }).join('') + '<div class="note" style="margin-top:6px">' + (trib ? 'Tribünün tamamı uygulamada takımın sayfasında.' : 'Forumun tamamı uygulamada maçın Forum sekmesinde.') + '</div></div>';
     btn.textContent = 'Gizle';
   }
   el('mine').onclick = async function (e) {

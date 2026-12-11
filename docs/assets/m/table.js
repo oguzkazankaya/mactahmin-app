@@ -477,8 +477,8 @@
           return st.tab != null ? st.tab : (euro && hasTies ? 1 : 0);
         }
         function week() { var w = 0; lines.forEach(function (l) { if (l.p > w) w = l.p; }); return w > 0 ? ' · ' + w + '. hafta' : ''; }
-        // ligde tablo görünümü: genel, iç saha, deplasman
-        if (st.view == null) st.view = 0;
+        // ligde tablo görünümü: genel, iç saha, deplasman (başka lig seçilince genel; uygulamada rememberSaveable(comp))
+        if (st.viewCode !== code) { st.view = 0; st.viewCode = code; }
         var split = c.domestic && (cd.home || []).length > 0;
         function heading() {
           if (nat) return tab() === 1 ? 'Eleme turları' : 'Gruplar';

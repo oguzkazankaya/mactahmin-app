@@ -818,7 +818,9 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             // takım sayfasından gelindiyse ona dönülür, değilse açılır
                             onTeam = {
                                 val below = stack.getOrNull(stack.lastIndex - 1)
-                                if (stack.lastOrNull() == page && below is Page.Team && below.name == page.team) stack.removeAt(stack.lastIndex)
+                                // yalnızca güncel sezonun takım sayfasına dönülür (site forum.js tribun ile aynı)
+                                if (stack.lastOrNull() == page && below is Page.Team && below.name == page.team &&
+                                    (below.season == null || below.season == engine.currentSeason)) stack.removeAt(stack.lastIndex)
                                 else stack.add(Page.Team(page.team))
                             },
                         )

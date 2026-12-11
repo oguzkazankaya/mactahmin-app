@@ -143,6 +143,13 @@ internal fun ForumThread(
 ) {
     val scope = rememberCoroutineScope()
     var comments by remember(key) { mutableStateOf<List<Comment>?>(null) }
+    /**
+     * En yeni sayfanın dışında kalan yorumlar: "Daha eski yorumlar"la açılan sayfalar ve sayfadaki yanıtların dışarıda kalmış
+     * ana yorumları (tribünler hiç kapanmaz; Forum.COMMENT_PAGE'den fazla yorumda eskiler kaybolmasın)
+     */
+    var older by remember(key) { mutableStateOf<List<Comment>>(emptyList()) }
+    var hasOlder by remember(key) { mutableStateOf(false) }
+    var loadingOlder by remember(key) { mutableStateOf(false) }
     var error by remember(key) { mutableStateOf<String?>(null) }
     var info by remember(key) { mutableStateOf<String?>(null) }
     var text by rememberSaveable(key) { mutableStateOf("") }
@@ -177,10 +184,35 @@ internal fun ForumThread(
         return
     }
     // açıkken 15 saniyede bir yenilenir
+    /** en yeni sayfa + eski sayfalar (kimliğe göre, eskiden yeniye); yanıtı olup sayfada olmayan ana yorumlar da getirilir */
+    suspend fun merged(latest: List<Comment>): List<Comment> {
+        val have = (older.asSequence() + latest.asSequence()).map { it.id }.toHashSet()
+        val missing = (older + latest).mapNotNull { it.parentId }.filter { it !in have }.toSet()
+        if (missing.isNotEmpty()) older = (older + runCatching { Forum.commentsById(missing) }.getOrDefault(emptyList())).distinctBy { it.id }
+        val fresh = latest.associateBy { it.id }
+        return (older.filter { it.id !in fresh } + latest).sortedBy { it.id }
+    }
+    suspend fun loadOlder() {
+        if (loadingOlder) return
+        val first = comments?.firstOrNull { it.parentId == null }?.id ?: comments?.firstOrNull()?.id ?: return
+        loadingOlder = true
+        try {
+            val page = Forum.comments(key, beforeId = first)
+            hasOlder = page.size >= Forum.COMMENT_PAGE
+            older = (page + older).distinctBy { it.id }
+            comments = merged(comments.orEmpty())
+        } catch (e: ForumException) {
+            error = e.message
+        } finally {
+            loadingOlder = false
+        }
+    }
     LaunchedEffect(key, reload, session?.userId) {
         while (true) {
             try {
-                val c = Forum.comments(key)
+                val latest = Forum.comments(key)
+                if (older.isEmpty()) hasOlder = latest.size >= Forum.COMMENT_PAGE
+                val c = merged(latest)
                 val grew = (comments?.size ?: 0) < c.size
                 comments = c
                 error = null
@@ -201,13 +233,16 @@ internal fun ForumThread(
         if (focus == null || scrolled) return@LaunchedEffect
         scrolled = true
         // listede görünenlerle aynı süzgeç (engellenen üyeler ve şikâyet edilen yorumlar gösterilmez)
-        val shown = c.filter { it.id !in reported && it.userId !in com.mactahmin.app.data.Forum.blocked }
+        // yorum en yeni sayfada değilse eski sayfalar açılır (en çok 5 sayfa)
+        var pages = 0
+        while (hasOlder && pages < 5 && comments.orEmpty().none { it.id == focus }) { loadOlder(); pages++ }
+        val shown = comments.orEmpty().filter { it.id !in reported && it.userId !in com.mactahmin.app.data.Forum.blocked }
         val roots0 = shown.filter { it.parentId == null }
         val rep0 = shown.filter { it.parentId != null }.groupBy { it.parentId }
         val order = roots0.flatMap { listOf(it) + rep0[it.id].orEmpty() }
         val i = order.indexOfFirst { it.id == focus }
         if (i < 0) { info = "Bu yorum artık forumda yok."; return@LaunchedEffect }
-        list.scrollToItem(i + 1 + topCount) // en üstte sabit kurallar kartı, [head] ve [top] öğeleri
+        list.scrollToItem(i + 1 + topCount + (if (hasOlder) 1 else 0)) // en üstte sabit kurallar kartı, [head], [top] ve "Daha eski yorumlar" öğeleri
         delay(4_000)
         highlight = null
     }
@@ -266,7 +301,14 @@ internal fun ForumThread(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                     )
                 }
-                else -> roots.forEach { root ->
+                else -> {
+                    if (hasOlder) item(key = "eskiler") {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (loadingOlder) CircularProgressIndicator(Modifier.padding(8.dp).size(24.dp), strokeWidth = 2.dp)
+                            else SoftChip("Daha eski yorumlar", { scope.launch { loadOlder() } })
+                        }
+                    }
+                    roots.forEach { root ->
                     val thread = listOf(root) + replies[root.id].orEmpty()
                     items(thread, key = { it.id }) { cm ->
                         CommentBubble(
@@ -317,9 +359,11 @@ internal fun ForumThread(
                                 act {
                                     Forum.delete(cm.id)
                                     comments = comments?.filter { it.id != cm.id && it.parentId != cm.id }
+                                    older = older.filter { it.id != cm.id && it.parentId != cm.id }
                                 }
                             },
                         )
+                    }
                     }
                 }
             }

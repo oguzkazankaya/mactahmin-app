@@ -1135,9 +1135,10 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
     if (r.error) return msg(S.tr(r.error));
     var th = r.data || [], total = res[1].count;
     if (!th.length) th = [c];
-    box.innerHTML = '<div class="thread"><div class="note" style="margin:0 0 4px">Maç forumunda' + (total != null ? ' (' + total + ' yorum)' : '') + ' bu konu:</div>' + th.map(function (x) {
+    var trib = String(c.match_key || '').indexOf('tribun|') === 0;
+    box.innerHTML = '<div class="thread"><div class="note" style="margin:0 0 4px">' + (trib ? 'Tribünde' : 'Maç forumunda') + (total != null ? ' (' + total + ' yorum)' : '') + ' bu konu:</div>' + th.map(function (x) {
       return '<div class="c' + (x.parent_id ? ' rep' : '') + (x.id === c.id ? ' me' : '') + '"><b>' + esc(x.username || 'Ben') + '</b><small>' + esc(S.when(x.created_at)) + '</small><p>' + esc(x.body) + '</p></div>';
-    }).join('') + '<div class="note" style="margin-top:6px">Forumun tamamı uygulamada maçın Forum sekmesinde.</div></div>';
+    }).join('') + '<div class="note" style="margin-top:6px">' + (trib ? 'Tribünün tamamı uygulamada takımın sayfasında.' : 'Forumun tamamı uygulamada maçın Forum sekmesinde.') + '</div></div>';
     btn.textContent = 'Gizle';
   }
   el('mine').onclick = async function (e) {
@@ -2128,7 +2129,7 @@ page("admin.html", "Yönetim — Santra Live", "Santra Live yönetim paneli.", '
     <div id="view" class="adm-wrap"></div>
   </div>
 </div>
-''', SB + '<script src="assets/admin.js?v=' + _v("admin.js") + '"></script>', head='<meta name="robots" content="noindex, nofollow">\n')
+''', SB + '<script>window.SANTRA_TEAMS = __TEAM_NAMES__;</script><script src="assets/admin.js?v=' + _v("admin.js") + '"></script>', head='<meta name="robots" content="noindex, nofollow">\n')
 
 # Eski bülten adresi (/bulten): uygulamanın paylaştığı maç bağlantıları (App Links bu yolu doğrular) ve eski
 # yer imleri ana sayfaya (bülten) aynı tarih / maç ile yönlenir

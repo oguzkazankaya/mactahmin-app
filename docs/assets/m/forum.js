@@ -417,10 +417,19 @@
         return list;
       }, function () { return list; });
   }
-  function load(sb, key) {
-    return selectComments(sb, 'id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)', function (q) {
-      return q.eq('match_key', key).order('created_at', { ascending: false }).limit(500);
+  /** Forumun en yeni COMMENT_PAGE yorumu (Forum.kt comments); beforeId: o yorumdan eskilerin en yeni sayfası (tribünler hiç kapanmaz) */
+  var COMMENT_PAGE = 500, COLS = 'id,user_id,username,body,created_at,parent_id,hidden,comment_likes(count)';
+  function load(sb, key, beforeId) {
+    return selectComments(sb, COLS, function (q) {
+      q = q.eq('match_key', key).order('id', { ascending: false }).limit(COMMENT_PAGE);
+      return beforeId != null ? q.lt('id', beforeId) : q;
     }).then(check).then(function (r) { return withMyLikes(sb, parseRows(r.data).reverse()); });
+  }
+  /** kimlikleri verilen yorumlar (sayfanın dışında kalan ana yorumlar: yanıtları sahipsiz görünmesin) */
+  function loadIds(sb, ids) {
+    if (!ids.length) return Promise.resolve([]);
+    return selectComments(sb, COLS, function (q) { return q.in('id', ids.slice(0, 100)).order('id', { ascending: true }); })
+      .then(check).then(function (r) { return withMyLikes(sb, parseRows(r.data)); });
   }
   /** Ortak forum: en yeniden eskiye 50'şer (Forum.kt feed; created_at dizini, forum_v47.sql) */
   var FEED_PAGE = 50;
@@ -513,6 +522,8 @@
       key: null, comments: null, error: null, info: null, replyTo: null, sending: false, reload: 0,
       highlight: ctx.focus != null ? +ctx.focus : null, scrolled: false, uid: (M.user() || {}).id || null,
       stats: {}, // yazanların seviye sayıları (sunucuda yoksa boş: rozet çizilmez)
+      // en yeni sayfanın dışında kalanlar ("Daha eski yorumlar" sayfaları, yanıtların dışarıda kalmış ana yorumları)
+      older: [], hasOlder: false, loadingOlder: false,
     };
     var dead = false, timer = null, infoT = null, unsub = null, inflight = 0, lastHtml = null, ro = null, tourClose = null;
     el.innerHTML = '<div class="fo"><div class="fo-list">' + spinner() + '</div><div class="fo-bar"><hr class="fo-dv"><div class="fo-msg hide"></div><div class="fo-in"></div></div></div>';
@@ -552,7 +563,8 @@
       if (S.comments == null && S.error == null) h = spinner();
       else if (!items.some(function (c) { return c.parentId == null; })) {
         h = '<div class="fo-empty">' + M.esc(S.error || ctx.empty || 'Bu maç için henüz yorum yok. İlk yorumu sen yaz!') + '</div>';
-      } else h = items.map(function (c) { return bubble(c, me); }).join('');
+      } else h = (S.hasOlder ? '<div class="fo-old">' + (S.loadingOlder ? '<div class="fo-spin"></div>' : '<button type="button" class="chip" data-older>Daha eski yorumlar</button>') + '</div>' : '') +
+        items.map(function (c) { return bubble(c, me); }).join('');
       // kurallar her forumun en üstünde sabit, maç forumunda altında ortak foruma geçiş (orada üyelik gerekir); tribünde üstte başlık
       h = (ctx.head ? ctx.head() : '') + rulesCard(S.rulesOpen) + (ctx.key ? '' : feedLink()) + h;
       // 15 sn'lik yenilemede değişiklik yoksa liste yeniden çizilmez
@@ -652,10 +664,36 @@
     });
 
     // ------------------------------------------------ yenileme
+    /** en yeni sayfa + eski sayfalar (kimliğe göre, eskiden yeniye); sayfada olmayan ana yorumlar da getirilir */
+    function merged(latest) {
+      var have = {}; S.older.concat(latest).forEach(function (c) { have[c.id] = 1; });
+      var miss = []; S.older.concat(latest).forEach(function (c) { if (c.parentId != null && !have[c.parentId] && miss.indexOf(c.parentId) < 0) miss.push(c.parentId); });
+      return (miss.length ? loadIds(sb, miss).catch(function () { return []; }) : Promise.resolve([])).then(function (extra) {
+        var seen = {}; S.older = S.older.concat(extra).filter(function (c) { if (seen[c.id]) return false; seen[c.id] = 1; return true; });
+        var fresh = {}; latest.forEach(function (c) { fresh[c.id] = 1; });
+        return S.older.filter(function (c) { return !fresh[c.id]; }).concat(latest).sort(function (a, b) { return a.id - b.id; });
+      });
+    }
+    function loadOlder() {
+      if (S.loadingOlder || !S.comments) return Promise.resolve();
+      var first = (S.comments.filter(function (c) { return c.parentId == null; })[0] || S.comments[0] || {}).id;
+      if (first == null) return Promise.resolve();
+      S.loadingOlder = true; renderList();
+      return load(sb, S.key, first).then(function (page) {
+        S.hasOlder = page.length >= COMMENT_PAGE;
+        var seen = {}; S.older = page.concat(S.older).filter(function (c) { if (seen[c.id]) return false; seen[c.id] = 1; return true; });
+        return merged(S.comments.filter(function (c) { return !seen[c.id]; }));
+      }).then(function (c) { S.loadingOlder = false; if (!alive()) return; S.comments = c; renderList(); }, function (e) {
+        S.loadingOlder = false; if (alive()) setError(fail(e));
+      });
+    }
     function fetchNow() {
       if (!S.key || !alive() || !sb) return Promise.resolve();
       var mine = ++inflight, before = S.comments ? S.comments.length : 0, rl = S.reload;
-      return load(sb, S.key).then(function (c) {
+      return load(sb, S.key).then(function (latest) {
+        if (!S.older.length) S.hasOlder = latest.length >= COMMENT_PAGE;
+        return merged(latest);
+      }).then(function (c) {
         if (mine !== inflight || !alive()) return;
         S.comments = c; S.error = null;
         renderList(); renderReply();
@@ -689,6 +727,8 @@
     // Yorumlarım'dan "Yerinde gör": yorum yüklenince ona kaydır ve bir süre vurgula
     function focusOnce() {
       if (S.scrolled || ctx.focus == null || S.comments == null) return;
+      // yorum en yeni sayfada değilse eski sayfalar açılır (en çok 5 sayfa)
+      if (!byId(+ctx.focus) && S.hasOlder && (S.olderTries = (S.olderTries || 0) + 1) <= 5) { loadOlder().then(focusOnce); return; }
       S.scrolled = true;
       var x = listEl.querySelector('.fo-c[data-id="' + (+ctx.focus) + '"]');
       if (!x) { S.highlight = null; setInfo('Bu yorum artık forumda yok.'); return; }
@@ -765,6 +805,7 @@
     function remove(c) {
       act(sb.from('comments').delete().eq('id', c.id).then(check), function () {
         S.comments = (S.comments || []).filter(function (x) { return x.id !== c.id && x.parentId !== c.id; });
+        S.older = S.older.filter(function (x) { return x.id !== c.id && x.parentId !== c.id; });
         renderList();
       });
     }
@@ -803,6 +844,7 @@
       if (rc && root.contains(rc)) { S.rulesOpen = !S.rulesOpen; return renderList(); }
       var b = e.target.closest('button'); if (!b || !root.contains(b)) return;
       if (b.hasAttribute('data-feed')) return M.openSection('forum');
+      if (b.hasAttribute('data-older')) return loadOlder();
       if (b.hasAttribute('data-team')) { if (ctx.onTeam) ctx.onTeam(); return; }
       if (b.hasAttribute('data-login')) return M.go('uyelik');
       if (b.hasAttribute('data-send')) return send();
