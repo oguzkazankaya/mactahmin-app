@@ -156,3 +156,8 @@
 .tsrun b { color: var(--primary); font-weight: 700; white-space: nowrap; }
 .tsn { padding: 10px 16px 2px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; color: var(--on-surface-variant); }
 .tsm { padding: 0 6px; }
+.tsh { display: flex; align-items: center; padding: 5px 0; font-size: 14px; line-height: 20px; letter-spacing: .25px; }
+.tsh .c { width: 84px; flex: none; text-align: center; font-weight: 700; white-space: nowrap; }
+.tsh.hd { padding: 2px 0; font-size: 11px; line-height: 16px; letter-spacing: .5px; color: var(--on-surface-variant); }
+.tsh.hd .c { font-weight: 600; }
+.tsrun.i { padding: 6px 0; }

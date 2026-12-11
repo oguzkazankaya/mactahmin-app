@@ -144,6 +144,9 @@ data class Match(
     /** Uzatmaya giden kupa maçında 90 dakikanın skoru (tahminler buna göre değerlendirilir); [homeGoals] uzatmalar dahildir */
     val regHomeGoals: Int? = null,
     val regAwayGoals: Int? = null,
+    /** İlk yarı skoru (veri dosyasının HTHG / HTAG sütunları; yalnızca oynanmış maçta, bilinmiyorsa null): takım istatistikleri */
+    val halfHome: Int? = null,
+    val halfAway: Int? = null,
     /**
      * Forumda paylaşılabilen, maçta oranı açılmış tahmin seçenekleri (veri hattının "Pk" sütunu, fetch_apif.pick_book; kodlar
      * data/ForumPick.kt ile aynı; "K<oyuncu kimliği>": kart görür pazarındaki oyuncu). Bilinmiyorsa null (bkz. [MarketBook.forumPicks]).

@@ -52,6 +52,14 @@ object Parser {
     private fun picks(r: Map<String, String>): Set<String>? =
         r["Pk"]?.trim()?.takeIf { it.isNotEmpty() }?.split(' ')?.filter { it.isNotEmpty() }?.toSet()
 
+    /** İlk yarı skoru: oynanmış maçta iki sütun da doluysa */
+    private fun half(r: Map<String, String>, played: Boolean): Pair<Int, Int>? {
+        if (!played) return null
+        val h = r.int("HTHG") ?: return null
+        val a = r.int("HTAG") ?: return null
+        return h to a
+    }
+
     private fun stats(r: Map<String, String>): MatchStats? {
         val s = MatchStats(
             r.int("HS"), r.int("AS"), r.int("HST"), r.int("AST"),
@@ -62,7 +70,7 @@ object Parser {
 
     /** lig / fikstür dosyasında kullanılan sütunlar (dosyada 130'dan fazla sütun var) */
     private val LEAGUE_COLS = setOf(
-        "Div", "Date", "Time", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "HxG", "AxG",
+        "Div", "Date", "Time", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "HTHG", "HTAG", "HxG", "AxG",
         "HS", "AS", "HST", "AST", "HC", "AC", "HY", "AY", "HR", "AR",
         "AvgH", "B365H", "AvgD", "B365D", "AvgA", "B365A", "Avg>2.5", "B365>2.5", "Avg<2.5", "B365<2.5",
         "AHh", "AvgAHH", "B365AHH", "AvgAHA", "B365AHA",
@@ -84,6 +92,7 @@ object Parser {
                 homeGoals = if (hg != null && ag != null) hg else null,
                 awayGoals = if (hg != null && ag != null) ag else null,
                 homeXg = r.dbl("HxG"), awayXg = r.dbl("AxG"),
+                halfHome = half(r, hg != null && ag != null)?.first, halfAway = half(r, hg != null && ag != null)?.second,
                 stats = stats(r), odds = odds(r), picks = picks(r),
             )
         }
@@ -117,6 +126,7 @@ object Parser {
                 awayGoals = if (played) ag else null,
                 regHomeGoals = if (played && r.int("RegAG") != null) r.int("RegHG") else null,
                 regAwayGoals = if (played && r.int("RegHG") != null) r.int("RegAG") else null,
+                halfHome = half(r, played)?.first, halfAway = half(r, played)?.second,
                 stats = if (played) stats(r) else null,
                 neutral = r["Neutral"]?.trim() == "1" || stage == "final",
                 cup = cup,
@@ -175,7 +185,8 @@ object Parser {
             val d = String.format(java.util.Locale.ROOT, "%02d/%02d/%04d", m.date.dayOfMonth, m.date.monthValue, m.date.year)
             val c = byKey["${m.comp.code}|$d|${m.home}|${m.away}"] ?: return@map m
             var x = m
-            if (c.homeGoals != null && c.awayGoals != null) x = x.copy(homeGoals = c.homeGoals, awayGoals = c.awayGoals)
+            // skor düzeltilince dosyadaki ilk yarı skoru artık güvenilmez: bırakılır
+            if (c.homeGoals != null && c.awayGoals != null) x = x.copy(homeGoals = c.homeGoals, awayGoals = c.awayGoals, halfHome = null, halfAway = null)
             if (c.newDate != null) x = x.copy(date = c.newDate)
             if (c.newTime != null) x = x.copy(time = c.newTime)
             x.copy(note = c.note.ifBlank { null })

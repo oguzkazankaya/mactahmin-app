@@ -559,6 +559,30 @@ private fun androidx.compose.foundation.lazy.LazyListScope.teamStatsItems(
             }
         }
     }
+    st.halves?.let { hv ->
+        item(key = "st_half") {
+            ThemedSection("Yarılar", Modifier.padding(bottom = 10.dp), padding = 14.dp,
+                trailing = if (hv.games < st.all.games) "${hv.games} maç" else null) {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    HalfLine(null, null, null)
+                    HalfLine("Attığı gol", hv.firstFor, hv.secondFor)
+                    HalfLine("Yediği gol", hv.firstAgainst, hv.secondAgainst)
+                    Spacer(Modifier.height(6.dp))
+                    listOf(
+                        "İlk yarıyı önde kapattığı maçlar" to hv.ledAtHalf,
+                        "Önde kapatıp kazanamadığı maçlar" to hv.ledNotWon,
+                        "İlk yarıda geride olup kazandığı maçlar" to hv.comebacks,
+                    ).forEach { (label, n) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                            Spacer(Modifier.width(8.dp))
+                            Text("$n maç", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
     val runs = buildList {
         val unbDup = st.winRun >= 2 && st.winRun == st.unbeaten
         if (st.unbeaten >= 2 && !unbDup) add("Süren yenilmezlik serisi" to st.unbeaten)
@@ -587,6 +611,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.teamStatsItems(
                     SeasonRow(nt.match, team, live[nt.match.key], showComp = !nt.match.comp.domestic) { onMatch(nt.match) }
                 }
             }
+        }
+    }
+}
+
+/** Yarılar satırı: başlık, ilk yarı, ikinci yarı ([label] null ise sütun başlıkları) */
+@Composable
+private fun HalfLine(label: String?, first: Int?, second: Int?) {
+    val head = label == null
+    val style = if (head) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium
+    val color = if (head) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
+    val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    Row(Modifier.fillMaxWidth().padding(vertical = if (head) 2.dp else 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label.orEmpty(), Modifier.weight(1f), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        listOf(if (head) "İlk yarı" else "$first", if (head) "İkinci yarı" else "$second").forEach { c ->
+            Text(c, Modifier.width((84 * fs).dp), style = style, color = color, fontWeight = if (head) FontWeight.SemiBold else FontWeight.Bold,
+                textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         }
     }
 }

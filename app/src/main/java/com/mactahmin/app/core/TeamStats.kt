@@ -15,6 +15,17 @@ object TeamStats {
     /** Öne çıkan maç (en farklı galibiyet / yenilgi): rakip ve skor takımın gözünden */
     class Notable(val label: String, val match: Match, val gf: Int, val ga: Int)
 
+    /**
+     * Yarılar (ilk yarı skoru bilinen maçlardan, [games] tanesi): yarılara göre attığı / yediği goller (ikinci yarı 90 dakikaya
+     * kadar; uzatmalar sayılmaz), ilk yarıyı önde kapattığı, önde kapatıp kazanamadığı, ilk yarıda geride olup kazandığı maçlar.
+     */
+    class Halves(
+        val games: Int,
+        val firstFor: Int, val firstAgainst: Int,
+        val secondFor: Int, val secondAgainst: Int,
+        val ledAtHalf: Int, val ledNotWon: Int, val comebacks: Int,
+    )
+
     class Result(
         val all: Record,
         val home: Record,
@@ -30,6 +41,8 @@ object TeamStats {
         val winRun: Int,
         val longestWin: Int,
         val notable: List<Notable>,
+        /** ilk yarı skoru bilinen maç yoksa null */
+        val halves: Halves?,
     )
 
     private fun record(list: List<Triple<Match, Int, Int>>): Record {
@@ -82,7 +95,27 @@ object TeamStats {
             .maxWithOrNull(compareBy<Triple<Match, Int, Int>> { it.third - it.second }.thenBy { it.third }.thenBy { it.first.kickoff })
             ?.let { notable += Notable("En farklı yenilgi", it.first, it.second, it.third) }
 
+        // yarılar: ilk yarı skoru bilinen maçlar; ikinci yarı 90 dakika skorundan (uzatmaya giden kupa maçında normal süre)
+        var hg = 0; var f1 = 0; var a1 = 0; var f2 = 0; var a2 = 0; var led = 0; var ledNotWon = 0; var comeback = 0
+        for ((m, f, a) in own) {
+            val hh = m.halfHome ?: continue
+            val ha = m.halfAway ?: continue
+            val home = m.home == team
+            val rh = m.regHomeGoals ?: if (home) f else a
+            val ra = m.regAwayGoals ?: if (home) a else f
+            val hf = if (home) hh else ha
+            val hA = if (home) ha else hh
+            val rf = if (home) rh else ra
+            val rA = if (home) ra else rh
+            // bozuk satır (ilk yarı golü maç sonundan fazla): sayılmaz
+            if (rf < hf || rA < hA) continue
+            hg++; f1 += hf; a1 += hA; f2 += rf - hf; a2 += rA - hA
+            if (hf > hA) { led++; if (f <= a) ledNotWon++ }
+            if (hf < hA && f > a) comeback++
+        }
+
         return Result(
+            halves = if (hg == 0) null else Halves(hg, f1, a1, f2, a2, led, ledNotWon, comeback),
             all = record(own),
             home = record(home),
             away = record(away),
