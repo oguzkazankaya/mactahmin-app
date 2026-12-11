@@ -250,7 +250,7 @@ private fun RefereeSeasonCard(season: String, ref: Referee, book: RefereeBook) {
 
 /** Ev sahibi galibiyeti / beraberlik / deplasman galibiyeti çubuğu */
 @Composable
-private fun ResultSplit(h: Int, d: Int, a: Int) {
+internal fun ResultSplit(h: Int, d: Int, a: Int) {
     val n = (h + d + a).coerceAtLeast(1)
     val primary = MaterialTheme.colorScheme.primary
     val parts = listOf(

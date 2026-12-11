@@ -344,6 +344,23 @@ class Engine(
         )
     } }
 
+    /** Bu sezonun oynanmış lig maçları (lig sayfasının iç saha / deplasman tabloları ve istatistikleri) */
+    fun seasonPlayed(comp: Competition): List<Match> =
+        data.league[comp].orEmpty().filter { it.season == currentSeason && it.played }
+
+    private val splitCache = HashMap<String, List<StandingRow>>()
+    private val summaryCache = HashMap<Competition, Any>()
+
+    /** İç saha ([home]) ya da deplasman puan durumu ([LeagueStats.split]) */
+    fun splitTable(comp: Competition, home: Boolean): List<StandingRow> = synchronized(splitCache) {
+        splitCache.getOrPut("${comp.code}|$home") { LeagueStats.split(seasonPlayed(comp), home) }
+    }
+
+    /** Lig istatistikleri ([LeagueStats.summary]); bu sezon maç yoksa null */
+    fun leagueSummary(comp: Competition): LeagueStats.Summary? = synchronized(summaryCache) {
+        summaryCache.getOrPut(comp) { LeagueStats.summary(seasonPlayed(comp)) ?: Unit } as? LeagueStats.Summary
+    }
+
     fun teams(comp: Competition): List<String> =
         standings(comp).map { it.team }.sortedBy { Names.display(it) }
 

@@ -972,4 +972,18 @@ class ScreenshotTest {
             }
         }
     }
+
+    /** Lig sayfası: iç saha / deplasman tabloları ve lig istatistikleri */
+    @Test
+    fun leagueStats() {
+        val e = engine
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h3000dp-xxhdpi")
+        for (dark in listOf(false, true)) {
+            val k = if (dark) "_koyu" else ""
+            shot("lig_istatistik$k", dark) { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}) }
+            shot("lig_ic_saha$k", dark) { StandingsPage(e, Competition.T1, emptyMap(), onTeam = {}, onComp = {}, initialView = 1) }
+        }
+        shot("lig_deplasman_eng") { StandingsPage(e, Competition.E0, emptyMap(), onTeam = {}, onComp = {}, initialView = 2) }
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
+    }
 }

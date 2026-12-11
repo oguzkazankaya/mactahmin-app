@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import com.mactahmin.app.core.Stages
 import com.mactahmin.app.core.Tie
 import com.mactahmin.app.core.Zones
+import com.mactahmin.app.core.LeagueStats
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import java.time.format.DateTimeFormatter
@@ -78,6 +80,8 @@ fun StandingsPage(
     onComp: ((Competition) -> Unit)? = null,
     /** gol krallığında oyuncuya dokunuldu (kimlik, takım kimliği, ad) */
     onPlayer: ((String, String, String) -> Unit)? = null,
+    /** ligde ilk görünüm (0 genel, 1 iç saha, 2 deplasman; ekran görüntüsü testleri) */
+    initialView: Int = 0,
 ) {
     val leaders = rememberLeaders(engine, comp)
     // verisi olan yarışmalar (seçici için). Veri başına bir kez hesaplanır: yarışma değişince sayfa yeniden
@@ -120,7 +124,11 @@ fun StandingsPage(
         else -> chosen ?: if (info?.second == true) 1 else 0
     }
     val week = info?.first?.let { " · $it. hafta" }.orEmpty()
+    // ligde tablo görünümü: genel, iç saha, deplasman
+    var view by rememberSaveable(comp) { mutableStateOf(initialView) }
     val heading = when {
+        comp.domestic && view == 1 -> "İç saha puan durumu"
+        comp.domestic && view == 2 -> "Deplasman puan durumu"
         comp.domestic -> "Puan durumu$week"
         comp.national -> if (tab == 1) "Eleme turları" else "Gruplar"
         tab == 1 -> "Turnuva ağacı"
@@ -142,6 +150,11 @@ fun StandingsPage(
                 PillTabRow(tab, listOf("Gruplar", "Eleme turları"), { chosen = it }, scrollable = false)
             }
         }
+        if (comp.domestic) {
+            item(key = "gorunum") {
+                PillTabRow(view, listOf("Genel", "İç saha", "Deplasman"), { view = it }, scrollable = false)
+            }
+        }
         item {
             Text(
                 heading,
@@ -158,10 +171,14 @@ fun StandingsPage(
                             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         tab == 1 -> CupTree(engine, comp, onTeam)
                         comp.national -> NationalGroups(engine, comp, onTeam)
+                        comp.domestic && view != 0 -> SplitTable(engine, comp, view == 1, onTeam)
                         else -> LeagueTable(engine, comp, emptySet(), live, onTeam)
                     }
                 }
             }
+        }
+        if (comp.domestic) {
+            item(key = "istatistik") { LeagueStatsCard(engine, comp, onTeam) }
         }
         if (!leaders.isNullOrEmpty()) {
             item { Spacer(Modifier.height(12.dp)) }
@@ -422,6 +439,129 @@ private fun StatCells(played: Int, won: Int, drawn: Int, lost: Int, goalDiff: In
             fontWeight = if (i == v.lastIndex) FontWeight.Bold else null,
             maxLines = 1, softWrap = false,
         )
+    }
+}
+
+/** İç saha ya da deplasman puan durumu (yalnızca o taraftaki maçlardan; bölge rengi ve reyting yok) */
+@Composable
+private fun SplitTable(engine: Engine, comp: Competition, home: Boolean, onTeam: ((String) -> Unit)?) {
+    val rows by produceState<List<com.mactahmin.app.core.StandingRow>?>(null, engine, comp, home) {
+        value = withContext(Dispatchers.Default) { engine.splitTable(comp, home) }
+    }
+    val list = rows
+    when {
+        list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        list.isEmpty() -> Text("Bu sezon için puan durumu henüz yok.", style = MaterialTheme.typography.bodyMedium)
+        else -> Column {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
+                Text("#", Modifier.width(30.dp), style = MaterialTheme.typography.labelMedium)
+                Text("Takım", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                StatHeader()
+            }
+            HorizontalDivider()
+            list.forEachIndexed { i, r ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .then(if (onTeam != null) Modifier.clickable { onTeam(r.team) } else Modifier)
+                        .padding(vertical = 5.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(" ${i + 1}", Modifier.width(30.dp), style = MaterialTheme.typography.bodySmall)
+                    TeamLogo(r.team, 16.dp)
+                    Spacer(Modifier.width(6.dp))
+                    TeamNameText(r.team, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    StatCells(r.played, r.won, r.drawn, r.lost, r.goalDiff, r.won * 3 + r.drawn)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (home) "Yalnızca takımların kendi sahasındaki lig maçları." else "Yalnızca takımların deplasmandaki lig maçları.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun pctOf(n: Int, of: Int): String = "%" + if (of == 0) 0 else (100.0 * n / of).roundToInt()
+
+/**
+ * Lig istatistikleri (bu sezonun oynanmış lig maçlarından, site table.js statsCard ile aynı): maç başına gol / korner /
+ * kart, maç sonuçları dağılımı, gol sıklıkları ve takımların öne çıkanları (dokununca takım sayfası).
+ */
+@Composable
+private fun LeagueStatsCard(engine: Engine, comp: Competition, onTeam: ((String) -> Unit)?) {
+    val sum by produceState<Pair<Boolean, LeagueStats.Summary?>>(false to null, engine, comp) {
+        value = true to withContext(Dispatchers.Default) { engine.leagueSummary(comp) }
+    }
+    val s = sum.second ?: return
+    Spacer(Modifier.height(12.dp))
+    ThemedSection("Lig istatistikleri", padding = 14.dp, trailing = "${s.games} maç") {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TeamStat("Gol / maç", LeagueStats.dec(s.goalsPerGame), Modifier.weight(1f))
+                s.cornersPerGame?.let { TeamStat("Korner / maç", LeagueStats.dec(it), Modifier.weight(1f)) }
+                s.yellowsPerGame?.let { TeamStat("Sarı kart / maç", LeagueStats.dec(it), Modifier.weight(1f)) }
+            }
+            Spacer(Modifier.height(12.dp))
+            ResultSplit(s.homeWins, s.draws, s.awayWins)
+            Spacer(Modifier.height(12.dp))
+            ShareRow("3 ve üzeri gollü maçlar", s.threePlus, s.games)
+            ShareRow("İki takımın da gol attığı maçlar", s.bothScored, s.games)
+            ShareRow("Golsüz biten maçlar", s.goalless, s.games)
+            if (s.cardGames > 0 && s.reds > 0) {
+                Text(
+                    "Bu sezon ${s.reds} kırmızı kart gösterildi.",
+                    Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (s.leaders.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Takımlar",
+                Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            s.leaders.forEachIndexed { i, l ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                Row(
+                    Modifier.fillMaxWidth()
+                        .then(if (onTeam != null) Modifier.clickable { onTeam(l.team) } else Modifier)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TeamLogo(l.team, 22.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(l.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TeamNameText(l.team, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(l.value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** "3 ve üzeri gollü maçlar  %60" + ince çubuk */
+@Composable
+private fun ShareRow(label: String, n: Int, of: Int) {
+    Column(Modifier.padding(bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$n maç · ${pctOf(n, of)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        Spacer(Modifier.height(4.dp))
+        val f = if (of == 0) 0f else (n.toFloat() / of).coerceIn(0f, 1f)
+        Box(Modifier.fillMaxWidth().height(5.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(50))) {
+            if (f > 0f) Box(Modifier.fillMaxWidth(f).height(5.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)))
+        }
     }
 }
 

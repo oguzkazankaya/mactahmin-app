@@ -114,3 +114,31 @@ html.mapp .m-pop.pt-menu .gh { font-size: 11px; line-height: 16px; font-weight: 
 .pt .btn { font-size: 14px; line-height: 20px; letter-spacing: .1px; gap: 8px; }
 /* masaüstü .crest kuralı (kalkan köşesi, beyaz kenar) logo görsellerine de uyuyor: görselde sıfırlanır (kabuğa taşınabilir) */
 .pt img.crest, .m-pop.pt-menu img.crest, .pt-pick img { border: 0; border-radius: 0; padding: 0; }
+/* lig istatistikleri (Table.kt LeagueStatsCard) */
+.ls-in { padding: 0 16px; }
+.ls-ts { display: flex; gap: 6px; }
+.ls-t { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; border-radius: 8px; background: var(--sc-high); padding: 6px 0; }
+.ls-t .l { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); white-space: nowrap; }
+.ls-t .v { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; white-space: nowrap; }
+.ls-res { margin: 12px 0; }
+.ls-res .tt { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; margin-bottom: 6px; }
+.ls-res .bar { display: flex; gap: 2px; height: 8px; border-radius: 99px; overflow: hidden; }
+.ls-res .bar i { display: block; height: 8px; }
+.ls-res .lg { display: flex; justify-content: space-between; margin-top: 6px; }
+.ls-res .lg span { display: flex; align-items: center; gap: 4px; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; white-space: nowrap; }
+.ls-res .lg span i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+.ls-res i.h { background: var(--primary); } .ls-res i.d { background: var(--outline); } .ls-res i.a { background: var(--tertiary); }
+.ls-sh { margin-bottom: 8px; }
+.ls-sh .r { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; letter-spacing: .4px; }
+.ls-sh .r .v { font-weight: 600; letter-spacing: .5px; white-space: nowrap; }
+.ls-sh .tr { margin-top: 4px; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--primary) 12%, transparent); overflow: hidden; }
+.ls-sh .tr i { display: block; height: 5px; border-radius: 99px; background: var(--primary); }
+.ls-nt { margin-top: 2px; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
+.ls-th { padding: 10px 16px 2px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; }
+.ls-dv { border: 0; height: 1px; margin: 0 16px; background: color-mix(in srgb, var(--outline-variant) 40%, transparent); }
+.ls-ld { display: flex; align-items: center; width: 100%; text-align: left; padding: 8px 16px; gap: 10px; }
+.ls-ld:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.ls-ld .col { display: flex; flex-direction: column; min-width: 0; }
+.ls-ld .lb { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }
+.ls-ld .tn { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: .25px; }
+.ls-ld .v { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--primary); white-space: nowrap; margin-left: 8px; }

@@ -113,6 +113,31 @@ html.apple .flag { font-family: "Apple Color Emoji", sans-serif; }
 /* harfli arma (logosu olmayan takım) ad ile aynı hizada */
 .crest.tl { vertical-align: middle; position: relative; top: -1px; }
 #body > :not(.tree) { animation: det-in .4s var(--ease-dec) both; }
+/* lig istatistikleri (ui/Table.kt LeagueStatsCard) */
+.lsx { margin-top: 28px; }
+.lsx-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; }
+.lsx-h h3 { flex: 1; margin: 0; font-size: 20px; font-weight: 700; }
+.lsx-h span { color: var(--muted); font-weight: 500; }
+.lsx-c { display: grid; gap: 16px; background: var(--surface); border: 1px solid var(--soft-line); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 16px 18px; }
+@media (min-width: 900px) { .lsx-c { grid-template-columns: 1fr 1fr; gap: 28px; } }
+.lsx-ts { display: flex; gap: 8px; }
+.lsx-t { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.lsx-t span { font-size: 12.5px; color: var(--muted); white-space: nowrap; } .lsx-t b { font-size: 18px; }
+.lsx-r { margin: 16px 0 14px; } .lsx-r > b { display: block; font-size: 14px; margin-bottom: 6px; }
+.lsx-r .bar { display: flex; gap: 2px; height: 8px; border-radius: 99px; overflow: hidden; } .lsx-r .bar i { display: block; height: 8px; }
+.lsx-lg { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; }
+.lsx-lg span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .lsx-lg i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+.lsx-r i.h { background: var(--accent); } .lsx-r i.d { background: #8A949B; } .lsx-r i.a { background: #3F88C5; }
+.lsx-s { margin-bottom: 10px; } .lsx-s div { display: flex; justify-content: space-between; gap: 8px; font-size: 14.5px; } .lsx-s b { white-space: nowrap; }
+.lsx-s p { margin: 5px 0 0; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 12%, transparent); overflow: hidden; }
+.lsx-s p i { display: block; height: 5px; border-radius: 99px; background: var(--accent); }
+.lsx-ld { list-style: none; margin: 0; padding: 0; }
+.lsx-ld li + li { border-top: 1px solid var(--soft-line); }
+.lsx-ld li { display: flex; align-items: center; gap: 10px; padding: 9px 2px; }
+.lsx-ld .tl { margin: 0; }
+.lsx-ld .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lsx-ld small { color: var(--muted); font-size: 12.5px; } .lsx-ld b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lsx-ld em { font-style: normal; font-weight: 700; color: var(--accent); white-space: nowrap; font-size: 16px; }
 /* gol / asist krallığı */
 #leaders { margin-top: 28px; }
 #leaders .lh { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
@@ -182,6 +207,39 @@ SCRIPT = r"""
     var zl = (c.zones || []).map(function (z) { return '<span class="zk"><i' + (okColor(z.color) ? ' style="background:' + z.color + '"' : '') + '></i>' + esc(z.label) + '</span>'; }).join('');
     return h + '</table>' + (zl ? '<p class="leg-note zones">' + zl + '</p>' + (c.zoneNote ? '<p class="leg-note" style="margin-top:2px">' + esc(c.zoneNote) + '</p>' : '') : '') +
       '<p class="leg-note fmnote" style="margin-top:8px">Form: son 5 maç (G galibiyet, B beraberlik, M mağlubiyet), en yenisi sağda.</p>';
+  }
+  // iç saha / deplasman tablosu: satır [veri adı, O, G, B, M, atılan, yenilen]
+  function info(c) { var o = {}; (c.rows || []).forEach(function (r) { o[r.raw] = r; }); return o; }
+  function splitTable(c, home) {
+    var by = info(c), h = head('');
+    ((home ? c.home : c.away) || []).forEach(function (x, i) {
+      var t = by[x[0]] || { team: x[0] };
+      h += '<tr>' + cells({ rank: i + 1, logo: t.logo, team: t.team, raw: x[0], p: x[1], w: x[2], d: x[3], l: x[4], gf: x[5], ga: x[6], pts: n(x[2]) * 3 + n(x[3]) }, '') + '</tr>';
+    });
+    return h + '</table><p class="leg-note" style="margin-top:8px">' + (home ? 'Yalnızca takımların kendi sahasındaki lig maçları.' : 'Yalnızca takımların deplasmandaki lig maçları.') + '</p>';
+  }
+  function dec1(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
+  function pct(a, b) { return '%' + (b ? Math.round(100 * a / b) : 0); }
+  function leagueStats(c) {
+    var s = c.stats;
+    if (!s || !n(s.n)) return '';
+    var by = info(c);
+    function tile(l, v) { return '<div class="lsx-t"><span>' + esc(l) + '</span><b>' + esc(v) + '</b></div>'; }
+    var h = '<section class="lsx"><div class="lsx-h"><h3>Lig istatistikleri</h3><span>' + n(s.n) + ' maç</span></div><div class="lsx-c"><div class="lsx-l">' +
+      '<div class="lsx-ts">' + tile('Gol / maç', dec1(n(s.g) / n(s.n))) + (s.cn ? tile('Korner / maç', dec1(n(s.c) / n(s.cn))) : '') + (s.kn ? tile('Sarı kart / maç', dec1(n(s.y) / n(s.kn))) : '') + '</div>';
+    var parts = [['Ev sahibi', n(s.hw), 'h'], ['Beraberlik', n(s.d), 'd'], ['Deplasman', n(s.aw), 'a']];
+    h += '<div class="lsx-r"><b>Maç sonuçları</b><div class="bar">' + parts.filter(function (p) { return p[1] > 0; }).map(function (p) { return '<i class="' + p[2] + '" style="flex:' + p[1] + ' 1 0"></i>'; }).join('') + '</div>' +
+      '<div class="lsx-lg">' + parts.map(function (p) { return '<span><i class="' + p[2] + '"></i>' + p[0] + ' ' + pct(p[1], n(s.n)) + '</span>'; }).join('') + '</div></div>';
+    [['3 ve üzeri gollü maçlar', n(s.o3)], ['İki takımın da gol attığı maçlar', n(s.bs)], ['Golsüz biten maçlar', n(s.nil)]].forEach(function (x) {
+      h += '<div class="lsx-s"><div><span>' + x[0] + '</span><b>' + x[1] + ' maç · ' + pct(x[1], n(s.n)) + '</b></div><p><i style="width:' + Math.min(100, 100 * x[1] / n(s.n)) + '%"></i></p></div>';
+    });
+    if (s.kn && n(s.r)) h += '<p class="leg-note">Bu sezon ' + n(s.r) + ' kırmızı kart gösterildi.</p>';
+    h += '</div>';
+    if ((s.lead || []).length) h += '<ul class="lsx-ld">' + s.lead.map(function (l) {
+      var t = by[l[2]] || { team: l[2] };
+      return '<li>' + logo(t.logo, t.team, l[2]) + '<span class="nm"><small>' + esc(l[1]) + '</small><b>' + esc(t.team) + '</b></span><em>' + esc(l[3]) + '</em></li>';
+    }).join('') + '</ul>';
+    return h + '</div></section>';
   }
   function cupTable(c) {
     var rows = c.table || [];
@@ -281,9 +339,15 @@ SCRIPT = r"""
       return;
     }
     if (c.kind === 'league') {
-      tabs.style.display = 'none';
-      document.getElementById('sub').textContent = 'Puan durumu' + week(c.rows);
-      body.innerHTML = league(c);
+      // genel / iç saha / deplasman (ui/Table.kt StandingsPage) + lig istatistikleri
+      var hs = (c.home || []).length > 0, lt = hs && (tab === 'ic' || tab === 'dep') ? tab : 'gen';
+      if (hs) {
+        tabs.style.display = '';
+        tabs.innerHTML = [['gen', 'Genel'], ['ic', 'İç saha'], ['dep', 'Deplasman']].map(function (x) { return '<button data-t="' + x[0] + '"' + (lt === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('');
+        tabs.querySelectorAll('button').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); render(); }; });
+      } else tabs.style.display = 'none';
+      document.getElementById('sub').textContent = lt === 'ic' ? 'İç saha puan durumu' : lt === 'dep' ? 'Deplasman puan durumu' : 'Puan durumu' + week(c.rows);
+      body.innerHTML = (lt === 'gen' ? league(c) : splitTable(c, lt === 'ic')) + leagueStats(c);
       return;
     }
     if (c.national) {

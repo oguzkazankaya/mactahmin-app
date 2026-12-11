@@ -151,6 +151,19 @@ internal fun teamLogos(library: Map<String, com.mactahmin.app.core.TeamInfo>, da
     }.toMap()
 }
 
+/** İç saha / deplasman tablosu satırları (kısa alan adları: lig başına iki tablo) */
+private fun splitRows(rows: List<com.mactahmin.app.core.StandingRow>): List<Any> =
+    rows.map { r -> listOf(r.team, r.played, r.won, r.drawn, r.lost, r.goalsFor, r.goalsAgainst) }
+
+/** Lig istatistikleri ([com.mactahmin.app.core.LeagueStats.Summary]) */
+private fun leagueStatsJson(s: com.mactahmin.app.core.LeagueStats.Summary): Map<String, Any?> = linkedMapOf(
+    "n" to s.games, "g" to s.goals, "hw" to s.homeWins, "d" to s.draws, "aw" to s.awayWins,
+    "o3" to s.threePlus, "bs" to s.bothScored, "nil" to s.goalless,
+    "cn" to s.cornerGames.takeIf { it > 0 }, "c" to s.corners.takeIf { s.cornerGames > 0 },
+    "kn" to s.cardGames.takeIf { it > 0 }, "y" to s.yellows.takeIf { s.cardGames > 0 }, "r" to s.reds.takeIf { s.cardGames > 0 },
+    "lead" to s.leaders.map { listOf(it.key, it.label, it.team, it.value) },
+)
+
 /** Lig: puan durumu (son 5 maç formuyla). Kupa: lig aşaması tablosu + eleme turu eşleşmeleri. */
 internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap()): Map<String, Any?> {
     val comps = LinkedHashMap<String, Any?>()
@@ -173,6 +186,10 @@ internal fun tablesJson(engine: Engine, logos: Map<String, String> = emptyMap())
                     linkedMapOf("code" to it.code, "label" to it.label, "color" to "#%06X".format(it.color and 0xFFFFFF))
                 },
                 "zoneNote" to com.mactahmin.app.core.Zones.note(c),
+                // iç saha / deplasman tabloları ve lig istatistikleri (uygulama Table.kt ile aynı hesap: LeagueStats)
+                "home" to splitRows(engine.splitTable(c, true)),
+                "away" to splitRows(engine.splitTable(c, false)),
+                "stats" to engine.leagueSummary(c)?.let { leagueStatsJson(it) },
             )
         } else {
             val cup = engine.cups[c] ?: continue
