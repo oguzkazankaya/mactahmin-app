@@ -370,6 +370,18 @@ fun AdminContent(
     androidx.compose.runtime.LaunchedEffect(pager) {
         androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { onTabNow(it) }
     }
+    // ilk sekmede değilken kenardan sağa kaydırma panelden çıkmaz, önceki sekmeye geçer (ilk sekmede panelden çıkar)
+    val edgeYield = LocalEdgeYield.current
+    androidx.compose.runtime.DisposableEffect(pager, edgeYield) {
+        edgeYield.page = Page.Admin
+        edgeYield.test = { pager.currentPage > 0 }
+        onDispose {
+            if (edgeYield.page == Page.Admin) {
+                edgeYield.page = null
+                edgeYield.test = { false }
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         PillTabRow(
             pager.currentPage,

@@ -236,8 +236,11 @@
     return el;
   };
   /** Sekmeler arası yana kaydırma (uygulamadaki HorizontalPager): içerik parmakla kayar, yarısı geçilince ya da
-   *  hızlı fırlatınca komşu sekmeye geçilir (maç sayfasıyla aynı eşikler); kenardan geri kaydırma kabukta kalır. */
-  M.swipeTabs = function (area, count, getCur, go) {
+   *  hızlı fırlatınca komşu sekmeye geçilir (maç sayfasıyla aynı eşikler); kenardan geri kaydırma kabukta kalır.
+   *  opts.edge: ilk sekmede değilken kenardan başlayan sağa kaydırma da sekmelere kalır, önceki sekmeye geçer
+   *  (yönetim paneli; uygulamada App.kt EdgeYield). */
+  M.swipeTabs = function (area, count, getCur, go, opts) {
+    var EDGE = 28, edgeTabs = !!(opts && opts.edge);
     var sx, sy, mode = null, dx = 0, w = 1, t0 = 0, dragged = false, busy = false;
     function reset(anim) {
       area.style.transition = anim ? 'transform .3s var(--ease), opacity .3s' : 'none';
@@ -247,7 +250,11 @@
       if (e.touches.length !== 1 || busy) { mode = 'none'; return; }
       var t = e.touches[0];
       sx = t.clientX; sy = t.clientY; dx = 0; w = area.clientWidth || 1; t0 = Date.now(); dragged = false;
-      mode = (sx <= 24 && M.stack.length > 1) || e.target.closest('input,textarea,select,.tabs,[data-noswipe]') ? 'none' : null;
+      mode = e.target.closest('input,textarea,select,.tabs,[data-noswipe]') ? 'none' : null;
+      // kenar: kabuğun geri hareketi (edgeSwipe ile aynı 28px); edge açıksa ve ilk sekmede değilse sekmelere kalır
+      if (mode === null && sx <= EDGE && M.stack.length > 1) {
+        if (edgeTabs && getCur() > 0) e.santraTabEdge = true; else mode = 'none';
+      }
     }, { passive: true });
     area.addEventListener('touchmove', function (e) {
       if (mode === 'none') return;
@@ -933,6 +940,8 @@
       if (stack.length < 2 || e.touches.length !== 1 || menuOpen()) return;
       var t = e.touches[0];
       if (t.clientX > EDGE) return;
+      // sayfanın sekmeleri istiyor (M.swipeTabs edge: yönetim panelinde önceki sekme)
+      if (e.santraTabEdge) return;
       sx = t.clientX; sy = t.clientY; armed = true; drag = false; dx = 0; w = stage.clientWidth;
       samples = [[e.timeStamp, t.clientX]];
       top = stack[stack.length - 1].el; below = stack[stack.length - 2].el;

@@ -354,8 +354,8 @@
       var S = { data: null, error: null, msg: null, busy: false }, msgT = null;
       el.innerHTML = '<div class="ad-tabs"></div><div class="ad-sw"><div class="ad-list"></div></div>';
       var tabsEl = null;
-      // sekmeler arası yana kaydırma (AdminPage.kt HorizontalPager)
-      M.swipeTabs(el.querySelector('.ad-list'), function () { return visibleTabs().length; }, function () { return st.tab; }, function (i) { if (tabsEl) tabsEl.select(i); else { st.tab = i; draw(); } });
+      // sekmeler arası yana kaydırma (AdminPage.kt HorizontalPager); ilk sekmede değilken kenardan kaydırma önceki sekmeye
+      M.swipeTabs(el.querySelector('.ad-list'), function () { return visibleTabs().length; }, function () { return st.tab; }, function (i) { if (tabsEl) tabsEl.select(i); else { st.tab = i; draw(); } }, { edge: true });
       function me() { var u = M.user(); return u ? u.id : null; }
       function count(k) {
         var d = S.data; if (!d) return 0;

@@ -139,6 +139,18 @@ sealed interface Page {
     data class Tribune(val team: String, val focus: Long? = null) : Page
 }
 
+/**
+ * Kenardan geri kaydırmayı o an sayfanın kendi sekmelerine bırakmak için: en üstteki sayfa [page] ise ve [test] doğruysa
+ * kenardan başlayan hareket geri gitmez, sayfanın sekmelerine kalır (yönetim paneli: ilk sekmede değilken önceki sekmeye;
+ * site `core.js` `M.swipeTabs` `edge`).
+ */
+internal class EdgeYield {
+    var page: Page? = null
+    var test: () -> Boolean = { false }
+}
+
+internal val LocalEdgeYield = androidx.compose.runtime.staticCompositionLocalOf { EdgeYield() }
+
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -411,7 +423,8 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
     val openForum: () -> Unit = remember(stack) { { openSection({ it == Page.ForumFeed }) { Page.ForumFeed } } }
     // maçtaki tahmin kartına dokununca o türün sayfası (öneri geçmişi)
     val openTrackKind: (TrackKind) -> Unit = remember(stack) { { k -> stack.add(Page.RecordHistory(k)) } }
-    androidx.compose.runtime.CompositionLocalProvider(LocalOpenTrackKind provides openTrackKind, LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach, LocalOpenReferee provides openReferee, LocalOpenForum provides openForum, LocalMatchAlerts provides vm.alerts) {
+    val edgeYield = remember { EdgeYield() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalEdgeYield provides edgeYield, LocalOpenTrackKind provides openTrackKind, LocalFavorites provides favState, LocalOpenPlayer provides openPlayer, LocalOpenCoach provides openCoach, LocalOpenReferee provides openReferee, LocalOpenForum provides openForum, LocalMatchAlerts provides vm.alerts) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
@@ -596,6 +609,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                     // (iki hareket aynı dokunuşu yakalayıp iki sayfa geri gitmesin)
                     systemEdge = androidx.compose.foundation.layout.WindowInsets.systemGestures
                         .getLeft(androidx.compose.ui.platform.LocalDensity.current, androidx.compose.ui.unit.LayoutDirection.Ltr),
+                    yieldNow = { edgeYield.page != null && edgeYield.page == stack.lastOrNull() && edgeYield.test() },
                     onProgress = { p ->
                         settle[0]?.cancel()
                         settle[0] = null
@@ -1252,6 +1266,7 @@ internal fun SeasonPill(label: String, open: Boolean, onClick: () -> Unit) {
 private fun Modifier.edgeSwipeBack(
     enabled: Boolean,
     systemEdge: Int,
+    yieldNow: () -> Boolean,
     onProgress: (Float) -> Unit,
     onRelease: (Boolean) -> Unit,
 ): Modifier =
@@ -1264,6 +1279,8 @@ private fun Modifier.edgeSwipeBack(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             if (down.position.x < start || down.position.x > edge) return@awaitEachGesture
+            // sayfa hareketi kendi sekmelerine istiyor (ör. yönetim panelinde önceki sekme)
+            if (yieldNow()) return@awaitEachGesture
             val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
             tracker.addPosition(down.uptimeMillis, down.position)
             var dragging = false
