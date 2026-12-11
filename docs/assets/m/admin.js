@@ -258,13 +258,13 @@
     if (former.length) h += M.section('Eski yetkililer', former.map(function (x, i) { return (i ? '<div class="ad-hr"></div>' : '') + staffRow(x); }).join(''), { pad: 6, trailing: former.length + ' kişi', flush: true });
     return h;
   }
-  // yetki ver / rolünü değiştir: listeden rol (ön izlemede o rolün renginde ad, altında yetkileri); yetki verirken kullanıcı adı yazılır
+  // yetki ver / rolünü değiştir: listeden rol (rolün adı kendi renginde rozetle, altında yetkileri); yetki verirken kullanıcı adı yazılır
   function assignDialog(m, roles, run) {
     var make = !m.is_admin, pick = roles.some(function (r) { return r.id === m.role_id; }) ? m.role_id : (roles[0] && roles[0].id);
     if (!roles.length) { M.dialog({ title: 'Yetki ver', body: 'Önce Roller sekmesinden bir rol ekle.', buttons: [{ text: 'Kapat' }] }); return; }
     var body = '<div style="margin-bottom:8px">' + M.esc(m.username) + ' için bir rol seç:</div>' + roles.map(function (r) {
       return '<label class="ad-pick"><input type="radio" name="ad-role" value="' + r.id + '"' + (r.id === pick ? ' checked' : '') + '><span class="col f1">' +
-        M.namePlate(m.username, r.frame, false, 't-ll w7') + '<span class="t-ts w7">' + M.esc(r.name) + '</span><span class="t-bs c-var">' + M.esc(M.permSummary(r.perms)) + '</span></span></label>';
+        M.namePlate(r.name, r.frame, false, 't-ll w7') + '<span class="t-bs c-var" style="margin-top:6px">' + M.esc(M.permSummary(r.perms)) + '</span></span></label>';
     }).join('') + (make ? '<label class="ad-field" style="margin-top:8px"><span class="t-ls c-var">Onaylamak için kullanıcı adını yaz</span><input type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="' + M.esc(m.username) + '" data-typed></label>' : '');
     M.dialog({
       title: make ? 'Yetki ver' : 'Rolünü değiştir', body: body,

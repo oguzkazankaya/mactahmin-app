@@ -992,7 +992,7 @@ private fun SectionCap(text: String) {
 }
 
 /**
- * Yönetici yap / rolünü değiştir: listeden rol seçilir (ön izlemede o rolün renginde ad, altında yetkileri).
+ * Yönetici yap / rolünü değiştir: listeden rol seçilir (rolün adı kendi renginde rozetle, altında yetkileri).
  * Yönetici yaparken kullanıcı adı aynen yazılmadan onaylanamaz.
  */
 @Composable
@@ -1022,9 +1022,8 @@ private fun RoleAssignDialog(m: Admin.Member, roles: List<Admin.Role>, onDismiss
                         androidx.compose.material3.RadioButton(on, { pick = r.id }, Modifier.size(32.dp))
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            MemberName(m.username, r.frame, false, MaterialTheme.typography.labelLarge, FontWeight.Bold)
-                            Text(r.name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text(AdminPerm.summary(r.perms), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            MemberName(r.name, r.frame, false, MaterialTheme.typography.labelLarge, FontWeight.Bold)
+                            Text(AdminPerm.summary(r.perms), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

@@ -433,7 +433,7 @@
       }]
     });
   }
-  // yetki ver / rolünü değiştir: listeden rol (ön izlemede o rolün renginde ad, altında yetkileri); yetki verirken kullanıcı adı yazılır
+  // yetki ver / rolünü değiştir: listeden rol (rolün adı kendi renginde rozetle, altında yetkileri); yetki verirken kullanıcı adı yazılır
   function assignDialog(m) {
     var roles = choices(), make = !m.is_admin, pick = roles.some(function (r) { return r.id === m.role_id; }) ? m.role_id : (roles[0] && roles[0].id);
     if (!roles.length) { dialog({ title: 'Yetki ver', body: 'Önce Roller sekmesinden bir rol ekle.', buttons: [{ text: 'Kapat' }] }); return; }
@@ -441,7 +441,7 @@
       title: make ? 'Yetki ver' : 'Rolünü değiştir',
       body: '<p>' + esc(m.username) + ' için bir rol seç:</p>' + roles.map(function (r) {
         return '<label class="adm-pick"><input type="radio" name="adm-role" value="' + r.id + '"' + (r.id === pick ? ' checked' : '') + '><span>' +
-          plate(m.username, r.frame, false) + '<b>' + esc(r.name) + '</b><span class="note">' + esc(permSummary(r.perms)) + '</span></span></label>';
+          plate(r.name, r.frame, false) + '<span class="note">' + esc(permSummary(r.perms)) + '</span></span></label>';
       }).join('') + (make ? typedField(m.username) : ''),
       buttons: [{ text: 'Vazgeç' }, {
         text: make ? 'Yetki ver' : 'Kaydet', on: function (box) {
