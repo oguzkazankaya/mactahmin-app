@@ -42,6 +42,12 @@ fun main(args: Array<String>) {
         }
         System.err.println("oran defteri olan maç: ${ms.size}")
     }
+    // kullanıcı kararı (11 Aralık 2026): ölçüm son zamanlar üzerinden, yalnızca korner / kart oranları da olan (tam oran
+    // defterli) maçlarla; eski maçlarda bu pazarlar yok, kartların seçimini ölçmüyor. BT_ALL=1: bütün sezon.
+    if (System.getenv("BT_ALL") == null) {
+        ms = ms.filter { m -> m.odds?.book?.keys?.any { it.startsWith("CO") || it.startsWith("KO") } == true }
+        System.err.println("tam oran defterli maç: ${ms.size} (bütün sezon için BT_ALL=1)")
+    }
     fun f(x: Double?) = x?.let { "%.5f".format(Locale.ROOT, it) } ?: ""
     File(args[1]).bufferedWriter().use { out ->
         out.write("comp,season,date,home,away,hg,ag,pH,pD,pA,pO25,lh,la,oH,oD,oA,oO,oU\n")
