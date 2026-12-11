@@ -7,7 +7,8 @@ package com.mactahmin.app.core
  *     [MarketBook.MIN_ODDS] (yani oran yaklaşık 1,50-1,62 arası).
  *  2. Bizim modelimiz (reyting + istatistik + Elo, piyasaya hiç bakmadan; varsa ilk 11'e göre güncellenmiş) aynı
  *     seçeneğe en az piyasa kadar olasılık veriyor.
- *  3. Seçenek MS 1, MS 2 ya da bir "Üst" seçeneği: toplam gol, ev / deplasman golü, korner toplamı, kart toplamı.
+ *  3. Seçenek MS 1, MS 2 ya da bir "Üst" seçeneği: toplam gol, ev / deplasman golü (korner / kart toplamı yalnızca
+ *     [Iddaa.COUNTS] açıkken).
  *     Birden çoğu sağlarsa piyasanın en olası gördüğü (maç başına en fazla bir). Beraberlik bu olasılığa hiç ulaşmaz;
  *     "Alt" seçeneklerinde model onayı tutmayı artırmıyor (gol Alt'ında model "Alt" dediğinde eğitim sezonlarında
  *     %49,8 tuttu; korner Alt'ında onaylılar %54, kart Alt'ında %61), dışarıda. KG, kombine, "daha çok korner" yok.
@@ -22,7 +23,8 @@ package com.mactahmin.app.core
 object Confidence {
     const val MIN_MARKET = 0.60
     /** Ana çizgi dışındaki "Üst" seçenekleri: önek (toplam gol, ev golü, deplasman golü, korner, kart) -> Alt öneki */
-    private val OVER = listOf("O" to "U", "HO" to "HU", "AO" to "AU", "CO" to "CU", "KO" to "KU")
+    private val OVER = listOf("O" to "U", "HO" to "HU", "AO" to "AU") +
+        (if (Iddaa.COUNTS) listOf("CO" to "CU", "KO" to "KU") else emptyList())
 
     /**
      * Koşulu sağlayan seçenek kodu (en fazla bir). [model]: yalnızca bizim modelimizin gol beklentileri (piyasa
@@ -74,7 +76,18 @@ object Confidence {
 }
 
 /**
- * Sürpriz tahmin ve joker: piyasa oranı en az [MIN_ODDS] olan seçenekler (kombine, takım golleri, korner, kart dahil)
+ * Önerilere (altın, ideal, sürpriz, joker) giren pazarlar (kullanıcı kararı 12 Aralık 2026): yalnızca Türkiye'deki yasal
+ * bahiste (İddaa) her maçta açılan gol pazarları: maç sonucu, toplam gol, takım golleri, karşılıklı gol ve bunların
+ * kombineleri. Korner ve kart pazarları İddaa'da her maçta açılmıyor; hangi maçta açıldığını bildiren resmi bir kaynak
+ * yok (API-Football'daki 33 bahis şirketinin hiçbiri Türk değil), bu yüzden öneri olmazlar. Korner / kart olasılıkları
+ * motorda kalır (piyasa harmanı, backtest); [COUNTS] true yapılırsa öneriler yeniden açılır.
+ */
+object Iddaa {
+    const val COUNTS = false
+}
+
+/**
+ * Sürpriz tahmin ve joker: piyasa oranı en az [MIN_ODDS] olan seçenekler (kombine, takım golleri; korner / kart yalnızca [Iddaa.COUNTS] açıkken)
  * içinde kendi olasılık bandının en olası olanı; maç başına en fazla birer tane. Altın tahminle (ve joker sürprizle)
  * çelişemez ([MIN_FIT]); uygun aday yoksa kart çıkmaz: maçta hiç, bir, iki ya da üç kart olabilir, motorun seçimi.
  * "Modelimiz de aynı fikirde" ve "oran adil fiyatın üstünde" şartları ölçümde tutmayı artırmadı, yok.
