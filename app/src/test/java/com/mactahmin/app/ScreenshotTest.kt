@@ -988,6 +988,14 @@ class ScreenshotTest {
         val gs = e.knownTeams.firstOrNull { it == "Galatasaray" } ?: e.standings(Competition.T1).first().team
         shot("takim_istatistik") { TeamPage(e, gs, e.currentSeason, emptyMap(), followed = false, initialTab = 2, onMatch = {}) }
         shot("takim_istatistik_koyu", dark = true) { TeamPage(e, gs, e.currentSeason, emptyMap(), followed = true, initialTab = 2, onMatch = {}) }
+        // maç sayfası Karşılaştırma sekmesindeki "Bu sezon" kartı: bu sezonun oynanmamış ilk Süper Lig maçı
+        e.calendar.values.flatten().filter { it.comp == Competition.T1 && !it.played }.minByOrNull { it.kickoff }?.let { nm ->
+            com.mactahmin.app.core.TeamStats.compare(e, nm)?.let { lines ->
+                for (dark in listOf(false, true)) shot("bu_sezon" + if (dark) "_koyu" else "", dark) {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { com.mactahmin.app.ui.SeasonCompareCard(nm.home, nm.away, lines) }
+                }
+            }
+        }
         org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h844dp-xxhdpi")
     }
 }

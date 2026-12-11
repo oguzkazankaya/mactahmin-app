@@ -97,4 +97,43 @@ object TeamStats {
             notable = notable,
         )
     }
+
+    /** Maç sayfasındaki "Bu sezon" karşılaştırma satırı: [hv] / [av] çubuk için sayı (null: çubuksuz) */
+    class Line(val label: String, val home: String, val away: String, val hv: Double?, val av: Double?)
+
+    /**
+     * Maç sayfasının Karşılaştırma sekmesindeki "Bu sezon" kartı (bülten `ts`, site `detail.js` seasonCompare):
+     * iki takımın bu sezon, bu maçtan önce oynadığı bütün maçlar. Takımlardan birinin ligi verimizde yoksa ya da maçı yoksa null.
+     */
+    fun compare(engine: Engine, m: Match): List<Line>? {
+        // ligi verimizde olmayan takımın yalnızca kupa maçları bilinir: karşılaştırma yanıltır, kart yok
+        if (engine.teamLeague(m.home) == null || engine.teamLeague(m.away) == null) return null
+        fun of(team: String) = compute(team, engine.teamSeasonMatches(team, m.season)
+            .filter { it.played && it.kickoff < m.kickoff }
+            .map { it to (it.homeGoals!! to it.awayGoals!!) })
+        val h = of(m.home) ?: return null
+        val a = of(m.away) ?: return null
+        val out = ArrayList<Line>()
+        fun count(label: String, x: Int, y: Int, bar: Boolean = true) =
+            out.add(Line(label, "$x", "$y", if (bar) x.toDouble() else null, if (bar) y.toDouble() else null))
+        count("Oynanan maç", h.all.games, a.all.games, bar = false)
+        count("Galibiyet", h.all.won, a.all.won)
+        count("Gol yemeden biten", h.cleanSheets, a.cleanSheets)
+        val ha = h.averages.associateBy { it.key }
+        val aa = a.averages.associateBy { it.key }
+        fun avg(key: String, label: String, opp: Boolean = false) {
+            val x = ha[key] ?: return
+            val y = aa[key] ?: return
+            val xv = if (opp) x.opp else x.own
+            val yv = if (opp) y.opp else y.own
+            out.add(Line(label, LeagueStats.dec(xv), LeagueStats.dec(yv), xv, yv))
+        }
+        avg("g", "Attığı gol / maç")
+        avg("g", "Yediği gol / maç", opp = true)
+        avg("sh", "Şut / maç")
+        avg("st", "İsabetli şut / maç")
+        avg("co", "Korner / maç")
+        avg("ye", "Sarı kart / maç")
+        return out
+    }
 }

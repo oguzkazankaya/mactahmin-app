@@ -1641,8 +1641,8 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
 
   // karşılaştırma: iki takımın son 5 maçı ve aralarındaki son maçlar (uygulamadaki Karşılaştırma sekmesi gibi)
   function cmpBlock(m) {
-    var f = m.form || {}, hf = f.h || [], af = f.a || [], hh = m.h2h || [];
-    if (!hf.length && !af.length && !hh.length) return '';
+    var f = m.form || {}, hf = f.h || [], af = f.a || [], hh = m.h2h || [], ts = m.ts || [];
+    if (!hf.length && !af.length && !hh.length && !ts.length) return '';
     var badge = function (x) { return '<span class="' + esc(x) + '">' + esc(x) + '</span>'; };
     var pts = function (l) { return l.reduce(function (s, x) { return s + (x[0] === 'G' ? 3 : x[0] === 'B' ? 1 : 0); }, 0); };
     var team = function (name, l) {
@@ -1661,6 +1661,16 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
       }).join('');
     }
     out += '<div class="note" style="margin:' + (hh.length ? 14 : 16) + 'px 0 6px">Son maçlar</div><div class="cmp">' + team(m.home, hf) + team(m.away, af) + '</div>';
+    // bu sezon, bu maçtan önce: iki takımın sayıları yan yana (uygulamadaki "Bu sezon" kartı, TeamStats.compare)
+    if (ts.length) {
+      out += '<div class="note" style="margin:16px 0 2px">Bu sezon</div><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:2px"><span>' +
+        esc(m.home) + '</span><span>' + esc(m.away) + '</span></div>' + ts.map(function (x) {
+          var bar = x[3] != null && x[4] != null, sum = bar ? x[3] + x[4] : 0, hp = sum > 0 ? 100 * x[3] / sum : 50;
+          return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><b>' + esc(x[1]) + '</b><span class="note">' + esc(x[0]) + '</span><b>' + esc(x[2]) + '</b></div>' +
+            (bar ? '<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--surface2);margin-top:3px">' +
+              (sum > 0 ? '<div style="width:' + hp.toFixed(1) + '%;background:var(--g1)"></div><div style="flex:1;background:#E5484D;opacity:.75"></div>' : '') + '</div>' : '') + '</div>';
+        }).join('') + '<div class="note" style="margin-top:4px">Bu maçtan önceki bütün maçlarından (bütün turnuvalar).</div>';
+    }
     return out;
   }
 

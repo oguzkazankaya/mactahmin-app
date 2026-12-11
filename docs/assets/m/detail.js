@@ -964,6 +964,21 @@
     }).join('');
   }
 
+  /** Karşılaştırma sekmesindeki "Bu sezon" kartı (DetailScreen.kt SeasonCompareCard; bültenin ts alanı = TeamStats.compare) */
+  function seasonCompare(m) {
+    var ts = m.ts;
+    if (!ts || !ts.length) return '';
+    var h = '<div class="dt-tsh">' + crest(m.homeRaw, 18, m.homeLogo) + '<span class="f1 ell" data-fit="' + esc(m.homeRaw) + '">' + esc(M.team(m.homeRaw)) + '</span>' +
+      '<span class="f1 ell r" data-fit="' + esc(m.awayRaw) + '">' + esc(M.team(m.awayRaw)) + '</span>' + crest(m.awayRaw, 18, m.awayLogo) + '</div>';
+    h += ts.map(function (x) {
+      var bar = x[3] != null && x[4] != null;
+      return '<div class="dt-tsl"><div class="r"><b class="p">' + esc(x[1]) + '</b><span class="f1 ell">' + esc(x[0]) + '</span><b class="t">' + esc(x[2]) + '</b></div>' +
+        (bar ? '<div class="bar">' + (x[3] > 0 ? '<i class="p" style="flex:' + x[3] + ' 1 0"></i>' : '') + (x[4] > 0 ? '<i class="t" style="flex:' + x[4] + ' 1 0"></i>' : '') + '</div>' : '') + '</div>';
+    }).join('');
+    h += '<div class="dt-tsn">Bu maçtan önceki bütün maçlarından (bütün turnuvalar).</div>';
+    return sectionCard('Bu sezon', h, 'dt-in');
+  }
+
   // ------------------------------------------------------------------------------------------------ canlı puan durumu (Table.kt LeagueTable)
   function liveTableCard(m, tables, liveRows, elo) {
     var c = M.comp(m.comp), t = tables && tables.comps && tables.comps[m.comp];
@@ -1220,7 +1235,7 @@
     function compareHtml() {
       var h2h = m.h2h || [], f = m.form || {};
       return sectionCard('Aralarındaki son maçlar', h2h.length ? h2h.map(function (x) { return resultLine(x[0], x[1], x[2], x[3]); }).join('') : '<div class="t-bm">Kayıtlı maç yok.</div>', 'dt-in') +
-        sectionCard('Son 5 maç', teamForm(m.homeRaw, f.h || []) + '<hr class="dt-hr1">' + teamForm(m.awayRaw, f.a || []), 'dt-in') + footHtml();
+        sectionCard('Son 5 maç', teamForm(m.homeRaw, f.h || []) + '<hr class="dt-hr1">' + teamForm(m.awayRaw, f.a || []), 'dt-in') + seasonCompare(m) + footHtml();
     }
     function tableHtml() {
       // bütün takımların reytingi bülten üreticisinin ratings.json'undan (uygulamayla aynı); maçın iki takımı bültenden

@@ -274,3 +274,15 @@ html.mapp[data-theme="dark"] .dt-lr .mo { color: #F2C94C; }
 /* Forum sekmesi: forum kutusu sayfanın görünen yüksekliğini doldurur, yazma kutusu altta kalır */
 .dt-pg[data-tab="Forum"] { padding: 0; }
 .dt-pg[data-tab="Forum"] > .fo { flex: 1 0 auto; }
+/* Karşılaştırma: "Bu sezon" kartı (DetailScreen.kt SeasonCompareCard / TeamPage.kt CompareLine) */
+.dt-tsh { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .5px; }
+.dt-tsh .r { text-align: right; margin-left: 4px; }
+.dt-tsl { padding: 5px 0; }
+.dt-tsl .r { display: flex; align-items: center; }
+.dt-tsl .r b { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: .1px; white-space: nowrap; }
+.dt-tsl .r b.p { color: var(--primary); } .dt-tsl .r b.t { color: var(--tertiary); }
+.dt-tsl .r span { text-align: center; padding: 0 6px; font-size: 12px; line-height: 16px; letter-spacing: .4px; }
+.dt-tsl .bar { display: flex; gap: 2px; height: 5px; margin-top: 4px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.dt-tsl .bar i { display: block; height: 5px; }
+.dt-tsl .bar i.p { background: var(--primary); } .dt-tsl .bar i.t { background: var(--tertiary); }
+.dt-tsn { padding-top: 4px; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .5px; color: var(--on-surface-variant); }

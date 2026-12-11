@@ -611,23 +611,32 @@ private fun RecordLine(label: String?, r: TeamStats.Record?, bold: Boolean = fal
 
 /** Maç başına karşılaştırma: takımın değeri solda, rakiplerinki sağda, ortada başlık ve oran çubuğu */
 @Composable
-private fun AvgLine(a: TeamStats.Avg) {
+private fun AvgLine(a: TeamStats.Avg) = CompareLine(LeagueStats.dec(a.own), a.label, LeagueStats.dec(a.opp), a.own, a.opp)
+
+/**
+ * İki tarafı karşılaştıran satır (takım istatistikleri, maç sayfasındaki "Bu sezon" kartı): sol değer marka renginde,
+ * sağ değer üçüncül renkte, ortada başlık; [lv] / [rv] verilirse altında oran çubuğu.
+ */
+@Composable
+internal fun CompareLine(left: String, label: String, right: String, lv: Double?, rv: Double?) {
     val primary = MaterialTheme.colorScheme.primary
     val other = MaterialTheme.colorScheme.tertiary
     Column(Modifier.padding(vertical = 5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(LeagueStats.dec(a.own), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = primary, maxLines = 1)
-            Text(a.label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(LeagueStats.dec(a.opp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = other, maxLines = 1)
+            Text(left, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = primary, maxLines = 1)
+            Text(label, Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(right, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = other, maxLines = 1)
         }
-        Spacer(Modifier.height(4.dp))
-        Row(
-            Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(primary.copy(alpha = 0.12f)),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            // ağırlık hiçbir zaman 0 olmaz: sıfır olan parça çizilmez
-            if (a.own > 0) Box(Modifier.weight(a.own.toFloat()).height(5.dp).background(primary))
-            if (a.opp > 0) Box(Modifier.weight(a.opp.toFloat()).height(5.dp).background(other))
+        if (lv != null && rv != null) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(primary.copy(alpha = 0.12f)),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                // ağırlık hiçbir zaman 0 olmaz: sıfır olan parça çizilmez
+                if (lv > 0) Box(Modifier.weight(lv.toFloat()).height(5.dp).background(primary))
+                if (rv > 0) Box(Modifier.weight(rv.toFloat()).height(5.dp).background(other))
+            }
         }
     }
 }

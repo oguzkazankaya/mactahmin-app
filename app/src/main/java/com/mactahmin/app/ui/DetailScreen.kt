@@ -509,6 +509,15 @@ fun DetailScreen(
                                 TeamForm(Names.display(a.away), a.awayForm)
                             }
                         }
+                        // bu sezon, bu maçtan önce: iki takımın sayıları yan yana (TeamStats.compare; site bültenin ts alanı)
+                        item(key = "ts") {
+                            val lines by produceState<List<com.mactahmin.app.core.TeamStats.Line>?>(null, a) {
+                                value = a.match?.let { mt ->
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.mactahmin.app.core.TeamStats.compare(engine, mt) }
+                                }
+                            }
+                            lines?.let { SeasonCompareCard(a.home, a.away, it) }
+                        }
                     }
                 }
                 if (footNotes.isNotEmpty()) {
@@ -1226,3 +1235,26 @@ private fun fallbackStats(m: Match?, info: LiveScore?): List<Triple<String, Stri
 @Composable
 fun StatsCardPublic(home: String, away: String, m: Match?, info: LiveScore?, summary: com.mactahmin.app.core.MatchSummary?, loading: Boolean) =
     StatsCard(home, away, m, info, summary, loading)
+
+/** Karşılaştırma sekmesindeki "Bu sezon" kartı: ev sahibi solda, deplasman sağda (site `detail.js` seasonCompare) */
+@Composable
+internal fun SeasonCompareCard(home: String, away: String, lines: List<com.mactahmin.app.core.TeamStats.Line>) {
+    SectionCard("Bu sezon") {
+        Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            TeamLogo(home, 18.dp)
+            Spacer(Modifier.width(6.dp))
+            TeamNameText(home, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(10.dp))
+            TeamNameText(away, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+            Spacer(Modifier.width(6.dp))
+            TeamLogo(away, 18.dp)
+        }
+        lines.forEach { CompareLine(it.home, it.label, it.away, it.hv, it.av) }
+        Text(
+            "Bu maçtan önceki bütün maçlarından (bütün turnuvalar).",
+            Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

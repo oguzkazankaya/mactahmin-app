@@ -4,6 +4,7 @@ import com.mactahmin.app.core.Analysis
 import com.mactahmin.app.core.Competition
 import com.mactahmin.app.core.DataAssembler
 import com.mactahmin.app.core.Engine
+import com.mactahmin.app.core.TeamStats
 import com.mactahmin.app.core.ISTANBUL
 import com.mactahmin.app.core.Media
 import com.mactahmin.app.core.Names
@@ -494,6 +495,8 @@ private fun matchJson(engine: Engine, a: Analysis, logos: Map<String, String>, v
         // ve aralarındaki son maçlar [tarih, ev sahibi, skor, deplasman]; maçtan önceki maçlar
         "form" to mapOf("h" to formJson(a.homeForm), "a" to formJson(a.awayForm)),
         "h2h" to a.h2h.map { x -> listOf(x.kickoff.format(SHORT_DAY), Names.short(x.home), "${x.homeGoals}-${x.awayGoals}", Names.short(x.away)) },
+        // "Bu sezon" karşılaştırması (TeamStats.compare): [başlık, ev, deplasman, ev sayısı, deplasman sayısı (çubuk; yoksa null)]
+        "ts" to m?.let { TeamStats.compare(engine, it) }?.map { l -> listOf(l.label, l.home, l.away, l.hv?.let(::r2), l.av?.let(::r2)) },
         "recs" to a.sim.recs.map { r ->
             linkedMapOf(
                 "family" to r.family, "label" to r.label, "p" to pct(r.prob), "hit" to r.hit,
