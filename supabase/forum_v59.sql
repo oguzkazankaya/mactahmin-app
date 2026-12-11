@@ -164,9 +164,8 @@ begin
   -- handikap: (p:q) ilk takıma p, ikinciye q eklenir
   m := regexp_match(x, '^(HC|IHC|2HC|CHC|KHC)([0-9])([0-9])\.([1X2])$');
   if m is not null then
-    select t.u + m[2]::int, t.w + m[3]::int into p, q from (select
-      case m[1] when 'HC' then h when 'IHC' then hh when '2HC' then sh when 'CHC' then ch else kh end as u,
-      case m[1] when 'HC' then a when 'IHC' then ha when '2HC' then sa when 'CHC' then cd else kd end as w) t;
+    p := (case m[1] when 'HC' then h when 'IHC' then hh when '2HC' then sh when 'CHC' then ch else kh end) + m[2]::int;
+    q := (case m[1] when 'HC' then a when 'IHC' then ha when '2HC' then sa when 'CHC' then cd else kd end) + m[3]::int;
     r := case m[4] when '1' then p > q when 'X' then p = q else p < q end;
     return case when r is null then null when r then 1 else 0 end;
   end if;
