@@ -1,39 +1,62 @@
 package com.mactahmin.app.core
 
 /**
- * Emin tahmin: motor yalnızca iki bağımsız görüş aynı şeyi söylediğinde "emin" der.
+ * Altın (emin) tahmin: motor yalnızca iki bağımsız görüş aynı şeyi söylediğinde "emin" der.
  *
  *  1. Piyasa: seçeneğin kâr payı çıkarılmış (power) olasılığı en az [MIN_MARKET] ve oranı en az
  *     [MarketBook.MIN_ODDS] (yani oran yaklaşık 1,50-1,62 arası).
  *  2. Bizim modelimiz (reyting + istatistik + Elo, piyasaya hiç bakmadan; varsa ilk 11'e göre güncellenmiş) aynı
  *     seçeneğe en az piyasa kadar olasılık veriyor.
- *  3. Seçenek MS 1, MS 2 ya da 2,5 Üst ([KEYS]). Birden çoğu sağlarsa piyasanın en olası gördüğü (maç başına en fazla bir).
- *     Beraberlik bu olasılığa hiç ulaşmaz; 2,5 Alt'ta model sistemli
- *     yanılıyor (eğitim sezonlarında model "Alt" dediğinde %49,8 tuttu), dışarıda.
+ *  3. Seçenek MS 1, MS 2 ya da bir "Üst" seçeneği: toplam gol, ev / deplasman golü, korner toplamı, kart toplamı.
+ *     Birden çoğu sağlarsa piyasanın en olası gördüğü (maç başına en fazla bir). Beraberlik bu olasılığa hiç ulaşmaz;
+ *     "Alt" seçeneklerinde model onayı tutmayı artırmıyor (gol Alt'ında model "Alt" dediğinde eğitim sezonlarında
+ *     %49,8 tuttu; korner Alt'ında onaylılar %54, kart Alt'ında %61), dışarıda. KG, kombine, "daha çok korner" yok.
  *
  * Ölçüm (maç sonucu + 2,5 Üst, oranı ≥1,50; kural 2024-25 ve 2025-26'da seçildi, 2026-27'de sınandı):
  * piyasa ≥%60 seçeneklerin hepsi ~%62 tutarken bu koşulu sağlayanlar 2024-25 %67 (186), 2025-26 %64 (124),
- * 2026-27 %74 (50). Diğer pazarlar (korner, kart, KG, kombine) için geçmiş oran kaydı olmadığından sınanmadı,
- * emin tahmin olamaz.
+ * 2026-27 %74 (50). Korner / kart / takım golü (tam oran defteri 26 Kasım ve 1 Aralık 2026'dan, ~250 maç; 11 Aralık
+ * 2026 ölçümü): piyasa ≥%60 Üst seçeneklerinin hepsi korner %72,5 (40), kart %63,8 (80), takım golü ~%65 (54);
+ * model onaylılar korner %86,7 (15), kart %71,0 (31), ev golü %77,8 (9), deplasman golü %76,9 (13); toplam 68'de
+ * %76,5, piyasanın beklediği ~%62. Örnek küçük: oran kaydı birikince yeniden ölçülecek.
  */
 object Confidence {
     const val MIN_MARKET = 0.60
-    val KEYS = setOf("1", "2", "O2.5")
+    /** Ana çizgi dışındaki "Üst" seçenekleri: önek (toplam gol, ev golü, deplasman golü, korner, kart) -> Alt öneki */
+    private val OVER = listOf("O" to "U", "HO" to "HU", "AO" to "AU", "CO" to "CU", "KO" to "KU")
 
     /**
-     * Koşulu sağlayan seçenek kodları. [model]: yalnızca bizim modelimizin beklentileri (piyasa katılmamış);
-     * [price]: seçeneğin öneride kullanılan piyasa oranı.
+     * Koşulu sağlayan seçenek kodu (en fazla bir). [model]: yalnızca bizim modelimizin gol beklentileri (piyasa
+     * katılmamış); [corners] / [cards]: bizim modelimizin korner / kart beklentisi (piyasa katılmamış, yoksa o pazar
+     * yok); [price]: seçeneğin öneride kullanılan piyasa oranı.
      */
-    fun keys(model: Prediction, odds: Odds?, price: (String) -> Double?): Set<String> {
+    fun keys(
+        model: Prediction, odds: Odds?, corners: CountPrediction? = null, cards: CountPrediction? = null,
+        price: (String) -> Double?,
+    ): Set<String> {
         if (odds == null) return emptySet()
-        val out = HashMap<String, Double>(4)
+        val out = HashMap<String, Double>(8)
         val res = MarketFit.outcome(odds)
         if (res != null) {
             check(out, "1", res[0], model.home, price)
             check(out, "2", res[2], model.away, price)
         }
-        MarketFit.over25(odds)?.let { check(out, "O2.5", it, model.over(2.5), price) }
-        // maç başına en fazla bir emin tahmin: piyasanın en olası gördüğü
+        // eski oran satırlarında (pazar defteri yok) yalnızca 2,5 Üst / Alt sütunları
+        if ("O2.5" !in odds.book) MarketFit.over25(odds)?.let { check(out, "O2.5", it, model.over(2.5), price) }
+        for ((k, ov) in odds.book) {
+            val (pre, under) = OVER.firstOrNull { (p, _) -> k.startsWith(p) && k.length > p.length && k[p.length].isDigit() } ?: continue
+            val line = k.substring(pre.length).toDoubleOrNull() ?: continue
+            if (!line.isFinite() || line < 0 || line > 40) continue
+            val market = MarketFit.twoWay(ov, odds.book[under + k.substring(pre.length)]) ?: continue
+            val mine = when (pre) {
+                "O" -> model.over(line)
+                "HO" -> model.side(line, home = true)
+                "AO" -> model.side(line, home = false)
+                "CO" -> corners?.over(line)
+                else -> cards?.over(line)
+            } ?: continue
+            if (mine.isFinite()) check(out, k, market, mine, price)
+        }
+        // maç başına en fazla bir altın tahmin: piyasanın en olası gördüğü
         return out.maxByOrNull { it.value }?.let { setOf(it.key) } ?: emptySet()
     }
 

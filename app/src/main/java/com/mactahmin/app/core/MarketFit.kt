@@ -77,7 +77,8 @@ object MarketFit {
         return best
     }
 
-    private fun twoWay(a: Double?, b: Double?): Double? {
+    /** İki yönlü pazarın (Üst / Alt) kâr payı çıkarılmış ilk seçenek olasılığı; oran yoksa ya da bozuksa null */
+    fun twoWay(a: Double?, b: Double?): Double? {
         if (a == null || b == null || !ok(a) || !ok(b)) return null
         val s = 1 / a + 1 / b
         if (s < 0.95 || s > 1.25) return null

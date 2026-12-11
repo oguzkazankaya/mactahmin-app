@@ -43,6 +43,13 @@ class Prediction private constructor(
         return s
     }
 
+    /** Ev ([home]) ya da deplasman takımının golü > line olasılığı (ör. 1.5) */
+    fun side(line: Double, home: Boolean): Double {
+        var s = 0.0
+        for (i in 0..MAX) for (j in 0..MAX) if ((if (home) i else j) > line) s += m[i][j]
+        return s
+    }
+
     /**
      * Kartta gösterilen olası skor: önce en olası sonuç (1, X, 2) seçilir,
      * sonra o sonucu veren skorlar içinden en olası olanı alınır.

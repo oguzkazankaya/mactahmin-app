@@ -655,7 +655,7 @@ class Engine(
                 blended, corners, cards, home, away, match,
                 seed = (match?.key ?: "${comp.code}|$home|$away").hashCode().toLong(),
                 market = preMatchFilter(match),
-                sure = sureKeys(modelPrediction, odds),
+                sure = sureKeys(modelPrediction, odds, modelCorners, modelCards),
             ),
             limited = limited,
             model = ModelView(modelPrediction.lambdaHome, modelPrediction.lambdaAway, modelCorners, modelCards),
@@ -686,7 +686,7 @@ class Engine(
                 seed = (m?.key ?: "${a.comp.code}|${a.home}|${a.away}").hashCode().toLong(),
                 market = preMatchFilter(m),
                 // ikinci görüş de ilk 11'e göre güncellenmiş bizim model
-                sure = sureKeys(Prediction.of(a.model.lambdaHome * fh, a.model.lambdaAway * fa), m?.odds),
+                sure = sureKeys(Prediction.of(a.model.lambdaHome * fh, a.model.lambdaAway * fa), m?.odds, a.model.corners, a.model.cards),
             ),
             limited = false,
             lineupXi = xiHome to xiAway,
@@ -775,8 +775,8 @@ class Engine(
     private fun preMatchFilter(m: Match?): MarketFilter = MarketFilter { key -> MarketBook.price(m?.odds, key) }
 
     /** Emin tahmin koşulunu sağlayan seçenekler ([Confidence]); [model] piyasa katılmamış bizim model */
-    private fun sureKeys(model: Prediction, odds: Odds?): Set<String> =
-        Confidence.keys(model, odds) { key -> MarketBook.price(odds, key) }
+    private fun sureKeys(model: Prediction, odds: Odds?, corners: CountPrediction?, cards: CountPrediction?): Set<String> =
+        Confidence.keys(model, odds, corners, cards) { key -> MarketBook.price(odds, key) }
 
     private fun cupNote(cup: CupView, m: Match): String? {
         val c = m.cup ?: return null
