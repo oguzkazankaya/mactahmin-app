@@ -773,7 +773,7 @@ private fun RankChart(rank: RankData, row: (java.time.LocalDate) -> (@Composable
                 }
             }
             Text(
-                "Her lig maçından sonraki sıra · ${rank.teams} takım",
+                "Her lig maçından sonraki sıra · $n takım",
                 Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = ink,

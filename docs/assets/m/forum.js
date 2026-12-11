@@ -828,6 +828,7 @@
       act(sb.from('comments').delete().eq('id', c.id).then(check), function () {
         S.comments = (S.comments || []).filter(function (x) { return x.id !== c.id && x.parentId !== c.id; });
         S.older = S.older.filter(function (x) { return x.id !== c.id && x.parentId !== c.id; });
+        S.lastPage = S.lastPage.filter(function (x) { return x.id !== c.id && x.parentId !== c.id; });
         renderList();
       });
     }
@@ -1129,7 +1130,7 @@
         // takım sayfasından gelindiyse ona dönülür, değilse açılır
         onTeam: function () {
           var prev = M.stack[M.stack.length - 2];
-          if (prev && prev.p && prev.p.name === 'takim' && prev.p.args[0] === team && !prev.p.args[1]) M.back(); else M.go('takim', team);
+          if (prev && prev.p && prev.p.name === 'takim' && prev.p.args[0] === team && (!prev.p.args[1] || (window.MT && prev.p.args[1] === window.MT.cur))) M.back(); else M.go('takim', team);
         },
       });
       ctx.leave = function () { h.destroy(); };

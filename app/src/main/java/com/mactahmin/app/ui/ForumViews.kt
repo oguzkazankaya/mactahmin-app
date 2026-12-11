@@ -218,7 +218,7 @@ internal fun ForumThread(
             hasOlder = page.size >= Forum.COMMENT_PAGE
             pagedMin = minOf(first, page.minOfOrNull { it.id } ?: first)
             older = (page + older).distinctBy { it.id }
-            comments = merged(comments.orEmpty())
+            comments = merged(lastPage)
         } catch (e: ForumException) {
             error = e.message
         } finally {
@@ -253,7 +253,11 @@ internal fun ForumThread(
         // listede görünenlerle aynı süzgeç (engellenen üyeler ve şikâyet edilen yorumlar gösterilmez)
         // yorum en yeni sayfada değilse eski sayfalar açılır (en çok 5 sayfa)
         var pages = 0
-        while (hasOlder && pages < 5 && comments.orEmpty().none { it.id == focus }) { loadOlder(); pages++ }
+        while (hasOlder && pages < 5 && comments.orEmpty().none { it.id == focus }) {
+            // süren istek varsa onun bitmesi beklenir (deneme boşa sayılmasın; site S.olderP ile aynı)
+            if (loadingOlder) { delay(100); continue }
+            loadOlder(); pages++
+        }
         val shown = comments.orEmpty().filter { it.id !in reported && it.userId !in com.mactahmin.app.data.Forum.blocked }
         val roots0 = shown.filter { it.parentId == null }
         val rep0 = shown.filter { it.parentId != null }.groupBy { it.parentId }
@@ -346,7 +350,7 @@ internal fun ForumThread(
                                             if (it.id == cm.id) it.copy(likedByMe = on, likes = (it.likes + if (on) 1 else -1).coerceAtLeast(0)) else it
                                         }
                                         // eski sayfalardaki kopya da (yoklama listeyi ondan yeniden kurar)
-                                        comments = comments?.map(f); older = older.map(f)
+                                        comments = comments?.map(f); older = older.map(f); lastPage = lastPage.map(f)
                                     }
                                     mark(like)
                                     scope.launch {
@@ -381,6 +385,7 @@ internal fun ForumThread(
                                     Forum.delete(cm.id)
                                     comments = comments?.filter { it.id != cm.id && it.parentId != cm.id }
                                     older = older.filter { it.id != cm.id && it.parentId != cm.id }
+                                    lastPage = lastPage.filter { it.id != cm.id && it.parentId != cm.id }
                                 }
                             },
                         )
