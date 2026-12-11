@@ -138,9 +138,9 @@ fun main(args: Array<String>) {
     println("Bülten yazıldı: ${index.joinToString { "${it["date"]}(${it["count"]})" }}; geçmiş ${past.size} gün")
 }
 
-/** Geçmiş gün dosyasının imzası: maçlar, saatleri ve sonuçları aynıysa dosya yeniden yazılmaz (sürüm öneki artırılırsa hepsi yenilenir) */
+/** Geçmiş gün dosyasının imzası: maçlar, saatleri ve sonuçları aynıysa dosya yeniden yazılmaz (sürüm öneki artırılırsa ya da motor kuşağı değişirse hepsi yenilenir) */
 private fun pastSig(list: List<com.mactahmin.app.core.Match>): String =
-    "2-" + list.joinToString(";") { "${it.key}|${it.kickoff}|${it.played}|${it.homeGoals}|${it.awayGoals}" }.hashCode().toUInt().toString(16)
+    "2-${Engine.GENERATION}-" + list.joinToString(";") { "${it.key}|${it.kickoff}|${it.played}|${it.homeGoals}|${it.awayGoals}" }.hashCode().toUInt().toString(16)
 
 /** Takım adı (verideki ad) -> logo adresi: takım kütüphanesindeki kaynak kimliğinden (uygulamanın LogoService'iyle aynı). */
 /** Takım adı -> logo: veri deposunun logo önbelleğinde varsa oradan, yoksa veri kaynağının görsel sunucusundan */
@@ -605,6 +605,8 @@ fun testTable(r: com.mactahmin.app.core.Rec): String {
  */
 internal object Prematch {
     const val AHEAD_DAYS = 8L
+    /** Kilitli kayıtları yazan motor kuşağı ([Engine.GENERATION]) */
+    const val GEN_FILE = "motor.txt"
 
     private class Info(val comp: String, val kickoff: java.time.LocalDateTime, val home: String, val away: String,
                        val book: Map<String, Double>, val homeXi: List<String>, val awayXi: List<String>)
@@ -621,7 +623,15 @@ internal object Prematch {
         // tahminlerin başladığı günden önceki kilitli kayıtlar silinir (kullanıcı kararı: önceki tahminler hiçbir yerde yok)
         val since = Engine.PREDICTIONS_SINCE.toLocalDate().toString()
         for (map in locked.values) map.keys.removeIf { k -> k.split('|').getOrNull(1).let { it != null && it < since } }
-        val prevOpen = File(dir, "${F.OPEN}.csv").takeIf { it.isFile }?.let { F.parse(it.readText()) }.orEmpty()
+        // motor kuşağı değiştiyse ([Engine.GENERATION]) eski motorun bütün kayıtları silinir: başlamış maçlar bu motorla
+        // yalnızca maç öncesi verilerle yeniden tahmin edilip kilitlenir, yeniden değerlendirmeler (record_base) de silinir
+        val genFile = File(dir, GEN_FILE)
+        val reset = genFile.takeIf { it.isFile }?.readText()?.trim() != Engine.GENERATION
+        if (reset) {
+            locked.values.forEach { it.clear() }
+            File(dataDir, "frozen/record_base.csv").delete()
+        }
+        val prevOpen = if (reset) emptyMap() else File(dir, "${F.OPEN}.csv").takeIf { it.isFile }?.let { F.parse(it.readText()) }.orEmpty()
         val infos = readInfos(File(dataDir, "prematch/$cur.csv"))
         val matches = (data.league.values.flatten() + data.fixtures + data.euro + data.cup).filter { it.season == cur }
             .groupBy { it.key }.values.map { same -> same.firstOrNull { it.played } ?: same.first() }
@@ -656,7 +666,9 @@ internal object Prematch {
             if (map.isNotEmpty()) writeIfChanged(f, F.write(map)) else f.delete()
         }
         writeIfChanged(File(dir, "${F.OPEN}.csv"), F.write(open))
-        return "Maç öncesi motoru: $kept kilitli, $lockedNow yeni kilitlendi, $updated yaklaşan maç " +
+        if (reset) genFile.writeText(Engine.GENERATION + "\n")
+        return (if (reset) "Motor kuşağı ${Engine.GENERATION}: eski kayıtlar silindi, maçlar yeniden tahmin edildi. " else "") +
+            "Maç öncesi motoru: $kept kilitli, $lockedNow yeni kilitlendi, $updated yaklaşan maç " +
             "($withLate son oranla, $withXi ilk 11 ile)"
     }
 

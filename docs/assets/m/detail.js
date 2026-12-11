@@ -468,10 +468,10 @@
 
   // ------------------------------------------------------------------------------------------------ tahmin kartları (PredictionCards.kt)
   var STYLES = {
-    gold: { bg: ['#A0700F', '#E3B03C', '#FAE39A', '#D9A12A', '#A8741A'], glows: [['#FFF8DC', 1], ['#8A5A00', 0]], accent: '#4A3205', ring: ['#6B4708', '#3E2803', '#8A5A0A', '#6B4708'], onAccent: '#FAE39A', ink: '#3B2604', border: ['#FFF3C4', '#B8860B', '#FFF3C4'], title: 'ALTIN TAHMİN', fb: 0.50 },
-    ideal: { bg: ['#053B2C', '#0A6B4F', '#12906A', '#0B5E57', '#06363F'], glows: [['#7CFFCB', 1], ['#00B3A4', 0]], accent: '#B6F5DA', ring: ['#B6F5DA', '#FFFFFF', '#4FE3B0', '#B6F5DA'], onAccent: '#053B2C', ink: '#FFFFFF', border: ['#B6F5DA', '#0A6B4F', '#B6F5DA'], title: 'İDEAL TAHMİN', fb: 0.59 },
-    surprise: { bg: ['#7D8A99', '#C9D2DC', '#F4F7FA', '#B7C1CC', '#7A8796'], glows: [['#FFFFFF', 1], ['#5A697D', 0]], accent: '#1F2A37', ring: ['#3A4757', '#1F2A37', '#5B6B7D', '#3A4757'], onAccent: '#F4F7FA', ink: '#1F2A37', border: ['#FFFFFF', '#7A8796', '#FFFFFF'], title: 'SÜRPRİZ TAHMİN', fb: 0.44 },
-    joker: { bg: ['#0E0B1F', '#22124A', '#0A4157'], glows: [['#FF2E93', 0], ['#00E5FF', 1]], accent: '#C6FF3D', ring: ['#C6FF3D', '#00E5FF', '#FF2E93', '#C6FF3D'], onAccent: '#0E0B1F', ink: '#FFFFFF', border: [], title: 'JOKER', fb: 0.27 },
+    gold: { bg: ['#A0700F', '#E3B03C', '#FAE39A', '#D9A12A', '#A8741A'], glows: [['#FFF8DC', 1], ['#8A5A00', 0]], accent: '#4A3205', ring: ['#6B4708', '#3E2803', '#8A5A0A', '#6B4708'], onAccent: '#FAE39A', ink: '#3B2604', border: ['#FFF3C4', '#B8860B', '#FFF3C4'], title: 'ALTIN TAHMİN', fb: 0.73 },
+    ideal: { bg: ['#053B2C', '#0A6B4F', '#12906A', '#0B5E57', '#06363F'], glows: [['#7CFFCB', 1], ['#00B3A4', 0]], accent: '#B6F5DA', ring: ['#B6F5DA', '#FFFFFF', '#4FE3B0', '#B6F5DA'], onAccent: '#053B2C', ink: '#FFFFFF', border: ['#B6F5DA', '#0A6B4F', '#B6F5DA'], title: 'İDEAL TAHMİN', fb: 0.69 },
+    surprise: { bg: ['#7D8A99', '#C9D2DC', '#F4F7FA', '#B7C1CC', '#7A8796'], glows: [['#FFFFFF', 1], ['#5A697D', 0]], accent: '#1F2A37', ring: ['#3A4757', '#1F2A37', '#5B6B7D', '#3A4757'], onAccent: '#F4F7FA', ink: '#1F2A37', border: ['#FFFFFF', '#7A8796', '#FFFFFF'], title: 'SÜRPRİZ TAHMİN', fb: 0.38 },
+    joker: { bg: ['#0E0B1F', '#22124A', '#0A4157'], glows: [['#FF2E93', 0], ['#00E5FF', 1]], accent: '#C6FF3D', ring: ['#C6FF3D', '#00E5FF', '#FF2E93', '#C6FF3D'], onAccent: '#0E0B1F', ink: '#FFFFFF', border: [], title: 'JOKER', fb: 0.29 },
   };
   STYLES.joker.border = STYLES.joker.ring;
   function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }

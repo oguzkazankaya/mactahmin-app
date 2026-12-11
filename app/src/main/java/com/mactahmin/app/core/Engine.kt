@@ -128,6 +128,15 @@ class Engine(
          * silindi; isabet sayacı da bu günden)
          */
         val PREDICTIONS_SINCE: java.time.LocalDateTime = java.time.LocalDateTime.of(2026, 12, 1, 0, 0)
+
+        /**
+         * Tahmin motorunun kuşağı (kullanıcı kararı 11 Aralık 2026: "eski motorla ilgili bir şey kalmasın, bundan sonra yeni
+         * motorla devam"). Veri güncellemesi (tools/bulletin/Export.kt Prematch) kilitli kayıtların hangi kuşakla yazıldığını
+         * data/frozen/<sezon>/motor.txt'de tutar; kuşak değişince [PREDICTIONS_SINCE]'ten bu yana bütün kilitli tahminler
+         * silinir ve maçlar bu motorla yalnızca maç öncesi verilerle (backtest gibi) bir kez yeniden tahmin edilip kilitlenir;
+         * isabet sayacı, öneri geçmişi ve geçmiş gün dosyaları da yenilenir. Yalnızca kullanıcı isteyince değiştirilir.
+         */
+        const val GENERATION = "2026-12-11"
     }
 
     val currentSeason = Seasons.current(today)

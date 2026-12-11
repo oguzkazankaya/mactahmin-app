@@ -128,12 +128,13 @@ data class TrackStats(
 }
 
 /**
- * Sayaç (data/bulletin/record.json) henüz gelmediyse kartlardaki isabet: 1 Aralık 2026 - 8 Aralık 2026 arası biten maçlar
- * (tahminlerin yeni başlangıcından sonraki ilk sayım): altın 4 tahminde %50, sürpriz 136'da %44, joker 143'te %27, ideal 148'de %59.
+ * Sayaç (data/bulletin/record.json) henüz gelmediyse kartlardaki isabet: motor kuşağı 2026-12-11 ([Engine.GENERATION]) ile
+ * 1 Aralık 2026 - 10 Aralık 2026 arası biten maçlar yeniden tahmin edildiğindeki ilk sayım: altın 56 tahminde %73,
+ * sürpriz 224'te %38, joker 226'da %29, ideal 233'te %69.
  */
 object TrackRecord {
-    const val GOLD = 0.50
-    const val SURPRISE = 0.44
-    const val JOKER = 0.27
-    const val IDEAL = 0.59
+    const val GOLD = 0.73
+    const val SURPRISE = 0.38
+    const val JOKER = 0.29
+    const val IDEAL = 0.69
 }

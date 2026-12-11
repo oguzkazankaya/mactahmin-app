@@ -1760,11 +1760,11 @@ page("index.html", "Santra Live — Canlı Skor ve Tahminler", "Günün maçlar�
     // sıra hep: altın, ideal, sürpriz, joker
     if (sures.length || idl || sp || jk) {
       out += '<div class="recs" style="margin-top:14px">' + sures.map(function (r) {
-        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'gold', 50);
+        return specCard(' gold', '✓', 'ALTIN TAHMİN', r, 'gold', 73);
       }).join('') +
-        (idl ? specCard(' ideal', '◎', 'İDEAL TAHMİN', idl, 'ideal', 59) : '') +
-        (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'surprise', 44) : '') +
-        (jk ? specCard(' joker', '✦', 'JOKER', jk, 'joker', 27) : '') + '</div>';
+        (idl ? specCard(' ideal', '◎', 'İDEAL TAHMİN', idl, 'ideal', 69) : '') +
+        (sp ? specCard(' surprise', '⚡', 'SÜRPRİZ TAHMİN', sp, 'surprise', 38) : '') +
+        (jk ? specCard(' joker', '✦', 'JOKER', jk, 'joker', 29) : '') + '</div>';
     }
     // "Diğer tahminler" listesi yok (kullanıcı kararı): yalnızca altın, ideal, sürpriz, joker
     else if (!m.limited) out += '<p class="note" style="margin-top:14px">Bu maç için öne çıkan bir tahmin yok.</p>';

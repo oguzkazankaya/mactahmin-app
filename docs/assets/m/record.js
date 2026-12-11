@@ -8,10 +8,10 @@
   // ---------------------------------------------------------------- tahmin türleri (RecordHistoryPage.kt TrackKind)
   // adres parçası (M.href('gecmis', 'altin')) -> record_list.json anahtarı, başlık, kart görünümü
   var KINDS = [
-    { slug: 'altin', key: 'gold', title: 'Altın tahminler', cls: 'gold', icon: 'seal', fb: 0.50 },
-    { slug: 'ideal', key: 'ideal', title: 'İdeal tahminler', cls: 'ideal', icon: 'target', fb: 0.59 },
-    { slug: 'surpriz', key: 'surprise', title: 'Sürpriz tahminler', cls: 'surprise', icon: 'bolt', fb: 0.44 },
-    { slug: 'joker', key: 'joker', title: 'Jokerler', cls: 'joker', icon: 'sparkle', fb: 0.27 },
+    { slug: 'altin', key: 'gold', title: 'Altın tahminler', cls: 'gold', icon: 'seal', fb: 0.73 },
+    { slug: 'ideal', key: 'ideal', title: 'İdeal tahminler', cls: 'ideal', icon: 'target', fb: 0.69 },
+    { slug: 'surpriz', key: 'surprise', title: 'Sürpriz tahminler', cls: 'surprise', icon: 'bolt', fb: 0.38 },
+    { slug: 'joker', key: 'joker', title: 'Jokerler', cls: 'joker', icon: 'sparkle', fb: 0.29 },
   ];
   function kindOf(slug) {
     for (var i = 0; i < KINDS.length; i++) if (KINDS[i].slug === slug || KINDS[i].key === slug) return KINDS[i];
