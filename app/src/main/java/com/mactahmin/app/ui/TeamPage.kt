@@ -70,6 +70,8 @@ fun TeamPage(
     /** favori takım mı (maçları favorilere kendiliğinden eklenir, bildirimleri hep açık); null ise düğme gösterilmez */
     followed: Boolean? = null,
     onFollow: () -> Unit = {},
+    /** takımın tribünü (null ise kart gösterilmez) */
+    onTribune: (() -> Unit)? = null,
     /** kadrodan oyuncu seçildi: (oyuncu, takım kimliği) */
     onPlayer: (com.mactahmin.app.data.PlayerInfo, String) -> Unit = { _, _ -> },
     /** açılışta gösterilen sekme (0 maçlar, 1 kadro) */
@@ -276,6 +278,8 @@ fun TeamPage(
                 }
             }
         }
+        // takım tribünü (forumda takıma özel sohbet)
+        onTribune?.let { open -> item(key = "tribun") { TribuneEntry(team, open, Modifier.padding(bottom = 10.dp)) } }
         if (hasSquad) item(key = "tabs") {
             Row(Modifier.padding(start = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftChip("Maçlar", { tab = 0 }, selected = tab == 0)

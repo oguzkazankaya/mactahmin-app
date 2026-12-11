@@ -212,6 +212,8 @@ fun ForumFeedPage(
     onOpen: (Match, Long?) -> Unit,
     onLogin: () -> Unit,
     onClosed: () -> Unit,
+    /** tribün yorumu: (takım, yorum) */
+    onTribune: (String, Long?) -> Unit = { _, _ -> },
     liveAll: Map<String, com.mactahmin.app.core.LiveScore> = emptyMap(),
 ) {
     val ctx = LocalContext.current
@@ -280,6 +282,7 @@ fun ForumFeedPage(
 
     fun requireLogin(): Boolean = (session == null).also { if (it) onLogin() }
     fun open(c: Comment, focus: Long?) {
+        Forum.tribuneTeam(c.matchKey)?.let { onTribune(it, focus); return }
         val m = byKey[c.matchKey]
         if (m == null || !engine.predictable(m)) onClosed() else onOpen(m, focus)
     }
@@ -389,11 +392,13 @@ fun ForumFeedPage(
 
 /** Ortak forumda maç başlığı: "Süper Lig · 8 Ara" ve "Galatasaray – Fenerbahçe ›"; dokununca maçın forumu */
 @Composable
-private fun FeedMatchHeader(key: String, m: Match?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun FeedMatchHeader(key: String, m: Match?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val parts = key.split('|')
     val comp = m?.comp ?: Competition.entries.firstOrNull { it.code == parts.getOrNull(0) }
     val home = Names.display(m?.home ?: parts.getOrNull(2).orEmpty())
     val away = Names.display(m?.away ?: parts.getOrNull(3).orEmpty())
+    // takım tribünü: "TRİBÜN" / "<takım> Tribünü"
+    val tribune = Forum.tribuneTeam(key)
     val cs = MaterialTheme.colorScheme
     Row(
         modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)
@@ -404,7 +409,7 @@ private fun FeedMatchHeader(key: String, m: Match?, modifier: Modifier = Modifie
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                listOfNotNull(comp?.title, m?.kickoff?.format(DAY)).joinToString(" · ").uppercase(TR),
+                (if (tribune != null) "Tribün" else listOfNotNull(comp?.title, m?.kickoff?.format(DAY)).joinToString(" · ")).uppercase(TR),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = cs.primary,
@@ -412,13 +417,13 @@ private fun FeedMatchHeader(key: String, m: Match?, modifier: Modifier = Modifie
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "$home – $away",
+                if (tribune != null) "${Names.display(tribune)} Tribünü" else "$home – $away",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text("Foruma git ›", style = MaterialTheme.typography.labelMedium, color = cs.primary, fontWeight = FontWeight.SemiBold)
+        Text(if (tribune != null) "Tribüne git ›" else "Foruma git ›", style = MaterialTheme.typography.labelMedium, color = cs.primary, fontWeight = FontWeight.SemiBold)
     }
 }

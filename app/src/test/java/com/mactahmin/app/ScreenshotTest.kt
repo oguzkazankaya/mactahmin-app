@@ -549,6 +549,60 @@ class ScreenshotTest {
         }
     }
 
+    /** Takım tribünü: takım sayfasındaki giriş kartı, tribün başı + yorumlar, ortak forumdaki tribün başlığı */
+    @Test
+    fun tribune() {
+        val names = listOf("cimbom_1905", "aslan.kral", "Admin", "sampiyon_gs")
+        val pts = listOf(14, 90, 250, 700)
+        val texts = listOf(
+            "Derbi haftası geldi, kadro tamam mı sizce? Orta sahaya bir takviye şart.",
+            "Kanatlar bu sezon çok iyi, sağ bek de toparlandı.",
+            "Tribün kurallarını unutmayalım arkadaşlar, rakip taraftara da saygı.",
+            "Deplasmanda da bu oyunu oynarsak şampiyonluk zor değil.",
+        )
+        val stats = names.indices.associate { i -> "u$i" to com.mactahmin.app.data.MemberStats("u$i", pts[i] / 10, pts[i] % 7, pts[i], "2026-03-14T10:00:00+00:00", supervisor = i == 2,
+            frame = when (i) { 2 -> "altin"; else -> null }, role = when (i) { 2 -> "Admin"; else -> null }) }
+        val team = "Galatasaray"
+        for (dark in listOf(false, true)) {
+            val sfx = if (dark) "_koyu" else ""
+            shot("tribun$sfx", dark) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        com.mactahmin.app.ui.TribuneHeader(team) {}
+                        com.mactahmin.app.ui.ForumRulesCard()
+                        names.forEachIndexed { i, n ->
+                            com.mactahmin.app.ui.CommentBubble(
+                                c = com.mactahmin.app.data.Comment(i.toLong(), "u$i", n, texts[i], "2026-12-11T19:${10 + i}:00Z", likes = 3 - i),
+                                mine = i == 1, reply = i == 3, onLike = {}, onReply = {}, onReport = {}, onDelete = {}, stats = stats["u$i"],
+                            )
+                        }
+                    }
+                    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        androidx.compose.material3.Text("aslan.kral olarak yorum yaz…", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            shot("tribun_takim$sfx", dark) {
+                com.mactahmin.app.ui.TeamPage(engine, team, engine.currentSeason, emptyMap(), followed = true, onTribune = {}) {}
+            }
+            shot("tribun_ortak$sfx", dark) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    com.mactahmin.app.ui.FeedMatchHeader(com.mactahmin.app.data.Forum.tribuneKey(team), null) {}
+                    com.mactahmin.app.ui.CommentBubble(
+                        c = com.mactahmin.app.data.Comment(9, "u1", names[1], texts[1], "2026-12-11T19:20:00Z", likes = 2),
+                        mine = false, reply = false, onLike = {}, onReply = {}, onReport = {}, onDelete = {}, stats = stats["u1"],
+                    )
+                }
+            }
+        }
+    }
+
     @Test
     fun changelog() {
         // sürüm geçmişi: GitHub sürüm listesi (SANTRA_RELEASES, api.github.com/.../releases yanıtı)

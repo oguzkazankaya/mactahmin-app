@@ -51,7 +51,7 @@ import java.time.format.DateTimeFormatter
  * "Yerinde gör" ile maçın forumunda (yorum vurgulanarak) açılır.
  */
 @Composable
-fun MyCommentsPage(engine: Engine, onOpen: (Match, Long) -> Unit) {
+fun MyCommentsPage(engine: Engine, onTribune: (String, Long) -> Unit = { _, _ -> }, onOpen: (Match, Long) -> Unit) {
     val scope = rememberCoroutineScope()
     var comments by remember { mutableStateOf<List<Forum.MyComment>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -119,7 +119,7 @@ fun MyCommentsPage(engine: Engine, onOpen: (Match, Long) -> Unit) {
                 }
                 error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium) } }
                 items(list, key = { it.id }) { c ->
-                    MyCommentCard(c, byKey[c.matchKey], onOpen = { m -> onOpen(m, c.id) }, onDelete = { askDelete = c })
+                    MyCommentCard(c, byKey[c.matchKey], onOpen = { m -> onOpen(m, c.id) }, onDelete = { askDelete = c }, onTribune = { t -> onTribune(t, c.id) })
                 }
             }
         }
@@ -159,22 +159,23 @@ fun MyCommentsPage(engine: Engine, onOpen: (Match, Long) -> Unit) {
 private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", TR)
 
 @Composable
-private fun MyCommentCard(c: Forum.MyComment, m: Match?, onOpen: (Match) -> Unit, onDelete: () -> Unit) {
+private fun MyCommentCard(c: Forum.MyComment, m: Match?, onOpen: (Match) -> Unit, onDelete: () -> Unit, onTribune: (String) -> Unit) {
     val parts = c.matchKey.split('|')
+    val tribune = Forum.tribuneTeam(c.matchKey)
     val comp = m?.comp ?: Competition.entries.firstOrNull { it.code == parts.getOrNull(0) }
     val home = Names.display(m?.home ?: parts.getOrNull(2).orEmpty())
     val away = Names.display(m?.away ?: parts.getOrNull(3).orEmpty())
     SoftCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 2.dp)) {
             Text(
-                "$home – $away",
+                if (tribune != null) "${Names.display(tribune)} Tribünü" else "$home – $away",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(comp?.title, m?.kickoff?.format(DAY)).joinToString(" • "),
+                if (tribune != null) "Tribün" else listOfNotNull(comp?.title, m?.kickoff?.format(DAY)).joinToString(" • "),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -207,7 +208,8 @@ private fun MyCommentCard(c: Forum.MyComment, m: Match?, onOpen: (Match) -> Unit
             )?.let { PickHeader(it, Modifier.padding(top = 6.dp, end = 8.dp)) }
             Text(c.body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, end = 8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (m != null) TextButton(onClick = { onOpen(m) }) { Text("Yerinde gör") }
+                if (tribune != null) TextButton(onClick = { onTribune(tribune) }) { Text("Yerinde gör") }
+                else if (m != null) TextButton(onClick = { onOpen(m) }) { Text("Yerinde gör") }
                 TextButton(onClick = onDelete) { Text("Sil", color = MaterialTheme.colorScheme.error) }
             }
         }

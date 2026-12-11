@@ -55,7 +55,7 @@
   function check(r) { if (r && r.error) throw r.error; return r; }
   function errText(e) { return S.tr(e) || (e && e.message) || 'Bir hata oluştu'; }
   function permanent(iso) { return /^infinity/.test(String(iso)) || new Date(iso).getFullYear() > 9000; }
-  function matchName(k) { var p = String(k || '').split('|'); return p.length >= 4 ? p[2] + ' - ' + p[3] + ' (' + p[0] + ')' : String(k || ''); }
+  function matchName(k) { var p = String(k || '').split('|'); if (p[0] === 'tribun' && p[1]) return String(k).slice(7) + ' Tribünü'; return p.length >= 4 ? p[2] + ' - ' + p[3] + ' (' + p[0] + ')' : String(k || ''); }
   function permSummary(ps) {
     ps = ps || [];
     if (PERMS.every(function (p) { return ps.indexOf(p[0]) >= 0; })) return 'Bütün yetkiler';

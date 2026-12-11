@@ -64,6 +64,18 @@
   function feedLink() {
     return '<button type="button" class="fo-fl" data-feed>' + M.icon('forum', 18) + '<span class="f1 ell">Bütün maçların yorumları</span><b>Foruma geç ›</b></button>';
   }
+  // ---------------------------------------------------------------- takım tribünü (ui/TribunePage.kt, data/Forum.kt tribuneKey)
+  // takıma özel sohbet: maç forumlarıyla aynı yorumlar tablosu, anahtar "tribun|<takım veri adı>"; tahmin paylaşma yok
+  var TRIBUNE = 'tribun|';
+  function tribuneKey(team) { return TRIBUNE + team; }
+  function tribuneTeam(key) { key = String(key || ''); return key.indexOf(TRIBUNE) === 0 && key.length > TRIBUNE.length ? key.slice(TRIBUNE.length) : null; }
+  function teamName(raw) { return (window.MT && MT.display && MT.display(raw)) || M.team(raw); }
+  /** Tribünün başı (TribuneHeader): yeşil bant, logo, "TRİBÜN", takım adı; dokununca takım sayfası */
+  function tribuneHead(team) {
+    return '<div class="sc fo-trb"><button type="button" class="fo-tbb" data-team><span class="fo-tbl">' + M.crest(team, 36) + '</span>' +
+      '<span class="f1 fo-tbt"><span class="fo-tbo">' + M.icon('groups', 16) + 'TRİBÜN</span><span class="fo-tbn">' + M.esc(teamName(team)) + '</span></span>' +
+      '<b>Takım ›</b></button></div>';
+  }
   /** Ortak forum üyelere açık (ForumFeedPage.kt ForumMembersOnly) */
   function membersOnly() {
     return '<div class="fo-mo-wrap"><div class="fo-mo-ic">' + M.icon('forum', 36) + '</div><h2>Forum yalnızca üyelere açık</h2>' +
@@ -539,10 +551,10 @@
       var h;
       if (S.comments == null && S.error == null) h = spinner();
       else if (!items.some(function (c) { return c.parentId == null; })) {
-        h = '<div class="fo-empty">' + M.esc(S.error || 'Bu maç için henüz yorum yok. İlk yorumu sen yaz!') + '</div>';
+        h = '<div class="fo-empty">' + M.esc(S.error || ctx.empty || 'Bu maç için henüz yorum yok. İlk yorumu sen yaz!') + '</div>';
       } else h = items.map(function (c) { return bubble(c, me); }).join('');
-      // kurallar her forumun en üstünde sabit, altında ortak foruma geçiş (orada üyelik gerekir)
-      h = rulesCard(S.rulesOpen) + feedLink() + h;
+      // kurallar her forumun en üstünde sabit, maç forumunda altında ortak foruma geçiş (orada üyelik gerekir); tribünde üstte başlık
+      h = (ctx.head ? ctx.head() : '') + rulesCard(S.rulesOpen) + (ctx.key ? '' : feedLink()) + h;
       // 15 sn'lik yenilemede değişiklik yoksa liste yeniden çizilmez
       if (h !== lastHtml) { listEl.innerHTML = h; lastHtml = h; }
       renderMsg();
@@ -626,6 +638,7 @@
       return { players: pls, tabs: pickTabs(marketsOn === true && fx, pls, openSet(m), all) };
     }
     function canPick() {
+      if (!m) return false; // tribün: tahmin yok
       var u = M.user(), ko = koMs(m);
       if (!u || pickOn !== true || S.replyTo || !m || m.played || ko == null || Date.now() >= ko || !S.comments) return false;
       if (!pickCtx().tabs.length) return false;
@@ -790,6 +803,7 @@
       if (rc && root.contains(rc)) { S.rulesOpen = !S.rulesOpen; return renderList(); }
       var b = e.target.closest('button'); if (!b || !root.contains(b)) return;
       if (b.hasAttribute('data-feed')) return M.openSection('forum');
+      if (b.hasAttribute('data-team')) { if (ctx.onTeam) ctx.onTeam(); return; }
       if (b.hasAttribute('data-login')) return M.go('uyelik');
       if (b.hasAttribute('data-send')) return send();
       if (b.hasAttribute('data-cancel')) { S.replyTo = null; return renderReply(); }
@@ -830,7 +844,7 @@
     if (!sb) { S.comments = []; setError('Bağlantı kurulamadı, internetini kontrol et'); return { reload: function () {}, destroy: destroy }; }
     // engel listesi (başka cihazda eklenenler dahil) forum açılınca alınır
     if (M.user() && window.SantraSync) window.SantraSync.refresh();
-    forumKey(m).then(function (key) {
+    (ctx.key ? Promise.resolve(ctx.key) : forumKey(m)).then(function (key) {
       if (!alive()) return;
       S.key = key;
       if (ta) { ta.value = store().text; grow(); syncSend(); }
@@ -853,6 +867,11 @@
         return (S.items || []).filter(function (c) { return S.reported.indexOf(c.id) < 0 && !(c.userId in bl); });
       }
       function header(c) {
+        var tt = tribuneTeam(c.matchKey);
+        if (tt) {
+          return '<button type="button" class="ff-h" data-open="' + c.id + '"><i></i><span class="f1"><span class="ff-c ell">TRİBÜN</span>' +
+            '<span class="ff-t ell">' + M.esc(M.team(tt) + ' Tribünü') + '</span></span><b>Tribüne git ›</b></button>';
+        }
         var p = c.matchKey.split('|'), f = S.found[c.matchKey], code = f ? f.comp : p[0], cc = code ? M.comp(code) : null;
         var meta = [cc && cc.title ? cc.title : null, f && f.kickoff ? dayF.format(new Date(f.kickoff)).replace('.', '') : null].filter(Boolean).join(' · ');
         return '<button type="button" class="ff-h" data-open="' + c.id + '"><i></i><span class="f1">' +
@@ -888,7 +907,7 @@
       // maçları bul (başlıkta tarih, dokununca maçın forumu; account.js Yorumlarım ile aynı arama)
       function resolve(list) {
         var keys = {};
-        list.forEach(function (c) { if (!(c.matchKey in S.found)) keys[c.matchKey] = 1; });
+        list.forEach(function (c) { if (!(c.matchKey in S.found) && !tribuneTeam(c.matchKey)) keys[c.matchKey] = 1; });
         var ks = Object.keys(keys);
         if (!ks.length) return;
         ks.forEach(function (k) { S.found[k] = null; });
@@ -942,6 +961,8 @@
       function byId(id) { return (S.items || []).filter(function (c) { return c.id === id; })[0]; }
       function requireLogin() { if (M.user()) return false; M.go('uyelik'); return true; }
       function open(c, focus) {
+        var tt = tribuneTeam(c.matchKey);
+        if (tt) { if (focus != null) M.go('tribun', tt, focus); else M.go('tribun', tt); return; }
         var go = function (f) {
           if (!f || !f.predictable) { M.toast('Bu maçın forumu artık açık değil.'); return; }
           if (focus != null) M.go('mac', f.day, f.key, focus); else M.go('mac', f.day, f.key);
@@ -1029,5 +1050,33 @@
     leave: function (ctx) { if (ctx.leave) ctx.leave(); },
   });
 
-  M.forum = { mount: mount, key: forumKey, pickView: pickView, pickHtml: pickHtml, select: selectComments, pickParts: pickParts, pickValid: pickValid, pickSheet: pickSheet, pickTabs: pickTabs };
+  // ================================================================ takım tribünü sayfası (ui/TribunePage.kt): #/tribun/<takım>[/<yorum>]
+  M.page('tribun', {
+    title: function () { return 'Tribün'; },
+    render: function (ctx) {
+      var team = String(ctx.p.args[0] || ''), el = ctx.el;
+      if (!team) { el.innerHTML = '<div class="list">' + M.empty('forum', 'Tribün bulunamadı', '') + '</div>'; return; }
+      var box = document.createElement('div');
+      el.appendChild(box);
+      var h = mount(box, null, {
+        state: ctx.state, alive: ctx.alive, focus: ctx.p.args[1] != null && ctx.p.args[1] !== '' ? +ctx.p.args[1] : null,
+        key: tribuneKey(team), empty: 'Bu tribünde henüz yorum yok. İlk yorumu sen yaz!',
+        head: function () { return tribuneHead(team); },
+        // takım sayfasından gelindiyse ona dönülür, değilse açılır
+        onTeam: function () {
+          var prev = M.stack[M.stack.length - 2];
+          if (prev && prev.p && prev.p.name === 'takim' && prev.p.args[0] === team && !prev.p.args[1]) M.back(); else M.go('takim', team);
+        },
+      });
+      ctx.leave = function () { h.destroy(); };
+      // takım logoları ve tam adlar (başlık) yüklenince başlık yeniden çizilir
+      Promise.all([M.bulletin.logos().catch(function () {}), window.MT && MT.lib ? MT.lib().catch(function () {}) : null]).then(function () {
+        var hd = ctx.alive() && box.querySelector(".fo-trb");
+        if (hd) hd.outerHTML = tribuneHead(team);
+      });
+    },
+    leave: function (ctx) { if (ctx.leave) ctx.leave(); },
+  });
+
+  M.forum = { mount: mount, key: forumKey, tribuneKey: tribuneKey, tribuneTeam: tribuneTeam, pickView: pickView, pickHtml: pickHtml, select: selectComments, pickParts: pickParts, pickValid: pickValid, pickSheet: pickSheet, pickTabs: pickTabs };
 })();

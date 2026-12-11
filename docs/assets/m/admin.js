@@ -39,7 +39,7 @@
   function permanent(iso) { return /^infinity/.test(String(iso)) || new Date(iso).getFullYear() > 9000; }
   function errText(e) { return window.SANTRA && SANTRA.tr ? SANTRA.tr(e) : (e && e.message) || 'Bir hata oluştu'; }
   function check(r) { if (r && r.error) throw r.error; return r; }
-  function matchName(k) { var p = String(k || '').split('|'); return p.length >= 4 ? p[2] + ' - ' + p[3] + ' (' + p[0] + ')' : String(k || ''); }
+  function matchName(k) { var p = String(k || '').split('|'); if (p[0] === 'tribun' && p[1]) return M.team(String(k).slice(7)) + ' Tribünü'; return p.length >= 4 ? p[2] + ' - ' + p[3] + ' (' + p[0] + ')' : String(k || ''); }
   function pill(text, tone) { return '<span class="ad-pill' + (tone === 1 ? ' ok' : tone === -1 ? ' bad' : '') + '">' + M.esc(text) + '</span>'; }
   // süreli engelde kalan süre (AdminPage.kt banLeft ile aynı): "2 gün 05:12:33", bir günden azsa "05:12:33"
   function left(ms) {

@@ -445,7 +445,7 @@ FEATURES = [
   ("table", "Canlı puan durumu", "“Bu skorla biterse kaçıncı oluruz?” Tablo maç oynanırken değişir; sahadaki takımlar kırmızı, yer değiştirenler ▲▼ ile görünür."),
   ("rating", "Kim formda, kim düşüşte?", "Lig, Avrupa ve kupa için ayrı tutulan takım reytingleri her maçtan sonra güncellenir. Takım, oyuncu ve teknik direktör sayfalarında formu tek bakışta gör."),
   ("pitch", "Maç merkezi", "Olaylar, istatistikler, oyuncu puanlarıyla sahadaki diziliş, maçın oyuncusu, muhtemel 11'ler, eksikler ve hakemin profili. Bir maç hakkında bilmek istediğin her şey tek sayfada."),
-  ("forum", "Forum ve seviyeler", "Maç forumlarını üye olmadan da okursun; ana ekrandaki Forum düğmesi bütün maçların yorumlarını tek akışta toplar. Yorum yazıp beğeni topladıkça seviye atla; seviyen profil fotoğrafının çerçevesinde herkese görünür. Küfür ve spam kendiliğinden engellenir."),
+  ("forum", "Forum ve seviyeler", "Maç forumlarını ve takım tribünlerini üye olmadan da okursun; ana ekrandaki Forum düğmesi bütün maçların yorumlarını tek akışta toplar. Yorum yazıp beğeni topladıkça seviye atla; seviyen profil fotoğrafının çerçevesinde herkese görünür. Küfür ve spam kendiliğinden engellenir."),
   ("update", "Her yerde aynı hesap", "Favori takımların ve liglerin, engellediğin üyeler ve tema seçimin telefonda ve sitede aynı; birinde değiştirdiğin öbüründe de hemen geçerli olur. Favori takımların maçları listenin en başında."),
 ]
 feat = "".join(
@@ -661,8 +661,8 @@ page("forum-kurallari.html", "Forum kuralları ve kullanım koşulları — Sant
     <li>Uygunsuz bulunan fotoğraf kaldırılır, uygunsuz kullanıcı adı yöneticiler tarafından “uye123456” biçiminde yeni bir adla değiştirilir.</li>
   </ul>
 
-  <h2>Maç forumları ve ortak forum</h2>
-  <p>Her maçın kendi forumu vardır; maç sayfasının <b>Forum</b> sekmesinde yorumları üye olmadan da okuyabilirsin. Bütün maçlara yazılan yorumlar ayrıca ana ekrandaki ve menüdeki <b>Forum</b> sayfasında en yeniden eskiye bir arada görünür; bu ortak forum yalnızca üyelere açıktır, maç adına dokununca o maçın forumu açılır. Yorum yazmak, beğenmek ve yanıtlamak için üyelik gerekir. Foruma ilk girişte kısa bir forum öğreticisi forumu tanıtır ve bu kuralları okutur; kuralları okuyup “Okudum, anladım” demeden yorum yazılamaz. Kurallar ayrıca forumların en üstünde sabittir.</p>
+  <h2>Maç forumları, takım tribünleri ve ortak forum</h2>
+  <p>Her maçın kendi forumu vardır; maç sayfasının <b>Forum</b> sekmesinde yorumları üye olmadan da okuyabilirsin. Her takımın da maçtan bağımsız bir sohbet alanı, <b>tribünü</b> vardır: takım sayfasındaki tribün kartından açılır, üye olmadan okunur; bu kurallar, sınırlar ve şikâyet / engelleme tribünlerde de aynen geçerlidir, tribünde tahmin paylaşılmaz. Bütün maçlara ve tribünlere yazılan yorumlar ayrıca ana ekrandaki ve menüdeki <b>Forum</b> sayfasında en yeniden eskiye bir arada görünür; bu ortak forum yalnızca üyelere açıktır, maç ya da tribün adına dokununca o forum açılır. Yorum yazmak, beğenmek ve yanıtlamak için üyelik gerekir. Foruma ilk girişte kısa bir forum öğreticisi forumu tanıtır ve bu kuralları okutur; kuralları okuyup “Okudum, anladım” demeden yorum yazılamaz. Kurallar ayrıca forumların en üstünde sabittir.</p>
   <p><b>Arka arkaya yorum sınırı:</b> kısa sürede çok fazla yorum yazan üye önce uyarılır (“Kısa sürede çok fazla yorum gönderdin. Böyle devam edersen bir süre yorum yazman kısıtlanacak.”). Hız sınırları: 15 saniyede 4, 1 dakikada 8, 10 dakikada 30 ve 1 saatte 100 yorum. Sınırdan bir önceki yorumda uyarı gelir; sınırdaki yorum yayınlanmaz ve üye bir süre yorum yazamaz. Bu süre her seferinde uzar: 5 dakika, 30 dakika, 3 saat, 24 saat (sonrası hep 24 saat); kısıtlama ekranında bir sonraki sürenin ne kadar olacağı da yazar. Son kısıtlamanın bitişinden her 7 gün geçtikçe süre bir basamak geri iner. Kısıtlama sırasında yorumları okumaya devam edebilirsin.</p>
   <p><b>Aynı mesajı tekrar yazmak:</b> aynı mesaj (büyük / küçük harf, boşluk ve noktalama farkı sayılmaz) tekrar yayınlanmaz. Uzun bir mesaj 24 saat içinde, hangi maçın forumu olursa olsun, yalnızca bir kez yazılabilir; “Gol!” gibi kısa bir mesaj aynı maçın forumunda 5 dakika içinde tekrar yazılamaz ve bir maçın forumunda en fazla 5 kez yazılabilir. 24 saat içinde 3 kez tekrar mesaj gönderen üye de bir süre yorum yazamaz.</p>
 
@@ -892,7 +892,7 @@ page("hesap.html", "Hesabım — Santra Live", "Santra Live hesabına giriş yap
       <div id="m-del-count" style="font-size:22px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums"></div>
       <div style="margin-top:8px"><a href="hesap-sil.html" style="color:inherit;font-weight:700">Ayrıntılar ve vazgeçme →</a></div></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-      <a class="card" href="yorumlarim.html" style="text-decoration:none;color:inherit"><div class="ic">💬</div><h3>Yorumlarım</h3><p>Maç forumlarına yazdığın yorumları gör, yerinde aç ya da sil.</p></a>
+      <a class="card" href="yorumlarim.html" style="text-decoration:none;color:inherit"><div class="ic">💬</div><h3>Yorumlarım</h3><p>Maç forumlarına ve tribünlere yazdığın yorumları gör, yerinde aç ya da sil.</p></a>
       <a class="card" href="sifre.html" style="text-decoration:none;color:inherit"><div class="ic">🔑</div><h3>Şifremi değiştir</h3><p>Mevcut şifrenle yeni bir şifre belirle.</p></a>
       <a class="card" href="hesap-sil.html" style="text-decoration:none;color:inherit"><div class="ic">🗑️</div><h3>Hesabımı sil</h3><p>E-posta onayıyla, 7 gün bekleme süreli silme.</p></a>
       <a class="card" href="iletisim.html#hata" style="text-decoration:none;color:inherit"><div class="ic">💡</div><h3>İstek, Öneri ve Hata Bildir</h3><p>İsteğini, önerini ya da gördüğün bir sorunu bize yaz.</p></a>
@@ -1076,11 +1076,13 @@ page("yorumlarim.html", "Yorumlarım — Santra Live", "Santra Live maç forumla
 <script>
 (function () {
   var S = SANTRA, sb = S.client, el = S.el, show = S.show, esc = S.esc;
-  var COMP = __COMP_NAMES__;
+  var COMP = __COMP_NAMES__, TEAMN = __TEAM_NAMES__;
   var list = [], me = null;
   function msg(t, ok) { var m = el('msg'); m.textContent = t; m.className = 'msg' + (ok ? '' : ' err'); show('msg', !!t); }
   function title(key) {
     var p = key.split('|');
+    // takım tribünü (forum.js tribuneKey: "tribun|<takım>")
+    if (p[0] === 'tribun' && p[1]) return { teams: (TEAMN[key.slice(7)] || key.slice(7)) + ' Tribünü', comp: 'Tribün' };
     return { teams: [p[2], p[3]].filter(Boolean).join(' – '), comp: (COMP[p[0]] || p[0]) + (p[1] ? ' • ' + p[1] + ' sezonu' : '') };
   }
   function render() {

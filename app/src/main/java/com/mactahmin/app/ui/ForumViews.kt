@@ -109,6 +109,38 @@ fun ForumPane(
     pickPlayers: List<com.mactahmin.app.data.ForumPick.PickPlayer> = emptyList(),
 ) {
     val key = remember(a) { forumKey(a) }
+    ForumThread(
+        key, a.match, a.home, a.away, onLogin, focus, onScreen, live, pickPlayers,
+        emptyText = "Bu maç için henüz yorum yok. İlk yorumu sen yaz!",
+        topCount = 1,
+    ) {
+        // ortak foruma geçiş (orada üyelik gerekir)
+        item(key = "ortak") { ForumFeedLink() }
+    }
+}
+
+/**
+ * Bir forumun yorumları (maç forumu ya da takım tribünü, [Forum.tribuneKey]): kurallar kartı, [top] ile eklenen
+ * sabit öğeler ([head] ve [top] öğelerinin sayısı [topCount], yorum vurgusunda kaydırma için), yorumlar ve en altta yazma kutusu.
+ * [match] yoksa (tribün) tahmin paylaşma yok.
+ */
+@Composable
+internal fun ForumThread(
+    key: String,
+    match: com.mactahmin.app.core.Match?,
+    home: String,
+    away: String,
+    onLogin: () -> Unit,
+    focus: Long? = null,
+    onScreen: Boolean = true,
+    live: com.mactahmin.app.core.LiveScore? = null,
+    pickPlayers: List<com.mactahmin.app.data.ForumPick.PickPlayer> = emptyList(),
+    emptyText: String,
+    topCount: Int = 0,
+    /** kurallar kartının üstünde (tribün başlığı) */
+    head: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {},
+    top: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     var comments by remember(key) { mutableStateOf<List<Comment>?>(null) }
     var error by remember(key) { mutableStateOf<String?>(null) }
@@ -126,7 +158,7 @@ fun ForumPane(
         if (Forum.playerPicksOn == true && live?.fxId != null) pickPlayersFor(pickPlayers, pickAll) else emptyList()
     }
     val pickMarkets = Forum.marketsOn == true && live?.fxId != null
-    val pickOpen = remember(a.match) { com.mactahmin.app.core.MarketBook.forumPicks(a.match?.picks, a.match?.odds?.book) }
+    val pickOpen = remember(match) { com.mactahmin.app.core.MarketBook.forumPicks(match?.picks, match?.odds?.book) }
     val pickTabList = remember(pickMarkets, pickPlayerList, pickOpen, pickAll) { pickTabs(pickMarkets, pickPlayerList, pickOpen, pickAll) }
     var sending by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
@@ -175,7 +207,7 @@ fun ForumPane(
         val order = roots0.flatMap { listOf(it) + rep0[it.id].orEmpty() }
         val i = order.indexOfFirst { it.id == focus }
         if (i < 0) { info = "Bu yorum artık forumda yok."; return@LaunchedEffect }
-        list.scrollToItem(i + 2) // en üstte sabit kurallar kartı ve ortak forum bağlantısı
+        list.scrollToItem(i + 1 + topCount) // en üstte sabit kurallar kartı, [head] ve [top] öğeleri
         delay(4_000)
         highlight = null
     }
@@ -218,16 +250,16 @@ fun ForumPane(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // kurallar her forumun en üstünde sabit (kullanıcı kararı)
+            head()
             item(key = "kurallar") { ForumRulesCard(Modifier.tutorialTarget("f_rules")) }
-            // ortak foruma geçiş (orada üyelik gerekir)
-            item(key = "ortak") { ForumFeedLink() }
+            top()
             when {
                 comments == null && error == null -> item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
                 roots.isEmpty() -> item {
                     Text(
-                        error ?: "Bu maç için henüz yorum yok. İlk yorumu sen yaz!",
+                        error ?: emptyText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -244,7 +276,7 @@ fun ForumPane(
                             highlight = cm.id == highlight,
                             stats = stats[cm.userId],
                             onMember = { member = cm },
-                            pick = pickView(cm, a.match, live),
+                            pick = pickView(cm, match, live),
                             onLike = {
                                 if (!requireLogin()) {
                                     val like = !cm.likedByMe
@@ -325,7 +357,7 @@ fun ForumPane(
                 }
             }
             // tahmin paylaşma: yalnızca maç başlamadan, ana yorumda, maç başına bir kez (sunucu da denetler)
-            val m = a.match
+            val m = match
             val canPick = Forum.picksOn == true && replyTo == null && m != null && !m.played && pickTabList.isNotEmpty() &&
                 (live == null || live.state == "pre") && java.time.Instant.now().isBefore(kickoffInstant(m)) &&
                 comments?.none { it.userId == session.userId && it.pick != null && it.parentId == null } == true
@@ -393,7 +425,7 @@ fun ForumPane(
     if (Forum.spamWarning) SpamWarningDialog { Forum.spamWarning = false }
     if (pickSheet && pickTabList.isNotEmpty()) {
         PickSheet(
-            com.mactahmin.app.core.Names.display(a.home), com.mactahmin.app.core.Names.display(a.away), pick,
+            com.mactahmin.app.core.Names.display(home), com.mactahmin.app.core.Names.display(away), pick,
             onDismiss = { pickSheet = false }, players = pickPlayerList, tabs = pickTabList,
             combine = Forum.marketsOn == true,
         ) { pick = it; pickSheet = false }

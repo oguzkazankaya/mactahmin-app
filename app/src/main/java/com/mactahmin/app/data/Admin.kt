@@ -91,6 +91,7 @@ object Admin {
 
     /** Maç anahtarından okunur ad: "KOD|tarih|Ev|Dep" -> "Ev - Dep (KOD)" */
     fun matchName(key: String): String {
+        Forum.tribuneTeam(key)?.let { return "${com.mactahmin.app.core.Names.display(it)} Tribünü" }
         val p = key.split('|')
         return if (p.size >= 4) "${p[2]} - ${p[3]} (${p[0]})" else key
     }

@@ -781,6 +781,12 @@
         }
         return h + '</div></div>';
       }
+      /** takım tribünü (forumda takıma özel sohbet; TribunePage.kt TribuneEntry) */
+      function tribuneEntry() {
+        return '<button type="button" class="sc ttrib" data-tribune><span class="tti">' + M.icon('groups', 24) + '</span>' +
+          '<span class="f1 col"><b class="ell">' + M.esc(M.team(team) + ' Tribünü') + '</b><span class="ell">Taraftarlarla sohbet et</span></span>' +
+          M.icon('down', 24, 'ttc') + '</button>';
+      }
       var hasSquad = false;
       // milli takım: milli maçları olan (kadro verisi yok: oyuncu verisi kulüplerden)
       function national() { return (data.matches || []).some(function (m) { return M.comp(m.comp).national; }); }
@@ -788,7 +794,7 @@
         hasSquad = isCurrent && !!MT.teamId(team) && !national();
         if (!ctx.alive()) return;
         var y = el.scrollTop;
-        el.innerHTML = '<div class="tpg">' + summary() +
+        el.innerHTML = '<div class="tpg">' + summary() + tribuneEntry() +
           (hasSquad ? '<div class="tchips">' + M.chip('Maçlar', { on: st.tab === 0, attrs: ' data-tab="0"' }) + M.chip('Kadro', { on: st.tab === 1, attrs: ' data-tab="1"' }) + '</div>' : '') +
           '<div class="tbody"></div></div>';
         drawList();
@@ -843,6 +849,7 @@
         var t = e.target.closest('button'); if (!t || !el.contains(t)) return;
         if (t.classList.contains('tstar')) return toggleFav();
         if (t.classList.contains('coach')) return M.go('td', data.coach, team);
+        if (t.hasAttribute('data-tribune')) return M.go('tribun', team);
         if (t.hasAttribute('data-tab')) {
           var i = +t.getAttribute('data-tab'); if (i === st.tab) return;
           st.tab = i;

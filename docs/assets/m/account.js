@@ -577,16 +577,18 @@
       }
       function card(c) {
         var p = String(c.matchKey || '').split('|'), f = S.found[c.matchKey];
-        var comp = f ? f.comp : p[0], cc = comp ? M.comp(comp) : null;
-        var meta = [cc && cc.title ? cc.title : null, f && f.kickoff ? DAYF.format(new Date(f.kickoff)) : null].filter(Boolean).join(' • ');
-        return M.card('<div class="ac-cc"><div class="t-ts w7 ac-ct">' + M.esc(M.team(p[2] || '') + ' – ' + M.team(p[3] || '')) + '</div>' +
+        // takım tribünü (forum.js tribuneKey: "tribun|<takım>")
+        var tt = p[0] === 'tribun' && p[1] ? String(c.matchKey).slice(7) : null;
+        var comp = f ? f.comp : p[0], cc = comp && !tt ? M.comp(comp) : null;
+        var meta = tt ? 'Tribün' : [cc && cc.title ? cc.title : null, f && f.kickoff ? DAYF.format(new Date(f.kickoff)) : null].filter(Boolean).join(' • ');
+        return M.card('<div class="ac-cc"><div class="t-ts w7 ac-ct">' + M.esc(tt ? M.team(tt) + ' Tribünü' : M.team(p[2] || '') + ' – ' + M.team(p[3] || '')) + '</div>' +
           (meta ? '<div class="t-ls c-var">' + M.esc(meta) + '</div>' : '') +
           '<div class="ac-cm">' + (c.parentId != null ? '<span class="t-ls c-pri">↪ Yanıt</span>' : '') +
           (c.hidden ? '<span class="t-ls ac-hid">Şikâyetler nedeniyle gizlendi</span>' : '') +
           '<span class="t-ls c-var">' + M.esc(timeText(c.createdAt)) + '</span>' + (c.likes > 0 ? '<span class="t-ls c-var">♥ ' + c.likes + '</span>' : '') + '</div>' +
           (M.forum && M.forum.pickHtml ? M.forum.pickHtml(M.forum.pickView(c, f)) : '') +
           '<div class="t-bm ac-cb2">' + M.esc(c.body) + '</div>' +
-          '<div class="ac-ca">' + (f ? '<button type="button" class="btn txt" data-see="' + c.id + '">Yerinde gör</button>' : '') +
+          '<div class="ac-ca">' + (f || tt ? '<button type="button" class="btn txt" data-see="' + c.id + '">Yerinde gör</button>' : '') +
           '<button type="button" class="btn txt c-err" data-del="' + c.id + '">Sil</button></div></div>', { attrs: ' data-id="' + c.id + '"' });
       }
       function load() {
@@ -625,6 +627,7 @@
       var off = M.sub('account', function () { if (!ctx.alive()) { off(); return; } var u = M.user(); if ((u ? u.id : null) !== S.uid) load(); });
       M.on(el, 'click', '[data-see]', function (e, b) {
         var id = +b.getAttribute('data-see'), c = (S.list || []).filter(function (x) { return x.id === id; })[0], f = c && S.found[c.matchKey];
+        if (c && c.matchKey.indexOf('tribun|') === 0) { M.go('tribun', c.matchKey.slice(7), id); return; }
         if (!f) return;
         if (!f.predictable) { M.toast('Bu maçın forumu artık açık değil.'); return; }
         // maç sayfası, Forum sekmesi bu yoruma kaydırılmış (#/mac/<gün>/<anahtar>/<yorum kimliği>, detail.js ctx.focus)

@@ -643,6 +643,16 @@ object Forum {
     const val FEED_PAGE = 50
 
     /**
+     * Takım tribünü: takıma özel sohbet. Maç forumlarıyla aynı tablo (`comments`), anahtar "tribun|<takım>"
+     * (veri adı; site `forum.js` `tribuneKey` aynı): moderasyon, şikâyet, yorum sınırları, seviyeler ve yönetim
+     * paneli olduğu gibi geçerli, sunucuda ayrı bir şey yok. Tahmin paylaşma yok (maça bağlı değil).
+     */
+    const val TRIBUNE_PREFIX = "tribun|"
+    fun tribuneKey(team: String): String = TRIBUNE_PREFIX + team
+    /** anahtar bir tribününse takımın veri adı */
+    fun tribuneTeam(key: String): String? = key.takeIf { it.startsWith(TRIBUNE_PREFIX) }?.substring(TRIBUNE_PREFIX.length)?.takeIf { it.isNotBlank() }
+
+    /**
      * Ortak forum: bütün maçların yorumları en yeniden eskiye, [FEED_PAGE]'er [FEED_PAGE]'er
      * ([before]: son görülen yorumun zamanı; supabase/forum_v47.sql comments_created dizini sayesinde her istek yalnızca bu kadar satır okur).
      */

@@ -135,6 +135,8 @@ sealed interface Page {
     data object Admin : Page
     /** Yetkili profili (yalnızca Admin; panel → Yetkililer) */
     data class Staff(val id: String, val name: String) : Page
+    /** takım tribünü (takıma özel sohbet); [focus] Yorumlarım / ortak forumdan gelen yorum */
+    data class Tribune(val team: String, val focus: Long? = null) : Page
 }
 
 /** Tek sayfalık uygulama: maç listesi; maça dokununca analiz ve o ligin puan durumu. */
@@ -475,6 +477,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 is Page.Referee -> page.raw.substringBefore(',').trim()
                                 is Page.Admin -> "Yönetim paneli"
                                 is Page.Staff -> page.name
+                                is Page.Tribune -> "Tribün"
                                 null -> APP_NAME
                             }
                         )
@@ -791,6 +794,7 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                                 if (page.name !in vm.followedTeams) askNotif()
                                 vm.toggleFollow(engine, page.name)
                             },
+                            onTribune = if (com.mactahmin.app.data.Forum.configured) { { stack.add(Page.Tribune(page.name)) } } else null,
                             onPlayer = { p, teamId ->
                                 if (stack.lastOrNull() == page) stack[stack.lastIndex] = page.copy(tab = 1)
                                 stack.add(Page.Player(p.id, teamId, p.name))
@@ -806,6 +810,17 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             loadSummary = { m -> vm.loadSummary(engine, m) },
                             onTeam = { team -> stack.add(Page.Team(team, page.match.season)) },
                             loadCoaches = { m -> vm.loadCoaches(engine, m) },
+                        )
+                        is Page.Tribune -> TribunePage(
+                            page.team,
+                            onLogin = { if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth) },
+                            focus = page.focus,
+                            // takım sayfasından gelindiyse ona dönülür, değilse açılır
+                            onTeam = {
+                                val below = stack.getOrNull(stack.lastIndex - 1)
+                                if (stack.lastOrNull() == page && below is Page.Team && below.name == page.team) stack.removeAt(stack.lastIndex)
+                                else stack.add(Page.Team(page.team))
+                            },
                         )
                         is Page.Staff -> StaffPage(page.id, { id, n -> stack.add(Page.Staff(id, n)) })
                         is Page.Admin -> AdminPage({ id, n -> stack.add(Page.Staff(id, n)) }) { url ->
@@ -824,10 +839,11 @@ fun MacTahminApp(vm: MainViewModel = viewModel()) {
                             engine,
                             liveAll = vm.live,
                             onOpen = { m, id -> openMatch(engine, m, id) },
+                            onTribune = { team, id -> stack.add(Page.Tribune(team, id)) },
                             onLogin = { if (stack.lastOrNull() != Page.Auth) stack.add(Page.Auth) },
                             onClosed = { appScope.launch { snackbar.showSnackbar("Bu maçın forumu artık açık değil.") } },
                         )
-                        is Page.MyComments -> MyCommentsPage(engine) { m, id ->
+                        is Page.MyComments -> MyCommentsPage(engine, onTribune = { team, id -> stack.add(Page.Tribune(team, id)) }) { m, id ->
                             if (!engine.predictable(m)) appScope.launch { snackbar.showSnackbar("Bu maçın forumu artık açık değil.") }
                             else openMatch(engine, m, id)
                         }
@@ -1162,6 +1178,7 @@ private fun pageStateKey(p: Page?, depth: Int): String = "$depth|" + when (p) {
     is Page.Coach -> "td:" + p.name
     is Page.Referee -> "hakem:" + p.raw
     is Page.Staff -> "yetkili:" + p.id
+    is Page.Tribune -> "tribun:" + p.team
     is Page.Info -> "bilgi:" + p.match.key
     else -> p::class.simpleName.orEmpty()
 }
